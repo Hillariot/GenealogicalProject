@@ -1,0 +1,27 @@
+{
+  "cycles": [
+    {
+      "number": 1,
+      "cycle_id": "cycle-0001-128cb6e5349e",
+      "integration_ready": true,
+      "baseline_hash": "2b672351e4a3de933a751de53a589482a76803f21ad2d6c407c68b0b3d7e2af2",
+      "final_state_hash": "c4234d3b3a97339b807d9bd827cf353e4010d57c9c02a64080a52b19ffd54e33"
+    },
+    {
+      "number": 2,
+      "cycle_id": "cycle-0002-2c256dda9505",
+      "integration_ready": true,
+      "baseline_hash": "c02ddfa25ac6d1aec3692c00a09c4bdb0314e5cb2fa9c333ddc433759c82eea9",
+      "final_state_hash": "4ce730562fa85b4ac67b74e4522814767734637b42026a3af496a025d7896730"
+    },
+    {
+      "number": 3,
+      "cycle_id": "cycle-0003-3ab6b8df9aec",
+      "integration_ready": true,
+      "baseline_hash": "62c45ac580ab6ac34ee4a94f43f1d1f556b4f9f4df93559bf52de66cef35af20",
+      "final_state_hash": "b721801207e4ba37446583893db557713c857d96e3b12c6a3c6fc0114e696359"
+    }
+  ],
+  "history_verified": true,
+  "synthetic_approvals": 0
+}

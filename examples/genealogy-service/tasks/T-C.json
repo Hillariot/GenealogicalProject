@@ -1,0 +1,37 @@
+{
+  "id": "T-C",
+  "title": "Подготовить контрактный модуль genealogy",
+  "description": "Проверить заглушку своего модуля и взаимодействие через общие схемы. Реальные алгоритмы не реализовывать.",
+  "assignee": null,
+  "direction": "genealogy",
+  "priority": 2,
+  "status": "backlog",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/genealogy",
+    "services/search"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "Relationship"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "Relationship": {
+      "version": "1.0.0",
+      "sha256": "25f0ebba6da39a72de6e6b564fe394109906c6e56bf79549ae0c319c5366a4a6"
+    }
+  },
+  "completion_criteria": [
+    "Изменения только в назначенных директориях",
+    "Демонстрационный обмен проходит валидацию схем"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-10-31T08:38:24.233315+00:00"
+}

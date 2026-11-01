@@ -1,0 +1,683 @@
+{
+  "name": "MatchCandidate",
+  "version": "1.0.0",
+  "description": "Предположение о совпадении; объединение только после решения исследователя",
+  "input_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "$defs": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "uncertain": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "precision": {
+            "enum": [
+              "exact",
+              "approximate",
+              "range",
+              "unknown"
+            ]
+          },
+          "earliest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "precision",
+          "earliest",
+          "latest",
+          "original"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "const": "unknown"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "enum": [
+                    "exact",
+                    "approximate"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "const": "range"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "earliest": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "latest": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "archive": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fond": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inventory": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheets": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "repository",
+          "fond",
+          "inventory",
+          "file",
+          "sheets",
+          "description"
+        ]
+      },
+      "source_ref": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "$ref": "#/$defs/id"
+          },
+          "document_id": {
+            "$ref": "#/$defs/id"
+          },
+          "page_id": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "document_id",
+          "page_id",
+          "quote"
+        ]
+      },
+      "researcher_confirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "researcher_id": {
+            "$ref": "#/$defs/id"
+          },
+          "role": {
+            "const": "researcher"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "researcher_id",
+          "role",
+          "confirmed_at"
+        ]
+      }
+    },
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "left_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "right_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "left_kind": {
+        "enum": [
+          "person",
+          "mention"
+        ]
+      },
+      "right_kind": {
+        "enum": [
+          "person",
+          "mention"
+        ]
+      },
+      "confidence": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "basis": {
+        "type": "string",
+        "minLength": 1
+      },
+      "source_refs": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/source_ref"
+        },
+        "minItems": 1
+      },
+      "depends_on_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+      },
+      "status": {
+        "enum": [
+          "proposed",
+          "confirmed",
+          "rejected"
+        ]
+      },
+      "confirmation": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/researcher_confirmation"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "left_id",
+      "right_id",
+      "left_kind",
+      "right_kind",
+      "confidence",
+      "basis",
+      "source_refs",
+      "depends_on_ids",
+      "status",
+      "confirmation"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "status": {
+              "const": "confirmed"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "confirmation": {
+              "$ref": "#/$defs/researcher_confirmation"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "$defs": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "uncertain": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "precision": {
+            "enum": [
+              "exact",
+              "approximate",
+              "range",
+              "unknown"
+            ]
+          },
+          "earliest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "precision",
+          "earliest",
+          "latest",
+          "original"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "const": "unknown"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "enum": [
+                    "exact",
+                    "approximate"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "const": "range"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "earliest": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "latest": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "archive": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fond": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inventory": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheets": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "repository",
+          "fond",
+          "inventory",
+          "file",
+          "sheets",
+          "description"
+        ]
+      },
+      "source_ref": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "$ref": "#/$defs/id"
+          },
+          "document_id": {
+            "$ref": "#/$defs/id"
+          },
+          "page_id": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "document_id",
+          "page_id",
+          "quote"
+        ]
+      },
+      "researcher_confirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "researcher_id": {
+            "$ref": "#/$defs/id"
+          },
+          "role": {
+            "const": "researcher"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "researcher_id",
+          "role",
+          "confirmed_at"
+        ]
+      }
+    },
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "left_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "right_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "left_kind": {
+        "enum": [
+          "person",
+          "mention"
+        ]
+      },
+      "right_kind": {
+        "enum": [
+          "person",
+          "mention"
+        ]
+      },
+      "confidence": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "basis": {
+        "type": "string",
+        "minLength": 1
+      },
+      "source_refs": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/source_ref"
+        },
+        "minItems": 1
+      },
+      "depends_on_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+      },
+      "status": {
+        "enum": [
+          "proposed",
+          "confirmed",
+          "rejected"
+        ]
+      },
+      "confirmation": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/researcher_confirmation"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "left_id",
+      "right_id",
+      "left_kind",
+      "right_kind",
+      "confidence",
+      "basis",
+      "source_refs",
+      "depends_on_ids",
+      "status",
+      "confirmation"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "status": {
+              "const": "confirmed"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "confirmation": {
+              "$ref": "#/$defs/researcher_confirmation"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "examples": {
+    "input": [
+      {
+        "id": "match-1",
+        "left_id": "person-1",
+        "right_id": "mention-1",
+        "left_kind": "person",
+        "right_kind": "mention",
+        "confidence": 0.4,
+        "basis": "Тестовая гипотеза",
+        "source_refs": [
+          {
+            "source_id": "src-1",
+            "document_id": "doc-1",
+            "page_id": "page-1",
+            "quote": "Иванъ Петровъ, около 30 лѣтъ"
+          }
+        ],
+        "depends_on_ids": [
+          "fact-1"
+        ],
+        "status": "proposed",
+        "confirmation": null
+      }
+    ],
+    "output": [
+      {
+        "id": "match-1",
+        "left_id": "person-1",
+        "right_id": "mention-1",
+        "left_kind": "person",
+        "right_kind": "mention",
+        "confidence": 0.4,
+        "basis": "Тестовая гипотеза",
+        "source_refs": [
+          {
+            "source_id": "src-1",
+            "document_id": "doc-1",
+            "page_id": "page-1",
+            "quote": "Иванъ Петровъ, около 30 лѣтъ"
+          }
+        ],
+        "depends_on_ids": [
+          "fact-1"
+        ],
+        "status": "proposed",
+        "confirmation": null
+      }
+    ]
+  }
+}

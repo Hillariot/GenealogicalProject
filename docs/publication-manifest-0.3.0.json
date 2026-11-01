@@ -1,0 +1,496 @@
+{
+  "version": "0.3.0",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 109,
+      "sha256": "dbb83161a9b5b8fd42e0fddd563e0a74812739e2ca0c59c33e7934600c29774a"
+    },
+    {
+      "path": ".github/CODEOWNERS",
+      "bytes": 828,
+      "sha256": "f5381bf96f43a4b43b5c083affc6f260e039575be3d7998dc456dc8ec119f78e"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "bytes": 1712,
+      "sha256": "de60896fa38596c23c36ad24f2b9c3b5d9d0fc7a2e909f7fc2083e43c9bedcb5"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 313,
+      "sha256": "d583f4512d0ab961bb258770d6fb5b2f3328a60dc8bc5afa115c788984e1c1a9"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 3131,
+      "sha256": "03cf58a2715a3902eec85dd96feb80be4a6b006a41183c12ebe33d91197da4e1"
+    },
+    {
+      "path": "README.md",
+      "bytes": 14258,
+      "sha256": "f07ddd476e5728edc468d97cae655308a9789013ba8eb250c38c80de3eda3852"
+    },
+    {
+      "path": "docs/architecture.md",
+      "bytes": 14888,
+      "sha256": "4e4de9f161354a7fb3bf4e943da282537d51124679f311874ecb5c1972f6e9d4"
+    },
+    {
+      "path": "docs/commands.md",
+      "bytes": 12524,
+      "sha256": "6421e3c710c1bc5f677e4e85e49142aa061b0980e80bfb6ae8e7822979c95abd"
+    },
+    {
+      "path": "docs/examples/cycle-0001-0.2.0.json",
+      "bytes": 7553,
+      "sha256": "ba6da07dd925cbf159016178f5baf0275603cd09a6c4f7a7cba9a7a52936cde6"
+    },
+    {
+      "path": "docs/examples/cycle-0001-0.2.0.md",
+      "bytes": 551,
+      "sha256": "1e51f9587fb73aa1115411703d1129d304b4ffecce37a99ec6f3f07f80ff483d"
+    },
+    {
+      "path": "docs/examples/cycle-0002-0.2.0.json",
+      "bytes": 7688,
+      "sha256": "643324cc13a5700912803868ff7ba7eadd79f530def4919e2e412060fe175fd5"
+    },
+    {
+      "path": "docs/examples/cycle-0002-0.2.0.md",
+      "bytes": 551,
+      "sha256": "90eb4a44daa7523cb4fe48e5b601ef6f14722f270491651fdb80b753395f5499"
+    },
+    {
+      "path": "docs/examples/cycle-0003-0.2.0.json",
+      "bytes": 7729,
+      "sha256": "261e0e2b17e0913087729a0d0d9b8753a1e6983546faf618d13f0b6e26299afe"
+    },
+    {
+      "path": "docs/examples/cycle-0003-0.2.0.md",
+      "bytes": 551,
+      "sha256": "8d104d3d0dc9f5d13a25945901b4f7f6f3c51372ff494dc2bd79292c480de45c"
+    },
+    {
+      "path": "docs/examples/integration-success.json",
+      "bytes": 5995,
+      "sha256": "526294d68e9ddc7bc2d643220e1809f7ca5ffbdcb09d123bb055ba0d2e98e32a"
+    },
+    {
+      "path": "docs/examples/integration-success.md",
+      "bytes": 523,
+      "sha256": "144fdf00e2a4eae493c066011554fee0588b5ee32b70847d3ae7241e157d967b"
+    },
+    {
+      "path": "docs/examples/starter-migration-0.2.0.json",
+      "bytes": 1123,
+      "sha256": "862d1e2280f2a1844f4dc5d267fbeeab54611a35771bb2396f08a401c1913a11"
+    },
+    {
+      "path": "docs/examples/three-cycles-0.2.0.json",
+      "bytes": 959,
+      "sha256": "494551072517034a7ea76b2fc436eab2fc5ed752139452954be51ce47cc72cf5"
+    },
+    {
+      "path": "docs/file-tree.md",
+      "bytes": 5065,
+      "sha256": "fbb8f91e5f4e0480b33cec788185f8b3fa1b130a77230238df4aadf18af103ab"
+    },
+    {
+      "path": "docs/github-integration.md",
+      "bytes": 17914,
+      "sha256": "07768d6b4323617984a0356237c3c97eaa27ce6cf3cc4ede3f05052bc3078a61"
+    },
+    {
+      "path": "docs/integration-cycles.md",
+      "bytes": 21132,
+      "sha256": "216c72f383a4e08bf1881f6af53f8492a400fb704456a78c83efaf987a633932"
+    },
+    {
+      "path": "docs/release-0.2.0.md",
+      "bytes": 8829,
+      "sha256": "4f78dfed70e8844e016e55297ce20a7b19c942cddcaf0af332e3b70b740fa0d4"
+    },
+    {
+      "path": "docs/release-0.3.0.md",
+      "bytes": 8419,
+      "sha256": "d6ba8cd6f1079d0fd982b1aa6e399b03487f91b70e2571e8a79cd7822355d125"
+    },
+    {
+      "path": "docs/test-results-0.1.0.md",
+      "bytes": 5351,
+      "sha256": "e7c7f690a78a57827148c73e63f39a7d2ead9a5b02f22f89f76a8b51745856d1"
+    },
+    {
+      "path": "docs/test-results-0.2.0.md",
+      "bytes": 4615,
+      "sha256": "bdff029080ee69b4eb05bfe91107ca9fbc6f24e15eb61aece28318686c03e945"
+    },
+    {
+      "path": "docs/test-results.md",
+      "bytes": 5427,
+      "sha256": "36551826173ccde2af7f71012833409e0acbcf703fa5bbf8af5669c72134b6e5"
+    },
+    {
+      "path": "docs/usage.md",
+      "bytes": 11538,
+      "sha256": "675dc60b8113a46c5c9d2c7abc6b52b8bdad31f0f3d3e4651d23e5fab72bb0a9"
+    },
+    {
+      "path": "examples/genealogy-service/AGENTS.md",
+      "bytes": 918,
+      "sha256": "ab773cca940b553ad1357fdd2f9cc46d6a7de445e1412a8462a61e1902609134"
+    },
+    {
+      "path": "examples/genealogy-service/README.md",
+      "bytes": 695,
+      "sha256": "05d36d022d8938ba8a7551b4fde26f0f5668a0dc5b32f307897179e91d99661d"
+    },
+    {
+      "path": "examples/genealogy-service/apps/api/README.md",
+      "bytes": 164,
+      "sha256": "8941aa5ecb48cba79a72650ee4354d63a5e163cc2c89c1626dd4943fbbc76424"
+    },
+    {
+      "path": "examples/genealogy-service/apps/api/stub.py",
+      "bytes": 282,
+      "sha256": "e5c41d5c9ecb3b7500dbeded06dfee69b4f185a0fe5347f389015a32e38489e5"
+    },
+    {
+      "path": "examples/genealogy-service/apps/web/README.md",
+      "bytes": 164,
+      "sha256": "8c488661171b5fe52af1d020822c3959d2353228d303da6bc616956323024ad5"
+    },
+    {
+      "path": "examples/genealogy-service/contracts/Document.json",
+      "bytes": 12972,
+      "sha256": "6719deb1c0502918f7f74341cc598e2c5a64b0c5eef88fdef7d7b906874adff8"
+    },
+    {
+      "path": "examples/genealogy-service/contracts/DocumentPage.json",
+      "bytes": 11184,
+      "sha256": "f25b8fb8e86654d9c7daa43abe06eb474ed6cc4efbf4a558ef0245387126e114"
+    },
+    {
+      "path": "examples/genealogy-service/contracts/FactAssertion.json",
+      "bytes": 14412,
+      "sha256": "6a63c814dfd063cd94e6edabea922ddf43da423bcc7f5f84dc95ba8def3cfe68"
+    },
+    {
+      "path": "examples/genealogy-service/contracts/MatchCandidate.json",
+      "bytes": 14590,
+      "sha256": "5f0b488c12d83b264054b014c34f21a1011c69388c7b1bec51f6a77edf6e64f3"
+    },
+    {
+      "path": "examples/genealogy-service/contracts/Person.json",
+      "bytes": 13216,
+      "sha256": "356593b45a3e89b73bea6e8b4dd85528fdab6474ea98507e41a0384e09b6fb8e"
+    },
+    {
+      "path": "examples/genealogy-service/contracts/PersonMention.json",
+      "bytes": 12514,
+      "sha256": "c2c9f633d4fcf1a0b4c4ef5441a6c493456d1c54c9817949713d0a1109f0d30b"
+    },
+    {
+      "path": "examples/genealogy-service/contracts/ProcessingJob.json",
+      "bytes": 11905,
+      "sha256": "5e5bda06e172a33283ae788b6d40bf535448b062a90c6ea7918d4cffc36a9320"
+    },
+    {
+      "path": "examples/genealogy-service/contracts/Relationship.json",
+      "bytes": 15813,
+      "sha256": "2abff1f09f4a6ed6a7e82e21fdb2a23c562a68029725608d97650ab22515abc5"
+    },
+    {
+      "path": "examples/genealogy-service/contracts/Source.json",
+      "bytes": 12175,
+      "sha256": "a5fa41875c0e0a356d4e722e64b6e3b92d5400aeb879db143a9af7f01a1dd7aa"
+    },
+    {
+      "path": "examples/genealogy-service/demo.py",
+      "bytes": 1543,
+      "sha256": "b4ac3404b492067dba86c3d467a9d4ef8e4c0d37feb8a5cd35a96593b5ba895d"
+    },
+    {
+      "path": "examples/genealogy-service/devbridge.contracts.lock.json",
+      "bytes": 142237,
+      "sha256": "aeeb50d1f224ad6683686e384b140db7b943eda9ae5a01a5ea121dea715c118b"
+    },
+    {
+      "path": "examples/genealogy-service/devbridge.yaml",
+      "bytes": 3039,
+      "sha256": "4827f15994b312f29d44a95b4bcd650b5406429c7f6dee48c01628632633b2f3"
+    },
+    {
+      "path": "examples/genealogy-service/docs/architecture/overview.md",
+      "bytes": 567,
+      "sha256": "c60a1018c85dfc0b24eb29d5572f45d4fef37fbd5ba3dbcc2edbb51e4d722590"
+    },
+    {
+      "path": "examples/genealogy-service/docs/requirements.md",
+      "bytes": 904,
+      "sha256": "00060cf2002d417eb2c66ed323ea29f1427f05f27917a0df08de1e6dfed73116"
+    },
+    {
+      "path": "examples/genealogy-service/infra/README.md",
+      "bytes": 161,
+      "sha256": "e6c151b8059d28452ce26c61aaa748cc1f840c63bf3ae1b297ad68c1758121ca"
+    },
+    {
+      "path": "examples/genealogy-service/integrations/openlist/README.md",
+      "bytes": 177,
+      "sha256": "4d5e43973ad908cece9b5827ad3a52e592d39c2ec7e11ae0fb6789d7cd99258c"
+    },
+    {
+      "path": "examples/genealogy-service/packages/models/README.md",
+      "bytes": 210,
+      "sha256": "7d808b66fcd628bb881913823623bf920a6db4ea87977776ce972d5928f574d0"
+    },
+    {
+      "path": "examples/genealogy-service/services/extraction/README.md",
+      "bytes": 175,
+      "sha256": "fae5e9fb5fbe14a9631f49ecfc908de415afb05dc9d33fad7208dae8960b27a3"
+    },
+    {
+      "path": "examples/genealogy-service/services/genealogy/README.md",
+      "bytes": 174,
+      "sha256": "9c3c21eb3801d10ed88b4f7348daa08dcd8a34fb7a8ebc39cf39e27e8906b6b3"
+    },
+    {
+      "path": "examples/genealogy-service/services/genealogy/stub.py",
+      "bytes": 218,
+      "sha256": "d7ce7d14001073cb93dc7049a5da5411d87aa5f10b90bbd7e4d0cb536b062165"
+    },
+    {
+      "path": "examples/genealogy-service/services/recognition/README.md",
+      "bytes": 176,
+      "sha256": "930e7276b3ce3860c265b36a20d27656c0fb72f1ccf74e85353015b24ba94583"
+    },
+    {
+      "path": "examples/genealogy-service/services/recognition/stub.py",
+      "bytes": 273,
+      "sha256": "f1d698d86e2a95c9d212a0f41d2e61357cdbd7de5806d396db886031c48cfcef"
+    },
+    {
+      "path": "examples/genealogy-service/services/search/README.md",
+      "bytes": 171,
+      "sha256": "34e7478a44fc23d866378f4d5fdc9d4180ddd0813bc2a697fa8dd674d912798e"
+    },
+    {
+      "path": "examples/genealogy-service/tasks/T-A.json",
+      "bytes": 1195,
+      "sha256": "b4ebf8cd53d3e337a022fbce15c831a5f818dba2a926cb5023c7a11e42d06050"
+    },
+    {
+      "path": "examples/genealogy-service/tasks/T-B.json",
+      "bytes": 1240,
+      "sha256": "c9b34e352697fa2f11e0945af83f8bf61651b56e9f06ced44de1e686bc186e5d"
+    },
+    {
+      "path": "examples/genealogy-service/tasks/T-C.json",
+      "bytes": 1209,
+      "sha256": "415f1f4bc2fc24236de3fc15c494cd3e72e091e920221da5e8df3aae0ce739ba"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 889,
+      "sha256": "46eb38d352caa48636846d48a78aba32c5ccc477a3476ec63fd086df29a947ae"
+    },
+    {
+      "path": "scripts/check_contracts.py",
+      "bytes": 2344,
+      "sha256": "143cc2c66c892efb137e27532f4dd3837adeb8b8c4eb9dc5fd0f52b93a7dcc3d"
+    },
+    {
+      "path": "scripts/simulate_cycles.py",
+      "bytes": 4844,
+      "sha256": "dbe73aa68807e3ed0c4f86efa0f240bab6842b047a15aa8f48a160f5273c8863"
+    },
+    {
+      "path": "scripts/simulate_team.py",
+      "bytes": 2337,
+      "sha256": "84af6c76934154c03d5b314ef364cd1233541c446b010bdca17578c02a905792"
+    },
+    {
+      "path": "src/devbridge/__init__.py",
+      "bytes": 101,
+      "sha256": "85141bbf31e9ecd2063e641d366144d64631ace5fbb8969131565dd605a9793a"
+    },
+    {
+      "path": "src/devbridge/__main__.py",
+      "bytes": 37,
+      "sha256": "e84042c12634abd29b2303e60540864bdf202a68ec921293d2fb348b4f0d907a"
+    },
+    {
+      "path": "src/devbridge/agents/__init__.py",
+      "bytes": 7198,
+      "sha256": "5c27abcff9eb892a78a9a76de08677f1734087e16e274231a193ca10407a8e21"
+    },
+    {
+      "path": "src/devbridge/cli.py",
+      "bytes": 27227,
+      "sha256": "a24854baeecdc39800b74b708f1cc58ac527785c519225613bc3b81b58975704"
+    },
+    {
+      "path": "src/devbridge/config.py",
+      "bytes": 8681,
+      "sha256": "39dc8139faf83985ed61079172801afd97454532fe67f434364a64bb380c8f03"
+    },
+    {
+      "path": "src/devbridge/contracts/__init__.py",
+      "bytes": 13465,
+      "sha256": "079e7e65f93ba8a06cab4fd358dddbbe33edc9850dff0d97756e78de7e7f322e"
+    },
+    {
+      "path": "src/devbridge/cycles/__init__.py",
+      "bytes": 31648,
+      "sha256": "c0362df43ccfd749f0448d649e7ee211d3858dd0e88bbfee7ec74103a24b63b2"
+    },
+    {
+      "path": "src/devbridge/cycles/models.py",
+      "bytes": 2794,
+      "sha256": "9b1ebbe4514616c9b54e03e7404ce725be0ba42380940d30c967c086e929eebb"
+    },
+    {
+      "path": "src/devbridge/errors.py",
+      "bytes": 100,
+      "sha256": "b21983d15b2b14655ac98c1485aa8829c17a451845297e96c6d1b875bd2c9341"
+    },
+    {
+      "path": "src/devbridge/integration/__init__.py",
+      "bytes": 14256,
+      "sha256": "91c71b09364901f2588233d9a78722f4bf0bb9c9019fd94f1638a75995f993b3"
+    },
+    {
+      "path": "src/devbridge/integration/git.py",
+      "bytes": 7893,
+      "sha256": "80a799358705cac7a5e5750158fba024f44a42978497afb77bff22f5ea9026df"
+    },
+    {
+      "path": "src/devbridge/integration/github.py",
+      "bytes": 9820,
+      "sha256": "7e18e1ede1fde088122c1d00e00bec8196e6a1ea18428912cbd6e33cddde3d66"
+    },
+    {
+      "path": "src/devbridge/project/__init__.py",
+      "bytes": 3371,
+      "sha256": "770dbf96ca9126122442dc7ffce8e2512f455e8e0845ddb1188b5d5b8a2a7f9d"
+    },
+    {
+      "path": "src/devbridge/storage/__init__.py",
+      "bytes": 4995,
+      "sha256": "d0daae47d84ea48a86ad7214f486592324cc4afba6c2e512ea4608db2de6a41b"
+    },
+    {
+      "path": "src/devbridge/storage/journal.py",
+      "bytes": 6509,
+      "sha256": "792d8c642859113eb433564b1b58b149e8bf9af14eaa78cc287394645421c2fc"
+    },
+    {
+      "path": "src/devbridge/tasks/__init__.py",
+      "bytes": 8758,
+      "sha256": "7c3df9913accda0d4745b2ecd2d0004e0d2ad7f7182461ed343a59ed203c08e1"
+    },
+    {
+      "path": "src/devbridge/templates/__init__.py",
+      "bytes": 71,
+      "sha256": "f3abb87ab070c4669694c27716897f12597ade21c6d6c93888c6154e21437887"
+    },
+    {
+      "path": "src/devbridge/templates/genealogy.py",
+      "bytes": 26670,
+      "sha256": "5637e43b3e647d3e00235daf629473d3c99e75ab285d94cd3985d2569e218fd0"
+    },
+    {
+      "path": "src/devbridge/version_control/__init__.py",
+      "bytes": 560,
+      "sha256": "f21f031f4e2c7225e29e6d5a31b5a5bd08ec6e6db464ff7db69521a68da392c9"
+    },
+    {
+      "path": "src/devbridge/version_control/git.py",
+      "bytes": 19611,
+      "sha256": "ddca7fa41bc4d2351e80241213442d438a1d5a22d214efb045390106c7758c3a"
+    },
+    {
+      "path": "src/devbridge/workspace/__init__.py",
+      "bytes": 11948,
+      "sha256": "f6691aa6dd3d9d221033c3b08544bdc72a22a86f51c142c10e878908e4b02657"
+    },
+    {
+      "path": "tests/conftest.py",
+      "bytes": 458,
+      "sha256": "ebea22ac65fa72e315f0678a68830fcfd4a96b8024f4631dafda656c9c91e359"
+    },
+    {
+      "path": "tests/e2e/test_cli.py",
+      "bytes": 3263,
+      "sha256": "294d05cfd740e68c2681e610018e2288051127c5c32534e9879749cd894ee1b3"
+    },
+    {
+      "path": "tests/e2e/test_git_team.py",
+      "bytes": 4307,
+      "sha256": "53c6636e800a315d972da4999c2f77ec2855f6de93f24391ccee5b26e23b079b"
+    },
+    {
+      "path": "tests/e2e/test_three_cycles.py",
+      "bytes": 614,
+      "sha256": "398956c699eacf7509910ba010b73e0aedb5069e2156d8da327dc86dfedc4fb3"
+    },
+    {
+      "path": "tests/e2e/test_three_participants.py",
+      "bytes": 1320,
+      "sha256": "9878936a9c2c0e1721ddcf3aa8efba973c917a32a95ceb6ff88d891d32388f37"
+    },
+    {
+      "path": "tests/integration/test_ci_contracts.py",
+      "bytes": 1481,
+      "sha256": "9c092cb299460b98fa78e115f8e46f08db976f8dea16fb89753eff70cb49ce47"
+    },
+    {
+      "path": "tests/integration/test_cycles.py",
+      "bytes": 14819,
+      "sha256": "78d2c2ab191fee154ead78f3b1954ba6207835d8d3e6965caafa2fe135347dfc"
+    },
+    {
+      "path": "tests/integration/test_git_cycles.py",
+      "bytes": 10183,
+      "sha256": "9dcf22a279ff7c7a51e36cacc39f6d18e5cc3802ce39e82ea274d6f38916acd1"
+    },
+    {
+      "path": "tests/integration/test_integration.py",
+      "bytes": 3551,
+      "sha256": "f330c4687c180e4482f80a05e9a11b3fb4041e2ac03b4033b03d18a48c958fd1"
+    },
+    {
+      "path": "tests/unit/test_config_storage.py",
+      "bytes": 3895,
+      "sha256": "30fb73f91d5ced0cbb04e42c6ed0b2ac54601d4ac093dd93f5d571d9f16c9d7b"
+    },
+    {
+      "path": "tests/unit/test_contracts.py",
+      "bytes": 6224,
+      "sha256": "ad36aee74a0f9477c210d7f359feab8fd5eafac0f8d2769dac5b3e0036678896"
+    },
+    {
+      "path": "tests/unit/test_git_adapter.py",
+      "bytes": 6152,
+      "sha256": "351f9005d3f72359d526e48d1020bed62776d5d5a04e8c71f084aebd03cbe060"
+    },
+    {
+      "path": "tests/unit/test_github_adapter.py",
+      "bytes": 7529,
+      "sha256": "e1926807de21b6aefd2c901098ff0e2c4710331675e76c448dd664e415ac752a"
+    },
+    {
+      "path": "tests/unit/test_tasks_context.py",
+      "bytes": 4438,
+      "sha256": "62e4b8fe2eecc9f6af8e84a9d44ff6e204ea24260a4f63db5664dc4cc361fe83"
+    },
+    {
+      "path": "tests/unit/test_workspace.py",
+      "bytes": 3866,
+      "sha256": "d9aa5c12f65264005b21c159df80a8b51172a297bf8b6897fd2690a688a47d19"
+    }
+  ],
+  "note": "SHA-256 and sizes describe staged Git blobs after LF normalization. The manifest does not hash itself."
+}

@@ -1,0 +1,165 @@
+{
+  "project": "Genealogy Service",
+  "generated_at": "2026-10-31T08:58:40.687431+00:00",
+  "integration_ready": true,
+  "validation": {
+    "passed": true,
+    "issues": [],
+    "checked_at": "2026-10-31T08:58:40.665240+00:00"
+  },
+  "tests": {
+    "passed": true,
+    "results": [
+      {
+        "name": "stub-demo",
+        "passed": true,
+        "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+        "checked_at": "2026-10-31T08:58:39.731974+00:00"
+      }
+    ],
+    "fingerprint": "7248306d59ef3ff9b032d7884a099c15f2e75814f99065eb9ae590ff1a2a52ed",
+    "checked_at": "2026-10-31T08:58:39.959683+00:00"
+  },
+  "pending_tasks": [],
+  "tasks": [
+    {
+      "id": "T-A",
+      "title": "Подготовить контрактный модуль platform",
+      "description": "Проверить заглушку своего модуля и взаимодействие через общие схемы. Реальные алгоритмы не реализовывать.",
+      "assignee": "A",
+      "direction": "platform",
+      "priority": 2,
+      "status": "done",
+      "dependencies": [],
+      "allowed_paths": [
+        "apps/api",
+        "apps/web",
+        "infra"
+      ],
+      "required_contracts": [
+        "Document",
+        "ProcessingJob"
+      ],
+      "contract_pins": {
+        "Document": {
+          "version": "1.0.0",
+          "sha256": "684500a41d1d48d335313c815cfa2761502e95b98a92ac0b25569f653a052172"
+        },
+        "ProcessingJob": {
+          "version": "1.0.0",
+          "sha256": "c58ca5e7770cf606d273b4124c9e7e45188a9add181a90b7fc8dc5e3ae74ccc2"
+        }
+      },
+      "completion_criteria": [
+        "Изменения только в назначенных директориях",
+        "Демонстрационный обмен проходит валидацию схем"
+      ],
+      "required_checks": [
+        "stub-demo"
+      ],
+      "check_results": [
+        {
+          "name": "stub-demo",
+          "passed": true,
+          "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+          "checked_at": "2026-10-31T08:57:34.028180+00:00"
+        }
+      ],
+      "updated_at": "2026-10-31T08:57:34.394166+00:00"
+    },
+    {
+      "id": "T-B",
+      "title": "Подготовить контрактный модуль recognition",
+      "description": "Проверить заглушку своего модуля и взаимодействие через общие схемы. Реальные алгоритмы не реализовывать.",
+      "assignee": "B",
+      "direction": "recognition",
+      "priority": 2,
+      "status": "done",
+      "dependencies": [],
+      "allowed_paths": [
+        "services/recognition",
+        "services/extraction",
+        "integrations/openlist"
+      ],
+      "required_contracts": [
+        "Document",
+        "PersonMention"
+      ],
+      "contract_pins": {
+        "Document": {
+          "version": "1.0.0",
+          "sha256": "684500a41d1d48d335313c815cfa2761502e95b98a92ac0b25569f653a052172"
+        },
+        "PersonMention": {
+          "version": "1.0.0",
+          "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+        }
+      },
+      "completion_criteria": [
+        "Изменения только в назначенных директориях",
+        "Демонстрационный обмен проходит валидацию схем"
+      ],
+      "required_checks": [
+        "stub-demo"
+      ],
+      "check_results": [
+        {
+          "name": "stub-demo",
+          "passed": true,
+          "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+          "checked_at": "2026-10-31T08:57:56.755971+00:00"
+        }
+      ],
+      "updated_at": "2026-10-31T08:57:57.061929+00:00"
+    },
+    {
+      "id": "T-C",
+      "title": "Подготовить контрактный модуль genealogy",
+      "description": "Проверить заглушку своего модуля и взаимодействие через общие схемы. Реальные алгоритмы не реализовывать.",
+      "assignee": "C",
+      "direction": "genealogy",
+      "priority": 2,
+      "status": "done",
+      "dependencies": [],
+      "allowed_paths": [
+        "services/genealogy",
+        "services/search"
+      ],
+      "required_contracts": [
+        "PersonMention",
+        "Relationship"
+      ],
+      "contract_pins": {
+        "PersonMention": {
+          "version": "1.0.0",
+          "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+        },
+        "Relationship": {
+          "version": "1.0.0",
+          "sha256": "25f0ebba6da39a72de6e6b564fe394109906c6e56bf79549ae0c319c5366a4a6"
+        }
+      },
+      "completion_criteria": [
+        "Изменения только в назначенных директориях",
+        "Демонстрационный обмен проходит валидацию схем"
+      ],
+      "required_checks": [
+        "stub-demo"
+      ],
+      "check_results": [
+        {
+          "name": "stub-demo",
+          "passed": true,
+          "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+          "checked_at": "2026-10-31T08:58:16.653721+00:00"
+        }
+      ],
+      "updated_at": "2026-10-31T08:58:17.256261+00:00"
+    }
+  ],
+  "limitations": [
+    "Local shared-directory state only; no computer synchronization",
+    "Approvals are local declarations, not authenticated signatures",
+    "JSON Schema compatibility is conservative; no semantic proof"
+  ]
+}

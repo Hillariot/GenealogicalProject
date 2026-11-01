@@ -1,0 +1,50 @@
+name: DevBridge CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify (${{ matrix.os }}, Python 3.12)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Ruff check
+        run: python -m ruff check .
+      - name: Ruff format
+        run: python -m ruff format --check .
+      - name: Unit and integration tests (including temporary local Git repositories)
+        run: python -m pytest -q tests/unit tests/integration
+      - name: End-to-end tests
+        run: python -m pytest -q tests/e2e
+      - name: Validate accepted DevBridge contracts
+        run: python -m devbridge --project examples/genealogy-service contracts
+      - name: Compare contracts with the PR base
+        if: github.event_name == 'pull_request'
+        env:
+          DEVBRIDGE_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python scripts/check_contracts.py
+      - name: Create a fresh local compatibility project
+        run: python -m devbridge init .verification/ci-project
+      - name: Project structure and dependencies
+        run: python -m devbridge --project .verification/ci-project doctor
+      - name: Module compatibility through contracts
+        run: python -m devbridge --project .verification/ci-project test

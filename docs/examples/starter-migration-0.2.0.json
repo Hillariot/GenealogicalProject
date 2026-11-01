@@ -1,0 +1,20 @@
+{
+  "cycle_id": "cycle-0001-281f285f5814",
+  "cycle_number": 1,
+  "preserved_files": {
+    "devbridge.yaml": "4827f15994b312f29d44a95b4bcd650b5406429c7f6dee48c01628632633b2f3",
+    "devbridge.contracts.lock.json": "aeeb50d1f224ad6683686e384b140db7b943eda9ae5a01a5ea121dea715c118b",
+    "tasks/T-A.json": "b4ebf8cd53d3e337a022fbce15c831a5f818dba2a926cb5023c7a11e42d06050",
+    "tasks/T-B.json": "c9b34e352697fa2f11e0945af83f8bf61651b56e9f06ced44de1e686bc186e5d",
+    "tasks/T-C.json": "415f1f4bc2fc24236de3fc15c494cd3e72e091e920221da5e8df3aae0ce739ba",
+    ".devbridge/baseline.json": "e5329359738ee27bd9dad665c50e9d7b91daaa440112f7571ef725fa05f0a546",
+    ".devbridge/checks/latest.json": "241e2e217d9c9cafae6a8827bc4edeb6fbd52b7e0e3472fdf69f30c17bbbb59d",
+    "reports/integration.json": "4cb078e382d622e229d2fb17b8ef7d3f3f916baa4fa9a8801999ce83d4faa18c",
+    "reports/integration.md": "4bb56a5bf2d88bca74c9ecba105c9ef64df11332cd4333496d73b188d23749fc"
+  },
+  "all_original_bytes_preserved": true,
+  "tasks_remain_backlog": true,
+  "history_verified": true,
+  "actual_stub_demo_passed": true,
+  "synthetic_approvals": 0
+}

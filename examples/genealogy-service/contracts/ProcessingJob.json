@@ -1,0 +1,571 @@
+{
+  "name": "ProcessingJob",
+  "version": "1.0.0",
+  "description": "Локальное описание задания обработки без вызова реального API",
+  "input_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "$defs": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "uncertain": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "precision": {
+            "enum": [
+              "exact",
+              "approximate",
+              "range",
+              "unknown"
+            ]
+          },
+          "earliest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "precision",
+          "earliest",
+          "latest",
+          "original"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "const": "unknown"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "enum": [
+                    "exact",
+                    "approximate"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "const": "range"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "earliest": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "latest": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "archive": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fond": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inventory": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheets": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "repository",
+          "fond",
+          "inventory",
+          "file",
+          "sheets",
+          "description"
+        ]
+      },
+      "source_ref": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "$ref": "#/$defs/id"
+          },
+          "document_id": {
+            "$ref": "#/$defs/id"
+          },
+          "page_id": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "document_id",
+          "page_id",
+          "quote"
+        ]
+      },
+      "researcher_confirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "researcher_id": {
+            "$ref": "#/$defs/id"
+          },
+          "role": {
+            "const": "researcher"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "researcher_id",
+          "role",
+          "confirmed_at"
+        ]
+      }
+    },
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "kind": {
+        "enum": [
+          "recognition",
+          "extraction",
+          "genealogy",
+          "integration"
+        ]
+      },
+      "status": {
+        "enum": [
+          "queued",
+          "running",
+          "completed",
+          "failed"
+        ]
+      },
+      "input_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+      },
+      "result_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+      },
+      "error": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "kind",
+      "status",
+      "input_ids",
+      "result_ids",
+      "error"
+    ]
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "$defs": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "uncertain": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "precision": {
+            "enum": [
+              "exact",
+              "approximate",
+              "range",
+              "unknown"
+            ]
+          },
+          "earliest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "precision",
+          "earliest",
+          "latest",
+          "original"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "const": "unknown"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "enum": [
+                    "exact",
+                    "approximate"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "precision": {
+                  "const": "range"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "earliest": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "latest": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "archive": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fond": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inventory": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheets": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "repository",
+          "fond",
+          "inventory",
+          "file",
+          "sheets",
+          "description"
+        ]
+      },
+      "source_ref": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "$ref": "#/$defs/id"
+          },
+          "document_id": {
+            "$ref": "#/$defs/id"
+          },
+          "page_id": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "document_id",
+          "page_id",
+          "quote"
+        ]
+      },
+      "researcher_confirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "researcher_id": {
+            "$ref": "#/$defs/id"
+          },
+          "role": {
+            "const": "researcher"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "researcher_id",
+          "role",
+          "confirmed_at"
+        ]
+      }
+    },
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      },
+      "kind": {
+        "enum": [
+          "recognition",
+          "extraction",
+          "genealogy",
+          "integration"
+        ]
+      },
+      "status": {
+        "enum": [
+          "queued",
+          "running",
+          "completed",
+          "failed"
+        ]
+      },
+      "input_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+      },
+      "result_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+      },
+      "error": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "kind",
+      "status",
+      "input_ids",
+      "result_ids",
+      "error"
+    ]
+  },
+  "examples": {
+    "input": [
+      {
+        "id": "job-1",
+        "kind": "integration",
+        "status": "completed",
+        "input_ids": [
+          "doc-1"
+        ],
+        "result_ids": [
+          "mention-1",
+          "rel-1"
+        ],
+        "error": null
+      }
+    ],
+    "output": [
+      {
+        "id": "job-1",
+        "kind": "integration",
+        "status": "completed",
+        "input_ids": [
+          "doc-1"
+        ],
+        "result_ids": [
+          "mention-1",
+          "rel-1"
+        ],
+        "error": null
+      }
+    ]
+  }
+}

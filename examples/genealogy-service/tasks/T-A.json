@@ -1,0 +1,38 @@
+{
+  "id": "T-A",
+  "title": "Подготовить контрактный модуль platform",
+  "description": "Проверить заглушку своего модуля и взаимодействие через общие схемы. Реальные алгоритмы не реализовывать.",
+  "assignee": null,
+  "direction": "platform",
+  "priority": 2,
+  "status": "backlog",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web",
+    "infra"
+  ],
+  "required_contracts": [
+    "Document",
+    "ProcessingJob"
+  ],
+  "contract_pins": {
+    "Document": {
+      "version": "1.0.0",
+      "sha256": "684500a41d1d48d335313c815cfa2761502e95b98a92ac0b25569f653a052172"
+    },
+    "ProcessingJob": {
+      "version": "1.0.0",
+      "sha256": "c58ca5e7770cf606d273b4124c9e7e45188a9add181a90b7fc8dc5e3ae74ccc2"
+    }
+  },
+  "completion_criteria": [
+    "Изменения только в назначенных директориях",
+    "Демонстрационный обмен проходит валидацию схем"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-10-31T08:38:24.233315+00:00"
+}

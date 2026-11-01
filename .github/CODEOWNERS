@@ -1,0 +1,21 @@
+# Temporary real owner. Replace module entries with actual A/B/C GitHub logins.
+# Multiple owners on one line require only ONE approval in GitHub by default.
+# See docs/github-integration.md before relying on this file for policy enforcement.
+* @Hillariot
+/apps/api/ @Hillariot
+/apps/web/ @Hillariot
+/infra/ @Hillariot
+/services/recognition/ @Hillariot
+/services/extraction/ @Hillariot
+/integrations/openlist/ @Hillariot
+/services/genealogy/ @Hillariot
+/services/search/ @Hillariot
+/contracts/ @Hillariot
+/packages/models/ @Hillariot
+/docs/architecture/ @Hillariot
+/devbridge.yaml @Hillariot
+/devbridge.contracts.lock.json @Hillariot
+/.github/ @Hillariot
+/examples/genealogy-service/contracts/ @Hillariot
+/examples/genealogy-service/devbridge.yaml @Hillariot
+/examples/genealogy-service/devbridge.contracts.lock.json @Hillariot
