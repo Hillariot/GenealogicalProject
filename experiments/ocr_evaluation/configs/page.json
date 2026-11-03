@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "track": "page",
+  "include_synthetic": false,
+  "soft_enabled": true,
+  "normalization": {
+    "unicode_nfc": true,
+    "line_endings": true,
+    "collapse_whitespace": true,
+    "strip_edges": true
+  },
+  "region_matches": []
+}
