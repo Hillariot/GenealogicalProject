@@ -141,7 +141,9 @@ def main() -> int:
     request = store.read("request.json")
     try:
         config = request["config"]
-        function = {"easyocr": easyocr, "paddleocr": paddleocr}[config["engine"]]
+        from experiments.ocr_adapters.generative import recognize
+
+        function = {"easyocr": easyocr, "paddleocr": paddleocr}.get(config["engine"], recognize)
         response = function(config, request["image"], Path(request["weights"]), store.root)
     except Exception as exc:
         response = {"error": f"{type(exc).__name__}: {exc}"}

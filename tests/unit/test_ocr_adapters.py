@@ -367,3 +367,141 @@ def test_cli_subprocess_reports_failures_without_models(registered):
         assert result.recognized_text is None and result.model_version == "unavailable"
         assert_canonical(result)
     assert validate_dataset(root)["results"] == 3
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '```json\n{"transcription":"Текстъ"}\n```',
+        '{"transcription":"Текстъ","interpretation":"name corrected"}',
+        '{"transcription":"a","transcription":"b"}',
+        '{"transcription":null}',
+        "[]",
+        '<think>guess</think>{"transcription":"x"}',
+    ],
+)
+def test_vlm_rejects_interpretation_or_invalid_protocol(raw):
+    from experiments.ocr_adapters.generative import parse_transcription
+
+    with pytest.raises(ValueError):
+        parse_transcription(raw)
+
+
+def test_vlm_preserves_diplomatic_text():
+    from experiments.ocr_adapters.generative import parse_transcription
+
+    text = "Іоаннъ ѣ ѳ ѵ\n[неразборчиво]"
+    assert parse_transcription(json.dumps({"transcription": text})) == text
+
+
+def test_trocr_rejects_page_scope():
+    with pytest.raises(ValueError, match="single-line"):
+        EngineConfig(engine="trocr-ru", weights="trocr")
+
+
+@pytest.mark.parametrize(
+    "engine,model_type",
+    [
+        ("trocr-ru", "vision-encoder-decoder"),
+        ("qwen3-vl-2b", "qwen3_vl"),
+    ],
+)
+def test_generative_canonical_result_and_local_snapshot(
+    registered, monkeypatch, engine, model_type
+):
+    sample, root = registered
+    store = LocalStorage(root / "weights" / "generative")
+    store.write("config.json", {"model_type": model_type})
+    store.write("preprocessor_config.json", {})
+    store.write_bytes("model.safetensors", b"SYNTHETIC not real weights")
+    response = {
+        "text": "Тестъ",
+        "fragments": [],
+        "device": "cpu",
+        "engine_version": "stub",
+        "raw_response": "raw",
+        "errors": [],
+    }
+    monkeypatch.setattr(adapters, "python_backend", lambda *args: response)
+    config = EngineConfig(engine=engine, weights="generative", input_scope="line")
+    result = run_ocr(sample, root, config, root / "weights")
+    assert_canonical(result)
+    assert result.status == "success" and result.regions == []
+    assert result.configuration["observations"] == []
+    assert "model.safetensors" in result.configuration["weights_sha256"]
+    response["errors"] = [{"code": "generation_limit", "message": "truncated"}]
+    partial = run_ocr(sample, root, config, root / "weights")
+    assert partial.status == "partial" and partial.errors[0].code == "generation_limit"
+    store.write("config.json", {"model_type": "other"})
+    assert run_ocr(sample, root, config, root / "weights").status == "failed"
+
+
+@pytest.mark.parametrize(
+    "engine,raw,expected_status",
+    [
+        ("trocr-ru", "Текстъ ѣ", "ok"),
+        ("qwen3-vl-2b", '{"transcription":"Іоаннъ"}', "ok"),
+        ("qwen3-vl-2b", "Here is a corrected name", "invalid_transcription_protocol"),
+    ],
+)
+def test_transformers_official_api_glue(registered, monkeypatch, engine, raw, expected_status):
+    from experiments.ocr_adapters import generative
+
+    sample, root = registered
+
+    class Tensor:
+        shape = (1, 2)
+
+        def is_floating_point(self):
+            return False
+
+        def to(self, *args, **kwargs):
+            return self
+
+    processor = Mock()
+    processor.return_value = {"pixel_values": Tensor()}
+    processor.apply_chat_template.return_value = {"input_ids": Tensor(), "pixel_values": Tensor()}
+    processor.batch_decode.return_value = [raw]
+    processor_class = Mock()
+    processor_class.from_pretrained.return_value = processor
+    model = Mock()
+    model.to.return_value = model
+    model.generation_config.eos_token_id = 2
+    model.generate.return_value = [[10, 11, 22, 2]]
+    model_class = Mock()
+    model_class.from_pretrained.return_value = model
+    context = Mock()
+    context.__enter__ = Mock()
+    context.__exit__ = Mock(return_value=False)
+    torch = SimpleNamespace(
+        float32="fp32",
+        float16="fp16",
+        __version__="stub",
+        inference_mode=lambda: context,
+        cuda=SimpleNamespace(is_available=lambda: False),
+    )
+    transformers = SimpleNamespace(
+        AutoProcessor=processor_class,
+        TrOCRProcessor=processor_class,
+        VisionEncoderDecoderModel=model_class,
+        Qwen3VLForConditionalGeneration=model_class,
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+    monkeypatch.setattr(generative.importlib.metadata, "version", lambda name: "stub")
+    config = EngineConfig(engine=engine, weights="local", input_scope="line").model_dump()
+    result = generative.recognize(config, str(root / sample.image.path), root, root)
+    assert result["raw_response"] == raw and result["fragments"] == []
+    assert result["device"] == "cpu"
+    options = model_class.from_pretrained.call_args.kwargs
+    assert options["local_files_only"] and options["use_safetensors"]
+    assert options["trust_remote_code"] is False and options["torch_dtype"] == "fp32"
+    assert model.generate.call_args.kwargs["do_sample"] is False
+    if expected_status == "ok":
+        assert not result["errors"]
+        assert result["text"] == (raw if engine == "trocr-ru" else "Іоаннъ")
+    else:
+        assert result["text"] == "" and result["errors"][0]["code"] == expected_status
+    config["device"] = "cuda:0"
+    with pytest.raises(RuntimeError, match="unavailable"):
+        generative.recognize(config, str(root / sample.image.path), root, root)

@@ -1,6 +1,8 @@
 # Универсальные OCR-адаптеры для локального benchmark
 
-Три экспериментальных адаптера: **Tesseract 5 CLI (`rus`)**, **PaddleOCR 3.x Python API (Cyrillic PP-OCRv5 mobile + mobile detector)** и **EasyOCR Python API (`ru`, CRAFT + cyrillic_g2)**. Собственных OCR-алгоритмов нет. Production API, очередь, src/devbridge и общие контракты не меняются.
+Базовые экспериментальные адаптеры: **Tesseract 5 CLI (`rus`)**, **PaddleOCR 3.x Python API (Cyrillic PP-OCRv5 mobile + mobile detector)** и **EasyOCR Python API (`ru`, CRAFT + cyrillic_g2)**. Собственных OCR-алгоритмов нет. Production API, очередь, src/devbridge и общие контракты не меняются.
+
+Дополнительно доступны [HTR/VLM-адаптеры TrOCR RU и Qwen3-VL-2B](HTR_VLM.md) с локальными весами и строгим режимом транскрипции. Их реальный инференс ещё не выполнялся.
 
 ## Зависимость от задачи 02 и интерфейс
 

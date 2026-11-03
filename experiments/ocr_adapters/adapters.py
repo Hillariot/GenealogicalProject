@@ -31,11 +31,13 @@ MODEL_IDS = {
     "tesseract": "tesseract/rus",
     "paddleocr": "PP-OCRv5_mobile_det+cyrillic_PP-OCRv5_mobile_rec",
     "easyocr": "craft_mlt_25k+cyrillic_g2",
+    "trocr-ru": "raxtemur/trocr-base-ru",
+    "qwen3-vl-2b": "Qwen/Qwen3-VL-2B-Instruct",
 }
 
 
 class EngineConfig(Model):
-    engine: Literal["tesseract", "paddleocr", "easyocr"]
+    engine: Literal["tesseract", "paddleocr", "easyocr", "trocr-ru", "qwen3-vl-2b"]
     weights: str
     device: Annotated[str, Field(pattern=r"^(cpu|cuda:[0-9]+)$")] = "cpu"
     timeout_seconds: Annotated[float, Field(gt=0, le=3600, allow_inf_nan=False)] = 120
@@ -43,6 +45,9 @@ class EngineConfig(Model):
     psm: Annotated[int, Field(strict=True, ge=3, le=13)] = 3
     batch_size: Annotated[int, Field(strict=True, ge=1, le=64)] = 1
     decoder: Literal["greedy", "beamsearch"] = "greedy"
+    input_scope: Literal["page", "line", "region"] = "page"
+    max_new_tokens: Annotated[int, Field(strict=True, ge=16, le=2048)] = 512
+    max_pixels: Annotated[int, Field(strict=True, ge=4096, le=1048576)] = 262144
 
     @field_validator("weights")
     @classmethod
@@ -51,6 +56,8 @@ class EngineConfig(Model):
 
     @model_validator(mode="after")
     def cpu_tesseract(self):
+        if self.engine == "trocr-ru" and self.input_scope != "line":
+            raise ValueError("TrOCR requires an explicitly registered single-line crop")
         if self.engine == "tesseract" and self.device != "cpu":
             raise ValueError("Tesseract adapter supports CPU only")
         if self.engine == "tesseract" and self.psm == 12:
@@ -66,6 +73,10 @@ def weight_inventory(config: EngineConfig, root: Path) -> tuple[Path, dict]:
         paths = [directory / "rus.traineddata"]
     elif config.engine == "easyocr":
         paths = [directory / "craft_mlt_25k.pth", directory / "cyrillic_g2.pth"]
+    elif config.engine in {"trocr-ru", "qwen3-vl-2b"}:
+        from experiments.ocr_adapters.generative import snapshot_files
+
+        paths = snapshot_files(directory, config.engine)
     else:
         import yaml
 
@@ -315,6 +326,7 @@ def run_ocr(
             regions, observations, errors = fragments_to_regions(
                 payload, sample.image.width, sample.image.height
             )
+            errors.extend(payload.get("errors", []))
             configuration["observations"] = observations
             text = payload["text"]
         status = "partial" if errors else "success"

@@ -10,7 +10,7 @@ from pydantic import Field, model_validator
 from devbridge.config import Model
 from devbridge.errors import DevBridgeError
 from devbridge.storage import LocalStorage
-from experiments.ocr_adapters.adapters import EngineConfig, run_ocr
+from experiments.ocr_adapters.adapters import MODEL_IDS, EngineConfig, run_ocr
 from tests.ocr_benchmark.benchmark import load_sample
 
 
@@ -74,7 +74,7 @@ def main() -> int:
     parser.add_argument(
         "--output", type=Path, required=True, help="New run directory, never overwritten"
     )
-    parser.add_argument("--engine", action="append", choices=["tesseract", "paddleocr", "easyocr"])
+    parser.add_argument("--engine", action="append", choices=list(MODEL_IDS))
     parser.add_argument("--image-id", action="append")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
