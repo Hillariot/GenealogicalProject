@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "image_id": "synthetic-revision-list-001",
+  "document_id": null,
+  "document_type": "revision_list",
+  "synthetic": true,
+  "page_number": 1,
+  "image": {
+    "path": "images/synthetic/example.svg",
+    "sha256": "7707507467774a7091ae67fbd1849270c312e3a5b8c97992aabd976547f8f934",
+    "width": 640,
+    "height": 240
+  },
+  "source": {
+    "description": "Синтетическая структурная фикстура; не исторический документ и не имитация реального фонда.",
+    "uri": null,
+    "archive": null,
+    "region": null,
+    "rights": "Created for repository tests; no archival source."
+  },
+  "language": "ru",
+  "script": "printed",
+  "orthography": "prereform",
+  "quality": {
+    "assessment": "good",
+    "issues": [],
+    "notes": "Синтетический SVG; не оценка качества фотографии."
+  },
+  "transcript": {
+    "status": "reviewed",
+    "original_text": "СИНТЕТИЧЕСКИЙ ОБРАЗЕЦ\nТестъ ѣ і ѳ ѵ",
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": {
+      "reviewer_id": "synthetic-reviewer",
+      "checked_at": "2026-11-03T12:00:00+04:00",
+      "decision": "reviewed",
+      "content_sha256": "a62b06724df47423694a06c39ca7921e2d3dabcbb8f30934a229fb6f47acc9b0",
+      "notes": "СИНТЕТИЧЕСКАЯ запись проверки; не действие реального человека."
+    }
+  },
+  "regions": [
+    {
+      "region_id": "line-001",
+      "bbox": [
+        15,
+        100,
+        300,
+        140
+      ],
+      "reading_order": 0,
+      "transcript": {
+        "status": "draft",
+        "original_text": "Тестъ ѣ і ѳ ѵ",
+        "normalized_text": null,
+        "normalization_policy": null,
+        "review": null
+      }
+    }
+  ]
+}
