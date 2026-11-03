@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "engines": [
+    {
+      "engine": "paddleocr",
+      "weights": "paddleocr",
+      "device": "cuda:0",
+      "timeout_seconds": 180
+    },
+    {
+      "engine": "easyocr",
+      "weights": "easyocr",
+      "device": "cuda:0",
+      "timeout_seconds": 180
+    }
+  ]
+}
