@@ -1,0 +1,47 @@
+[
+  {
+    "id": "newspaper_01",
+    "image": "newspaper_01.jpg",
+    "transcription": "newspaper_01.txt",
+    "status": "approved",
+    "document_type": "newspaper",
+    "writing_type": "printed",
+    "language": "ru"
+  },
+  {
+    "id": "newspaper_02",
+    "image": "newspaper_02.jpg",
+    "transcription": "newspaper_02.txt",
+    "status": "approved",
+    "document_type": "newspaper",
+    "writing_type": "printed",
+    "language": "ru"
+  },
+  {
+    "id": "newspaper_03",
+    "image": "newspaper_03.jpg",
+    "transcription": "newspaper_03.txt",
+    "status": "approved",
+    "document_type": "newspaper",
+    "writing_type": "printed",
+    "language": "ru"
+  },
+  {
+    "id": "newspaper_04",
+    "image": "newspaper_04.jpg",
+    "transcription": "newspaper_04.txt",
+    "status": "approved",
+    "document_type": "newspaper",
+    "writing_type": "printed",
+    "language": "ru"
+  },
+  {
+    "id": "newspaper_05",
+    "image": "newspaper_05.jpg",
+    "transcription": "newspaper_05.txt",
+    "status": "approved",
+    "document_type": "newspaper",
+    "writing_type": "printed",
+    "language": "ru"
+  }
+]

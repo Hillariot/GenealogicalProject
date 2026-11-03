@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "variants": [
+    {
+      "name": "original",
+      "kind": "original"
+    },
+    {
+      "name": "manual-deskew",
+      "rotation_deg": -1.0,
+      "interpolation": "cubic"
+    },
+    {
+      "name": "contrast",
+      "contrast_factor": 1.4
+    },
+    {
+      "name": "denoise",
+      "denoise_kernel": 3
+    },
+    {
+      "name": "otsu",
+      "binarization": {
+        "method": "otsu"
+      }
+    },
+    {
+      "name": "adaptive",
+      "binarization": {
+        "method": "adaptive",
+        "block_size": 31,
+        "c": 11
+      }
+    },
+    {
+      "name": "scale-2x",
+      "scale": 2.0,
+      "interpolation": "cubic"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "pages": [
+    {
+      "image_id": "synthetic-page-001",
+      "path": "synthetic-page.png",
+      "frame_index": 0,
+      "regions": [
+        {
+          "region_id": "column-left",
+          "bbox": [
+            0,
+            0,
+            32,
+            48
+          ],
+          "reading_order": 0
+        }
+      ]
+    }
+  ]
+}

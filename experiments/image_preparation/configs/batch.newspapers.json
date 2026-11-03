@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "pages": [
+    {
+      "image_id": "newspaper_01",
+      "path": "newspaper_01.jpg",
+      "frame_index": 0,
+      "regions": []
+    },
+    {
+      "image_id": "newspaper_02",
+      "path": "newspaper_02.jpg",
+      "frame_index": 0,
+      "regions": []
+    },
+    {
+      "image_id": "newspaper_03",
+      "path": "newspaper_03.jpg",
+      "frame_index": 0,
+      "regions": []
+    },
+    {
+      "image_id": "newspaper_04",
+      "path": "newspaper_04.jpg",
+      "frame_index": 0,
+      "regions": []
+    },
+    {
+      "image_id": "newspaper_05",
+      "path": "newspaper_05.jpg",
+      "frame_index": 0,
+      "regions": []
+    }
+  ]
+}
