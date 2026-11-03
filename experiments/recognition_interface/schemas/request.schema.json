@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "SourceIds": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "document_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "page_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+          "title": "Page Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "document_id",
+        "page_id"
+      ],
+      "title": "SourceIds",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1-experimental",
+      "default": "0.1-experimental",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "processing_id": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+      "title": "Processing Id",
+      "type": "string"
+    },
+    "sample_path": {
+      "title": "Sample Path",
+      "type": "string"
+    },
+    "source_ids": {
+      "$ref": "#/$defs/SourceIds"
+    },
+    "model": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+      "title": "Model",
+      "type": "string"
+    },
+    "fallback_model": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fallback Model"
+    },
+    "allow_fallback": {
+      "default": false,
+      "title": "Allow Fallback",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "processing_id",
+    "sample_path",
+    "source_ids",
+    "model"
+  ],
+  "title": "RecognitionRequest",
+  "type": "object"
+}

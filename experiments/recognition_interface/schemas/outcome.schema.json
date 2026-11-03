@@ -1,0 +1,721 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Attempt": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "profile": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "title": "Profile",
+          "type": "string"
+        },
+        "profile_configuration": {
+          "$ref": "#/$defs/Profile"
+        },
+        "trigger": {
+          "enum": [
+            "manual_selection",
+            "fallback_after_technical_failure"
+          ],
+          "title": "Trigger",
+          "type": "string"
+        },
+        "failure_kind": {
+          "enum": [
+            "none",
+            "technical_failure",
+            "partial_output",
+            "input_or_contract_failure",
+            "unclassified_failure"
+          ],
+          "title": "Failure Kind",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/Result"
+        },
+        "result_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Result Sha256",
+          "type": "string"
+        },
+        "acceptance_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunError"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "attempt_id",
+        "profile",
+        "profile_configuration",
+        "trigger",
+        "failure_kind",
+        "result",
+        "result_sha256"
+      ],
+      "title": "Attempt",
+      "type": "object"
+    },
+    "Device": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "cpu",
+            "cuda",
+            "mps",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "title": "Device",
+      "type": "object"
+    },
+    "EngineConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "enum": [
+            "tesseract",
+            "paddleocr",
+            "easyocr",
+            "trocr-ru",
+            "qwen3-vl-2b"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
+        "weights": {
+          "title": "Weights",
+          "type": "string"
+        },
+        "device": {
+          "default": "cpu",
+          "pattern": "^(cpu|cuda:[0-9]+)$",
+          "title": "Device",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 120,
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "title": "Timeout Seconds",
+          "type": "number"
+        },
+        "executable": {
+          "default": "tesseract",
+          "title": "Executable",
+          "type": "string"
+        },
+        "psm": {
+          "default": 3,
+          "maximum": 13,
+          "minimum": 3,
+          "title": "Psm",
+          "type": "integer"
+        },
+        "batch_size": {
+          "default": 1,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Batch Size",
+          "type": "integer"
+        },
+        "decoder": {
+          "default": "greedy",
+          "enum": [
+            "greedy",
+            "beamsearch"
+          ],
+          "title": "Decoder",
+          "type": "string"
+        },
+        "input_scope": {
+          "default": "page",
+          "enum": [
+            "page",
+            "line",
+            "region"
+          ],
+          "title": "Input Scope",
+          "type": "string"
+        },
+        "max_new_tokens": {
+          "default": 512,
+          "maximum": 2048,
+          "minimum": 16,
+          "title": "Max New Tokens",
+          "type": "integer"
+        },
+        "max_pixels": {
+          "default": 262144,
+          "maximum": 1048576,
+          "minimum": 4096,
+          "title": "Max Pixels",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "engine",
+        "weights"
+      ],
+      "title": "EngineConfig",
+      "type": "object"
+    },
+    "Image": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "width",
+        "height"
+      ],
+      "title": "Image",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "Profile": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {
+          "$ref": "#/$defs/EngineConfig"
+        },
+        "expected_model_version": {
+          "anyOf": [
+            {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Model Version"
+        }
+      },
+      "required": [
+        "adapter"
+      ],
+      "title": "Profile",
+      "type": "object"
+    },
+    "RecognitionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1-experimental",
+          "default": "0.1-experimental",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "processing_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "title": "Processing Id",
+          "type": "string"
+        },
+        "sample_path": {
+          "title": "Sample Path",
+          "type": "string"
+        },
+        "source_ids": {
+          "$ref": "#/$defs/SourceIds"
+        },
+        "model": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "title": "Model",
+          "type": "string"
+        },
+        "fallback_model": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback Model"
+        },
+        "allow_fallback": {
+          "default": false,
+          "title": "Allow Fallback",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "processing_id",
+        "sample_path",
+        "source_ids",
+        "model"
+      ],
+      "title": "RecognitionRequest",
+      "type": "object"
+    },
+    "Result": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "engine": {
+          "minLength": 1,
+          "title": "Engine",
+          "type": "string"
+        },
+        "model_id": {
+          "minLength": 1,
+          "title": "Model Id",
+          "type": "string"
+        },
+        "model_version": {
+          "minLength": 1,
+          "title": "Model Version",
+          "type": "string"
+        },
+        "image_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "title": "Image Id",
+          "type": "string"
+        },
+        "image_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Image Sha256",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "recognized_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Recognized Text"
+        },
+        "regions": {
+          "items": {
+            "$ref": "#/$defs/ResultRegion"
+          },
+          "title": "Regions",
+          "type": "array"
+        },
+        "runtime": {
+          "$ref": "#/$defs/Runtime"
+        },
+        "device": {
+          "$ref": "#/$defs/Device"
+        },
+        "configuration": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Configuration",
+          "type": "object"
+        },
+        "status": {
+          "enum": [
+            "success",
+            "partial",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "errors": {
+          "items": {
+            "$ref": "#/$defs/RunError"
+          },
+          "title": "Errors",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "engine",
+        "model_id",
+        "model_version",
+        "image_id",
+        "image_sha256",
+        "synthetic",
+        "recognized_text",
+        "regions",
+        "runtime",
+        "device",
+        "configuration",
+        "status",
+        "errors"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "ResultRegion": {
+      "additionalProperties": false,
+      "properties": {
+        "region_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "title": "Region Id",
+          "type": "string"
+        },
+        "bbox": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Bbox",
+          "type": "array"
+        },
+        "reading_order": {
+          "minimum": 0,
+          "title": "Reading Order",
+          "type": "integer"
+        },
+        "recognized_text": {
+          "title": "Recognized Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region_id",
+        "bbox",
+        "reading_order",
+        "recognized_text"
+      ],
+      "title": "ResultRegion",
+      "type": "object"
+    },
+    "RunError": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "region_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region Id"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "RunError",
+      "type": "object"
+    },
+    "Runtime": {
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "minimum": 0,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "includes_model_loading": {
+          "title": "Includes Model Loading",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "seconds",
+        "includes_model_loading"
+      ],
+      "title": "Runtime",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uri"
+        },
+        "archive": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Archive"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "rights": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rights"
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "SourceIds": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "document_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "page_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+          "title": "Page Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "document_id",
+        "page_id"
+      ],
+      "title": "SourceIds",
+      "type": "object"
+    },
+    "SourceSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "ids": {
+          "$ref": "#/$defs/SourceIds"
+        },
+        "image_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "title": "Image Id",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "image": {
+          "$ref": "#/$defs/Image"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "document_type": {
+          "enum": [
+            "newspaper",
+            "metric_book",
+            "revision_list"
+          ],
+          "title": "Document Type",
+          "type": "string"
+        },
+        "script": {
+          "enum": [
+            "printed",
+            "handwritten",
+            "mixed",
+            "unknown"
+          ],
+          "title": "Script",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ids",
+        "image_id",
+        "synthetic",
+        "image",
+        "source",
+        "document_type",
+        "script"
+      ],
+      "title": "SourceSnapshot",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1-experimental",
+      "default": "0.1-experimental",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "processing_id": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+      "title": "Processing Id",
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/RecognitionRequest"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceSnapshot"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "selected_attempt_id": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+      "title": "Selected Attempt Id",
+      "type": "string"
+    },
+    "attempts": {
+      "items": {
+        "$ref": "#/$defs/Attempt"
+      },
+      "maxItems": 2,
+      "minItems": 1,
+      "title": "Attempts",
+      "type": "array"
+    },
+    "quality_status": {
+      "const": "NOT_ASSESSED",
+      "default": "NOT_ASSESSED",
+      "title": "Quality Status",
+      "type": "string"
+    },
+    "selection_basis": {
+      "const": "operator_configuration_not_quality_ranking",
+      "default": "operator_configuration_not_quality_ranking",
+      "title": "Selection Basis",
+      "type": "string"
+    }
+  },
+  "required": [
+    "processing_id",
+    "request",
+    "source",
+    "created_at",
+    "status",
+    "selected_attempt_id",
+    "attempts"
+  ],
+  "title": "RecognitionOutcome",
+  "type": "object"
+}
