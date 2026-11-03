@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "dataset_root": "experiments/ocr_benchmark/fixtures",
+  "manifest": "manifest.json",
+  "weights_root": "experiments/ocr_adapters/weights",
+  "output_root": ".verification/ocr-benchmark",
+  "preparation": {
+    "variants": [
+      {
+        "name": "original",
+        "kind": "original"
+      },
+      {
+        "name": "contrast",
+        "contrast_factor": 1.3
+      }
+    ],
+    "max_pixels": 1000000,
+    "max_input_bytes": 1000000
+  },
+  "models": [
+    {
+      "name": "tesseract-ru",
+      "adapter": {
+        "engine": "tesseract",
+        "weights": "tesseract",
+        "device": "cpu",
+        "timeout_seconds": 60
+      },
+      "expected_model_version": null
+    }
+  ],
+  "evaluation": {
+    "track": "page",
+    "include_synthetic": true
+  },
+  "target": "page",
+  "smoke_predictions": "experiments/ocr_benchmark/fixtures/predictions.json",
+  "limits": {
+    "max_samples": 10,
+    "max_jobs": 100,
+    "wall_budget_seconds": 120,
+    "concurrency": 1
+  }
+}

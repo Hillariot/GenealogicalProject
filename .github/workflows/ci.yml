@@ -31,6 +31,10 @@ jobs:
         run: python -m ruff check .
       - name: Ruff format
         run: python -m ruff format --check .
+      - name: Install lightweight OCR benchmark dependencies (no model runtimes or weights)
+        run: python -m pip install -r experiments/ocr_benchmark/requirements.txt
+      - name: Reproducible synthetic OCR benchmark smoke (no model inference)
+        run: python -m experiments.ocr_benchmark --mode smoke --config experiments/ocr_benchmark/smoke.json --run-id ci-smoke
       - name: Unit and integration tests (including temporary local Git repositories)
         run: python -m pytest -q tests/unit tests/integration
       - name: End-to-end tests
