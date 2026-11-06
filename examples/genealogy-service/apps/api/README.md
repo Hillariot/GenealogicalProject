@@ -1,3 +1,98 @@
-# apps/api
+# Genealogy API: A-01.1 + A-01.2
 
-Владелец: A. Только интерфейсы и заглушки, реализация будущего сервиса не включена.
+The existing `apps/api` is the only backend. DevBridge itself remains a separate offline tool.
+`stub.py` remains the contract-demo adapter; it is not used by the HTTP application.
+A-01.2 adds SQLAlchemy models and Alembic migrations. See [database setup, schema and tests](docs/database.md).
+No domain processing or upload endpoints are implemented.
+
+## Local Docker launch (PowerShell, from repository root)
+
+Requires Docker Engine / Docker Desktop with Linux containers and Compose v2.
+
+```powershell
+cd examples/genealogy-service/infra
+Copy-Item .env.example .env
+docker compose up --build -d
+docker compose ps
+docker compose exec api alembic upgrade head
+Invoke-RestMethod http://localhost:8000/health/live
+Invoke-RestMethod http://localhost:8000/health/ready
+```
+
+Swagger: http://localhost:8000/docs. OpenAPI: http://localhost:8000/openapi.json.
+GET http://localhost:8000/api/v1 returns the actual service name and version.
+Swagger UI loads its JS/CSS from a CDN, so viewing the interactive UI needs internet access.
+
+`/health/live` returns 200 when the API can serve requests, independent of dependencies.
+`/health/ready` executes PostgreSQL SELECT 1 and Redis PING concurrently, with per-dependency
+limits. Both must pass for 200; otherwise it returns 503 and per-dependency `unavailable`.
+Failures recover automatically on the next request. Internal connection details are never returned.
+Compose waits for database/cache healthchecks before starting the API.
+
+Only the API port is published, on loopback. PostgreSQL and Redis use the internal Compose network.
+The API runs as a non-root user. Named volumes `postgres_data`, `redis_data`, and `files_data`
+persist across rebuilds and `docker compose down`. `/data/files` reserves future file storage;
+there is no file ingestion or storage API in this task.
+
+```powershell
+docker compose logs -f api
+docker compose down
+```
+
+`docker compose down --volumes` deletes all local data; use it only when intentionally resetting.
+Changing database credentials in .env does not update an already initialized PostgreSQL volume.
+
+## Configuration
+
+Copy `infra/.env.example` to `infra/.env` for Compose. Do not commit `.env`.
+Environment variables take precedence over `.env`. The sample password is for local development.
+
+| Variable | Default / example | Meaning |
+|---|---|---|
+| API_PORT | 8000 | Host port (Compose only) |
+| APP_NAME | Genealogy API | OpenAPI/service title |
+| LOG_LEVEL | INFO | DEBUG, INFO, WARNING, ERROR, CRITICAL |
+| CORS_ORIGINS | ["http://localhost:3000"] | JSON array of allowed web origins |
+| POSTGRES_HOST | postgres in Compose; localhost directly | PostgreSQL hostname |
+| POSTGRES_PORT | 5432 | PostgreSQL port |
+| POSTGRES_DB | genealogy | Database |
+| POSTGRES_USER | genealogy | Database user |
+| POSTGRES_PASSWORD | required | Database password, hidden in settings repr |
+| REDIS_URL | redis://redis:6379/0 in Compose | Redis URL; localhost directly |
+| DEPENDENCY_TIMEOUT_SECONDS | 3 | Per-probe timeout, >0 and <=30 seconds |
+
+CORS permits GET for the configured origins, without credentials. Add allowed methods alongside
+future API routes. Logging writes method, path, status and duration to stdout; query strings,
+request bodies and connection strings are omitted. Errors use a JSON `error` field.
+
+## Python launch and automated tests
+
+From `apps/api`, Python 3.12+:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-test.lock
+python -m pip install --no-deps --no-build-isolation -e .
+$env:POSTGRES_PASSWORD = "local-development-only"
+# Direct launch: PostgreSQL and Redis must be reachable at localhost or configured hosts.
+uvicorn genealogy_api.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+python -m pytest
+```
+
+A-01.1 tests use an in-process ASGI client and block network connections. They cover health outcomes,
+timeouts, probe commands, docs/OpenAPI, environment parsing, CORS and safe error responses.
+They do not prove that Docker images build or that real services interoperate.
+A-01.2 adds explicitly opt-in PostgreSQL integration cases; see docs/database.md.
+`requirements.lock` pins runtime and build dependencies; `requirements-test.lock` adds test tools.
+Container tags are explicit; bit-identical image reproducibility would also require registry digests.
+
+## Scope
+
+Local infrastructure and platform persistence only. No production deployment, DNS/TLS changes, OCR, person analysis,
+relationships, fake processing results or later A-01 functionality. The domain name from the
+specification is not configured. Shared DevBridge config/contracts are unchanged.
+
+Implementation follows FastAPI lifespan resource management and Docker Compose health dependencies:
+- https://fastapi.tiangolo.com/advanced/events/
+- https://docs.docker.com/compose/how-tos/startup-order/

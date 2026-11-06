@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!requirements.lock
+!pyproject.toml
+!src/
+!src/**
+**/__pycache__/
+!alembic.ini
+!migrations/
+!migrations/**
+**/__pycache__/

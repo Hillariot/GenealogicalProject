@@ -1,0 +1,28 @@
+{
+  "id": "A-01-1",
+  "title": "A-01.1 — Базовая инфраструктура Backend",
+  "description": "FastAPI /api/v1, health, окружение и локальный Docker Compose по запросу пользователя. Без OCR и доменной обработки.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "infra"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "FastAPI и health endpoints",
+    "Compose PostgreSQL/Redis и volumes",
+    "Документация и smoke tests"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-06T16:26:05.587293+00:00",
+  "cycle_id": "cycle-0001-281f285f5814",
+  "origin_task_id": null
+}
