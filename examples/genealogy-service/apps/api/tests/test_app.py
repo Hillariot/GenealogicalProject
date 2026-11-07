@@ -159,7 +159,7 @@ def test_real_probe_commands(settings):
             await repository.cache()
 
         cursor = AsyncMock()
-        cursor.fetchone.return_value = (1,)
+        cursor.fetchone.return_value = ("0004_a016",)
         connection = AsyncMock()
         connection.cursor = lambda: cursor
         cursor.__aenter__.return_value = cursor
@@ -170,7 +170,7 @@ def test_real_probe_commands(settings):
         ) as connect:
             connect.return_value = connection
             await repository.postgres()
-            cursor.execute.assert_awaited_once_with("SELECT 1")
+            cursor.execute.assert_awaited_once_with("SELECT version_num FROM alembic_version")
             connection.__aexit__.assert_awaited_once()
             assert connect.call_args.kwargs["password"] == "test-secret"
 

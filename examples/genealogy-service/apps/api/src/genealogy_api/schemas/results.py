@@ -30,7 +30,7 @@ class CorrectionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     correction_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
     based_on_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    editor_id: str
+    editor_id: str | None = Field(default=None, deprecated=True)
     text: str = Field(max_length=2000000)
 
 

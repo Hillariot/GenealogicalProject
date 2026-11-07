@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 
+from genealogy_api.auth import researcher
 from genealogy_api.schemas.jobs import JobRead
 from genealogy_api.schemas.results import (
     ArtifactRead,
@@ -8,6 +9,7 @@ from genealogy_api.schemas.results import (
     ResultList,
     StructuredResult,
 )
+from genealogy_api.services.auth import Principal
 from genealogy_api.services.queue import JobQueueService
 from genealogy_api.services.results import ResultService
 
@@ -36,8 +38,14 @@ async def result(document_id: str, version_id: str, request: Request):
 @router.post(
     "/{document_id}/results/{version_id}/corrections", response_model=ArtifactRead, status_code=201
 )
-async def correction(document_id: str, version_id: str, body: CorrectionRequest, request: Request):
-    return await service(request).correction(document_id, version_id, body)
+async def correction(
+    document_id: str,
+    version_id: str,
+    body: CorrectionRequest,
+    request: Request,
+    user: Principal = Depends(researcher),
+):
+    return await service(request).correction(document_id, version_id, body, user.id)
 
 
 @router.post("/{document_id}/reprocess", response_model=JobRead, status_code=202)

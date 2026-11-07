@@ -351,9 +351,9 @@ class ResultService:
             raise ServiceError(409, "A text version is required for every document page")
         return [selected[page] for page in pages]
 
-    async def correction(self, document_id, parent_id, body):
-        if not self.settings.enable_local_corrections:
-            raise ServiceError(403, "Local correction API is disabled")
+    async def correction(self, document_id, parent_id, body, authenticated_user_id):
+        if body.editor_id is not None and body.editor_id != authenticated_user_id:
+            raise ServiceError(403, "Correction author must match authenticated user")
         async with self.database.transaction() as session:
             if await QueueRepository(session).lock_document(document_id) is None:
                 raise ServiceError(404, "Document not found")
@@ -361,7 +361,7 @@ class ResultService:
             text_of(payload)
             if file.sha256 != body.based_on_sha256:
                 raise ServiceError(409, "Correction base checksum differs")
-            user = await session.get(User, body.editor_id)
+            user = await session.get(User, authenticated_user_id)
             if user is None or not user.is_active or user.role != "researcher":
                 raise ServiceError(403, "An active researcher record is required")
             id = stable_id(document_id, body.correction_id)

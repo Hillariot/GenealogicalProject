@@ -1,0 +1,84 @@
+{
+  "branch": "integration/A-B",
+  "head": "c3d8e316031c587b81e54864e813402a78849eda",
+  "refs": [
+    {
+      "ref": "refs/heads/backup/A-before-B-integration",
+      "sha": "82dfeca633e3a4c21564fdaf5e13d31c6814168d",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/heads/devbridge/A/A-01.1",
+      "sha": "82dfeca633e3a4c21564fdaf5e13d31c6814168d",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/heads/devbridge/codex/benchmark-runner",
+      "sha": "d67e938f4a1e4c6d80dcbedfcd50f3d184ea2151",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/heads/integration/A-B",
+      "sha": "c3d8e316031c587b81e54864e813402a78849eda",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/heads/main",
+      "sha": "89d354ef63297f81ac24f8f22fe6a1607a16a122",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/remotes/origin/HEAD",
+      "sha": "89d354ef63297f81ac24f8f22fe6a1607a16a122",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/remotes/origin/devbridge/codex/benchmark-runner",
+      "sha": "d67e938f4a1e4c6d80dcbedfcd50f3d184ea2151",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/remotes/origin/devbridge/codex/htr-vlm-review",
+      "sha": "55df9720c636d9334843049b40ca4cb1c72f6609",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/remotes/origin/devbridge/codex/image-preparation",
+      "sha": "0b1bf910d7eebd984adc4d9e464fe224b6f3b50b",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/remotes/origin/devbridge/codex/ocr-adapters",
+      "sha": "c2d443658e090982d472c80734944df1f281b7ae",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/remotes/origin/devbridge/codex/ocr-benchmark",
+      "sha": "a3517e759c7a11717e05e146bb45c0bce6745a10",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/remotes/origin/devbridge/codex/ocr-evaluation",
+      "sha": "7e07ef634a46a81436dd6e0f54de11002d6deb6f",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/remotes/origin/devbridge/codex/recognition-decision",
+      "sha": "59c24da124b2544e1c9f9415eddfddd9f2035db8",
+      "included_in_head": true
+    },
+    {
+      "ref": "refs/remotes/origin/main",
+      "sha": "89d354ef63297f81ac24f8f22fe6a1607a16a122",
+      "included_in_head": true
+    }
+  ],
+  "protected_unchanged": [
+    "src/devbridge",
+    "examples/genealogy-service/devbridge.yaml",
+    "examples/genealogy-service/contracts",
+    "examples/genealogy-service/devbridge.contracts.lock.json",
+    "examples/genealogy-service/services/recognition",
+    "examples/genealogy-service/services/extraction"
+  ]
+}

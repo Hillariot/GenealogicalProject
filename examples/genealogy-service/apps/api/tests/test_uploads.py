@@ -65,6 +65,9 @@ def api(store, tmp_path):
 
     app = create_app(settings, {"postgres": healthy, "redis": healthy}, database=database)
     with TestClient(app, backend_options={"loop_factory": asyncio.SelectorEventLoop}) as client:
+        from auth_test_helpers import provision
+
+        provision(client, engine)
         yield SimpleNamespace(
             client=client,
             app=app,
@@ -264,6 +267,9 @@ def test_request_limit_counts_real_stream_bytes(api):
 
 @pytest.mark.parametrize("fault", ["write", "publish", "commit"])
 def test_storage_and_commit_failure_compensation(api, monkeypatch, fault):
+    from auth_test_helpers import document_database
+
+    document_database(api, monkeypatch)
     if fault == "write":
 
         def fail_sync(*args):
@@ -284,7 +290,7 @@ def test_storage_and_commit_failure_compensation(api, monkeypatch, fault):
 
         def fail_commit(connection):
             nonlocal failed
-            if not failed:
+            if not failed and connection.info.get("test_document_transaction"):
                 failed = True
                 raise RuntimeError("injected commit failure")
 
@@ -295,7 +301,10 @@ def test_storage_and_commit_failure_compensation(api, monkeypatch, fault):
 
 
 def test_lost_commit_acknowledgement_keeps_committed_original(api, monkeypatch):
-    original_transaction = api.database.transaction
+    from auth_test_helpers import document_database
+
+    domain_database = document_database(api, monkeypatch)
+    original_transaction = domain_database.transaction
     failed = False
 
     @asynccontextmanager
@@ -307,7 +316,7 @@ def test_lost_commit_acknowledgement_keeps_committed_original(api, monkeypatch):
             failed = True
             raise RuntimeError("simulated lost commit acknowledgement")
 
-    monkeypatch.setattr(api.database, "transaction", uncertain)
+    monkeypatch.setattr(domain_database, "transaction", uncertain)
     assert upload(api).status_code == 500
     assert count(api, Document) == 1 and len(objects(api)) == 1
     assert len(list((api.root / ".pending").glob("*.json"))) == 1
@@ -430,7 +439,10 @@ def test_response_closes_file_on_disconnect():
 
 
 def test_uncertain_database_retains_recoverable_intent(api, monkeypatch):
-    original_transaction = api.database.transaction
+    from auth_test_helpers import document_database
+
+    domain_database = document_database(api, monkeypatch)
+    original_transaction = domain_database.transaction
     calls = 0
 
     @asynccontextmanager
@@ -443,10 +455,11 @@ def test_uncertain_database_retains_recoverable_intent(api, monkeypatch):
             yield session
 
     def fail_commit(connection):
-        raise RuntimeError("commit failed before acknowledgement")
+        if connection.info.get("test_document_transaction"):
+            raise RuntimeError("commit failed before acknowledgement")
 
     event.listen(api.database.engine.sync_engine, "commit", fail_commit)
-    monkeypatch.setattr(api.database, "transaction", failing_database)
+    monkeypatch.setattr(domain_database, "transaction", failing_database)
     assert upload(api).status_code == 500
     assert count(api, Document) == 0
     assert len(objects(api)) == 1 and len(list((api.root / ".pending").glob("*.json"))) == 1
@@ -507,7 +520,9 @@ def test_fresh_application_reads_persisted_state(api):
 
     fresh_app = create_app(api.settings, {"postgres": healthy, "redis": healthy}, database=database)
     with TestClient(
-        fresh_app, backend_options={"loop_factory": asyncio.SelectorEventLoop}
+        fresh_app,
+        headers=dict(api.client.headers),
+        backend_options={"loop_factory": asyncio.SelectorEventLoop},
     ) as client:
         assert client.get(f"/api/v1/documents/{doc['id']}").json()["id"] == doc["id"]
         assert client.get(doc["pages"][0]["image_url"]).content == image_bytes()

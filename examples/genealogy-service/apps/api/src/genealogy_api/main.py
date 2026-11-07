@@ -3,18 +3,19 @@ from collections.abc import Mapping
 from contextlib import asynccontextmanager
 
 import anyio
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from genealogy_api import __version__
+from genealogy_api.auth import document_access
 from genealogy_api.config import Settings
 from genealogy_api.database import Database
 from genealogy_api.errors import install_handlers
 from genealogy_api.file_storage import FileStorage, LocalFileStorage
 from genealogy_api.repositories.health import HealthRepository
 from genealogy_api.request_logging import RequestLoggingMiddleware
-from genealogy_api.routes import documents, health, jobs, results, v1
+from genealogy_api.routes import auth, documents, health, jobs, results, v1
 from genealogy_api.schemas.health import ErrorResponse
 from genealogy_api.services.health import HealthService, Probe
 from genealogy_api.upload_limits import UploadSizeLimitMiddleware
@@ -47,6 +48,7 @@ def create_app(
             )
         )
         app.state.upload_slots = anyio.Semaphore(settings.max_concurrent_uploads)
+        app.state.auth_slots = anyio.CapacityLimiter(settings.max_concurrent_password_checks)
         app.state.database = database if database is not None else Database.from_settings(settings)
         redis = Redis.from_url(
             str(settings.redis_url),
@@ -86,12 +88,12 @@ def create_app(
         allow_origins=settings.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Authorization"],
     )
 
     app.include_router(health.router)
     app.include_router(v1.router)
-    app.include_router(documents.router)
-    app.include_router(jobs.router)
-    app.include_router(results.router)
+    app.include_router(auth.router)
+    for router in (documents.router, jobs.router, results.router):
+        app.include_router(router, dependencies=[Depends(document_access)])
     return app

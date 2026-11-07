@@ -1,0 +1,66 @@
+{
+  "real_postgresql": true,
+  "real_redis_version": "7.0.15 WSL",
+  "real_http": true,
+  "separate_dispatcher_and_worker": true,
+  "real_tesseract": true,
+  "native_windows": true,
+  "docker": false,
+  "api_restart_persistence": true,
+  "postgres_dump_restore_fresh_database": true,
+  "restored_old_token_rejected": true,
+  "copied_originals_and_results_integrity": true,
+  "snapshot": {
+    "document_id": "id_228a9ff5d012438a98d410b5fa5faf9f",
+    "pages": [
+      {
+        "id": "id_635e651d47754fd9aaed719ec1471d39",
+        "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+        "size": 148114
+      },
+      {
+        "id": "id_a043435cca974966987b6b633532e38f",
+        "sha256": "8afb7c775ee14c0dde37ea1afcc763d1734356788f24fb2fbaa453e7e167c577",
+        "size": 162889
+      }
+    ],
+    "versions": [
+      {
+        "id": "id_682a210a955b45234cd22141ed02f097",
+        "kind": "extraction",
+        "sha256": "84564b924e6b703f0f745b00faeb3fa3427658dcf8963fd15a8ad55c12fe44cf",
+        "page_id": "id_635e651d47754fd9aaed719ec1471d39",
+        "attempt_id": "id_fbea105e86164be29331938149c7fbe8",
+        "parent_version_id": "id_e97044d5b5deb7c96e7b7adab26e9035"
+      },
+      {
+        "id": "id_7a30879aeba88efac2e0494650bb33ff",
+        "kind": "extraction",
+        "sha256": "42c5ca14c0a29cb3551b0018dd2e2c983acecb215be0ea0520dbc5c694435465",
+        "page_id": "id_a043435cca974966987b6b633532e38f",
+        "attempt_id": "id_fbea105e86164be29331938149c7fbe8",
+        "parent_version_id": "id_d930b8dee3d0a1d7568b00731cfe9fbe"
+      },
+      {
+        "id": "id_d930b8dee3d0a1d7568b00731cfe9fbe",
+        "kind": "recognition",
+        "sha256": "5057486eca56c6a45566cc8e61c02ce055b3c867e7bd0428319b6ee2bae23b02",
+        "page_id": "id_a043435cca974966987b6b633532e38f",
+        "attempt_id": "id_fbea105e86164be29331938149c7fbe8",
+        "parent_version_id": null
+      },
+      {
+        "id": "id_e97044d5b5deb7c96e7b7adab26e9035",
+        "kind": "recognition",
+        "sha256": "f03a7b018c29ec3c34cdbb0235a369ea623a6e5a6680b732ac3900404b8bb951",
+        "page_id": "id_635e651d47754fd9aaed719ec1471d39",
+        "attempt_id": "id_fbea105e86164be29331938149c7fbe8",
+        "parent_version_id": null
+      }
+    ],
+    "pipeline_status": "incomplete_module_c",
+    "genealogy_status": "not_implemented",
+    "mentions": 16,
+    "facts": 0
+  }
+}

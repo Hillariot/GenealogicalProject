@@ -22,6 +22,20 @@ class RequestLoggingMiddleware:
             nonlocal status, response_started
             if message["type"] == "http.response.start":
                 status, response_started = message["status"], True
+                headers = [
+                    (k, v)
+                    for k, v in message.get("headers", [])
+                    if k.lower() != b"x-content-type-options"
+                ]
+                headers.append((b"x-content-type-options", b"nosniff"))
+                if scope["path"].startswith("/api/"):
+                    headers = [
+                        (k, v) for k, v in headers if k.lower() not in {b"cache-control", b"pragma"}
+                    ]
+                    headers.extend(
+                        [(b"cache-control", b"private, no-store"), (b"pragma", b"no-cache")]
+                    )
+                message = {**message, "headers": headers}
             await send(message)
 
         try:
@@ -35,7 +49,7 @@ class RequestLoggingMiddleware:
             logger.info(
                 "%s %r status=%s duration_ms=%.1f",
                 scope["method"],
-                scope["path"],
+                getattr(scope.get("route"), "path", "<unmatched>"),
                 status,
                 (perf_counter() - started) * 1000,
             )

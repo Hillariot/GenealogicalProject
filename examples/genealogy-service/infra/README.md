@@ -21,3 +21,5 @@ Original image API, storage limits, pending-intent recovery and production restr
 Durable queue, status/retry API, handler interface, all processing settings and native process commands: [A-01.4 processing](../apps/api/docs/processing.md).
 
 B-03/A-01.5: apply migration 0003_a015, prepare local infra/ocr resources, and configure the explicit handler before enabling processing. JSON artifacts use results_data, separate from originals: [pipeline guide](../apps/api/docs/results.md).
+
+A-01.6 requires migration 0004_a016 and an operator-created account before using any document routes. [Authentication, full local verification and backup/restore](../apps/api/docs/auth-operations.md).

@@ -1,0 +1,214 @@
+{
+  "base_head": "c3d8e316031c587b81e54864e813402a78849eda",
+  "branch": "integration/A-B",
+  "tests": {
+    "a016-api-final.xml": {
+      "tests": 205,
+      "passed": 194,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 11,
+      "seconds": 1000.06,
+      "failure_details": [],
+      "skip_reasons": {
+        "Explicit real PostgreSQL and Redis required for infrastructure probe": 1,
+        "SELECT FOR UPDATE semantics are tested only on PostgreSQL": 1,
+        "Concurrent document locking is verified on PostgreSQL": 1,
+        "Separate RQ process requires real PostgreSQL and a configured TCP broker (real or explicitly emulated)": 3,
+        "Explicit real Tesseract root and PostgreSQL required": 1,
+        "Concurrent row locking is verified only on real PostgreSQL": 1,
+        "OS does not grant symlink creation: OSError": 1,
+        "Commit fencing requires real PostgreSQL advisory transaction locks": 2
+      }
+    },
+    "a016-root.xml": {
+      "tests": 317,
+      "passed": 316,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1459.62,
+      "failure_details": [
+        {
+          "test": "test_real_samples_never_get_fixture_predictions",
+          "message": "PermissionError: [WinError 5] Отказано в доступе: 'C:\\\\Users\\\\PC\\\\Desktop\\\\WebApplication1\\\\GenealogicalProject\\\\.verification\\\\a016-root\\\\popen-gw0\\\\test_real_samples_never_get_fi0\\\\w\\\\d\\\\samples\\\\newspaper\\\\.synthetic-runner-001.json.xl4qt0ep.tmp' -> 'C:\\\\Users\\\\PC\\\\Desktop\\\\WebApplication1\\\\GenealogicalProject\\\\.verification\\\\a016-root\\\\popen-gw0\\\\test_real_samples_never_get_fi0\\\\w\\\\d\\\\samples\\\\newspaper\\\\synthetic-runner-001.json'"
+        }
+      ],
+      "skip_reasons": {}
+    },
+    "a016-unit-repeat.xml": {
+      "tests": 29,
+      "passed": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 33.182,
+      "failure_details": [],
+      "skip_reasons": {}
+    },
+    "a016-fixed.xml": {
+      "tests": 20,
+      "passed": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 84.913,
+      "failure_details": [],
+      "skip_reasons": {}
+    },
+    "a016-initial.xml": {
+      "tests": 35,
+      "passed": 34,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "seconds": 170.309,
+      "failure_details": [],
+      "skip_reasons": {
+        "Explicit real Tesseract root and PostgreSQL required": 1
+      }
+    },
+    "a016-backend.xml": {
+      "tests": 205,
+      "passed": 180,
+      "failures": 14,
+      "errors": 0,
+      "skipped": 11,
+      "seconds": 1024.0,
+      "failure_details": [
+        {
+          "test": "test_fastapi_session_dependency_and_shutdown[sqlite]",
+          "message": "assert 503 == 500\n +  where 503 = <Response [503 Service Unavailable]>.status_code"
+        },
+        {
+          "test": "test_fastapi_session_dependency_and_shutdown[postgres]",
+          "message": "assert 503 == 500\n +  where 503 = <Response [503 Service Unavailable]>.status_code"
+        },
+        {
+          "test": "test_original_and_metadata_round_trip[sqlite-JPEG-image/jpeg]",
+          "message": "AssertionError: assert 'nosniff, nosniff' == 'nosniff'\n  \n  - nosniff\n  + nosniff, nosniff"
+        },
+        {
+          "test": "test_original_and_metadata_round_trip[sqlite-PNG-image/png]",
+          "message": "AssertionError: assert 'nosniff, nosniff' == 'nosniff'\n  \n  - nosniff\n  + nosniff, nosniff"
+        },
+        {
+          "test": "test_original_and_metadata_round_trip[sqlite-TIFF-image/tiff]",
+          "message": "AssertionError: assert 'nosniff, nosniff' == 'nosniff'\n  \n  - nosniff\n  + nosniff, nosniff"
+        },
+        {
+          "test": "test_original_and_metadata_round_trip[postgres-JPEG-image/jpeg]",
+          "message": "AssertionError: assert 'nosniff, nosniff' == 'nosniff'\n  \n  - nosniff\n  + nosniff, nosniff"
+        },
+        {
+          "test": "test_original_and_metadata_round_trip[postgres-PNG-image/png]",
+          "message": "AssertionError: assert 'nosniff, nosniff' == 'nosniff'\n  \n  - nosniff\n  + nosniff, nosniff"
+        },
+        {
+          "test": "test_original_and_metadata_round_trip[postgres-TIFF-image/tiff]",
+          "message": "AssertionError: assert 'nosniff, nosniff' == 'nosniff'\n  \n  - nosniff\n  + nosniff, nosniff"
+        },
+        {
+          "test": "test_lost_commit_acknowledgement_keeps_committed_original[sqlite]",
+          "message": "AssertionError: assert (0 == 1)\n +  where 0 = count(namespace(client=<starlette.testclient.TestClient object at 0x000001CF6DCF86E0>, app=<fastapi.applications.FastAPI obj...PC/Desktop/WebApplication1/GenealogicalProject/.verification/a016-full-api/test_lost_commit_acknowledgeme0/originals')), Document)"
+        },
+        {
+          "test": "test_lost_commit_acknowledgement_keeps_committed_original[postgres]",
+          "message": "AssertionError: assert (0 == 1)\n +  where 0 = count(namespace(client=<starlette.testclient.TestClient object at 0x000001CF6DBEFFE0>, app=<fastapi.applications.FastAPI obj...PC/Desktop/WebApplication1/GenealogicalProject/.verification/a016-full-api/test_lost_commit_acknowledgeme1/originals')), Document)"
+        },
+        {
+          "test": "test_uncertain_database_retains_recoverable_intent[sqlite]",
+          "message": "AssertionError: assert (0 == 1)\n +  where 0 = len([])\n +    where [] = objects(namespace(client=<starlette.testclient.TestClient object at 0x000001CF6E02A300>, app=<fastapi.applications.FastAPI obj...PC/Desktop/WebApplication1/GenealogicalProject/.verification/a016-full-api/test_uncertain_database_retain0/originals')))"
+        },
+        {
+          "test": "test_uncertain_database_retains_recoverable_intent[postgres]",
+          "message": "AssertionError: assert (0 == 1)\n +  where 0 = len([])\n +    where [] = objects(namespace(client=<starlette.testclient.TestClient object at 0x000001CF6E101A60>, app=<fastapi.applications.FastAPI obj...PC/Desktop/WebApplication1/GenealogicalProject/.verification/a016-full-api/test_uncertain_database_retain1/originals')))"
+        },
+        {
+          "test": "test_fresh_application_reads_persisted_state[sqlite]",
+          "message": "KeyError: 'id'"
+        },
+        {
+          "test": "test_fresh_application_reads_persisted_state[postgres]",
+          "message": "KeyError: 'id'"
+        }
+      ],
+      "skip_reasons": {
+        "Explicit real PostgreSQL and Redis required for infrastructure probe": 1,
+        "SELECT FOR UPDATE semantics are tested only on PostgreSQL": 1,
+        "Concurrent document locking is verified on PostgreSQL": 1,
+        "Separate RQ process requires real PostgreSQL and a configured TCP broker (real or explicitly emulated)": 3,
+        "Explicit real Tesseract root and PostgreSQL required": 1,
+        "Concurrent row locking is verified only on real PostgreSQL": 1,
+        "OS does not grant symlink creation: OSError": 1,
+        "Commit fencing requires real PostgreSQL advisory transaction locks": 2
+      }
+    },
+    "a016-rq-1.xml": {
+      "tests": 1,
+      "passed": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 91.455,
+      "failure_details": [],
+      "skip_reasons": {}
+    },
+    "a016-rq-2.xml": {
+      "tests": 1,
+      "passed": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 154.213,
+      "failure_details": [],
+      "skip_reasons": {}
+    },
+    "a016-rq-3.xml": {
+      "tests": 1,
+      "passed": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 159.726,
+      "failure_details": [],
+      "skip_reasons": {}
+    }
+  },
+  "native_stack_sha256": "de84c4fd6c227c384eba3e4dc0d739c4aece0194cea6d61d9c915a6153dd4a91",
+  "real_chain_sha256": "05f0b7c1a98929f65d94d8aee9d6a8c71be24377de58a3ffe7b9283254d1c1cc",
+  "runtime": {
+    "postgresql": "18.6 native Windows, isolated databases and per-test schemas",
+    "redis": "7.0.15 actual Linux binary in WSL, dedicated loopback port / DB 15",
+    "worker": "actual separate native Windows RQ SimpleWorker",
+    "ocr": "actual native Tesseract 5.5.3.20260724, existing Russian weights",
+    "docker": "not installed, not tested"
+  },
+  "limitations": [
+    "Docker/Linux containers/volume restart and Linux SIGTERM unverified",
+    "Full root run: one transient WinError 5 on os.replace; all 29 benchmark/extraction/review cases passed on repeat without core modification",
+    "Prior fakeredis TCP server-closed incident not declared fixed; actual Redis worker recovery passed in full backend plus three independent repeats",
+    "No verified control sample / CER / WER / person recall or module C"
+  ],
+  "static_checks": {
+    "ruff_check": "passed",
+    "ruff_format": "passed (204 files)",
+    "pip_check": "passed"
+  },
+  "frozen_migrations": [
+    "examples/genealogy-service/apps/api/migrations/versions/0001_a012_platform.py",
+    "examples/genealogy-service/apps/api/migrations/versions/0002_a014_queue.py",
+    "examples/genealogy-service/apps/api/migrations/versions/0003_a015_results.py"
+  ],
+  "devbridge_checks": {
+    "trusted_stub_demo": true,
+    "workspace_A_01_6_scope": true,
+    "shared_contracts_issues": [],
+    "task_status": "in_progress (manual review pending)"
+  },
+  "cleanup": {
+    "own_redis_stopped": true,
+    "own_postgresql_stopped": true,
+    "production_touched": false
+  }
+}

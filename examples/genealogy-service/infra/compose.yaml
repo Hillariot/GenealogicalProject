@@ -5,6 +5,10 @@ services:
       context: ..
       dockerfile: apps/api/Dockerfile
     environment: &backend-environment
+      AUTH_SESSION_SECONDS: ${AUTH_SESSION_SECONDS:-3600}
+      AUTH_LOGIN_MAX_REQUESTS: ${AUTH_LOGIN_MAX_REQUESTS:-20}
+      AUTH_LOGIN_WINDOW_SECONDS: ${AUTH_LOGIN_WINDOW_SECONDS:-300}
+      MAX_CONCURRENT_PASSWORD_CHECKS: ${MAX_CONCURRENT_PASSWORD_CHECKS:-2}
       APP_NAME: ${APP_NAME:-Genealogy API}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'

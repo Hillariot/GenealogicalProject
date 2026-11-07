@@ -52,17 +52,16 @@ Graceful Linux container shutdown has not been verified on this Windows host wit
 
 ## API
 
-Manual enqueue/retry require an existing finalized document; status/history reads do not read files. There is no authorization yet (A-01.6);
-keep the service on local loopback. These routes are not ready for public production access.
+Manual enqueue/retry require an existing finalized document; status/history reads do not read files. Reads require authenticated viewer/researcher, mutations require researcher. See [A-01.6 authentication](auth-operations.md); set $token from sign-in. Public deployment still requires the documented acceptance and TLS checks.
 
 ```powershell
 # Replace with an actual ID returned by document upload.
 $documentId = 'id_from_upload'
-$job = Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/documents/$documentId/process" -ContentType 'application/json' -Body '{"kind":"recognition"}'
-Invoke-RestMethod "http://localhost:8000/api/v1/jobs/$($job.id)"
-Invoke-RestMethod "http://localhost:8000/api/v1/documents/$documentId/jobs"
+$job = Invoke-RestMethod -Headers @{Authorization="Bearer $token"} -Method Post -Uri "http://localhost:8000/api/v1/documents/$documentId/process" -ContentType 'application/json' -Body '{"kind":"recognition"}'
+Invoke-RestMethod -Headers @{Authorization="Bearer $token"} "http://localhost:8000/api/v1/jobs/$($job.id)"
+Invoke-RestMethod -Headers @{Authorization="Bearer $token"} "http://localhost:8000/api/v1/documents/$documentId/jobs"
 # Only for a failed job below its attempt limit:
-Invoke-RestMethod -Method Post "http://localhost:8000/api/v1/jobs/$($job.id)/retry"
+Invoke-RestMethod -Headers @{Authorization="Bearer $token"} -Method Post "http://localhost:8000/api/v1/jobs/$($job.id)/retry"
 ```
 
 POST process returns 202, GET status/history returns 200, POST retry returns 202. The process body

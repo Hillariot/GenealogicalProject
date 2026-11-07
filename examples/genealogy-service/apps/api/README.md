@@ -1,11 +1,11 @@
-# Genealogy API: A-01.1–A-01.4
+# Genealogy API: A-01.1–A-01.6
 
 The existing `apps/api` is the only backend. DevBridge itself remains a separate offline tool.
 `stub.py` remains the contract-demo adapter; it is not used by the HTTP application.
 A-01.2 adds SQLAlchemy models and Alembic migrations. See [database setup, schema and tests](docs/database.md).
 A-01.3 adds original image uploads and document/page APIs: [storage and API guide](docs/uploads.md).
 A-01.4 adds a durable RQ queue and job API: [processing, recovery and configuration](docs/processing.md).
-There is no OCR or authorization. Processing is disabled until a trusted B/C handler is installed.
+A-01.5 integrates installed OCR/extraction with immutable results; A-01.6 adds Argon2id/Bearer authentication. Processing remains disabled until a real trusted handler/profile is configured; C is not implemented.
 These routes are not ready for public production access.
 
 ## Local Docker launch (PowerShell, from repository root)
@@ -101,3 +101,5 @@ Implementation follows FastAPI lifespan resource management and Docker Compose h
 - https://docs.docker.com/compose/how-tos/startup-order/
 
 B-03/A-01.5 adds the optional real OCR/extraction handler, append-only result storage and correction/reprocessing APIs: [results and pipeline](docs/results.md). The genealogy module C is still absent.
+
+A-01.6: [authentication, operator CLI, protected API and backup/restore](docs/auth-operations.md).

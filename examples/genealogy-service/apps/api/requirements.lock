@@ -32,3 +32,9 @@ typing-inspection==0.4.5
 tzdata==2026.6
 uvicorn==0.54.0
 wheel==0.45.1
+
+# A-01.6 password hashing; verified CPython 3.12 wheels.
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.1.0
+cffi==2.1.1
+pycparser==3.12

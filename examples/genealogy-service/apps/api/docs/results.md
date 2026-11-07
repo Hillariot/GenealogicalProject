@@ -18,7 +18,7 @@ python -m pip install --no-deps --no-build-isolation ./examples/genealogy-servic
 ```
 
 Apply `alembic upgrade head` from apps/api using the intended local PostgreSQL settings.
-New head is 0003_a015. Initial 0001_a012 and 0002_a014 are unchanged. No automatic migration.
+New head is 0004_a016 (auth), following 0003_a015 (results). Initial 0001_a012 and 0002_a014 are unchanged. No automatic migration.
 0003 adds nullable frozen `processing_jobs.input_version_ids`, immutable `artifact_payloads`
 JSON mirrors and a unique automatic attempt/page/kind index. Existing artifacts are preserved;
 duplicate legacy automatic page/kind/attempt tuples explicitly block upgrade before changes.
@@ -63,7 +63,7 @@ Settings added:
 | OCR_WEIGHTS_ROOT | unset | Local models root |
 | OCR_PROFILE | unset | Selected alias; no implicit quality routing |
 | OCR_PAGE_TIMEOUT_SECONDS | 180 | Owned subprocess-tree timeout |
-| ENABLE_LOCAL_CORRECTIONS | false | Explicit local-only correction API; no authentication is implied |
+| ENABLE_LOCAL_CORRECTIONS | false | Deprecated, ignored; authenticated researcher is required |
 
 ## Jobs and identifiers
 
@@ -110,7 +110,7 @@ At-least-once delivery is inherited from A-01.4; this is not exactly-once model 
 
 ## API
 
-All routes are local development endpoints, not public production APIs before A-01.6.
+All data routes now require a valid Bearer token. Reads allow viewer/researcher; writes require researcher. See [A-01.6 authentication and operations](auth-operations.md). Public deployment still requires TLS and the documented acceptance checks.
 
 - GET /api/v1/documents/{document_id}/results?limit=50&offset=0 — version history, bounded pagination.
 - GET /api/v1/documents/{document_id}/results/{version_id} — sanitized typed result and byte hash.
@@ -120,13 +120,10 @@ All routes are local development endpoints, not public production APIs before A-
 - POST /api/v1/documents/{document_id}/reprocess — freeze selected text versions and queue extraction.
 
 ```json
-{"correction_id":"local-edit-001","based_on_sha256":"EXACT_64_HEX_FROM_GET_RESULT","editor_id":"EXISTING_LOCAL_RESEARCHER_ID","text":"Text corrected by the researcher"}
+{"correction_id":"local-edit-001","based_on_sha256":"EXACT_64_HEX_FROM_GET_RESULT","text":"Text corrected by the researcher"}
 ```
 
-Correction requires explicit ENABLE_LOCAL_CORRECTIONS=true, an existing active researcher row,
-a matching base checksum and a text-capable version of this document/page. No user/role is auto
-created. editor_id is untrusted attribution until A-01.6; this flag is only a local development
-gate. Same correction_id/content returns the same version; reuse with different content is 409.
+Correction requires an authenticated active researcher, a matching base checksum and a text-capable version of this document/page. Author identity comes exclusively from the checked session. No user/role is auto created. The optional deprecated editor_id must match that identity or returns 403. ENABLE_LOCAL_CORRECTIONS is deprecated and cannot bypass or disable the role check. Same correction_id/content returns the same version; reuse with different content is 409.
 Existing OCR/correction versions are never edited. Branching corrections remain in history.
 
 ```json

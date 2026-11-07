@@ -5,7 +5,7 @@ from genealogy_api.config import Settings
 
 
 class HealthRepository:
-    """Only infrastructure probes; no domain tables or migrations yet."""
+    """Connectivity plus the required migration revision; never applies migrations."""
 
     def __init__(self, settings: Settings, redis: Redis):
         self.settings = settings
@@ -19,12 +19,13 @@ class HealthRepository:
             user=self.settings.postgres_user,
             password=self.settings.postgres_password.get_secret_value(),
             connect_timeout=3,
-            options="-c statement_timeout=3000",
+            options="-c statement_timeout=3000 "
+            + self.settings.database_url.query.get("options", ""),
         ) as connection:
             async with connection.cursor() as cursor:
-                await cursor.execute("SELECT 1")
-                if await cursor.fetchone() != (1,):
-                    raise RuntimeError("Unexpected database probe result")
+                await cursor.execute("SELECT version_num FROM alembic_version")
+                if await cursor.fetchone() != ("0004_a016",):
+                    raise RuntimeError("Database migration revision is not ready")
 
     async def cache(self) -> None:
         if not await self.redis.ping():

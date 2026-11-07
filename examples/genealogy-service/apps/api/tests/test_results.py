@@ -183,7 +183,7 @@ def test_publish_read_correction_and_frozen_reextraction(r):
         )
     body = {
         "correction_id": "correction-one",
-        "editor_id": "researcher",
+        "editor_id": "api-researcher",
         "based_on_sha256": original["sha256"],
         "text": "Петров Иван Петрович родился около 1861 года; место рождения: Тула",
     }
@@ -415,7 +415,11 @@ def test_real_pipeline_worker_process(r, tmp_path, monkeypatch):
         "MAX_UPLOAD_BYTES": "1048576",
     }.items():
         monkeypatch.setenv(key, value)
-    with TestClient(app, backend_options={"loop_factory": asyncio.SelectorEventLoop}) as client:
+    with TestClient(
+        app,
+        headers=dict(r.client.headers),
+        backend_options={"loop_factory": asyncio.SelectorEventLoop},
+    ) as client:
         first = (repository / "tests/ocr_benchmark/images/newspaper_01.jpg").read_bytes()
         second = (repository / "tests/ocr_benchmark/images/newspaper_02.jpg").read_bytes()
         response = client.post(
@@ -655,4 +659,53 @@ def test_a015_migration_preserves_existing_rows(empty_store):
             is None
         )
         assert c.scalar(text("SELECT count(*) FROM artifact_payloads")) == 0
-        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0003_a015"
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0004_a016"
+
+
+def test_authenticated_correction_author_cannot_be_spoofed_and_history_is_immutable(r):
+    doc, ctx = start(r)
+    page = ctx.page_ids[0]
+    value = run(r.results.publish(ctx, page, "recognition", make_payload(r, ctx, page)))
+    original = r.client.get(
+        f"/api/v1/documents/{doc['id']}/results/{value['artifact_version_id']}"
+    ).json()
+    endpoint = f"/api/v1/documents/{doc['id']}/results/{original['id']}/corrections"
+    body = {
+        "correction_id": "first",
+        "based_on_sha256": original["sha256"],
+        "text": "First manual version",
+    }
+    with r.engine.begin() as c:
+        c.execute(
+            User.__table__.insert().values(
+                id="another-researcher", login="another", role="researcher", is_active=True
+            )
+        )
+    assert (
+        r.client.post(endpoint, json={**body, "editor_id": "another-researcher"}).status_code == 403
+    )
+    response = r.client.post(endpoint, json=body)
+    assert response.status_code == 201, response.text
+    first = response.json()
+    assert first["payload"]["data"]["editor_id"] == "api-researcher"
+    with r.engine.connect() as c:
+        assert (
+            c.scalar(select(ArtifactVersion.author_id).where(ArtifactVersion.id == first["id"]))
+            == "api-researcher"
+        )
+    second_endpoint = f"/api/v1/documents/{doc['id']}/results/{first['id']}/corrections"
+    response = r.client.post(
+        second_endpoint,
+        json={
+            "correction_id": "second",
+            "based_on_sha256": first["sha256"],
+            "text": "Second manual version",
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["parent_version_id"] == first["id"]
+    assert (
+        r.client.get(f"/api/v1/documents/{doc['id']}/results/{original['id']}").json() == original
+    )
+    assert r.client.get(f"/api/v1/documents/{doc['id']}/results/{first['id']}").json() == first
+    assert r.client.get(f"/api/v1/documents/{doc['id']}/results").json()["total"] == 3

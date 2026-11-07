@@ -9,6 +9,11 @@ from sqlalchemy import URL
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    auth_session_seconds: int = Field(default=3600, ge=60, le=86400)
+    auth_login_max_requests: int = Field(default=20, ge=1, le=1000)
+    auth_login_window_seconds: int = Field(default=300, ge=10, le=3600)
+    max_concurrent_password_checks: int = Field(default=2, ge=1, le=8)
+
     app_name: str = "Genealogy API"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: list[str] = ["http://localhost:3000"]
@@ -29,7 +34,7 @@ class Settings(BaseSettings):
     upload_timeout_seconds: float = Field(default=60, gt=0, le=3600)
 
     result_storage_root: Path = Path("/data/results")
-    enable_local_corrections: bool = False
+    enable_local_corrections: bool = Field(default=False, deprecated=True)
     max_result_bytes: int = Field(default=16777216, ge=1024, le=67108864)
     ocr_python: str = "python"
     ocr_catalog_path: Path | None = None

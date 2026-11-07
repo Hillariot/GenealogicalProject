@@ -1,9 +1,7 @@
 # A-01.3: original image storage and document API
 
 This extends the existing backend and A-01.2 tables. There are no schema changes or new migrations;
-0001_a012 is unchanged. No OCR, processing job, queue, person extraction or genealogy result is
-created by an upload. These endpoints have NO authentication and are local-development only;
-they are not ready for public production use before A-01.6.
+0001_a012 is unchanged. The storage stage creates no recognition result. Optional processing now uses the A-01.4/A-01.5 outbox and configured real handler. All document/image reads require an authenticated viewer or researcher; uploads require researcher. See [A-01.6 operations](auth-operations.md) for sign-in and acceptance limitations. Set $token to the token returned by sign-in for the examples below.
 
 ## Start and examples
 
@@ -12,7 +10,7 @@ From examples/genealogy-service/infra, copy .env.example to .env once:
 ```powershell
 docker compose up --build -d
 docker compose exec api alembic upgrade head
-curl.exe -X POST http://localhost:8000/api/v1/documents -F "file=@C:/scans/page.jpg" -F "kind=metric_book" -F "title=Historical document" -F "repository=Archive" -F "fond=123" -F "inventory=2" -F "archive_file=45a" -F "archive_sheet=2 verso"
+curl.exe -H "Authorization: Bearer $token" -X POST http://localhost:8000/api/v1/documents -F "file=@C:/scans/page.jpg" -F "kind=metric_book" -F "title=Historical document" -F "repository=Archive" -F "fond=123" -F "inventory=2" -F "archive_file=45a" -F "archive_sheet=2 verso"
 ```
 
 For direct Python launch from apps/api, set FILE_STORAGE_ROOT to a dedicated directory such as
@@ -115,11 +113,7 @@ not produced here. No fake empty OCR results, Source records or job completion a
 Existing A-01.2 stored_file rows with arbitrary legacy storage keys are retained unchanged and
 are not reinterpreted as filesystem paths; importing such assets needs an explicit trusted adapter.
 
-A-01.4 should design an outbox/idempotent dispatch AFTER committed uploads, safe intent recovery,
-backpressure, process-isolated validation resource budgets, cross-process upload concurrency and
-explicit contract mapping. Do not enqueue work before originals and metadata are durable. A-01.6
-must protect metadata, upload and image access. Rate limits, quotas, TLS, backup/restore and public
-service hardening are not provided by this local, unauthenticated stage.
+Committed upload dispatch, durable outbox and idempotency are now implemented in A-01.4/A-01.5. Authenticated roles protect metadata, upload and image access in A-01.6. Per-user quotas, edge/TLS configuration and deployment hardening still require operator work; see [authentication and backup/restore](auth-operations.md).
 
 ## Verification
 

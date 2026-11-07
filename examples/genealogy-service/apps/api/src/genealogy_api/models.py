@@ -54,9 +54,24 @@ class User(Identity, Created, Base):
     )
     login: Mapped[str] = mapped_column(String(255), unique=True)
     role: Mapped[str] = mapped_column(String(20), default="viewer", server_default="viewer")
-    # Nullable for future external identities; no password algorithm or auth API yet.
+    # Existing null hashes remain unable to sign in until explicitly provisioned by CLI.
     password_hash: Mapped[str | None] = mapped_column(Text, deferred=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+
+
+class AuthSession(Created, Base):
+    __tablename__ = "auth_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    credential_digest: Mapped[str] = mapped_column(String(64))
+
+
+class LoginThrottle(Base):
+    __tablename__ = "login_throttles"
+    peer_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    requests: Mapped[int] = mapped_column(Integer)
 
 
 class Document(Identity, Created, Base):
