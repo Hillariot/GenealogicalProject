@@ -1,0 +1,2 @@
+# Originals from direct local development must never enter Git.
+.files/

@@ -1,9 +1,10 @@
-# Genealogy API: A-01.1 + A-01.2
+# Genealogy API: A-01.1 + A-01.2 + A-01.3
 
 The existing `apps/api` is the only backend. DevBridge itself remains a separate offline tool.
 `stub.py` remains the contract-demo adapter; it is not used by the HTTP application.
 A-01.2 adds SQLAlchemy models and Alembic migrations. See [database setup, schema and tests](docs/database.md).
-No domain processing or upload endpoints are implemented.
+A-01.3 adds original image uploads and document/page APIs: [storage and API guide](docs/uploads.md).
+There is no OCR, queue or authorization. These routes are not ready for public production access.
 
 ## Local Docker launch (PowerShell, from repository root)
 
@@ -31,8 +32,8 @@ Compose waits for database/cache healthchecks before starting the API.
 
 Only the API port is published, on loopback. PostgreSQL and Redis use the internal Compose network.
 The API runs as a non-root user. Named volumes `postgres_data`, `redis_data`, and `files_data`
-persist across rebuilds and `docker compose down`. `/data/files` reserves future file storage;
-there is no file ingestion or storage API in this task.
+persist across rebuilds and `docker compose down`. A-01.3 stores immutable originals in the existing
+`files_data` volume at `/data/files`; no user filenames become server paths.
 
 ```powershell
 docker compose logs -f api
@@ -61,8 +62,7 @@ Environment variables take precedence over `.env`. The sample password is for lo
 | REDIS_URL | redis://redis:6379/0 in Compose | Redis URL; localhost directly |
 | DEPENDENCY_TIMEOUT_SECONDS | 3 | Per-probe timeout, >0 and <=30 seconds |
 
-CORS permits GET for the configured origins, without credentials. Add allowed methods alongside
-future API routes. Logging writes method, path, status and duration to stdout; query strings,
+CORS permits GET and POST for the configured origins, without credentials. Logging writes method, path, status and duration to stdout; query strings,
 request bodies and connection strings are omitted. Errors use a JSON `error` field.
 
 ## Python launch and automated tests
@@ -75,6 +75,7 @@ python -m venv .venv
 python -m pip install -r requirements-test.lock
 python -m pip install --no-deps --no-build-isolation -e .
 $env:POSTGRES_PASSWORD = "local-development-only"
+$env:FILE_STORAGE_ROOT = "$PWD/.files"
 # Direct launch: PostgreSQL and Redis must be reachable at localhost or configured hosts.
 uvicorn genealogy_api.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
 python -m pytest
@@ -83,13 +84,13 @@ python -m pytest
 A-01.1 tests use an in-process ASGI client and block network connections. They cover health outcomes,
 timeouts, probe commands, docs/OpenAPI, environment parsing, CORS and safe error responses.
 They do not prove that Docker images build or that real services interoperate.
-A-01.2 adds explicitly opt-in PostgreSQL integration cases; see docs/database.md.
+A-01.2/A-01.3 add explicitly opt-in PostgreSQL and real filesystem cases; see docs/database.md and docs/uploads.md.
 `requirements.lock` pins runtime and build dependencies; `requirements-test.lock` adds test tools.
 Container tags are explicit; bit-identical image reproducibility would also require registry digests.
 
 ## Scope
 
-Local infrastructure and platform persistence only. No production deployment, DNS/TLS changes, OCR, person analysis,
+Local infrastructure, platform persistence and original image ingestion. No production deployment, DNS/TLS changes, OCR, person analysis,
 relationships, fake processing results or later A-01 functionality. The domain name from the
 specification is not configured. Shared DevBridge config/contracts are unchanged.
 

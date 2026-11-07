@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, RedisDsn, SecretStr
@@ -18,6 +19,14 @@ class Settings(BaseSettings):
     postgres_password: SecretStr
     redis_url: RedisDsn = Field(default="redis://localhost:6379/0", repr=False)
     dependency_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
+
+    file_storage_root: Path = Path("/data/files")
+    max_upload_bytes: int = Field(default=33554432, ge=1, le=536870912)
+    max_image_pixels: int = Field(default=25000000, ge=1, le=80000000)
+    max_image_dimension: int = Field(default=20000, ge=1, le=100000)
+    verify_file_integrity_on_read: bool = True
+    max_concurrent_uploads: int = Field(default=2, ge=1, le=16)
+    upload_timeout_seconds: float = Field(default=60, gt=0, le=3600)
 
     @property
     def database_url(self) -> URL:

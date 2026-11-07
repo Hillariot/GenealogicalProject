@@ -1,0 +1,157 @@
+from collections.abc import AsyncIterator
+
+import anyio
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import FormData, UploadFile
+from starlette.responses import StreamingResponse
+
+from genealogy_api.schemas.documents import (
+    DocumentKind,
+    DocumentList,
+    DocumentRead,
+    DocumentUpload,
+    PageRead,
+    PageUpload,
+)
+from genealogy_api.schemas.health import ErrorResponse
+from genealogy_api.service_errors import ServiceError
+from genealogy_api.services.documents import DocumentService, OpenedOriginal, OriginalImageService
+
+router = APIRouter(
+    prefix="/api/v1/documents",
+    tags=["documents"],
+    responses={code: {"model": ErrorResponse} for code in [400, 404, 408, 409, 413, 415, 503]},
+)
+
+
+def multipart_schema(model) -> dict:
+    schema = model.model_json_schema()
+    schema["properties"]["file"] = {"type": "string", "format": "binary"}
+    schema.setdefault("required", []).append("file")
+    return {
+        "requestBody": {"required": True, "content": {"multipart/form-data": {"schema": schema}}}
+    }
+
+
+async def upload_form(request: Request) -> AsyncIterator[FormData]:
+    if (
+        request.headers.get("content-type", "").split(";")[0].strip().lower()
+        != "multipart/form-data"
+    ):
+        raise ServiceError(415, "Expected multipart/form-data")
+    async with request.app.state.upload_slots:
+        try:
+            with anyio.fail_after(request.app.state.settings.upload_timeout_seconds):
+                async with request.form(max_files=1, max_fields=12, max_part_size=16384) as form:
+                    keys = [key for key, _ in form.multi_items()]
+                    if len(keys) != len(set(keys)):
+                        raise ServiceError(422, "Duplicate multipart fields are not allowed")
+                    if not isinstance(form.get("file"), UploadFile):
+                        raise ServiceError(422, "One image file is required")
+                    yield form
+        except TimeoutError as exc:
+            raise ServiceError(408, "Upload timed out") from exc
+
+
+def metadata(form, model):
+    try:
+        return model.model_validate({key: value for key, value in form.items() if key != "file"})
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors()) from exc
+
+
+def service(request: Request) -> DocumentService:
+    return DocumentService(request.app.state.database, request.app.state.file_storage)
+
+
+@router.post(
+    "", status_code=201, response_model=DocumentRead, openapi_extra=multipart_schema(DocumentUpload)
+)
+async def create_document(
+    request: Request, form: FormData = Depends(upload_form, scope="function")
+):
+    return await service(request).create(form["file"].file, metadata(form, DocumentUpload))
+
+
+@router.post(
+    "/{document_id}/pages",
+    status_code=201,
+    response_model=PageRead,
+    openapi_extra=multipart_schema(PageUpload),
+)
+async def add_page(
+    document_id: str, request: Request, form: FormData = Depends(upload_form, scope="function")
+):
+    return await service(request).add_page(
+        document_id, form["file"].file, metadata(form, PageUpload)
+    )
+
+
+@router.get("", response_model=DocumentList)
+async def list_documents(
+    request: Request,
+    kind: DocumentKind | None = None,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=9223372036854775807),
+):
+    return await service(request).list(kind=kind, limit=limit, offset=offset)
+
+
+@router.get("/{document_id}", response_model=DocumentRead)
+async def get_document(document_id: str, request: Request):
+    return await service(request).get(document_id)
+
+
+@router.get("/{document_id}/pages", response_model=list[PageRead])
+async def list_pages(document_id: str, request: Request):
+    return (await service(request).get(document_id)).pages
+
+
+class OriginalResponse(StreamingResponse):
+    def __init__(self, opened: OpenedOriginal):
+        self.opened = opened
+        extension = {"image/jpeg": "jpg", "image/png": "png", "image/tiff": "tiff"}[
+            opened.metadata.mime_type
+        ]
+        super().__init__(
+            iter(lambda: opened.stream.read(65536), b""),
+            media_type=opened.metadata.mime_type,
+            headers={
+                "Content-Length": str(opened.metadata.size),
+                "ETag": '"' + opened.metadata.sha256 + '"',
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "private, no-store",
+                "Content-Disposition": f'inline; filename="page.{extension}"',
+            },
+        )
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with anyio.CancelScope(shield=True):
+                await run_in_threadpool(self.opened.stream.close)
+
+
+@router.get(
+    "/{document_id}/pages/{page_id}/image",
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "content": {
+                mime: {"schema": {"type": "string", "format": "binary"}}
+                for mime in ["image/jpeg", "image/png", "image/tiff"]
+            }
+        }
+    },
+)
+async def get_image(document_id: str, page_id: str, request: Request):
+    images = OriginalImageService(
+        request.app.state.database,
+        request.app.state.file_storage,
+        verify=request.app.state.settings.verify_file_integrity_on_read,
+    )
+    return OriginalResponse(await images.open(document_id, page_id))
