@@ -117,6 +117,17 @@ python scripts/simulate_cycles.py --output .verification/cycles-demo
 
 ## Проверка разработки
 
+В объединённой ветке A/B перед полным pytest установите независимый OCR runtime и лёгкие
+зависимости benchmark (без движков и весов моделей):
+
+```text
+python -m pip install ./examples/genealogy-service/services/recognition
+python -m pip install -r experiments/ocr_benchmark/requirements.txt
+```
+
+OCR-пакет: [установка и интерфейсы](examples/genealogy-service/services/recognition/README.md).
+Сам DevBridge не зависит от OCR-пакета; эта установка нужна для OCR-тестов объединённого репозитория.
+
 ```text
 python -m pytest
 python -m ruff check .

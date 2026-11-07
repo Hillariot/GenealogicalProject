@@ -1,3 +1,8 @@
+> B-01+B-02: runtime вынесен в устанавливаемый `genealogy-ocr`.
+> Сначала из корня установите `python -m pip install ./examples/genealogy-service/services/recognition`.
+> Старые импорты adapters/recognition_interface сохранены как compatibility facade.
+> Исторические описания ниже относятся к исходному эксперименту; текущий runtime не импортирует DevBridge или tests.
+
 # Универсальные OCR-адаптеры для локального benchmark
 
 Базовые экспериментальные адаптеры: **Tesseract 5 CLI (`rus`)**, **PaddleOCR 3.x Python API (Cyrillic PP-OCRv5 mobile + mobile detector)** и **EasyOCR Python API (`ru`, CRAFT + cyrillic_g2)**. Собственных OCR-алгоритмов нет. Production API, очередь, src/devbridge и общие контракты не меняются.

@@ -1,0 +1,795 @@
+{
+  "schema_version": "1.0",
+  "processing_id": "real-newspaper_02-rusfast",
+  "request": {
+    "schema_version": "1.0",
+    "processing_id": "real-newspaper_02-rusfast",
+    "source_ids": {
+      "source_id": "local-newspaper_02-source",
+      "document_id": "local-newspaper_02-document",
+      "page_id": "local-newspaper_02-page"
+    },
+    "image_id": "newspaper_02",
+    "image": {
+      "path": "tests/ocr_benchmark/images/newspaper_02.jpg",
+      "sha256": "8afb7c775ee14c0dde37ea1afcc763d1734356788f24fb2fbaa453e7e167c577",
+      "width": 700,
+      "height": 684
+    },
+    "document_type": "newspaper",
+    "page_number": 1,
+    "source": {
+      "description": "Existing repository newspaper image; archival identity and legacy reference approval not certified",
+      "uri": null,
+      "archive": null,
+      "region": null,
+      "rights": null
+    },
+    "language": "ru",
+    "script": "printed",
+    "orthography": "unknown",
+    "synthetic": false,
+    "model": "rus-fast",
+    "fallback_model": null,
+    "allow_fallback": false
+  },
+  "source": {
+    "ids": {
+      "source_id": "local-newspaper_02-source",
+      "document_id": "local-newspaper_02-document",
+      "page_id": "local-newspaper_02-page"
+    },
+    "image_id": "newspaper_02",
+    "synthetic": false,
+    "image": {
+      "path": "tests/ocr_benchmark/images/newspaper_02.jpg",
+      "sha256": "8afb7c775ee14c0dde37ea1afcc763d1734356788f24fb2fbaa453e7e167c577",
+      "width": 700,
+      "height": 684
+    },
+    "source": {
+      "description": "Existing repository newspaper image; archival identity and legacy reference approval not certified",
+      "uri": null,
+      "archive": null,
+      "region": null,
+      "rights": null
+    },
+    "document_type": "newspaper",
+    "script": "printed"
+  },
+  "created_at": "2026-11-07T06:39:38.763925Z",
+  "status": "completed",
+  "selected_attempt_id": "attempt-605e21b9e983442e9723e436936d74ff",
+  "attempts": [
+    {
+      "attempt_id": "attempt-605e21b9e983442e9723e436936d74ff",
+      "profile": "rus-fast",
+      "profile_configuration": {
+        "adapter": {
+          "engine": "tesseract",
+          "weights": "tesseract",
+          "device": "cpu",
+          "timeout_seconds": 120.0,
+          "executable": "C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject\\.verification\\b02-tesseract\\runtime\\tesseract.exe",
+          "psm": 3,
+          "batch_size": 1,
+          "decoder": "greedy",
+          "input_scope": "page",
+          "max_new_tokens": 512,
+          "max_pixels": 262144
+        },
+        "expected_model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199"
+      },
+      "trigger": "manual_selection",
+      "failure_kind": "none",
+      "result": {
+        "schema_version": "1.0",
+        "engine": "tesseract",
+        "model_id": "tesseract/rus",
+        "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+        "image_id": "newspaper_02",
+        "image_sha256": "8afb7c775ee14c0dde37ea1afcc763d1734356788f24fb2fbaa453e7e167c577",
+        "synthetic": false,
+        "recognized_text": "|По Мордовско-Паевско-\nму сельскому совету\n\nБрочкина Анна Мироновна\nПантелейкин Михаил Алексеевич\nТряпкин Герасим Назарович\nВельмяйкина Татьяна Федоровна\nПантелейкин Петр Барисович\nСамоварнов Степан Ильич\nСамоварнов Дмитрий Иванович\n",
+        "regions": [
+          {
+            "region_id": "fragment-000000",
+            "bbox": [
+              0,
+              34,
+              107,
+              114
+            ],
+            "reading_order": 0,
+            "recognized_text": "|По"
+          },
+          {
+            "region_id": "fragment-000001",
+            "bbox": [
+              140,
+              33,
+              693,
+              100
+            ],
+            "reading_order": 1,
+            "recognized_text": "Мордовско-Паевско-"
+          },
+          {
+            "region_id": "fragment-000002",
+            "bbox": [
+              72,
+              119,
+              139,
+              171
+            ],
+            "reading_order": 2,
+            "recognized_text": "му"
+          },
+          {
+            "region_id": "fragment-000003",
+            "bbox": [
+              173,
+              118,
+              447,
+              170
+            ],
+            "reading_order": 3,
+            "recognized_text": "сельскому"
+          },
+          {
+            "region_id": "fragment-000004",
+            "bbox": [
+              481,
+              118,
+              656,
+              171
+            ],
+            "reading_order": 4,
+            "recognized_text": "совету"
+          },
+          {
+            "region_id": "fragment-000005",
+            "bbox": [
+              24,
+              187,
+              200,
+              230
+            ],
+            "reading_order": 5,
+            "recognized_text": "Брочкина"
+          },
+          {
+            "region_id": "fragment-000006",
+            "bbox": [
+              223,
+              188,
+              312,
+              221
+            ],
+            "reading_order": 6,
+            "recognized_text": "Анна"
+          },
+          {
+            "region_id": "fragment-000007",
+            "bbox": [
+              335,
+              188,
+              541,
+              230
+            ],
+            "reading_order": 7,
+            "recognized_text": "Мироновна"
+          },
+          {
+            "region_id": "fragment-000008",
+            "bbox": [
+              24,
+              234,
+              261,
+              266
+            ],
+            "reading_order": 8,
+            "recognized_text": "Пантелейкин"
+          },
+          {
+            "region_id": "fragment-000009",
+            "bbox": [
+              297,
+              233,
+              441,
+              266
+            ],
+            "reading_order": 9,
+            "recognized_text": "Михаил"
+          },
+          {
+            "region_id": "fragment-000010",
+            "bbox": [
+              475,
+              233,
+              694,
+              267
+            ],
+            "reading_order": 10,
+            "recognized_text": "Алексеевич"
+          },
+          {
+            "region_id": "fragment-000011",
+            "bbox": [
+              20,
+              276,
+              177,
+              320
+            ],
+            "reading_order": 11,
+            "recognized_text": "Тряпкин"
+          },
+          {
+            "region_id": "fragment-000012",
+            "bbox": [
+              200,
+              277,
+              352,
+              320
+            ],
+            "reading_order": 12,
+            "recognized_text": "Герасим"
+          },
+          {
+            "region_id": "fragment-000013",
+            "bbox": [
+              374,
+              277,
+              573,
+              319
+            ],
+            "reading_order": 13,
+            "recognized_text": "Назарович"
+          },
+          {
+            "region_id": "fragment-000014",
+            "bbox": [
+              17,
+              321,
+              260,
+              356
+            ],
+            "reading_order": 14,
+            "recognized_text": "Вельмяйкина"
+          },
+          {
+            "region_id": "fragment-000015",
+            "bbox": [
+              284,
+              322,
+              433,
+              356
+            ],
+            "reading_order": 15,
+            "recognized_text": "Татьяна"
+          },
+          {
+            "region_id": "fragment-000016",
+            "bbox": [
+              457,
+              322,
+              662,
+              365
+            ],
+            "reading_order": 16,
+            "recognized_text": "Федоровна"
+          },
+          {
+            "region_id": "fragment-000017",
+            "bbox": [
+              16,
+              364,
+              263,
+              402
+            ],
+            "reading_order": 17,
+            "recognized_text": "Пантелейкин"
+          },
+          {
+            "region_id": "fragment-000018",
+            "bbox": [
+              286,
+              367,
+              380,
+              411
+            ],
+            "reading_order": 18,
+            "recognized_text": "Петр"
+          },
+          {
+            "region_id": "fragment-000019",
+            "bbox": [
+              403,
+              367,
+              601,
+              411
+            ],
+            "reading_order": 19,
+            "recognized_text": "Барисович"
+          },
+          {
+            "region_id": "fragment-000020",
+            "bbox": [
+              14,
+              412,
+              239,
+              456
+            ],
+            "reading_order": 20,
+            "recognized_text": "Самоварнов"
+          },
+          {
+            "region_id": "fragment-000021",
+            "bbox": [
+              263,
+              411,
+              397,
+              449
+            ],
+            "reading_order": 21,
+            "recognized_text": "Степан"
+          },
+          {
+            "region_id": "fragment-000022",
+            "bbox": [
+              420,
+              412,
+              540,
+              449
+            ],
+            "reading_order": 22,
+            "recognized_text": "Ильич"
+          },
+          {
+            "region_id": "fragment-000023",
+            "bbox": [
+              12,
+              456,
+              238,
+              504
+            ],
+            "reading_order": 23,
+            "recognized_text": "Самоварнов"
+          },
+          {
+            "region_id": "fragment-000024",
+            "bbox": [
+              258,
+              458,
+              431,
+              507
+            ],
+            "reading_order": 24,
+            "recognized_text": "Дмитрий"
+          },
+          {
+            "region_id": "fragment-000025",
+            "bbox": [
+              452,
+              458,
+              636,
+              503
+            ],
+            "reading_order": 25,
+            "recognized_text": "Иванович"
+          }
+        ],
+        "runtime": {
+          "seconds": 0.9382671999919694,
+          "includes_model_loading": true
+        },
+        "device": {
+          "kind": "cpu",
+          "name": "cpu"
+        },
+        "configuration": {
+          "adapter": {
+            "engine": "tesseract",
+            "weights": "tesseract",
+            "device": "cpu",
+            "timeout_seconds": 120.0,
+            "executable": "C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject\\.verification\\b02-tesseract\\runtime\\tesseract.exe",
+            "psm": 3,
+            "batch_size": 1,
+            "decoder": "greedy",
+            "input_scope": "page",
+            "max_new_tokens": 512,
+            "max_pixels": 262144
+          },
+          "engine_version": "tesseract v5.5.3.20260724",
+          "frame_index": 0,
+          "order_policy": "native engine order; no column inference",
+          "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+          "observations": [
+            {
+              "fragment_id": "fragment-000000",
+              "reading_order": 0,
+              "recognized_text": "|По",
+              "confidence": 73.911041,
+              "native_bbox": [
+                0,
+                34,
+                107,
+                114
+              ],
+              "polygon": null,
+              "region_id": "fragment-000000"
+            },
+            {
+              "fragment_id": "fragment-000001",
+              "reading_order": 1,
+              "recognized_text": "Мордовско-Паевско-",
+              "confidence": 73.911041,
+              "native_bbox": [
+                140,
+                33,
+                693,
+                100
+              ],
+              "polygon": null,
+              "region_id": "fragment-000001"
+            },
+            {
+              "fragment_id": "fragment-000002",
+              "reading_order": 2,
+              "recognized_text": "му",
+              "confidence": 96.70063,
+              "native_bbox": [
+                72,
+                119,
+                139,
+                171
+              ],
+              "polygon": null,
+              "region_id": "fragment-000002"
+            },
+            {
+              "fragment_id": "fragment-000003",
+              "reading_order": 3,
+              "recognized_text": "сельскому",
+              "confidence": 96.837349,
+              "native_bbox": [
+                173,
+                118,
+                447,
+                170
+              ],
+              "polygon": null,
+              "region_id": "fragment-000003"
+            },
+            {
+              "fragment_id": "fragment-000004",
+              "reading_order": 4,
+              "recognized_text": "совету",
+              "confidence": 96.324524,
+              "native_bbox": [
+                481,
+                118,
+                656,
+                171
+              ],
+              "polygon": null,
+              "region_id": "fragment-000004"
+            },
+            {
+              "fragment_id": "fragment-000005",
+              "reading_order": 5,
+              "recognized_text": "Брочкина",
+              "confidence": 92.4245,
+              "native_bbox": [
+                24,
+                187,
+                200,
+                230
+              ],
+              "polygon": null,
+              "region_id": "fragment-000005"
+            },
+            {
+              "fragment_id": "fragment-000006",
+              "reading_order": 6,
+              "recognized_text": "Анна",
+              "confidence": 93.250298,
+              "native_bbox": [
+                223,
+                188,
+                312,
+                221
+              ],
+              "polygon": null,
+              "region_id": "fragment-000006"
+            },
+            {
+              "fragment_id": "fragment-000007",
+              "reading_order": 7,
+              "recognized_text": "Мироновна",
+              "confidence": 92.494713,
+              "native_bbox": [
+                335,
+                188,
+                541,
+                230
+              ],
+              "polygon": null,
+              "region_id": "fragment-000007"
+            },
+            {
+              "fragment_id": "fragment-000008",
+              "reading_order": 8,
+              "recognized_text": "Пантелейкин",
+              "confidence": 90.69725,
+              "native_bbox": [
+                24,
+                234,
+                261,
+                266
+              ],
+              "polygon": null,
+              "region_id": "fragment-000008"
+            },
+            {
+              "fragment_id": "fragment-000009",
+              "reading_order": 9,
+              "recognized_text": "Михаил",
+              "confidence": 95.04705,
+              "native_bbox": [
+                297,
+                233,
+                441,
+                266
+              ],
+              "polygon": null,
+              "region_id": "fragment-000009"
+            },
+            {
+              "fragment_id": "fragment-000010",
+              "reading_order": 10,
+              "recognized_text": "Алексеевич",
+              "confidence": 96.138489,
+              "native_bbox": [
+                475,
+                233,
+                694,
+                267
+              ],
+              "polygon": null,
+              "region_id": "fragment-000010"
+            },
+            {
+              "fragment_id": "fragment-000011",
+              "reading_order": 11,
+              "recognized_text": "Тряпкин",
+              "confidence": 92.103218,
+              "native_bbox": [
+                20,
+                276,
+                177,
+                320
+              ],
+              "polygon": null,
+              "region_id": "fragment-000011"
+            },
+            {
+              "fragment_id": "fragment-000012",
+              "reading_order": 12,
+              "recognized_text": "Герасим",
+              "confidence": 93.164581,
+              "native_bbox": [
+                200,
+                277,
+                352,
+                320
+              ],
+              "polygon": null,
+              "region_id": "fragment-000012"
+            },
+            {
+              "fragment_id": "fragment-000013",
+              "reading_order": 13,
+              "recognized_text": "Назарович",
+              "confidence": 91.863647,
+              "native_bbox": [
+                374,
+                277,
+                573,
+                319
+              ],
+              "polygon": null,
+              "region_id": "fragment-000013"
+            },
+            {
+              "fragment_id": "fragment-000014",
+              "reading_order": 14,
+              "recognized_text": "Вельмяйкина",
+              "confidence": 91.891815,
+              "native_bbox": [
+                17,
+                321,
+                260,
+                356
+              ],
+              "polygon": null,
+              "region_id": "fragment-000014"
+            },
+            {
+              "fragment_id": "fragment-000015",
+              "reading_order": 15,
+              "recognized_text": "Татьяна",
+              "confidence": 96.752701,
+              "native_bbox": [
+                284,
+                322,
+                433,
+                356
+              ],
+              "polygon": null,
+              "region_id": "fragment-000015"
+            },
+            {
+              "fragment_id": "fragment-000016",
+              "reading_order": 16,
+              "recognized_text": "Федоровна",
+              "confidence": 96.915619,
+              "native_bbox": [
+                457,
+                322,
+                662,
+                365
+              ],
+              "polygon": null,
+              "region_id": "fragment-000016"
+            },
+            {
+              "fragment_id": "fragment-000017",
+              "reading_order": 17,
+              "recognized_text": "Пантелейкин",
+              "confidence": 92.678398,
+              "native_bbox": [
+                16,
+                364,
+                263,
+                402
+              ],
+              "polygon": null,
+              "region_id": "fragment-000017"
+            },
+            {
+              "fragment_id": "fragment-000018",
+              "reading_order": 18,
+              "recognized_text": "Петр",
+              "confidence": 89.925545,
+              "native_bbox": [
+                286,
+                367,
+                380,
+                411
+              ],
+              "polygon": null,
+              "region_id": "fragment-000018"
+            },
+            {
+              "fragment_id": "fragment-000019",
+              "reading_order": 19,
+              "recognized_text": "Барисович",
+              "confidence": 89.925545,
+              "native_bbox": [
+                403,
+                367,
+                601,
+                411
+              ],
+              "polygon": null,
+              "region_id": "fragment-000019"
+            },
+            {
+              "fragment_id": "fragment-000020",
+              "reading_order": 20,
+              "recognized_text": "Самоварнов",
+              "confidence": 91.11586,
+              "native_bbox": [
+                14,
+                412,
+                239,
+                456
+              ],
+              "polygon": null,
+              "region_id": "fragment-000020"
+            },
+            {
+              "fragment_id": "fragment-000021",
+              "reading_order": 21,
+              "recognized_text": "Степан",
+              "confidence": 96.726547,
+              "native_bbox": [
+                263,
+                411,
+                397,
+                449
+              ],
+              "polygon": null,
+              "region_id": "fragment-000021"
+            },
+            {
+              "fragment_id": "fragment-000022",
+              "reading_order": 22,
+              "recognized_text": "Ильич",
+              "confidence": 96.651039,
+              "native_bbox": [
+                420,
+                412,
+                540,
+                449
+              ],
+              "polygon": null,
+              "region_id": "fragment-000022"
+            },
+            {
+              "fragment_id": "fragment-000023",
+              "reading_order": 23,
+              "recognized_text": "Самоварнов",
+              "confidence": 91.633987,
+              "native_bbox": [
+                12,
+                456,
+                238,
+                504
+              ],
+              "polygon": null,
+              "region_id": "fragment-000023"
+            },
+            {
+              "fragment_id": "fragment-000024",
+              "reading_order": 24,
+              "recognized_text": "Дмитрий",
+              "confidence": 96.658455,
+              "native_bbox": [
+                258,
+                458,
+                431,
+                507
+              ],
+              "polygon": null,
+              "region_id": "fragment-000024"
+            },
+            {
+              "fragment_id": "fragment-000025",
+              "reading_order": 25,
+              "recognized_text": "Иванович",
+              "confidence": 96.600342,
+              "native_bbox": [
+                452,
+                458,
+                636,
+                503
+              ],
+              "polygon": null,
+              "region_id": "fragment-000025"
+            }
+          ],
+          "network": "local weights only",
+          "implementation_sha256": "5ae35d0ababe988cfc176fdae7824be23459dc34a783cf5670df71a633a1f720",
+          "weights_sha256": {
+            "rus.traineddata": "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225"
+          },
+          "effective_input_sha256": "3a2292e2df3d619ea8f7692adbd8a39419d751f62071a3cc4a83155be8313fcb",
+          "input_conversion": "Pillow RGB8 PNG; EXIF orientation not applied",
+          "device": "cpu",
+          "confidence_scale": "Tesseract native 0..100; -1 is unavailable",
+          "executable_sha256": "c66f0f12ed76f6aa455dac97684bbc86756d6a732380bee09122454cfda3f420",
+          "diagnostics": "Estimating resolution as 431\n"
+        },
+        "status": "success",
+        "errors": []
+      },
+      "result_sha256": "33bf66c975f183f7facaf34a08d492d8604feb0a8aef4eae759acb23d4aa59b6",
+      "acceptance_error": null
+    }
+  ],
+  "quality_status": "NOT_ASSESSED",
+  "selection_basis": "operator_configuration_not_quality_ranking"
+}

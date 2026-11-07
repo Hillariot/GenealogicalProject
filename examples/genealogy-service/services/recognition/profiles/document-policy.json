@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "automatic_selection": false,
+  "newspaper": {
+    "status": "PRELIMINARY_TESSERACT_EXECUTION_CHECKED_QUALITY_NOT_EVALUATED",
+    "profile": "print-cpu-pilot",
+    "optional_reserve": "print-reserve-pilot",
+    "allow_fallback": false
+  },
+  "metric_book": {
+    "status": "DEFERRED_NO_REAL_DATA_OR_INFERENCE",
+    "profile": null,
+    "candidates": [
+      "trocr-ru (registered single-line input only)",
+      "qwen3-vl-2b (experimental)"
+    ]
+  },
+  "revision_list": {
+    "status": "DEFERRED_NO_REAL_DATA_OR_INFERENCE",
+    "profile": null,
+    "candidates": [
+      "trocr-ru (registered single-line input only)",
+      "qwen3-vl-2b (experimental)"
+    ]
+  }
+}

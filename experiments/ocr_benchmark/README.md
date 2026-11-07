@@ -1,3 +1,8 @@
+> B-01+B-02: runtime вынесен в устанавливаемый `genealogy-ocr`.
+> Сначала из корня установите `python -m pip install ./examples/genealogy-service/services/recognition`.
+> Старые импорты adapters/recognition_interface сохранены как compatibility facade.
+> Исторические описания ниже относятся к исходному эксперименту; текущий runtime не импортирует DevBridge или tests.
+
 # Единый воспроизводимый OCR/HTR benchmark
 
 Сценарий объединяет существующие `image_preparation.prepare`, `ocr_adapters.run_ocr`, `ocr_evaluation.compare/aggregate/export_report`. Используются те же Pydantic-модели Sample/Result v1.0 и JiWER; новых OCR-алгоритмов, схем production или очередей нет. Набор и результаты изолированы от управляемого примера генеалогического сервиса.

@@ -1,3 +1,8 @@
+> B-01+B-02: runtime вынесен в устанавливаемый `genealogy-ocr`.
+> Сначала из корня установите `python -m pip install ./examples/genealogy-service/services/recognition`.
+> Старые импорты adapters/recognition_interface сохранены как compatibility facade.
+> Исторические описания ниже относятся к исходному эксперименту; текущий runtime не импортирует DevBridge или tests.
+
 # Минимальный интеграционный интерфейс распознавания
 
 **Предложение 0.1-experimental**, не production API и не утверждённый общий контракт. [Основание выбора и ограничения](../../docs/ocr/recognition_decision.md). Подтверждённой основной/резервной модели пока нет. pilot_catalog.json задаёт только предварительную техническую пару, не рейтинг качества; модель обязательна в каждом запросе, резерв по умолчанию выключен.

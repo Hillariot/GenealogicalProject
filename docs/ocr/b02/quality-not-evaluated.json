@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "status": "NOT_EVALUATED",
+  "created_at": "2026-11-07T06:12:39.041055+00:00",
+  "configuration": {
+    "schema_version": "1.0",
+    "track": "page",
+    "include_synthetic": false,
+    "soft_enabled": true,
+    "normalization": {
+      "unicode_nfc": true,
+      "line_endings": true,
+      "collapse_whitespace": true,
+      "strip_edges": true
+    },
+    "region_matches": []
+  },
+  "config_sha256": "72c54264836ec0e3454a931b48ae142995b00ac5398dc1220f617509a3aff339",
+  "versions": {
+    "jiwer": "4.0.0",
+    "rapidfuzz": "3.14.6"
+  },
+  "implementation_sha256": "c031d06c9d7e2b261c4358dc0fbb5bd71beac8b84d2e17954c520c6bc77578f2",
+  "samples_sha256": {
+    "synthetic-metric-book-001": "443140841c148621c0b274e89b932b5d66178608a1a7b15be19d5df43b177e9f",
+    "synthetic-newspaper-001": "88fda9bad497e02a9ab4bbc3b4e5edf8df813909052621f68a6b6047085f0b93",
+    "synthetic-revision-list-001": "4ab94f4b51226cdf6130e28691d73470c020f7ababba940f3182b0d410ebe51d"
+  },
+  "results_provenance": [
+    {
+      "path": "$REPOSITORY_ROOT\\tests\\ocr_benchmark\\runs\\synthetic-fixtures\\newspaper-failed.json",
+      "sha256": "573f8153ad5cf464a58d833aae0f2e7c399f0790d5b034a6c67d55c7cd9aecb6"
+    },
+    {
+      "path": "$REPOSITORY_ROOT\\tests\\ocr_benchmark\\runs\\synthetic-fixtures\\newspaper-partial.json",
+      "sha256": "539dfed5f89bcaacb7ccf436206901fb9f6a2be1f46aa4494d7435687d6d8fe4"
+    },
+    {
+      "path": "$REPOSITORY_ROOT\\tests\\ocr_benchmark\\runs\\synthetic-fixtures\\newspaper-success.json",
+      "sha256": "10376451f8ee4053884ba69f714c24547031ba47a6c05886376a8d8355aa0d4a"
+    }
+  ],
+  "input_errors": [],
+  "models": [],
+  "units": [],
+  "not_evaluated_explanation": "No comparable approved units in the selected cohort/track"
+}

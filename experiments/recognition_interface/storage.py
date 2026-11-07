@@ -1,45 +1,9 @@
-"""Optional local artifact store: new directories and separate append-only corrections."""
+"""Compatibility import for the independently installed genealogy-ocr runtime."""
 
-from pathlib import Path
+import sys
+from importlib import import_module
 
-from devbridge.config import safe_path
-from devbridge.storage import LocalStorage
-from experiments.recognition_interface.contracts import RecognitionOutcome, TextCorrection
-
-
-class LocalRecognitionStore:
-    def __init__(self, root: Path):
-        self.root = root.resolve()
-
-    def save(self, outcome: RecognitionOutcome) -> Path:
-        outcome = RecognitionOutcome.model_validate_json(outcome.model_dump_json())
-        directory = safe_path(self.root, outcome.processing_id)
-        directory.mkdir(parents=True, exist_ok=False)
-        LocalStorage(directory).write("outcome.json", outcome.model_dump(mode="json"))
-        return directory
-
-    def load(self, processing_id: str) -> RecognitionOutcome:
-        # Validate IDs through the contract before accessing local storage.
-        from pydantic import TypeAdapter
-
-        from devbridge.config import Identifier
-
-        processing_id = TypeAdapter(Identifier).validate_python(processing_id)
-        data = LocalStorage(safe_path(self.root, processing_id)).read("outcome.json")
-        outcome = RecognitionOutcome.model_validate(data)
-        if outcome.processing_id != processing_id:
-            raise ValueError("Stored processing ID differs from requested ID")
-        return outcome
-
-    def add_correction(self, correction: TextCorrection) -> Path:
-        correction = TextCorrection.model_validate_json(correction.model_dump_json())
-        outcome = self.load(correction.processing_id)
-        attempt = next((a for a in outcome.attempts if a.attempt_id == correction.attempt_id), None)
-        if attempt is None or attempt.result_sha256 != correction.based_on_result_sha256:
-            raise ValueError("Correction must reference an exact immutable attempt result")
-        directory = safe_path(
-            self.root, f"{correction.processing_id}/corrections/{correction.correction_id}"
-        )
-        directory.mkdir(parents=True, exist_ok=False)
-        LocalStorage(directory).write("correction.json", correction.model_dump(mode="json"))
-        return directory
+_runtime = import_module("genealogy_ocr.storage")
+if __name__ == "__main__" and hasattr(_runtime, "main"):
+    raise SystemExit(_runtime.main())
+sys.modules[__name__] = _runtime

@@ -1,0 +1,85 @@
+{
+  "model_run_count": 5,
+  "profile": {
+    "adapter": {
+      "engine": "tesseract",
+      "weights": "tesseract",
+      "device": "cpu",
+      "timeout_seconds": 120.0,
+      "executable": "C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject\\.verification\\b02-tesseract\\runtime\\tesseract.exe",
+      "psm": 3,
+      "batch_size": 1,
+      "decoder": "greedy",
+      "input_scope": "page",
+      "max_new_tokens": 512,
+      "max_pixels": 262144
+    },
+    "expected_model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199"
+  },
+  "source_root": "C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject",
+  "weights_root": "C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject\\.verification\\b02-tesseract\\weights",
+  "quality_status": "NOT_EVALUATED_NO_VERIFIED_REAL_REFERENCES",
+  "pages": [
+    {
+      "image_id": "newspaper_01",
+      "status": "completed",
+      "characters": 276,
+      "regions": 32,
+      "seconds": 1.1387880000111181,
+      "image_sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+      "result_sha256": "7f2e3aa5d6c895ad53e2be269e111834961913fedcb89e440c71cb80451d5ec5",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "engine_version": "tesseract v5.5.3.20260724",
+      "model_executed": true
+    },
+    {
+      "image_id": "newspaper_02",
+      "status": "completed",
+      "characters": 233,
+      "regions": 26,
+      "seconds": 0.9382671999919694,
+      "image_sha256": "8afb7c775ee14c0dde37ea1afcc763d1734356788f24fb2fbaa453e7e167c577",
+      "result_sha256": "33bf66c975f183f7facaf34a08d492d8604feb0a8aef4eae759acb23d4aa59b6",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "engine_version": "tesseract v5.5.3.20260724",
+      "model_executed": true
+    },
+    {
+      "image_id": "newspaper_03",
+      "status": "completed",
+      "characters": 328,
+      "regions": 42,
+      "seconds": 1.2281013000028906,
+      "image_sha256": "6dca85449fac65f0c8bf0b6bbc14e3a75e6e44c23ccbbdea725421688f0856f5",
+      "result_sha256": "c6e5fd0710689220817bc308817f0cfa8609c1e1b3c6adf3f2b71caa91652f50",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "engine_version": "tesseract v5.5.3.20260724",
+      "model_executed": true
+    },
+    {
+      "image_id": "newspaper_04",
+      "status": "completed",
+      "characters": 260,
+      "regions": 33,
+      "seconds": 0.9055010000010952,
+      "image_sha256": "5fc2d854aefc7e30887a718e5fee87a11b9ff2a39b8385d429255f7f71201db6",
+      "result_sha256": "5732b39e5b0328e3c3946654aff3be1d3c2ffbb9a0dc1a192aa506e353da62f9",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "engine_version": "tesseract v5.5.3.20260724",
+      "model_executed": true
+    },
+    {
+      "image_id": "newspaper_05",
+      "status": "completed",
+      "characters": 310,
+      "regions": 35,
+      "seconds": 1.2617085999954725,
+      "image_sha256": "23499720013ff71bf9b949329aa91af55e5d6dedb45670f561c00d3cc1ff337f",
+      "result_sha256": "17a1d27c6f3fd8492e77ec327e55741f438ec529f62ae19fb84c809c82219c4d",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "engine_version": "tesseract v5.5.3.20260724",
+      "model_executed": true
+    }
+  ],
+  "scope": "Primary run on five distinct images; separate CLI repeat recorded in verification.json"
+}

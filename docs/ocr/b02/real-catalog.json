@@ -1,0 +1,18 @@
+{
+  "rus-fast": {
+    "adapter": {
+      "engine": "tesseract",
+      "weights": "tesseract",
+      "device": "cpu",
+      "timeout_seconds": 120.0,
+      "executable": ".verification/b02-tesseract/runtime/tesseract.exe",
+      "psm": 3,
+      "batch_size": 1,
+      "decoder": "greedy",
+      "input_scope": "page",
+      "max_new_tokens": 512,
+      "max_pixels": 262144
+    },
+    "expected_model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199"
+  }
+}

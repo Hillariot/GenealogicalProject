@@ -1,0 +1,718 @@
+{
+  "schema_version": "1.0",
+  "base_sha": "4bcec5ee3a4328be9a8c41a8a4bc7d388a092f25",
+  "model_run_count": 6,
+  "actual_model_inference_performed": true,
+  "packages": {
+    "genealogy-ocr": "0.1.0",
+    "pydantic": "2.14.2",
+    "Pillow": "13.0.0",
+    "PyYAML": "6.0.3",
+    "paddleocr": null,
+    "paddlepaddle": null,
+    "easyocr": null,
+    "torch": null,
+    "transformers": null,
+    "opencv-python-headless": "4.14.0.94",
+    "jiwer": "4.0.0",
+    "rapidfuzz": "3.14.6"
+  },
+  "tesseract_on_path": null,
+  "historical_image_candidates": [
+    {
+      "path": "tests/ocr_benchmark/images/newspaper_01.jpg",
+      "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+      "width": 691,
+      "height": 558,
+      "mode": "RGB",
+      "document_type": "newspaper",
+      "classification_basis": "existing legacy manifest; historical date not independently verified"
+    },
+    {
+      "path": "tests/ocr_benchmark/images/newspaper_02.jpg",
+      "sha256": "8afb7c775ee14c0dde37ea1afcc763d1734356788f24fb2fbaa453e7e167c577",
+      "width": 700,
+      "height": 684,
+      "mode": "RGB",
+      "document_type": "newspaper",
+      "classification_basis": "existing legacy manifest; historical date not independently verified"
+    },
+    {
+      "path": "tests/ocr_benchmark/images/newspaper_03.jpg",
+      "sha256": "6dca85449fac65f0c8bf0b6bbc14e3a75e6e44c23ccbbdea725421688f0856f5",
+      "width": 691,
+      "height": 462,
+      "mode": "RGB",
+      "document_type": "newspaper",
+      "classification_basis": "existing legacy manifest; historical date not independently verified"
+    },
+    {
+      "path": "tests/ocr_benchmark/images/newspaper_04.jpg",
+      "sha256": "5fc2d854aefc7e30887a718e5fee87a11b9ff2a39b8385d429255f7f71201db6",
+      "width": 581,
+      "height": 435,
+      "mode": "RGB",
+      "document_type": "newspaper",
+      "classification_basis": "existing legacy manifest; historical date not independently verified"
+    },
+    {
+      "path": "tests/ocr_benchmark/images/newspaper_05.jpg",
+      "sha256": "23499720013ff71bf9b949329aa91af55e5d6dedb45670f561c00d3cc1ff337f",
+      "width": 554,
+      "height": 483,
+      "mode": "RGB",
+      "document_type": "newspaper",
+      "classification_basis": "existing legacy manifest; historical date not independently verified"
+    }
+  ],
+  "canonical_samples": [
+    {
+      "image_id": "synthetic-metric-book-001",
+      "synthetic": true,
+      "document_type": "metric_book",
+      "reference_status": "missing_reference"
+    },
+    {
+      "image_id": "synthetic-newspaper-001",
+      "synthetic": true,
+      "document_type": "newspaper",
+      "reference_status": "approved"
+    },
+    {
+      "image_id": "synthetic-revision-list-001",
+      "synthetic": true,
+      "document_type": "revision_list",
+      "reference_status": "reviewed"
+    }
+  ],
+  "verified_real_approved_units": 0,
+  "legacy_references": "5 text files and approved labels exist, but no canonical review/hash evidence; not promoted to approved",
+  "availability_attempts": [
+    {
+      "engine": "tesseract",
+      "model_executed": false,
+      "purpose": "availability preflight only; not OCR inference or quality evidence",
+      "outcome": {
+        "schema_version": "1.0",
+        "processing_id": "availability-tesseract",
+        "request": {
+          "schema_version": "1.0",
+          "processing_id": "availability-tesseract",
+          "source_ids": {
+            "source_id": "legacy-newspaper-source-01",
+            "document_id": "legacy-newspaper-document-01",
+            "page_id": "legacy-newspaper-page-01"
+          },
+          "image_id": "newspaper_01",
+          "image": {
+            "path": "tests/ocr_benchmark/images/newspaper_01.jpg",
+            "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+            "width": 691,
+            "height": 558
+          },
+          "document_type": "newspaper",
+          "page_number": 1,
+          "source": {
+            "description": "Existing repository newspaper image; archival provenance and reference approval are not certified",
+            "uri": null,
+            "archive": null,
+            "region": null,
+            "rights": null
+          },
+          "language": "ru",
+          "script": "printed",
+          "orthography": "unknown",
+          "synthetic": false,
+          "model": "check",
+          "fallback_model": null,
+          "allow_fallback": false
+        },
+        "source": {
+          "ids": {
+            "source_id": "legacy-newspaper-source-01",
+            "document_id": "legacy-newspaper-document-01",
+            "page_id": "legacy-newspaper-page-01"
+          },
+          "image_id": "newspaper_01",
+          "synthetic": false,
+          "image": {
+            "path": "tests/ocr_benchmark/images/newspaper_01.jpg",
+            "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+            "width": 691,
+            "height": 558
+          },
+          "source": {
+            "description": "Existing repository newspaper image; archival provenance and reference approval are not certified",
+            "uri": null,
+            "archive": null,
+            "region": null,
+            "rights": null
+          },
+          "document_type": "newspaper",
+          "script": "printed"
+        },
+        "created_at": "2026-11-07T06:12:38.945415Z",
+        "status": "failed",
+        "selected_attempt_id": "attempt-6065eef31b8d4d498b871529d6821744",
+        "attempts": [
+          {
+            "attempt_id": "attempt-6065eef31b8d4d498b871529d6821744",
+            "profile": "check",
+            "profile_configuration": {
+              "adapter": {
+                "engine": "tesseract",
+                "weights": "tesseract",
+                "device": "cpu",
+                "timeout_seconds": 120.0,
+                "executable": "tesseract",
+                "psm": 3,
+                "batch_size": 1,
+                "decoder": "greedy",
+                "input_scope": "page",
+                "max_new_tokens": 512,
+                "max_pixels": 262144
+              },
+              "expected_model_version": null
+            },
+            "trigger": "manual_selection",
+            "failure_kind": "technical_failure",
+            "result": {
+              "schema_version": "1.0",
+              "engine": "tesseract",
+              "model_id": "tesseract/rus",
+              "model_version": "unavailable",
+              "image_id": "newspaper_01",
+              "image_sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+              "synthetic": false,
+              "recognized_text": null,
+              "regions": [],
+              "runtime": {
+                "seconds": 0.009219100000336766,
+                "includes_model_loading": true
+              },
+              "device": {
+                "kind": "cpu",
+                "name": "cpu"
+              },
+              "configuration": {
+                "adapter": {
+                  "engine": "tesseract",
+                  "weights": "tesseract",
+                  "device": "cpu",
+                  "timeout_seconds": 120.0,
+                  "executable": "tesseract",
+                  "psm": 3,
+                  "batch_size": 1,
+                  "decoder": "greedy",
+                  "input_scope": "page",
+                  "max_new_tokens": 512,
+                  "max_pixels": 262144
+                },
+                "engine_version": "unavailable",
+                "frame_index": 0,
+                "order_policy": "native engine order; no column inference",
+                "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+                "observations": [],
+                "network": "local weights only",
+                "implementation_sha256": "5ae35d0ababe988cfc176fdae7824be23459dc34a783cf5670df71a633a1f720"
+              },
+              "status": "failed",
+              "errors": [
+                {
+                  "code": "FileNotFoundError",
+                  "message": "Local weights directory missing: C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject\\experiments\\ocr_adapters\\weights\\tesseract",
+                  "region_id": null
+                }
+              ]
+            },
+            "result_sha256": "65b621c6b0674a13054e1e32f743e96ab56317fbf808e63d78bd812bca01d429",
+            "acceptance_error": null
+          }
+        ],
+        "quality_status": "NOT_ASSESSED",
+        "selection_basis": "operator_configuration_not_quality_ranking"
+      },
+      "phase": "before local Tesseract provisioning"
+    },
+    {
+      "engine": "paddleocr",
+      "model_executed": false,
+      "purpose": "availability preflight only; not OCR inference or quality evidence",
+      "outcome": {
+        "schema_version": "1.0",
+        "processing_id": "availability-paddleocr",
+        "request": {
+          "schema_version": "1.0",
+          "processing_id": "availability-paddleocr",
+          "source_ids": {
+            "source_id": "legacy-newspaper-source-01",
+            "document_id": "legacy-newspaper-document-01",
+            "page_id": "legacy-newspaper-page-01"
+          },
+          "image_id": "newspaper_01",
+          "image": {
+            "path": "tests/ocr_benchmark/images/newspaper_01.jpg",
+            "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+            "width": 691,
+            "height": 558
+          },
+          "document_type": "newspaper",
+          "page_number": 1,
+          "source": {
+            "description": "Existing repository newspaper image; archival provenance and reference approval are not certified",
+            "uri": null,
+            "archive": null,
+            "region": null,
+            "rights": null
+          },
+          "language": "ru",
+          "script": "printed",
+          "orthography": "unknown",
+          "synthetic": false,
+          "model": "check",
+          "fallback_model": null,
+          "allow_fallback": false
+        },
+        "source": {
+          "ids": {
+            "source_id": "legacy-newspaper-source-01",
+            "document_id": "legacy-newspaper-document-01",
+            "page_id": "legacy-newspaper-page-01"
+          },
+          "image_id": "newspaper_01",
+          "synthetic": false,
+          "image": {
+            "path": "tests/ocr_benchmark/images/newspaper_01.jpg",
+            "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+            "width": 691,
+            "height": 558
+          },
+          "source": {
+            "description": "Existing repository newspaper image; archival provenance and reference approval are not certified",
+            "uri": null,
+            "archive": null,
+            "region": null,
+            "rights": null
+          },
+          "document_type": "newspaper",
+          "script": "printed"
+        },
+        "created_at": "2026-11-07T06:12:38.959151Z",
+        "status": "failed",
+        "selected_attempt_id": "attempt-d426107ec138427a9481bd361766cca9",
+        "attempts": [
+          {
+            "attempt_id": "attempt-d426107ec138427a9481bd361766cca9",
+            "profile": "check",
+            "profile_configuration": {
+              "adapter": {
+                "engine": "paddleocr",
+                "weights": "paddleocr",
+                "device": "cpu",
+                "timeout_seconds": 120.0,
+                "executable": "tesseract",
+                "psm": 3,
+                "batch_size": 1,
+                "decoder": "greedy",
+                "input_scope": "page",
+                "max_new_tokens": 512,
+                "max_pixels": 262144
+              },
+              "expected_model_version": null
+            },
+            "trigger": "manual_selection",
+            "failure_kind": "technical_failure",
+            "result": {
+              "schema_version": "1.0",
+              "engine": "paddleocr",
+              "model_id": "PP-OCRv5_mobile_det+cyrillic_PP-OCRv5_mobile_rec",
+              "model_version": "unavailable",
+              "image_id": "newspaper_01",
+              "image_sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+              "synthetic": false,
+              "recognized_text": null,
+              "regions": [],
+              "runtime": {
+                "seconds": 0.007326300008571707,
+                "includes_model_loading": true
+              },
+              "device": {
+                "kind": "cpu",
+                "name": "cpu"
+              },
+              "configuration": {
+                "adapter": {
+                  "engine": "paddleocr",
+                  "weights": "paddleocr",
+                  "device": "cpu",
+                  "timeout_seconds": 120.0,
+                  "executable": "tesseract",
+                  "psm": 3,
+                  "batch_size": 1,
+                  "decoder": "greedy",
+                  "input_scope": "page",
+                  "max_new_tokens": 512,
+                  "max_pixels": 262144
+                },
+                "engine_version": "unavailable",
+                "frame_index": 0,
+                "order_policy": "native engine order; no column inference",
+                "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+                "observations": [],
+                "network": "local weights only",
+                "implementation_sha256": "5ae35d0ababe988cfc176fdae7824be23459dc34a783cf5670df71a633a1f720"
+              },
+              "status": "failed",
+              "errors": [
+                {
+                  "code": "FileNotFoundError",
+                  "message": "Local weights directory missing: C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject\\experiments\\ocr_adapters\\weights\\paddleocr",
+                  "region_id": null
+                }
+              ]
+            },
+            "result_sha256": "950ecc2979a0cfea7ebb2f5c650cdeb8095ec323138691309c711cb97149e8d6",
+            "acceptance_error": null
+          }
+        ],
+        "quality_status": "NOT_ASSESSED",
+        "selection_basis": "operator_configuration_not_quality_ranking"
+      },
+      "phase": "before local Tesseract provisioning"
+    },
+    {
+      "engine": "easyocr",
+      "model_executed": false,
+      "purpose": "availability preflight only; not OCR inference or quality evidence",
+      "outcome": {
+        "schema_version": "1.0",
+        "processing_id": "availability-easyocr",
+        "request": {
+          "schema_version": "1.0",
+          "processing_id": "availability-easyocr",
+          "source_ids": {
+            "source_id": "legacy-newspaper-source-01",
+            "document_id": "legacy-newspaper-document-01",
+            "page_id": "legacy-newspaper-page-01"
+          },
+          "image_id": "newspaper_01",
+          "image": {
+            "path": "tests/ocr_benchmark/images/newspaper_01.jpg",
+            "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+            "width": 691,
+            "height": 558
+          },
+          "document_type": "newspaper",
+          "page_number": 1,
+          "source": {
+            "description": "Existing repository newspaper image; archival provenance and reference approval are not certified",
+            "uri": null,
+            "archive": null,
+            "region": null,
+            "rights": null
+          },
+          "language": "ru",
+          "script": "printed",
+          "orthography": "unknown",
+          "synthetic": false,
+          "model": "check",
+          "fallback_model": null,
+          "allow_fallback": false
+        },
+        "source": {
+          "ids": {
+            "source_id": "legacy-newspaper-source-01",
+            "document_id": "legacy-newspaper-document-01",
+            "page_id": "legacy-newspaper-page-01"
+          },
+          "image_id": "newspaper_01",
+          "synthetic": false,
+          "image": {
+            "path": "tests/ocr_benchmark/images/newspaper_01.jpg",
+            "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+            "width": 691,
+            "height": 558
+          },
+          "source": {
+            "description": "Existing repository newspaper image; archival provenance and reference approval are not certified",
+            "uri": null,
+            "archive": null,
+            "region": null,
+            "rights": null
+          },
+          "document_type": "newspaper",
+          "script": "printed"
+        },
+        "created_at": "2026-11-07T06:12:38.978774Z",
+        "status": "failed",
+        "selected_attempt_id": "attempt-afd07ef62e2d4ea18da6234c60b90379",
+        "attempts": [
+          {
+            "attempt_id": "attempt-afd07ef62e2d4ea18da6234c60b90379",
+            "profile": "check",
+            "profile_configuration": {
+              "adapter": {
+                "engine": "easyocr",
+                "weights": "easyocr",
+                "device": "cpu",
+                "timeout_seconds": 120.0,
+                "executable": "tesseract",
+                "psm": 3,
+                "batch_size": 1,
+                "decoder": "greedy",
+                "input_scope": "page",
+                "max_new_tokens": 512,
+                "max_pixels": 262144
+              },
+              "expected_model_version": null
+            },
+            "trigger": "manual_selection",
+            "failure_kind": "technical_failure",
+            "result": {
+              "schema_version": "1.0",
+              "engine": "easyocr",
+              "model_id": "craft_mlt_25k+cyrillic_g2",
+              "model_version": "unavailable",
+              "image_id": "newspaper_01",
+              "image_sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+              "synthetic": false,
+              "recognized_text": null,
+              "regions": [],
+              "runtime": {
+                "seconds": 0.008241400006227195,
+                "includes_model_loading": true
+              },
+              "device": {
+                "kind": "cpu",
+                "name": "cpu"
+              },
+              "configuration": {
+                "adapter": {
+                  "engine": "easyocr",
+                  "weights": "easyocr",
+                  "device": "cpu",
+                  "timeout_seconds": 120.0,
+                  "executable": "tesseract",
+                  "psm": 3,
+                  "batch_size": 1,
+                  "decoder": "greedy",
+                  "input_scope": "page",
+                  "max_new_tokens": 512,
+                  "max_pixels": 262144
+                },
+                "engine_version": "unavailable",
+                "frame_index": 0,
+                "order_policy": "native engine order; no column inference",
+                "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+                "observations": [],
+                "network": "local weights only",
+                "implementation_sha256": "5ae35d0ababe988cfc176fdae7824be23459dc34a783cf5670df71a633a1f720"
+              },
+              "status": "failed",
+              "errors": [
+                {
+                  "code": "FileNotFoundError",
+                  "message": "Local weights directory missing: C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject\\experiments\\ocr_adapters\\weights\\easyocr",
+                  "region_id": null
+                }
+              ]
+            },
+            "result_sha256": "876c804bd2b4c8d2e51002a98fde9df8dbad35981d541a7aa2d1d48e85c907d0",
+            "acceptance_error": null
+          }
+        ],
+        "quality_status": "NOT_ASSESSED",
+        "selection_basis": "operator_configuration_not_quality_ranking"
+      },
+      "phase": "before local Tesseract provisioning"
+    },
+    {
+      "engine": "trocr-ru",
+      "model_executed": false,
+      "purpose": "Static input/runtime availability check only",
+      "status": "NOT_RUN",
+      "reason": "No registered real single-line crop and no local TrOCR weights/runtime; a full newspaper page is not passed as a line",
+      "phase": "before local Tesseract provisioning"
+    },
+    {
+      "engine": "qwen3-vl-2b",
+      "model_executed": false,
+      "purpose": "availability preflight only; not OCR inference or quality evidence",
+      "outcome": {
+        "schema_version": "1.0",
+        "processing_id": "availability-qwen3-vl-2b",
+        "request": {
+          "schema_version": "1.0",
+          "processing_id": "availability-qwen3-vl-2b",
+          "source_ids": {
+            "source_id": "legacy-newspaper-source-01",
+            "document_id": "legacy-newspaper-document-01",
+            "page_id": "legacy-newspaper-page-01"
+          },
+          "image_id": "newspaper_01",
+          "image": {
+            "path": "tests/ocr_benchmark/images/newspaper_01.jpg",
+            "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+            "width": 691,
+            "height": 558
+          },
+          "document_type": "newspaper",
+          "page_number": 1,
+          "source": {
+            "description": "Existing repository newspaper image; archival provenance and reference approval are not certified",
+            "uri": null,
+            "archive": null,
+            "region": null,
+            "rights": null
+          },
+          "language": "ru",
+          "script": "printed",
+          "orthography": "unknown",
+          "synthetic": false,
+          "model": "check",
+          "fallback_model": null,
+          "allow_fallback": false
+        },
+        "source": {
+          "ids": {
+            "source_id": "legacy-newspaper-source-01",
+            "document_id": "legacy-newspaper-document-01",
+            "page_id": "legacy-newspaper-page-01"
+          },
+          "image_id": "newspaper_01",
+          "synthetic": false,
+          "image": {
+            "path": "tests/ocr_benchmark/images/newspaper_01.jpg",
+            "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+            "width": 691,
+            "height": 558
+          },
+          "source": {
+            "description": "Existing repository newspaper image; archival provenance and reference approval are not certified",
+            "uri": null,
+            "archive": null,
+            "region": null,
+            "rights": null
+          },
+          "document_type": "newspaper",
+          "script": "printed"
+        },
+        "created_at": "2026-11-07T06:12:39.014323Z",
+        "status": "failed",
+        "selected_attempt_id": "attempt-50fedc2941c1414a9dabc6ad9b6bc723",
+        "attempts": [
+          {
+            "attempt_id": "attempt-50fedc2941c1414a9dabc6ad9b6bc723",
+            "profile": "check",
+            "profile_configuration": {
+              "adapter": {
+                "engine": "qwen3-vl-2b",
+                "weights": "qwen3-vl-2b",
+                "device": "cpu",
+                "timeout_seconds": 120.0,
+                "executable": "tesseract",
+                "psm": 3,
+                "batch_size": 1,
+                "decoder": "greedy",
+                "input_scope": "page",
+                "max_new_tokens": 512,
+                "max_pixels": 262144
+              },
+              "expected_model_version": null
+            },
+            "trigger": "manual_selection",
+            "failure_kind": "technical_failure",
+            "result": {
+              "schema_version": "1.0",
+              "engine": "qwen3-vl-2b",
+              "model_id": "Qwen/Qwen3-VL-2B-Instruct",
+              "model_version": "unavailable",
+              "image_id": "newspaper_01",
+              "image_sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+              "synthetic": false,
+              "recognized_text": null,
+              "regions": [],
+              "runtime": {
+                "seconds": 0.016754399999626912,
+                "includes_model_loading": true
+              },
+              "device": {
+                "kind": "cpu",
+                "name": "cpu"
+              },
+              "configuration": {
+                "adapter": {
+                  "engine": "qwen3-vl-2b",
+                  "weights": "qwen3-vl-2b",
+                  "device": "cpu",
+                  "timeout_seconds": 120.0,
+                  "executable": "tesseract",
+                  "psm": 3,
+                  "batch_size": 1,
+                  "decoder": "greedy",
+                  "input_scope": "page",
+                  "max_new_tokens": 512,
+                  "max_pixels": 262144
+                },
+                "engine_version": "unavailable",
+                "frame_index": 0,
+                "order_policy": "native engine order; no column inference",
+                "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+                "observations": [],
+                "network": "local weights only",
+                "implementation_sha256": "5ae35d0ababe988cfc176fdae7824be23459dc34a783cf5670df71a633a1f720"
+              },
+              "status": "failed",
+              "errors": [
+                {
+                  "code": "FileNotFoundError",
+                  "message": "Local weights directory missing: C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject\\experiments\\ocr_adapters\\weights\\qwen3-vl-2b",
+                  "region_id": null
+                }
+              ]
+            },
+            "result_sha256": "3c208d1ad64d6f0af4595e5a0f94856328edb302c333e880b5dd29cf1f66abc9",
+            "acceptance_error": null
+          }
+        ],
+        "quality_status": "NOT_ASSESSED",
+        "selection_basis": "operator_configuration_not_quality_ranking"
+      },
+      "phase": "before local Tesseract provisioning"
+    }
+  ],
+  "by_document_type": {
+    "newspaper": "Five real newspaper images, five direct SDK calls plus one real CLI repeat; official quality NOT_EVALUATED",
+    "metric_book": "No real image or approved reference in tracked dataset",
+    "revision_list": "No real image or approved reference in tracked dataset"
+  },
+  "evaluation_status": "NOT_EVALUATED",
+  "no_model_weights_downloaded": false,
+  "no_large_model_weights_downloaded": true,
+  "real_inference_summary": "real-execution.json",
+  "runtime_provisioning": {
+    "directory": ".verification/b02-tesseract",
+    "method": "7-Zip extraction of selected runtime files; installer was not executed",
+    "downloads": [
+      {
+        "filename": "tesseract-ocr-w64-setup-5.5.3.20260724.exe",
+        "url": "https://github.com/tesseract-ocr/tesseract/releases/download/5.5.3/tesseract-ocr-w64-setup-5.5.3.20260724.exe",
+        "size": 26573224,
+        "sha256": "bee9e3434bd94fd65387d9be28cd467a41f61b1275383b55b0f59a1331270ae4"
+      },
+      {
+        "filename": "rus.traineddata",
+        "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/rus.traineddata",
+        "size": 3861738,
+        "sha256": "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225"
+      }
+    ],
+    "installer_signature_status": "UnknownError; signer subject Universität Mannheim; full Windows trust validation not confirmed",
+    "system_installation": false,
+    "global_path_changed": false,
+    "other_model_weights_downloaded": false
+  },
+  "primary_model_runs": 5,
+  "distinct_real_images": 5,
+  "cli_repeat_model_runs": 1
+}

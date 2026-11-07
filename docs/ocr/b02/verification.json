@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "test_results": {
+    "targeted": {
+      "tests": "99",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "27.441"
+    },
+    "api_final": {
+      "tests": "35",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "10.686"
+    },
+    "backend": {
+      "tests": "166",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "9",
+      "time": "223.228"
+    },
+    "first_full": {
+      "tests": "304",
+      "failures": "1",
+      "errors": "0",
+      "skipped": "0",
+      "time": "648.999"
+    },
+    "isolated_core_retry": {
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "24.268"
+    },
+    "final_full": {
+      "tests": "304",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "719.354"
+    }
+  },
+  "benchmark_smoke": {
+    "run_id": "b02-package-smoke",
+    "status": "success",
+    "synthetic": true,
+    "model_executed": false,
+    "variants": [
+      "original",
+      "contrast"
+    ]
+  },
+  "clean_installation": {
+    "devbridge_installed": false,
+    "tests_or_experiments_installed": false,
+    "outside_checkout_import_and_cli": true,
+    "python_engine_subprocess_reports_missing_optional_library": true
+  },
+  "backend_joint_installation": {
+    "pip_check": "passed",
+    "Pillow": "13.0.0",
+    "API_and_OCR_import": "passed"
+  },
+  "first_full_failure": "Existing DevBridge migration test: Windows PermissionError/WinError 5 during os.replace(manifest.json). No core changes; isolated repeat and full two-worker repeat passed.",
+  "real_cli_repeat": {
+    "status": "completed",
+    "actual_model_executed": true,
+    "outcome": "real/cli-repeat-newspaper_01.json",
+    "result_sha256": "df2ea52893c3e828ca45867f2b44e65e4f0f394c9ae64c497e49392e207d5ccc"
+  },
+  "final_wheel": {
+    "filename": "genealogy_ocr-0.1.0-py3-none-any.whl",
+    "sha256": "24811831af5fee7384cd96b3867e9f0cb78e3ff6d847dc8ab6e2f0011a45b7a7",
+    "source_modules_identical": true,
+    "verified_source_module_count": 12
+  }
+}

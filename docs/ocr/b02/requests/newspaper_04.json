@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "processing_id": "real-newspaper_04-rusfast",
+  "source_ids": {
+    "source_id": "local-newspaper_04-source",
+    "document_id": "local-newspaper_04-document",
+    "page_id": "local-newspaper_04-page"
+  },
+  "image_id": "newspaper_04",
+  "image": {
+    "path": "tests/ocr_benchmark/images/newspaper_04.jpg",
+    "sha256": "5fc2d854aefc7e30887a718e5fee87a11b9ff2a39b8385d429255f7f71201db6",
+    "width": 581,
+    "height": 435
+  },
+  "document_type": "newspaper",
+  "page_number": 1,
+  "source": {
+    "description": "Existing repository newspaper image; archival identity and legacy reference approval not certified",
+    "uri": null,
+    "archive": null,
+    "region": null,
+    "rights": null
+  },
+  "language": "ru",
+  "script": "printed",
+  "orthography": "unknown",
+  "synthetic": false,
+  "model": "rus-fast",
+  "fallback_model": null,
+  "allow_fallback": false
+}

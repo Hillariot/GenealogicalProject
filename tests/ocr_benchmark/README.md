@@ -1,3 +1,8 @@
+> B-01+B-02: runtime вынесен в устанавливаемый `genealogy-ocr`.
+> Сначала из корня установите `python -m pip install ./examples/genealogy-service/services/recognition`.
+> Старые импорты adapters/recognition_interface сохранены как compatibility facade.
+> Исторические описания ниже относятся к исходному эксперименту; текущий runtime не импортирует DevBridge или tests.
+
 # Воспроизводимый OCR/HTR benchmark
 
 Изолированный набор **тестовых данных и форматов** для газет, метрических книг и ревизских сказок. Не является OCR-движком, производственным хранилищем или реализацией генеалогического сервиса. Использует существующие Pydantic Model/Identifier и safe_path из devbridge.config. Общие контракты examples/genealogy-service, devbridge.yaml и архитектура не меняются.
