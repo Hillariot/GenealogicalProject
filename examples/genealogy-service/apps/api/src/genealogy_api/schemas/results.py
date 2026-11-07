@@ -53,6 +53,6 @@ class StructuredPage(BaseModel):
 class StructuredResult(BaseModel):
     schema_version: Literal["1.0"] = "1.0"
     document_id: str
-    genealogy_status: Literal["not_implemented"] = "not_implemented"
+    genealogy_status: Literal["matching_available"] = "matching_available"
     pipeline_status: Literal["incomplete_module_c"] = "incomplete_module_c"
     pages: list[StructuredPage]

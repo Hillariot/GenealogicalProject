@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-07",
+  "python": "3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]",
+  "dataset": "synthetic shared given name/patronymic; independent query document",
+  "tracemalloc_enabled": true,
+  "results": [
+    {
+      "records": 100,
+      "repeats": 3,
+      "build_seconds": 0.1598,
+      "search_median_seconds": 0.1694,
+      "search_min_seconds": 0.1684,
+      "search_max_seconds": 0.1758,
+      "checked": 30,
+      "pool": 100,
+      "postings": 1417,
+      "peak_traced_mib": 6.15,
+      "top1_correct": true
+    },
+    {
+      "records": 1000,
+      "repeats": 3,
+      "build_seconds": 1.5957,
+      "search_median_seconds": 0.2012,
+      "search_min_seconds": 0.1936,
+      "search_max_seconds": 0.2337,
+      "checked": 30,
+      "pool": 1000,
+      "postings": 14066,
+      "peak_traced_mib": 37.11,
+      "top1_correct": true
+    },
+    {
+      "records": 5000,
+      "repeats": 3,
+      "build_seconds": 8.3253,
+      "search_median_seconds": 0.2793,
+      "search_min_seconds": 0.2764,
+      "search_max_seconds": 0.2811,
+      "checked": 30,
+      "pool": 5000,
+      "postings": 70299,
+      "peak_traced_mib": 175.24,
+      "top1_correct": true
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+"""Explicit, offline adapters for B-03 and A-01.6 result DTOs."""
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, Literal
+
+from pydantic import TypeAdapter
+
+from .models import EvidenceSpan, Fact, Identifier, MatchingDataset, Mention, TextVersion
+
+if TYPE_CHECKING:
+    from genealogy_extraction import ExtractionResult
+
+
+def from_extraction(
+    result: "ExtractionResult | Mapping[str, Any]",
+    *,
+    extraction_version_id: str | None = None,
+    status: Literal["available", "stale"] = "available",
+) -> MatchingDataset:
+    # Optional dependency: normalization and C models do not import B, FastAPI or SQLAlchemy.
+    from genealogy_extraction import ExtractionResult
+
+    data = result.model_dump(mode="json") if isinstance(result, ExtractionResult) else dict(result)
+    parsed = ExtractionResult.model_validate(data)
+    req = parsed.request
+    version = TextVersion(
+        id=req.input_version_id,
+        sha256=parsed.text_sha256,
+        text=req.text,
+        source_id=req.source_id,
+        document_id=req.document_id,
+        page_id=req.page_id,
+    )
+    mentions = tuple(
+        Mention(
+            **m.model_dump(exclude={"source_refs"}),
+            source_refs=tuple(r.model_dump() for r in m.source_refs),
+            input_version_ids=(version.id,),
+        )
+        for m in parsed.mentions
+    )
+    return MatchingDataset(
+        inputs=(version,),
+        mentions=mentions,
+        facts=tuple(Fact.model_validate(f.model_dump()) for f in parsed.facts),
+        spans=tuple(
+            EvidenceSpan(**s.model_dump(), input_version_id=version.id) for s in parsed.spans
+        ),
+        extraction_version_id=extraction_version_id,
+        input_status=status,
+        limitations=(f"B-03 extractor: {parsed.extractor}", *parsed.limitations),
+    )
+
+
+def from_artifact(
+    artifact: Mapping[str, Any], *, status: Literal["available", "stale"] = "available"
+) -> MatchingDataset:
+    """Consume GET /documents/{id}/results/{version_id}, not a raw storage file.
+
+    artifact.sha256 describes stored envelope bytes, which the API has checked.
+    The public projection can differ from those bytes. Do not recompute this SHA
+    over public JSON. TextVersion.sha256 is independently verified against text.
+    """
+    payload = artifact["payload"]
+    if (
+        artifact["kind"] != "extraction"
+        or payload["stage"] != "extraction"
+        or payload["schema_version"] != "1.0"
+    ):
+        raise ValueError("Expected a version 1.0 extraction artifact")
+    result = from_extraction(payload["data"], extraction_version_id=artifact["id"], status=status)
+    version = result.inputs[0]
+    if (
+        artifact["id"] != payload["artifact_version_id"]
+        or artifact["document_id"] != payload["document_id"]
+        or artifact["document_id"] != version.document_id
+        or artifact["page_id"] != payload["page_id"]
+        or artifact["page_id"] != version.page_id
+        or artifact["parent_version_id"] != payload["input_version_id"]
+        or artifact["parent_version_id"] != version.id
+    ):
+        raise ValueError("Artifact identifiers do not match extraction input")
+    source = payload["source_snapshot"]
+    if source["id"] != version.source_id or source["original_text"] != version.text:
+        raise ValueError("Artifact source snapshot differs")
+    return MatchingDataset.model_validate(
+        {
+            **result.model_dump(),
+            "artifact_sha256": artifact["sha256"],
+            "source_snapshot": source,
+        }
+    )
+
+
+def from_structured(
+    response: Mapping[str, Any],
+    *,
+    artifacts: Mapping[str, Mapping[str, Any]],
+    allow_stale: bool = False,
+) -> tuple[MatchingDataset, ...]:
+    """Join a structured projection with explicitly supplied extraction DTOs.
+
+    No HTTP call is made. Not-extracted pages have no C records. Stale data needs
+    explicit opt-in and retains its original version and stale status.
+    """
+    if response["schema_version"] != "1.0":
+        raise ValueError("Unsupported structured schema")
+    TypeAdapter(Identifier).validate_python(response["document_id"])
+    results = []
+    seen_pages = set()
+    seen_ids = set()
+    for page in response["pages"]:
+        page_id = page["page_id"]
+        TypeAdapter(Identifier).validate_python(page_id)
+        if page_id in seen_pages:
+            raise ValueError("Duplicate structured page")
+        seen_pages.add(page_id)
+        status = page["status"]
+        if status == "not_extracted":
+            if (
+                page.get("mentions")
+                or page.get("facts")
+                or page.get("artifact_version_id")
+                or page.get("input_version_id")
+            ):
+                raise ValueError("Not-extracted page contains extraction data")
+            continue
+        if status not in {"available", "stale"}:
+            raise ValueError("Unsupported structured status")
+        if status == "stale" and not allow_stale:
+            raise ValueError("Stale extraction requires explicit allow_stale")
+        artifact_id = page["artifact_version_id"]
+        if artifact_id not in artifacts:
+            raise ValueError(
+                "Structured projection needs its extraction artifact and text checksum"
+            )
+        dataset = from_artifact(artifacts[artifact_id], status=status)
+        version = dataset.inputs[0]
+        if (
+            dataset.extraction_version_id != artifact_id
+            or version.document_id != response["document_id"]
+            or version.page_id != page_id
+            or version.id != page["input_version_id"]
+            or page["page"]["id"] != page_id
+            or page["page"]["document_id"] != version.document_id
+            or page["page"]["original_text"] != version.text
+            or page["source"] != dataset.source_snapshot
+            or page["mentions"] != artifacts[artifact_id]["payload"]["data"]["mentions"]
+            or page["facts"] != artifacts[artifact_id]["payload"]["data"]["facts"]
+        ):
+            raise ValueError("Structured page differs from immutable extraction artifact")
+        ids = {e.id for e in (*dataset.inputs, *dataset.mentions, *dataset.facts)}
+        if seen_ids.intersection(ids):
+            raise ValueError("Input or entity ID reused across pages")
+        seen_ids.update(ids)
+        results.append(dataset)
+    return tuple(results)

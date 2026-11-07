@@ -143,3 +143,5 @@ https://alembic.sqlalchemy.org/en/latest/cookbook.html#using-asyncio-with-alembi
 B-03/A-01.5 adds revision `0003_a015`: frozen extraction inputs and append-only structured JSON mirrors. See [result publication and recovery](results.md). Prior migrations remain frozen.
 
 A-01.6 adds migration `0004_a016` for hashed session verifiers and login rate windows; users and immutable history remain unchanged. See [operations](auth-operations.md).
+
+C-01 adds head `0005_c015`: stable mention cards, per-page input selection, immutable matching records/keys, canonical proposals, revisions and authenticated decisions. Existing 0001–0004 data/migrations are unchanged. Run explicit projection backfill after upgrade; see [matching](matching.md).

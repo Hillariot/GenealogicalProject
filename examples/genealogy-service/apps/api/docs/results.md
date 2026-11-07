@@ -18,7 +18,7 @@ python -m pip install --no-deps --no-build-isolation ./examples/genealogy-servic
 ```
 
 Apply `alembic upgrade head` from apps/api using the intended local PostgreSQL settings.
-New head is 0004_a016 (auth), following 0003_a015 (results). Initial 0001_a012 and 0002_a014 are unchanged. No automatic migration.
+Current head is 0005_c015 (matching), following unchanged 0004_a016 (auth) and 0003_a015 (results). Initial 0001_a012 and 0002_a014 are unchanged. No automatic migration. See [matching](matching.md).
 0003 adds nullable frozen `processing_jobs.input_version_ids`, immutable `artifact_payloads`
 JSON mirrors and a unique automatic attempt/page/kind index. Existing artifacts are preserved;
 duplicate legacy automatic page/kind/attempt tuples explicitly block upgrade before changes.
@@ -134,7 +134,7 @@ Reprocess requires one text-capable version for every current document page. The
 in the job transaction; newer corrections do not alter queued input. A structured extraction is
 marked stale when newer text exists, while both versions remain accessible. Extraction from a
 partial OCR result remains traceable to its exact input, not a claim of accurate recognition.
-There is no automatic C recalculation while C is absent. `depends_on_ids` prepares that future flow.
+C-01 automatically updates matching projections and stale flags on publication; ranked proposals are recomputed explicitly through the protected [matching API](matching.md). Further kinship recalculation remains unimplemented.
 
 The platform envelope is versioned separately; accepted shared contracts and lock remain unchanged.
 Structured Source/Page/Mention/Fact outputs are validated against current shared JSON Schemas in

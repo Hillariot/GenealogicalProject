@@ -1,0 +1,384 @@
+"""Deterministic search keys; no inferred identity, morphology or transliteration."""
+
+import re
+import unicodedata
+from collections.abc import Iterable
+from typing import Literal, Protocol
+
+from pydantic import Field, model_validator
+
+from .models import Model, NameParts, Text
+
+MatchKind = Literal[
+    "exact",
+    "orthographic",
+    "dictionary",
+    "abbreviation",
+    "tentative",
+    "fuzzy",
+    "different",
+    "insufficient",
+]
+VariantKind = Literal["known_variant", "abbreviation", "tentative"]
+HISTORICAL = str.maketrans({"ѣ": "е", "і": "и", "ѳ": "ф"})
+CONFUSABLES = str.maketrans(
+    {
+        "a": "а",
+        "c": "с",
+        "e": "е",
+        "o": "о",
+        "p": "р",
+        "x": "х",
+        "y": "у",
+        "k": "к",
+        "m": "м",
+        "t": "т",
+        "h": "н",
+        "b": "в",
+        "0": "о",
+    }
+)
+CONSONANTS = "бвгджзйклмнпрстфхцчшщ"
+MAX_NAME_LENGTH = 512
+
+
+class Transformation(Model):
+    rule: str
+    before: str
+    after: str
+
+
+class SearchVariant(Model):
+    value: str
+    kind: Literal["orthographic", "known_variant", "abbreviation", "tentative", "ocr"]
+    explanation: str
+
+
+class NormalizedName(Model):
+    original: str | None
+    key: str | None
+    transformations: tuple[Transformation, ...] = ()
+    variants: tuple[SearchVariant, ...] = ()
+    # Components are explicit: an unlabelled sequence is not silently parsed as S-I-P.
+    parts: NameParts = Field(default_factory=NameParts)
+
+
+def normalize_text(value: str | None) -> NormalizedName:
+    if value is None:
+        return NormalizedName(original=None, key=None)
+    if len(value) > MAX_NAME_LENGTH:
+        raise ValueError(f"A name is limited to {MAX_NAME_LENGTH} characters")
+    original = value
+    changes = []
+
+    def apply(rule, after):
+        nonlocal value
+        if value != after:
+            changes.append(Transformation(rule=rule, before=value, after=after))
+            value = after
+
+    apply("unicode_nfkc", unicodedata.normalize("NFKC", value))
+    apply("casefold", value.casefold())
+    apply("historical_letters_ѣ_і_ѳ", value.translate(HISTORICAL))
+    apply("yo_search_fold", value.replace("ё", "е"))
+    # Hyphens remain boundaries inside compound surnames; damage marks remain visible.
+    cleaned = []
+    for char in value:
+        if char in "‐‑‒–—−":
+            cleaned.append("-")
+        elif char in "?_�":
+            cleaned.append(char)
+        elif unicodedata.category(char).startswith("P") or char in "/\\|":
+            cleaned.append(" " if char != "-" else "-")
+        elif unicodedata.category(char) == "Cf":
+            cleaned.append(" ")
+        else:
+            cleaned.append(char)
+    apply("punctuation_and_separators", "".join(cleaned))
+    apply("spaces_and_line_breaks", " ".join(value.split()))
+    apply(
+        "terminal_hard_sign_after_consonant", re.sub(rf"([{CONSONANTS}])ъ(?=$|[\s-])", r"\1", value)
+    )
+    return NormalizedName(original=original, key=value or None, transformations=tuple(changes))
+
+
+class VariantEntry(Model):
+    left: Text
+    right: Text
+    kind: VariantKind
+    reason: Text
+
+    @model_validator(mode="after")
+    def normalized(self):
+        if (
+            normalize_text(self.left).key != self.left
+            or normalize_text(self.right).key != self.right
+        ):
+            raise ValueError("Dictionary entries must be normalized search keys")
+        if self.left == self.right or " " in self.left or " " in self.right:
+            raise ValueError("Dictionary links distinct single given names only")
+        return self
+
+
+class VariantDictionary(Model):
+    version: Text
+    entries: tuple[VariantEntry, ...] = ()
+
+    @model_validator(mode="after")
+    def unique(self):
+        pairs = [frozenset((e.left, e.right)) for e in self.entries]
+        if len(set(pairs)) != len(pairs):
+            raise ValueError("Duplicate or conflicting dictionary link")
+        return self
+
+    def links(self, key: str) -> Iterable[tuple[str, VariantEntry]]:
+        # Direct links only: no transitive equivalence classes.
+        for entry in self.entries:
+            if entry.left == key:
+                yield entry.right, entry
+            elif entry.right == key:
+                yield entry.left, entry
+
+
+DEFAULT_DICTIONARY = VariantDictionary(
+    version="ru-given-names-0.1",
+    entries=(
+        VariantEntry(
+            left="иоанн",
+            right="иван",
+            kind="known_variant",
+            reason="Traditional church/secular given-name pair; not evidence of identity",
+        ),
+        VariantEntry(
+            left="феодор",
+            right="федор",
+            kind="known_variant",
+            reason="Traditional church/secular given-name pair; not evidence of identity",
+        ),
+        VariantEntry(
+            left="александр",
+            right="саша",
+            kind="tentative",
+            reason="Short form is ambiguous, including Александра",
+        ),
+        VariantEntry(
+            left="александра",
+            right="саша",
+            kind="tentative",
+            reason="Short form is ambiguous, including Александр",
+        ),
+    ),
+)
+
+
+def _ocr_key(key: str) -> str:
+    def token(match):
+        text = match[0]
+        # Do not transliterate an entirely Latin word or reinterpret a pure number.
+        return text.translate(CONFUSABLES) if re.search(r"[а-яѣіѳѵ]", text) else text
+
+    return re.sub(r"[\w]+", token, key)
+
+
+def _informative(key: str | None) -> bool:
+    return bool(key and any(len(re.sub(r"[^а-яѣіѳѵa-z]", "", t)) >= 2 for t in key.split()))
+
+
+class ComponentComparison(Model):
+    kind: MatchKind
+    score: float | None = Field(default=None, ge=0, le=1)
+    left: NormalizedName
+    right: NormalizedName
+    explanations: tuple[str, ...] = ()
+
+
+class NameComparison(Model):
+    full: ComponentComparison
+    surname: ComponentComparison
+    given_name: ComponentComparison
+    patronymic: ComponentComparison
+    dictionary_version: str
+    identity_status: Literal["unassessed"] = "unassessed"
+
+
+class NameNormalizer(Protocol):
+    def normalize(
+        self, original: str | None, *, parts: NameParts | None = None
+    ) -> NormalizedName: ...
+
+    def compare(
+        self,
+        left: str | None,
+        right: str | None,
+        *,
+        left_parts: NameParts | None = None,
+        right_parts: NameParts | None = None,
+    ) -> NameComparison: ...
+
+
+def _distance(a: str, b: str) -> int:
+    """Optimal-string-alignment distance (adjacent transposition costs one edit)."""
+    previous = list(range(len(b) + 1))
+    older = previous
+    for i, x in enumerate(a, 1):
+        row = [i]
+        for j, y in enumerate(b, 1):
+            value = min(row[j - 1] + 1, previous[j] + 1, previous[j - 1] + (x != y))
+            if i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                value = min(value, older[j - 2] + 1)
+            row.append(value)
+        older, previous = previous, row
+    return previous[-1]
+
+
+class RussianNameNormalizer:
+    def __init__(
+        self, dictionary: VariantDictionary = DEFAULT_DICTIONARY, *, fuzzy_threshold: float = 0.75
+    ):
+        if not 0 < fuzzy_threshold <= 1:
+            raise ValueError("Fuzzy threshold must be in (0, 1]")
+        self.dictionary = dictionary
+        self.fuzzy_threshold = fuzzy_threshold
+
+    def normalize(
+        self,
+        original: str | None,
+        *,
+        parts: NameParts | None = None,
+        component: Literal["full", "surname", "given_name", "patronymic"] = "full",
+    ) -> NormalizedName:
+        normalized = normalize_text(original)
+        variants = []
+        if normalized.key:
+            variants.append(
+                SearchVariant(
+                    value=normalized.key,
+                    kind="orthographic",
+                    explanation="Deterministic search spelling; original preserved",
+                )
+            )
+            ocr = _ocr_key(normalized.key)
+            if ocr != normalized.key:
+                variants.append(
+                    SearchVariant(
+                        value=ocr,
+                        kind="ocr",
+                        explanation="Hypothesis: Cyrillic/Latin/digit glyph confusion; not an orthographic equivalence",
+                    )
+                )
+            # An unlabelled full name is never treated as a given name.
+            if component == "given_name":
+                for value, entry in self.dictionary.links(normalized.key):
+                    variants.append(
+                        SearchVariant(value=value, kind=entry.kind, explanation=entry.reason)
+                    )
+        return NormalizedName(
+            **normalized.model_dump(exclude={"parts", "variants"}),
+            parts=parts or NameParts(),
+            variants=tuple(variants),
+        )
+
+    def search_variants(
+        self,
+        original: str | None,
+        *,
+        component: Literal["full", "surname", "given_name", "patronymic"] = "full",
+    ) -> tuple[SearchVariant, ...]:
+        return self.normalize(original, component=component).variants
+
+    def _compare(
+        self,
+        left: str | None,
+        right: str | None,
+        component: Literal["full", "surname", "given_name", "patronymic"],
+    ) -> ComponentComparison:
+        a = self.normalize(left, component=component)
+        b = self.normalize(right, component=component)
+
+        def result(kind, score=None, *reasons):
+            return ComponentComparison(
+                kind=kind, score=score, left=a, right=b, explanations=reasons
+            )
+
+        if not _informative(a.key) or not _informative(b.key):
+            return result("insufficient", None, "Missing, damaged-only or initial-only input")
+        damage = any(c in (a.key + b.key) for c in "?_�")
+        if a.key == b.key and not damage:
+            return result(
+                "exact" if left == right else "orthographic",
+                1.0,
+                "Equality of spelling is not equality of people",
+            )
+        if component == "given_name":
+            for value, entry in self.dictionary.links(a.key):
+                if value == b.key:
+                    return result(
+                        {
+                            "known_variant": "dictionary",
+                            "abbreviation": "abbreviation",
+                            "tentative": "tentative",
+                        }[entry.kind],
+                        None,
+                        entry.reason,
+                    )
+        aa, bb = _ocr_key(a.key), _ocr_key(b.key)
+        if aa == bb and not damage:
+            return result(
+                "fuzzy",
+                0.95,
+                "Equality only after a hypothetical OCR glyph substitution",
+                "Score is a string heuristic, not an identity probability",
+            )
+        score = 1 - _distance(aa, bb) / max(len(aa), len(bb))
+        # Damaged identical strings are not promoted to certain orthographic evidence.
+        if min(len(aa), len(bb)) >= 3 and score >= self.fuzzy_threshold:
+            return result(
+                "fuzzy",
+                min(score, 0.95) if damage else score,
+                "Normalized edit/transposition similarity; uncalibrated",
+                "No morphological or identity inference",
+            )
+        return result(
+            "different", score, "No supported spelling or direct dictionary correspondence"
+        )
+
+    def compare(
+        self,
+        left: str | None,
+        right: str | None,
+        *,
+        left_parts: NameParts | None = None,
+        right_parts: NameParts | None = None,
+    ) -> NameComparison:
+        lp, rp = left_parts or NameParts(), right_parts or NameParts()
+        return NameComparison(
+            full=self._compare(left, right, "full"),
+            surname=self._compare(lp.surname, rp.surname, "surname"),
+            given_name=self._compare(lp.given_name, rp.given_name, "given_name"),
+            patronymic=self._compare(lp.patronymic, rp.patronymic, "patronymic"),
+            dictionary_version=self.dictionary.version,
+        )
+
+
+def normalize_name(original: str | None, *, parts: NameParts | None = None) -> NormalizedName:
+    return RussianNameNormalizer().normalize(original, parts=parts)
+
+
+def search_variants(
+    original: str | None,
+    *,
+    component: Literal["full", "surname", "given_name", "patronymic"] = "full",
+) -> tuple[SearchVariant, ...]:
+    return RussianNameNormalizer().search_variants(original, component=component)
+
+
+def compare_names(
+    left: str | None,
+    right: str | None,
+    *,
+    left_parts: NameParts | None = None,
+    right_parts: NameParts | None = None,
+) -> NameComparison:
+    return RussianNameNormalizer().compare(
+        left, right, left_parts=left_parts, right_parts=right_parts
+    )

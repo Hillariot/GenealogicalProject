@@ -1,0 +1,230 @@
+{
+  "build_seconds": 0.2946479999809526,
+  "database": "sqlite",
+  "historical_accuracy": false,
+  "max_compared": 200,
+  "metrics_at_1": {
+    "false_suggestions_at_k": 0,
+    "k": 1,
+    "mrr": 1.0,
+    "precision_at_k": 1.0,
+    "queries": 2,
+    "recall_at_k": 1.0,
+    "retrieved_at_k": 2
+  },
+  "metrics_at_5": {
+    "false_suggestions_at_k": 8,
+    "k": 5,
+    "mrr": 1.0,
+    "precision_at_k": 0.2,
+    "queries": 2,
+    "recall_at_k": 1.0,
+    "retrieved_at_k": 10
+  },
+  "records": 100,
+  "search_max_seconds": 0.20670910002081655,
+  "search_median_seconds": 0.12067115001264028,
+  "search_min_seconds": 0.11463250001543202,
+  "sql": "SELECT matching_keys.record_id \nFROM matching_keys JOIN matching_records ON matching_records.id = matching_keys.record_id JOIN matching_pages ON matching_pages.page_id = matching_records.page_id \nWHERE (matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ? OR matching_keys.kind = ? AND matching_keys.value = ?) AND matching_pages.extraction_id = matching_records.extraction_id AND matching_pages.text_id = matching_records.text_id AND matching_records.mention_id != ? GROUP BY matching_keys.record_id ORDER BY sum(CASE WHEN (matching_keys.kind = ?) THEN ? WHEN (matching_keys.kind = ?) THEN ? ELSE ? END) DESC, matching_keys.record_id\n LIMIT ? OFFSET ?",
+  "sql_query_plan": [
+    [
+      18,
+      0,
+      0,
+      "MULTI-INDEX OR"
+    ],
+    [
+      19,
+      18,
+      0,
+      "INDEX 1"
+    ],
+    [
+      29,
+      19,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      34,
+      18,
+      0,
+      "INDEX 2"
+    ],
+    [
+      44,
+      34,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      49,
+      18,
+      0,
+      "INDEX 3"
+    ],
+    [
+      59,
+      49,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      64,
+      18,
+      0,
+      "INDEX 4"
+    ],
+    [
+      74,
+      64,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      79,
+      18,
+      0,
+      "INDEX 5"
+    ],
+    [
+      89,
+      79,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      94,
+      18,
+      0,
+      "INDEX 6"
+    ],
+    [
+      104,
+      94,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      109,
+      18,
+      0,
+      "INDEX 7"
+    ],
+    [
+      119,
+      109,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      124,
+      18,
+      0,
+      "INDEX 8"
+    ],
+    [
+      134,
+      124,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      139,
+      18,
+      0,
+      "INDEX 9"
+    ],
+    [
+      149,
+      139,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      154,
+      18,
+      0,
+      "INDEX 10"
+    ],
+    [
+      164,
+      154,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      169,
+      18,
+      0,
+      "INDEX 11"
+    ],
+    [
+      179,
+      169,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      184,
+      18,
+      0,
+      "INDEX 12"
+    ],
+    [
+      194,
+      184,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      199,
+      18,
+      0,
+      "INDEX 13"
+    ],
+    [
+      209,
+      199,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      214,
+      18,
+      0,
+      "INDEX 14"
+    ],
+    [
+      224,
+      214,
+      56,
+      "SEARCH matching_keys USING COVERING INDEX ix_matching_keys_lookup (kind=? AND value=?)"
+    ],
+    [
+      286,
+      0,
+      46,
+      "SEARCH matching_records USING INDEX sqlite_autoindex_matching_records_1 (id=?)"
+    ],
+    [
+      293,
+      0,
+      47,
+      "SEARCH matching_pages USING INDEX sqlite_autoindex_matching_pages_1 (page_id=?)"
+    ],
+    [
+      304,
+      0,
+      0,
+      "USE TEMP B-TREE FOR GROUP BY"
+    ],
+    [
+      354,
+      0,
+      0,
+      "USE TEMP B-TREE FOR ORDER BY"
+    ]
+  ],
+  "synthetic": true
+}

@@ -463,7 +463,7 @@ def test_real_pipeline_worker_process(r, tmp_path, monkeypatch):
         listing = client.get(f"/api/v1/documents/{doc['id']}/results?limit=100").json()
         assert len(listing["artifacts"]) == 4, listing
         structured = client.get(f"/api/v1/documents/{doc['id']}/structured").json()
-        assert structured["genealogy_status"] == "not_implemented"
+        assert structured["genealogy_status"] == "matching_available"
         assert len(structured["pages"]) == 2 and all(
             p["status"] == "available" for p in structured["pages"]
         )
@@ -659,7 +659,7 @@ def test_a015_migration_preserves_existing_rows(empty_store):
             is None
         )
         assert c.scalar(text("SELECT count(*) FROM artifact_payloads")) == 0
-        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0004_a016"
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0005_c015"
 
 
 def test_authenticated_correction_author_cannot_be_spoofed_and_history_is_immutable(r):

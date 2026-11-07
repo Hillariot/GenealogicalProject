@@ -1,0 +1,96 @@
+"""C-01.1–C-01.4 public library interface, usable without a database or API."""
+
+from .adapters import from_artifact, from_extraction, from_structured
+from .models import (
+    ConfirmedIdentity,
+    EvidenceSpan,
+    Fact,
+    HistoricalDate,
+    MatchingDataset,
+    Mention,
+    MentionFacts,
+    NameParts,
+    NameVariant,
+    PersonHypothesis,
+    ResearcherConfirmation,
+    SourceRef,
+    TextVersion,
+    UncertainValue,
+)
+from .names import (
+    DEFAULT_DICTIONARY,
+    ComponentComparison,
+    NameComparison,
+    NameNormalizer,
+    NormalizedName,
+    RussianNameNormalizer,
+    SearchVariant,
+    Transformation,
+    VariantDictionary,
+    VariantEntry,
+    compare_names,
+    normalize_name,
+    normalize_text,
+    search_variants,
+)
+from .preparation import PreparedRecord, prepare_record
+
+__all__ = [
+    "DEFAULT_DICTIONARY",
+    "ConfirmedIdentity",
+    "EvidenceSpan",
+    "Fact",
+    "HistoricalDate",
+    "MatchingDataset",
+    "Mention",
+    "MentionFacts",
+    "NameParts",
+    "NameVariant",
+    "PersonHypothesis",
+    "ResearcherConfirmation",
+    "SourceRef",
+    "TextVersion",
+    "UncertainValue",
+    "ComponentComparison",
+    "NameComparison",
+    "NameNormalizer",
+    "NormalizedName",
+    "RussianNameNormalizer",
+    "SearchVariant",
+    "Transformation",
+    "VariantDictionary",
+    "VariantEntry",
+    "compare_names",
+    "normalize_name",
+    "normalize_text",
+    "search_variants",
+    "PreparedRecord",
+    "prepare_record",
+    "from_artifact",
+    "from_extraction",
+    "from_structured",
+]
+
+from .candidates import (
+    CandidateBatch,
+    CandidateSource,
+    CollectionCandidateSource,
+    MatchingEngine,
+    SearchConfig,
+    SearchResult,
+)
+from .ranking import CandidateMatch, Evidence, Explanation, ScoreConfig, compare_records
+
+__all__ += [
+    "CandidateBatch",
+    "CandidateSource",
+    "CollectionCandidateSource",
+    "MatchingEngine",
+    "SearchConfig",
+    "SearchResult",
+    "CandidateMatch",
+    "Evidence",
+    "Explanation",
+    "ScoreConfig",
+    "compare_records",
+]

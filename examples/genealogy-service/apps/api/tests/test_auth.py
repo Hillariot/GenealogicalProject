@@ -245,7 +245,7 @@ def test_migration_from_0003_preserves_existing_users_and_results(empty_store):
         assert c.scalar(select(ArtifactPayload.payload)) == {"retained": "unchanged"}
         assert c.scalar(select(ArtifactVersion.id)) == "legacy-result"
         assert c.scalar(select(func.count()).select_from(AuthSession)) == 0
-        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0004_a016"
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0005_c015"
 
 
 def test_database_errors_are_safe_and_unknown_paths_are_not_logged(api, monkeypatch, caplog):
@@ -315,5 +315,5 @@ def test_real_readiness_checks_migration_head_and_redis(api):
             assert client.get("/health/live").status_code == 200
         finally:
             with api.engine.begin() as c:
-                c.execute(text("UPDATE alembic_version SET version_num='0004_a016'"))
+                c.execute(text("UPDATE alembic_version SET version_num='0005_c015'"))
         assert client.get("/health/ready").status_code == 200

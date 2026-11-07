@@ -11,7 +11,8 @@ COPY apps/api/migrations ./migrations
 COPY apps/api/src ./src
 COPY services/recognition /opt/genealogy-ocr
 COPY services/extraction /opt/genealogy-extraction
-RUN python -m pip install --no-deps --no-build-isolation /opt/genealogy-ocr /opt/genealogy-extraction
+COPY services/genealogy /opt/genealogy-matching
+RUN python -m pip install --no-deps --no-build-isolation /opt/genealogy-ocr /opt/genealogy-extraction /opt/genealogy-matching
 RUN python -m pip install --no-deps --no-build-isolation . \
     && useradd --create-home --uid 10001 api \
     && mkdir -p /data/files /data/results && chown api:api /data/files /data/results

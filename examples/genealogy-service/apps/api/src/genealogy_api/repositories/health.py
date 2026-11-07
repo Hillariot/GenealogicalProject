@@ -24,7 +24,7 @@ class HealthRepository:
         ) as connection:
             async with connection.cursor() as cursor:
                 await cursor.execute("SELECT version_num FROM alembic_version")
-                if await cursor.fetchone() != ("0004_a016",):
+                if await cursor.fetchone() != ("0005_c015",):
                     raise RuntimeError("Database migration revision is not ready")
 
     async def cache(self) -> None:

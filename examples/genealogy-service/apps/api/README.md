@@ -5,7 +5,7 @@ The existing `apps/api` is the only backend. DevBridge itself remains a separate
 A-01.2 adds SQLAlchemy models and Alembic migrations. See [database setup, schema and tests](docs/database.md).
 A-01.3 adds original image uploads and document/page APIs: [storage and API guide](docs/uploads.md).
 A-01.4 adds a durable RQ queue and job API: [processing, recovery and configuration](docs/processing.md).
-A-01.5 integrates installed OCR/extraction with immutable results; A-01.6 adds Argon2id/Bearer authentication. Processing remains disabled until a real trusted handler/profile is configured; C is not implemented.
+A-01.5 integrates installed OCR/extraction with immutable results; A-01.6 adds Argon2id/Bearer authentication. Processing remains disabled until a real trusted handler/profile is configured; C-01 adds protected mention matching and decisions; kinship/tree stages remain incomplete.
 These routes are not ready for public production access.
 
 ## Local Docker launch (PowerShell, from repository root)
@@ -75,6 +75,7 @@ From `apps/api`, Python 3.12+:
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-test.lock
+python -m pip install --no-deps --no-build-isolation ../../services/extraction ../../services/genealogy
 python -m pip install --no-deps --no-build-isolation -e .
 $env:POSTGRES_PASSWORD = "local-development-only"
 $env:FILE_STORAGE_ROOT = "$PWD/.files"
@@ -100,6 +101,6 @@ Implementation follows FastAPI lifespan resource management and Docker Compose h
 - https://fastapi.tiangolo.com/advanced/events/
 - https://docs.docker.com/compose/how-tos/startup-order/
 
-B-03/A-01.5 adds the optional real OCR/extraction handler, append-only result storage and correction/reprocessing APIs: [results and pipeline](docs/results.md). The genealogy module C is still absent.
+B-03/A-01.5 adds the optional real OCR/extraction handler, append-only result storage and correction/reprocessing APIs: [results and pipeline](docs/results.md). C-01 matching is available: [matching API and replay](docs/matching.md). Kinship/tree stages remain absent.
 
 A-01.6: [authentication, operator CLI, protected API and backup/restore](docs/auth-operations.md).

@@ -87,7 +87,7 @@ From repository root in a Python 3.12 Backend venv:
 
 ```powershell
 python -m pip install -r examples/genealogy-service/apps/api/requirements-test.lock
-python -m pip install ./examples/genealogy-service/services/recognition ./examples/genealogy-service/services/extraction
+python -m pip install ./examples/genealogy-service/services/recognition ./examples/genealogy-service/services/extraction ./examples/genealogy-service/services/genealogy
 python -m pip install --no-deps --no-build-isolation ./examples/genealogy-service/apps/api
 ```
 
@@ -116,8 +116,9 @@ Existing researchers can use set-password instead of creating a new ID. Other of
 There is no in-application admin role. The OS/database operator is trusted. Pruning rate windows
 resets throttling, so perform it as controlled maintenance. CLI error output hides SQL/DSN/passwords.
 
-Migration head is 0004_a016, after unchanged 0001_a012 → 0002_a014 → 0003_a015. It only adds session
-verifiers and rate windows; preserves users/null hashes, documents, IDs, files, jobs and payloads.
+Migration head is 0005_c015 (C-01 matching), after unchanged 0001_a012 → 0002_a014 → 0003_a015 → 0004_a016.
+0004 adds session verifiers/rate windows; 0005 adds matching evidence/history without rewriting
+users, documents, jobs or artifacts. See [matching API](matching.md). Matching-history downgrade is disabled.
 Downgrade 0004 → 0003 removes only authentication state; it must never be used to run an older
 unauthenticated API publicly. Earlier immutable result history downgrade remains forbidden.
 Readiness checks required migration head and Redis; liveness does not require either. API never
@@ -230,7 +231,7 @@ explicit cleanup. Preserve original-image pending intents for its existing recov
 ## Acceptance boundary
 
 Backend A can be accepted only against the report's proven checks and unresolved Docker checklist.
-The overall service cannot be accepted as a completed genealogy product: module C, tree/kinship,
+The overall service cannot be accepted as a completed genealogy product: tree/kinship,
 quality control sample, person-recall threshold and human-reviewed CER/WER remain outstanding.
 No 75% accuracy is claimed. Authentication does not itself certify public deployment, historical
 data review, edge security, operational recovery or optional OCR engines.
