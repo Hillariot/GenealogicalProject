@@ -1,10 +1,12 @@
-# Genealogy API: A-01.1 + A-01.2 + A-01.3
+# Genealogy API: A-01.1–A-01.4
 
 The existing `apps/api` is the only backend. DevBridge itself remains a separate offline tool.
 `stub.py` remains the contract-demo adapter; it is not used by the HTTP application.
 A-01.2 adds SQLAlchemy models and Alembic migrations. See [database setup, schema and tests](docs/database.md).
 A-01.3 adds original image uploads and document/page APIs: [storage and API guide](docs/uploads.md).
-There is no OCR, queue or authorization. These routes are not ready for public production access.
+A-01.4 adds a durable RQ queue and job API: [processing, recovery and configuration](docs/processing.md).
+There is no OCR or authorization. Processing is disabled until a trusted B/C handler is installed.
+These routes are not ready for public production access.
 
 ## Local Docker launch (PowerShell, from repository root)
 
@@ -90,8 +92,8 @@ Container tags are explicit; bit-identical image reproducibility would also requ
 
 ## Scope
 
-Local infrastructure, platform persistence and original image ingestion. No production deployment, DNS/TLS changes, OCR, person analysis,
-relationships, fake processing results or later A-01 functionality. The domain name from the
+Local infrastructure, platform persistence, original image ingestion and durable background jobs. No production deployment, DNS/TLS changes, OCR, person analysis,
+relationships, fake processing results or later A-01 functionality beyond queue infrastructure. The domain name from the
 specification is not configured. Shared DevBridge config/contracts are unchanged.
 
 Implementation follows FastAPI lifespan resource management and Docker Compose health dependencies:

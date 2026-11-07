@@ -1,10 +1,9 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from genealogy_api.models import ProcessingJob, ProcessingJobAttempt
+from genealogy_api.repositories.queue import QueueRepository
 
 
 class InvalidJobTransition(ValueError):
@@ -34,35 +33,29 @@ class ProcessingJobService:
         return job
 
     async def _locked(self, job_id: str) -> tuple[ProcessingJob, ProcessingJobAttempt]:
-        job = await self.session.scalar(
-            select(ProcessingJob)
-            .where(ProcessingJob.id == job_id)
-            .with_for_update()
-            .options(selectinload(ProcessingJob.attempts))
-            .execution_options(populate_existing=True)
-        )
-        if job is None:
-            raise LookupError("Processing job not found")
-        return job, job.attempts[-1]
+        return await QueueRepository(self.session).job_for_update(job_id)
 
-    async def start(self, job_id: str, stage: str) -> ProcessingJob:
+    async def start(self, job_id: str, stage: str, *, now: datetime | None = None) -> ProcessingJob:
         job, attempt = await self._locked(job_id)
         if job.status != "queued":
             raise InvalidJobTransition("Only queued jobs can start")
-        now = datetime.now(UTC)
+        now = now or datetime.now(UTC)
         for row in (job, attempt):
             row.status, row.stage, row.started_at = "running", stage, now
         await self.session.flush()
         return job
 
-    async def finish(self, job_id: str, *, error: str | None = None) -> ProcessingJob:
+    async def finish(
+        self, job_id: str, *, error: str | None = None, now: datetime | None = None
+    ) -> ProcessingJob:
         job, attempt = await self._locked(job_id)
         if job.status != "running":
             raise InvalidJobTransition("Only running jobs can finish")
-        now = datetime.now(UTC)
+        now = now or datetime.now(UTC)
         for row in (job, attempt):
             row.status = "failed" if error is not None else "completed"
             row.finished_at, row.error = now, error
+        job.lease_token = job.lease_expires_at = job.heartbeat_at = None
         await self.session.flush()
         return job
 
@@ -81,5 +74,6 @@ class ProcessingJobService:
         )
         job.status, job.stage = "queued", "pending"
         job.started_at = job.finished_at = job.error = None
+        job.lease_token = job.lease_expires_at = job.heartbeat_at = None
         await self.session.flush()
         return job

@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, RedisDsn, SecretStr
+from pydantic import Field, RedisDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -28,6 +28,41 @@ class Settings(BaseSettings):
     max_concurrent_uploads: int = Field(default=2, ge=1, le=16)
     upload_timeout_seconds: float = Field(default=60, gt=0, le=3600)
 
+    postgres_schema: str | None = Field(default=None, pattern=r"^[a-z_][a-z0-9_]{0,62}$")
+
+    processing_enabled: bool = False
+    auto_process_uploads: bool = False
+    processing_handler: str | None = Field(
+        default=None, pattern=r"^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$"
+    )
+    processing_max_attempts: int = Field(default=3, ge=1, le=10)
+    processing_timeout_seconds: int = Field(default=240, ge=1, le=86400)
+    worker_job_timeout_seconds: int = Field(default=300, ge=2, le=90000)
+    job_lease_seconds: int = Field(default=60, ge=3, le=3600)
+    job_heartbeat_seconds: float = Field(default=10, gt=0, le=600)
+    retry_base_seconds: float = Field(default=5, ge=0, le=3600)
+    retry_max_seconds: float = Field(default=300, ge=0, le=86400)
+    outbox_poll_seconds: float = Field(default=2, gt=0, le=300)
+    outbox_redelivery_seconds: float = Field(default=60, gt=0, le=3600)
+    queue_name: str = Field(default="genealogy", pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    queue_message_ttl_seconds: int = Field(default=120, ge=1, le=86400)
+    queue_socket_timeout_seconds: float = Field(default=2, gt=0, le=30)
+
+    @field_validator("processing_handler", "postgres_schema", mode="before")
+    @classmethod
+    def empty_configuration(cls, value):
+        return value or None
+
+    @model_validator(mode="after")
+    def processing_configuration(self):
+        if self.processing_enabled and not self.processing_handler:
+            raise ValueError("PROCESSING_HANDLER is required when processing is enabled")
+        if self.job_lease_seconds < 3 * self.job_heartbeat_seconds:
+            raise ValueError("Lease must cover at least three heartbeat intervals")
+        if self.worker_job_timeout_seconds <= self.processing_timeout_seconds:
+            raise ValueError("RQ timeout must exceed processing timeout")
+        return self
+
     @property
     def database_url(self) -> URL:
         return URL.create(
@@ -37,4 +72,7 @@ class Settings(BaseSettings):
             host=self.postgres_host,
             port=self.postgres_port,
             database=self.postgres_db,
+            query={"options": "-csearch_path=" + self.postgres_schema}
+            if self.postgres_schema
+            else {},
         )

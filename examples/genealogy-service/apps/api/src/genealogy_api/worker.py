@@ -1,0 +1,171 @@
+"""Standalone RQ worker. PostgreSQL is authoritative, RQ delivery is at-least-once."""
+
+import argparse
+import asyncio
+import logging
+import sys
+
+from rq import Worker
+from rq.serializers import JSONSerializer
+
+from genealogy_api.config import Settings
+from genealogy_api.database import Database
+from genealogy_api.file_storage import LocalFileStorage
+from genealogy_api.processing import (
+    HandlerResult,
+    LeaseLost,
+    PermanentProcessingError,
+    ProcessingContext,
+    TransientProcessingError,
+    load_handler,
+)
+from genealogy_api.queue_transport import RQTransport, redis_connection
+from genealogy_api.service_errors import ServiceError
+from genealogy_api.services.documents import OriginalImageService
+from genealogy_api.services.queue import JobQueueService
+
+logger = logging.getLogger(__name__)
+
+
+def local_storage(settings):
+    return LocalFileStorage(
+        settings.file_storage_root,
+        max_bytes=settings.max_upload_bytes,
+        max_pixels=settings.max_image_pixels,
+        max_dimension=settings.max_image_dimension,
+    )
+
+
+async def run_delivery(delivery_id, service, handler=None):
+    claimed = await service.claim(delivery_id)
+    if claimed is None:
+        return False
+    job_id, attempt_id, document_id, kind, pages, token = claimed
+    try:
+        handler = (
+            handler if handler is not None else load_handler(service.settings.processing_handler)
+        )
+    except Exception:
+        await service.finish(job_id, token, failure_code="HANDLER_CONFIGURATION")
+        return False
+
+    async def report_stage(stage):
+        await service.heartbeat(job_id, token, stage)
+
+    context = ProcessingContext(
+        job_id,
+        attempt_id,
+        document_id,
+        kind,
+        pages,
+        token,
+        OriginalImageService(service.database, service.storage),
+        report_stage,
+    )
+
+    heartbeat_stop = asyncio.Event()
+
+    async def pulse():
+        while not heartbeat_stop.is_set():
+            try:
+                await asyncio.wait_for(
+                    heartbeat_stop.wait(), timeout=service.settings.job_heartbeat_seconds
+                )
+            except TimeoutError:
+                await service.heartbeat(job_id, token)
+
+    work = asyncio.create_task(
+        asyncio.wait_for(handler(context), timeout=service.settings.processing_timeout_seconds)
+    )
+    heartbeat = asyncio.create_task(pulse())
+    try:
+        done, _ = await asyncio.wait([work, heartbeat], return_when=asyncio.FIRST_COMPLETED)
+        if heartbeat in done:
+            try:
+                heartbeat.result()
+            except Exception as exc:
+                logger.warning("Heartbeat unavailable job=%s (%s)", job_id, type(exc).__name__)
+            raise LeaseLost()
+        result = work.result()
+        if not isinstance(result, HandlerResult):
+            raise PermanentProcessingError()
+        return await service.finish(job_id, token, result=result)
+    except LeaseLost:
+        logger.warning("Processing lease lost job=%s", job_id)
+        return False
+    except TimeoutError:
+        await service.finish(job_id, token, failure_code="HANDLER_TIMEOUT", transient=True)
+    except TransientProcessingError:
+        await service.finish(job_id, token, failure_code="HANDLER_TEMPORARY", transient=True)
+    except ServiceError as exc:
+        await service.finish(
+            job_id,
+            token,
+            failure_code="SOURCE_NOT_FINALIZED" if exc.status_code == 503 else "HANDLER_PERMANENT",
+            transient=exc.status_code == 503,
+        )
+    except Exception as exc:
+        logger.warning("Processing failed job=%s (%s)", job_id, type(exc).__name__)
+        await service.finish(job_id, token, failure_code="HANDLER_PERMANENT")
+    finally:
+        work.cancel()
+        heartbeat_stop.set()
+        # Let an in-flight database heartbeat close its transaction before the loop exits.
+        await asyncio.gather(work, heartbeat, return_exceptions=True)
+    return False
+
+
+def execute_delivery(delivery_id: str):
+    settings = Settings()
+    if not settings.processing_enabled:
+        return
+
+    async def run():
+        database = Database.from_settings(settings)
+        try:
+            await run_delivery(
+                delivery_id, JobQueueService(database, local_storage(settings), settings)
+            )
+        except Exception as exc:
+            # Leave queued intents / leased rows for durable redelivery or recovery.
+            logger.error("Delivery deferred for recovery (%s)", type(exc).__name__)
+        finally:
+            await database.close()
+
+    with asyncio.Runner(
+        loop_factory=asyncio.SelectorEventLoop if sys.platform == "win32" else None
+    ) as runner:
+        runner.run(run())
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--burst", action="store_true")
+    args = parser.parse_args()
+    settings = Settings()
+    logging.basicConfig(level=settings.log_level)
+    if not settings.processing_enabled:
+        logger.warning("Processing disabled; configure PROCESSING_HANDLER before starting Worker")
+    transport = RQTransport(settings, redis_connection(settings, worker=True))
+    try:
+        # Native Windows has no os.wait4: use RQ SimpleWorker in its own process.
+        # Linux containers retain RQ's normal fork isolation and hard job timeouts.
+        if sys.platform == "win32":
+            from rq import SimpleWorker
+
+            worker_class = SimpleWorker
+        else:
+            worker_class = Worker
+        worker_class(
+            [transport.queue],
+            connection=transport.connection,
+            serializer=JSONSerializer,
+            log_job_description=False,
+            worker_ttl=settings.worker_job_timeout_seconds + 120,
+        ).work(burst=args.burst, with_scheduler=False)
+    finally:
+        transport.close()
+
+
+if __name__ == "__main__":
+    main()

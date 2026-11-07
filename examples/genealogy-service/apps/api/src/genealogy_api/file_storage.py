@@ -37,6 +37,7 @@ class StagedFile:
 
 
 class FileStorage(Protocol):
+    def is_finalized(self, metadata: FileMetadata) -> bool: ...
     def stage(self, source: BinaryIO) -> StagedFile: ...
     def publish(self, staged: StagedFile) -> None: ...
     def discard(self, staged: StagedFile) -> None: ...
@@ -210,6 +211,15 @@ class LocalFileStorage:
             self._sync_directory(self.root)
         self._path(staged.metadata.key, ".staging").unlink(missing_ok=True)
         self.complete(staged)
+
+    def is_finalized(self, metadata: FileMetadata) -> bool:
+        if (
+            self._path(metadata.key, ".pending").exists()
+            or self._path(metadata.key, ".staging").exists()
+        ):
+            return False
+        with self.open(metadata, verify=True):
+            return True
 
     def open(self, metadata: FileMetadata, *, verify: bool = True) -> BinaryIO:
         handle = None

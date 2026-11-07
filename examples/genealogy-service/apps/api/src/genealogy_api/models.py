@@ -164,6 +164,13 @@ class ProcessingJob(Identity, Created, Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    lease_token: Mapped[str | None] = mapped_column(String(32))
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rerun_requested: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
     attempts: Mapped[list["ProcessingJobAttempt"]] = relationship(
         back_populates="job", order_by="ProcessingJobAttempt.attempt_number", lazy="raise"
     )
@@ -201,6 +208,7 @@ class ProcessingJobAttempt(Identity, Created, Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
+    failure_code: Mapped[str | None] = mapped_column(String(64))
     job: Mapped[ProcessingJob] = relationship(back_populates="attempts", lazy="raise")
 
 
@@ -253,3 +261,33 @@ class ArtifactVersion(Identity, Created, Base):
     author_id: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), index=True
     )
+
+
+Index(
+    "uq_processing_jobs_active_document",
+    ProcessingJob.document_id,
+    unique=True,
+    postgresql_where=text("status IN ('queued', 'running')"),
+    sqlite_where=text("status IN ('queued', 'running')"),
+)
+
+
+class JobOutbox(Identity, Created, Base):
+    __tablename__ = "job_outbox"
+    __table_args__ = (
+        CheckConstraint("publication_count >= 0", name="publication_nonnegative"),
+        Index("ix_job_outbox_due", "consumed_at", "next_publish_at"),
+    )
+    attempt_id: Mapped[str] = mapped_column(
+        ForeignKey("processing_job_attempts.id", ondelete="RESTRICT"), unique=True
+    )
+    available_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.current_timestamp()
+    )
+    next_publish_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.current_timestamp()
+    )
+    publication_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(String(64))

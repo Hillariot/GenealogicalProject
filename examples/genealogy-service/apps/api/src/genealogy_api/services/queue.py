@@ -1,0 +1,393 @@
+import logging
+from datetime import timedelta
+from uuid import uuid4
+
+from sqlalchemy import or_, select
+from starlette.concurrency import run_in_threadpool
+
+from genealogy_api.file_storage import FileMetadata
+from genealogy_api.models import Document, JobOutbox, ProcessingJob, ProcessingJobAttempt
+from genealogy_api.processing import SAFE_ERRORS, LeaseLost
+from genealogy_api.repositories.documents import DocumentRepository
+from genealogy_api.repositories.queue import QueueRepository, aware
+from genealogy_api.schemas.jobs import AttemptRead, JobRead
+from genealogy_api.service_errors import ServiceError
+from genealogy_api.services.jobs import ProcessingJobService
+
+logger = logging.getLogger(__name__)
+SAFE_STAGES = {
+    "pending",
+    "awaiting_handler",
+    "handler_running",
+    "handler_error",
+    "worker_interrupted",
+    "recognition",
+    "person_mentions",
+    "extraction",
+    "relationships",
+    "structured_records",
+    "genealogy_tree",
+    "handler_completed",
+}
+DISPATCH_ERRORS = {
+    "JOB_HISTORY_INCOMPLETE": "Job attempt history requires reconciliation",
+    "REDIS_UNAVAILABLE": "Queue is temporarily unavailable",
+    "SOURCE_NOT_FINALIZED": SAFE_ERRORS["SOURCE_NOT_FINALIZED"],
+}
+
+
+class JobQueueService:
+    def __init__(self, database, storage, settings):
+        self.database, self.storage, self.settings = database, storage, settings
+
+    async def ready_sources(self, session, document_id):
+        document = await DocumentRepository(session).get(document_id)
+        if document is None:
+            raise ServiceError(404, "Document not found")
+        if not document.pages:
+            raise ServiceError(409, "Document has no original pages")
+        for page in document.pages:
+            f = page.original_file
+            meta = FileMetadata(f.storage_key, f.size_bytes, f.mime_type, f.sha256)
+            if not await run_in_threadpool(self.storage.is_finalized, meta):
+                raise ServiceError(409, "Original images are not finalized")
+        return tuple(p.id for p in document.pages)
+
+    async def _outbox(self, session, attempt, available):
+        row = JobOutbox(attempt_id=attempt.id, available_at=available, next_publish_at=available)
+        session.add(row)
+        await session.flush()
+        return row
+
+    async def create_in_session(self, session, document_id, kind="recognition", *, automatic=False):
+        repository = QueueRepository(session)
+        active = await repository.active(document_id)
+        if active:
+            if not automatic:
+                raise ServiceError(409, "Document already has an active processing job")
+            if active.status == "running":
+                active.rerun_requested = True
+            else:
+                _, attempt = await ProcessingJobService(session)._locked(active.id)
+                existing = await session.scalar(
+                    select(JobOutbox).where(JobOutbox.attempt_id == attempt.id)
+                )
+                if existing is None:
+                    await self._outbox(session, attempt, await repository.now())
+            return active
+        job = await ProcessingJobService(session).create(document_id, kind)
+        job.max_attempts = self.settings.processing_max_attempts
+        job.created_at = await repository.now()
+        job, attempt = await ProcessingJobService(session)._locked(job.id)
+        attempt.created_at = job.created_at
+        job.stage = attempt.stage = (
+            "pending" if self.settings.processing_enabled else "awaiting_handler"
+        )
+        await self._outbox(session, attempt, await repository.now())
+        return job
+
+    def _dto(self, job, dispatch_error=None):
+        attempts = list(job.attempts)
+
+        def safe_error(attempt):
+            return (
+                SAFE_ERRORS.get(attempt.failure_code, "Processing failed")
+                if attempt.status == "failed"
+                else None
+            )
+
+        return JobRead(
+            id=job.id,
+            document_id=job.document_id,
+            kind=job.kind,
+            status=job.status,
+            stage=job.stage if job.stage in SAFE_STAGES else "unknown",
+            created_at=job.created_at,
+            started_at=job.started_at,
+            finished_at=job.finished_at,
+            error=(safe_error(attempts[-1]) if attempts else "Processing failed")
+            if job.status == "failed"
+            else None,
+            attempt_count=len(attempts),
+            max_attempts=job.max_attempts,
+            processing_enabled=self.settings.processing_enabled,
+            rerun_requested=job.rerun_requested,
+            dispatch_error=DISPATCH_ERRORS.get(dispatch_error),
+            attempts=[
+                AttemptRead(
+                    id=a.id,
+                    attempt_number=a.attempt_number,
+                    status=a.status,
+                    stage=a.stage if a.stage in SAFE_STAGES else "unknown",
+                    created_at=a.created_at,
+                    started_at=a.started_at,
+                    finished_at=a.finished_at,
+                    error=safe_error(a),
+                    failure_code=a.failure_code if a.failure_code in SAFE_ERRORS else None,
+                )
+                for a in attempts
+            ],
+        )
+
+    async def request(self, document_id, kind):
+        async with self.database.transaction() as session:
+            repo = QueueRepository(session)
+            if await repo.lock_document(document_id) is None:
+                raise ServiceError(404, "Document not found")
+            await self.ready_sources(session, document_id)
+            job = await self.create_in_session(session, document_id, kind)
+            job = await repo.job(job.id)
+            return self._dto(job)
+
+    async def get(self, job_id):
+        async with self.database.transaction() as session:
+            job = await QueueRepository(session).job(job_id)
+            if job is None:
+                raise ServiceError(404, "Processing job not found")
+            if not job.attempts:
+                return self._dto(job, "JOB_HISTORY_INCOMPLETE")
+            outbox = await session.scalar(
+                select(JobOutbox).where(JobOutbox.attempt_id == job.attempts[-1].id)
+            )
+            return self._dto(job, outbox.error_code if outbox else None)
+
+    async def document_jobs(self, document_id):
+        async with self.database.transaction() as session:
+            if await session.get(Document, document_id) is None:
+                raise ServiceError(404, "Document not found")
+            ids = list(
+                await session.scalars(
+                    select(ProcessingJob.id)
+                    .where(ProcessingJob.document_id == document_id)
+                    .order_by(ProcessingJob.created_at.desc(), ProcessingJob.id)
+                    .limit(100)
+                )
+            )
+            return [self._dto(await QueueRepository(session).job(job_id)) for job_id in ids]
+
+    async def _retry(self, session, job, now, *, delayed=True):
+        await ProcessingJobService(session).retry(job.id)
+        job, attempt = await ProcessingJobService(session)._locked(job.id)
+        attempt.created_at = now
+        job.rerun_requested = False
+        job.stage = attempt.stage = (
+            "pending" if self.settings.processing_enabled else "awaiting_handler"
+        )
+        delay = (
+            min(
+                self.settings.retry_base_seconds * 2 ** (attempt.attempt_number - 2),
+                self.settings.retry_max_seconds,
+            )
+            if delayed
+            else 0
+        )
+        await self._outbox(session, attempt, now + timedelta(seconds=delay))
+        return job
+
+    async def retry(self, job_id):
+        async with self.database.transaction() as session:
+            repo = QueueRepository(session)
+            existing = await repo.job(job_id)
+            if existing is not None and not existing.attempts:
+                raise ServiceError(409, "Job attempt history requires reconciliation")
+            locked = await repo.lock_job(job_id)
+            if locked is None:
+                raise ServiceError(404, "Processing job not found")
+            job, attempt = locked
+            if job.status != "failed":
+                raise ServiceError(409, "Only failed processing jobs can be retried")
+            if attempt.attempt_number >= job.max_attempts:
+                raise ServiceError(
+                    409, "Attempt limit reached; create a new processing job to run again"
+                )
+            active = await repo.active(job.document_id)
+            if active is not None and active.id != job.id:
+                raise ServiceError(409, "Document already has an active processing job")
+            await self.ready_sources(session, job.document_id)
+            job = await self._retry(session, job, await repo.now(), delayed=False)
+            return self._dto(await repo.job(job.id))
+
+    async def claim(self, delivery_id):
+        if not self.settings.processing_enabled:
+            return None
+        async with self.database.transaction() as session:
+            repo = QueueRepository(session)
+            job_id = await repo.delivery_job_id(delivery_id)
+            if job_id is None:
+                return None
+            locked = await repo.lock_job(job_id)
+            if locked is None:
+                return None
+            job, attempt = locked
+            outbox = await repo.delivery(delivery_id)
+            now = await repo.now()
+            if (
+                job.status != "queued"
+                or attempt.id != outbox.attempt_id
+                or outbox.consumed_at is not None
+                or aware(outbox.available_at) > now
+            ):
+                return None
+            try:
+                pages = await self.ready_sources(session, job.document_id)
+            except ServiceError:
+                outbox.error_code = "SOURCE_NOT_FINALIZED"
+                return None
+            await ProcessingJobService(session).start(job.id, "handler_running", now=now)
+            token = uuid4().hex
+            job.lease_token, job.heartbeat_at = token, now
+            job.lease_expires_at = now + timedelta(seconds=self.settings.job_lease_seconds)
+            job.rerun_requested = False
+            outbox.consumed_at, outbox.error_code = now, None
+            await session.flush()
+            logger.info("Processing started job=%s attempt=%s", job.id, attempt.id)
+            return job.id, attempt.id, job.document_id, job.kind, pages, token
+
+    async def _owned(self, session, job_id, token):
+        repo = QueueRepository(session)
+        locked = await repo.lock_job(job_id)
+        if locked is None:
+            raise LeaseLost()
+        job, attempt = locked
+        now = await repo.now()
+        if (
+            job.status != "running"
+            or job.lease_token != token
+            or job.lease_expires_at is None
+            or aware(job.lease_expires_at) <= now
+        ):
+            raise LeaseLost()
+        return job, attempt, now
+
+    async def heartbeat(self, job_id, token, stage=None):
+        async with self.database.transaction() as session:
+            job, attempt, now = await self._owned(session, job_id, token)
+            job.heartbeat_at, job.lease_expires_at = (
+                now,
+                now + timedelta(seconds=self.settings.job_lease_seconds),
+            )
+            if stage is not None:
+                if stage not in SAFE_STAGES:
+                    raise ValueError("Unsupported stage")
+                job.stage = attempt.stage = stage
+
+    async def finish(self, job_id, token, *, result=None, failure_code=None, transient=False):
+        async with self.database.transaction() as session:
+            try:
+                job, attempt, now = await self._owned(session, job_id, token)
+            except LeaseLost:
+                logger.warning("Stale processing result ignored job=%s", job_id)
+                return False
+            await ProcessingJobService(session).finish(
+                job.id, now=now, error=SAFE_ERRORS[failure_code] if failure_code else None
+            )
+            if not failure_code:
+                job.stage = attempt.stage = result.stage
+            attempt.failure_code = failure_code
+            if failure_code and transient and attempt.attempt_number < job.max_attempts:
+                await self._retry(session, job, now)
+            elif not failure_code and job.rerun_requested and self.settings.auto_process_uploads:
+                job.rerun_requested = False
+                await (
+                    session.flush()
+                )  # Retire the active unique-index entry before follow-up creation.
+                await self.create_in_session(session, job.document_id, job.kind, automatic=True)
+            logger.info("Processing outcome job=%s code=%s", job.id, failure_code or "completed")
+            return True
+
+    async def recover(self, limit=50):
+        async with self.database.transaction() as session:
+            repo = QueueRepository(session)
+            now = await repo.now()
+            managed = select(ProcessingJobAttempt.job_id).join(
+                JobOutbox, JobOutbox.attempt_id == ProcessingJobAttempt.id
+            )
+            ids = list(
+                await session.scalars(
+                    select(ProcessingJob.id)
+                    .where(
+                        ProcessingJob.status == "running",
+                        ProcessingJob.id.in_(managed),
+                        or_(
+                            ProcessingJob.lease_expires_at.is_(None),
+                            ProcessingJob.lease_expires_at <= now,
+                        ),
+                    )
+                    .limit(limit)
+                )
+            )
+        recovered = 0
+        for job_id in ids:
+            async with self.database.transaction() as session:
+                repo = QueueRepository(session)
+                locked = await repo.lock_job(job_id)
+                if locked is None:
+                    continue
+                job, attempt = locked
+                now = await repo.now()
+                if job.status != "running" or (
+                    job.lease_expires_at and aware(job.lease_expires_at) > now
+                ):
+                    continue
+                await ProcessingJobService(session).finish(
+                    job.id, error=SAFE_ERRORS["WORKER_INTERRUPTED"], now=now
+                )
+                attempt.failure_code = "WORKER_INTERRUPTED"
+                if attempt.attempt_number < job.max_attempts:
+                    await self._retry(session, job, now)
+                recovered += 1
+        return recovered
+
+    async def dispatch_once(self, transport, limit=50):
+        await self.recover(limit)
+        if not self.settings.processing_enabled:
+            return 0
+        async with self.database.transaction() as session:
+            now = await QueueRepository(session).now()
+            ids = list(
+                await session.scalars(
+                    select(JobOutbox.id)
+                    .where(
+                        JobOutbox.consumed_at.is_(None),
+                        JobOutbox.next_publish_at <= now,
+                        JobOutbox.available_at <= now,
+                    )
+                    .order_by(JobOutbox.created_at)
+                    .limit(limit)
+                )
+            )
+        published = 0
+        for delivery_id in ids:
+            async with self.database.transaction() as session:
+                repo = QueueRepository(session)
+                job_id = await repo.delivery_job_id(delivery_id)
+                if job_id is None:
+                    continue
+                job, attempt = await repo.lock_job(job_id)
+                outbox = await repo.delivery(delivery_id)
+                now = await repo.now()
+                if outbox.consumed_at is not None or aware(outbox.next_publish_at) > now:
+                    continue
+                if job.status != "queued" or outbox.attempt_id != attempt.id:
+                    outbox.consumed_at = now
+                    continue
+                outbox.next_publish_at = now + timedelta(
+                    seconds=self.settings.outbox_redelivery_seconds
+                )
+                try:
+                    await self.ready_sources(session, job.document_id)
+                except ServiceError:
+                    outbox.error_code = "SOURCE_NOT_FINALIZED"
+                    continue
+                outbox.publication_count += 1
+                try:
+                    await run_in_threadpool(
+                        transport.publish, delivery_id, outbox.publication_count
+                    )
+                except Exception as exc:
+                    outbox.error_code = "REDIS_UNAVAILABLE"
+                    logger.warning("Queue publication deferred (%s)", type(exc).__name__)
+                else:
+                    outbox.error_code, outbox.last_published_at = None, now
+                    published += 1
+        return published

@@ -64,7 +64,9 @@ def metadata(form, model):
 
 
 def service(request: Request) -> DocumentService:
-    return DocumentService(request.app.state.database, request.app.state.file_storage)
+    return DocumentService(
+        request.app.state.database, request.app.state.file_storage, request.app.state.settings
+    )
 
 
 @router.post(

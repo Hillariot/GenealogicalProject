@@ -1,6 +1,6 @@
 # A-01.2: PostgreSQL, sessions and migrations
 
-Extends the existing A-01.1 application; no second backend, new public endpoints or worker.
+A-01.2 extends the existing A-01.1 application. A-01.4 subsequently adds queue services and migration 0002_a014; see [processing](processing.md).
 PostgreSQL is the runtime database. SQLite is used only for additional portable/offline tests.
 
 ## Models
@@ -46,10 +46,11 @@ on exceptions or cancellation. Repositories/services flush as needed but never c
 Future routes should use Depends(get_session, scope="function") so commit errors reach the
 existing JSON error handler before a response is sent. Do not share a session across async tasks.
 
-ProcessingJobService serializes transitions using SELECT FOR UPDATE on the job. It creates one
+ProcessingJobService serializes transitions using SELECT FOR UPDATE on the job.
+A-01.4 queue operations also lock the document first and enforce one active job per document. It creates one
 attempt with each initial/retry operation, preserves completed attempts and updates the current
 job summary in the same transaction. Direct SQL must maintain this summary/attempt agreement;
-CHECK constraints cannot enforce equality across rows. No work is dispatched. Timestamps and
+CHECK constraints cannot enforce equality across rows. The low-level service itself does not dispatch work. Timestamps and
 error/state consistency are checked in both job and attempt tables. Terminal job failures in
 this initial state machine must have a started_at time; pre-start cancellation is not modeled.
 
@@ -87,7 +88,10 @@ is deliberately disabled because dropping the schema destroys original source/pr
 Do not use alembic stamp to bypass a partially prepared or unrelated database. Back up existing
 local data before applying future migrations; resolve any pre-existing table-name collisions explicitly.
 
-Alembic files are copied into the API Docker image. Compose topology and volumes remain unchanged.
+Alembic files are copied into the API Docker image. A-01.4 adds Worker/dispatcher services using
+the same volumes and introduces 0002_a014 (outbox, leases and active-job uniqueness). Initial
+0001_a012 is unchanged. Upgrade preserves legacy rows; duplicate active jobs require explicit
+reconciliation. Queue downgrade is disabled to preserve history. See processing.md for details.
 No credentials are stored in migration source or generated SQL.
 
 ## Tests
@@ -130,7 +134,8 @@ stored byte hashes, and validate the domain schemas before recording artifacts.
 Proposals for B/C ownership: versioned OCR/text payloads and source snapshots (B), person mentions,
 facts and relationships with revision/dependency edges (C), and explicit Source transport mapping.
 They should reference stable document/page IDs and artifact versions. No B/C algorithms or those
-tables are implemented here. Recalculation scheduling, uploads and authorization remain A-01.3+.
+tables are implemented here. Uploads are implemented in A-01.3; A-01.4 adds infrastructure scheduling. Full B/C recalculation
+semantics and authorization remain future work.
 
 Reference APIs: https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html and
 https://alembic.sqlalchemy.org/en/latest/cookbook.html#using-asyncio-with-alembic.

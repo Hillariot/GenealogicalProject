@@ -24,7 +24,11 @@ class Database:
                 settings.database_url,
                 pool_pre_ping=True,
                 hide_parameters=True,
-                connect_args={"connect_timeout": 3, "options": "-c statement_timeout=10000"},
+                connect_args={
+                    "connect_timeout": 3,
+                    "options": "-c statement_timeout=10000 "
+                    + settings.database_url.query.get("options", ""),
+                },
             )
         )
 

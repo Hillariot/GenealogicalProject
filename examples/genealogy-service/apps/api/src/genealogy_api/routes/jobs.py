@@ -1,0 +1,41 @@
+from fastapi import APIRouter, Request
+
+from genealogy_api.schemas.health import ErrorResponse
+from genealogy_api.schemas.jobs import JobRead, ProcessRequest
+from genealogy_api.services.queue import JobQueueService
+
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["processing"],
+    responses={
+        404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
+)
+
+
+def service(request):
+    return JobQueueService(
+        request.app.state.database, request.app.state.file_storage, request.app.state.settings
+    )
+
+
+@router.post("/documents/{document_id}/process", response_model=JobRead, status_code=202)
+async def process(document_id: str, request: Request, body: ProcessRequest | None = None):
+    return await service(request).request(document_id, (body or ProcessRequest()).kind)
+
+
+@router.get("/jobs/{job_id}", response_model=JobRead)
+async def job_status(job_id: str, request: Request):
+    return await service(request).get(job_id)
+
+
+@router.post("/jobs/{job_id}/retry", response_model=JobRead, status_code=202)
+async def retry_job(job_id: str, request: Request):
+    return await service(request).retry(job_id)
+
+
+@router.get("/documents/{document_id}/jobs", response_model=list[JobRead])
+async def document_jobs(document_id: str, request: Request):
+    return await service(request).document_jobs(document_id)

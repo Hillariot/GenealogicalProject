@@ -1,0 +1,70 @@
+"""Typed extension point only; no production OCR/genealogy handler is included."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from importlib import import_module
+from inspect import iscoroutinefunction
+from typing import Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict
+
+from genealogy_api.services.documents import OriginalImageService
+
+SAFE_ERRORS = {
+    "HANDLER_TEMPORARY": "Processing is temporarily unavailable",
+    "HANDLER_PERMANENT": "Processing failed",
+    "HANDLER_CONFIGURATION": "Processing handler is not available",
+    "HANDLER_TIMEOUT": "Processing exceeded its time limit",
+    "WORKER_INTERRUPTED": "Worker execution was interrupted",
+    "SOURCE_NOT_FINALIZED": "Original images are not finalized or available",
+}
+
+
+class TransientProcessingError(Exception):
+    pass
+
+
+class PermanentProcessingError(Exception):
+    pass
+
+
+class LeaseLost(Exception):
+    pass
+
+
+class HandlerResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    completed: Literal[True]
+    stage: Literal[
+        "recognition",
+        "person_mentions",
+        "extraction",
+        "relationships",
+        "structured_records",
+        "genealogy_tree",
+        "handler_completed",
+    ]
+
+
+@dataclass(frozen=True)
+class ProcessingContext:
+    job_id: str
+    attempt_id: str
+    document_id: str
+    kind: str
+    page_ids: tuple[str, ...]
+    execution_token: str
+    originals: OriginalImageService
+    report_stage: Callable[[str], Awaitable[None]]
+
+
+class ProcessingHandler(Protocol):
+    async def __call__(self, context: ProcessingContext) -> HandlerResult: ...
+
+
+def load_handler(path: str) -> ProcessingHandler:
+    module, name = path.split(":", 1)
+    handler = getattr(import_module(module), name)
+    if not iscoroutinefunction(handler):
+        raise PermanentProcessingError("Configured handler must be async")
+    return handler

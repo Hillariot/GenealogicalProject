@@ -1,12 +1,13 @@
 name: genealogy-local
 services:
   api:
-    build:
+    build: &api-build
       context: ../apps/api
-    environment:
+    environment: &backend-environment
       APP_NAME: ${APP_NAME:-Genealogy API}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'
+      POSTGRES_SCHEMA: ${POSTGRES_SCHEMA:-}
       POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
       POSTGRES_DB: ${POSTGRES_DB:-genealogy}
@@ -20,6 +21,21 @@ services:
       VERIFY_FILE_INTEGRITY_ON_READ: "${VERIFY_FILE_INTEGRITY_ON_READ:-true}"
       MAX_CONCURRENT_UPLOADS: ${MAX_CONCURRENT_UPLOADS:-2}
       UPLOAD_TIMEOUT_SECONDS: ${UPLOAD_TIMEOUT_SECONDS:-60}
+      PROCESSING_ENABLED: "${PROCESSING_ENABLED:-false}"
+      AUTO_PROCESS_UPLOADS: "${AUTO_PROCESS_UPLOADS:-false}"
+      PROCESSING_HANDLER: ${PROCESSING_HANDLER:-}
+      PROCESSING_MAX_ATTEMPTS: ${PROCESSING_MAX_ATTEMPTS:-3}
+      PROCESSING_TIMEOUT_SECONDS: ${PROCESSING_TIMEOUT_SECONDS:-240}
+      WORKER_JOB_TIMEOUT_SECONDS: ${WORKER_JOB_TIMEOUT_SECONDS:-300}
+      JOB_LEASE_SECONDS: ${JOB_LEASE_SECONDS:-60}
+      JOB_HEARTBEAT_SECONDS: ${JOB_HEARTBEAT_SECONDS:-10}
+      RETRY_BASE_SECONDS: ${RETRY_BASE_SECONDS:-5}
+      RETRY_MAX_SECONDS: ${RETRY_MAX_SECONDS:-300}
+      OUTBOX_POLL_SECONDS: ${OUTBOX_POLL_SECONDS:-2}
+      OUTBOX_REDELIVERY_SECONDS: ${OUTBOX_REDELIVERY_SECONDS:-60}
+      QUEUE_NAME: ${QUEUE_NAME:-genealogy}
+      QUEUE_MESSAGE_TTL_SECONDS: ${QUEUE_MESSAGE_TTL_SECONDS:-120}
+      QUEUE_SOCKET_TIMEOUT_SECONDS: ${QUEUE_SOCKET_TIMEOUT_SECONDS:-2}
       DEPENDENCY_TIMEOUT_SECONDS: ${DEPENDENCY_TIMEOUT_SECONDS:-3}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
@@ -36,6 +52,32 @@ services:
       timeout: 10s
       retries: 3
       start_period: 15s
+  worker:
+    build: *api-build
+    environment: *backend-environment
+    command: ["python", "-m", "genealogy_api.worker"]
+    volumes:
+      - files_data:/data/files:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: ${WORKER_STOP_GRACE_PERIOD:-330s}
+  dispatcher:
+    build: *api-build
+    environment: *backend-environment
+    command: ["python", "-m", "genealogy_api.dispatcher"]
+    volumes:
+      - files_data:/data/files:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 35s
   postgres:
     image: postgres:17.6-bookworm
     environment:

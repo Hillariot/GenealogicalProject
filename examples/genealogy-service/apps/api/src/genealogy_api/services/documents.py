@@ -79,8 +79,8 @@ class OriginalImageService:
 
 
 class DocumentService:
-    def __init__(self, database: Database, storage: FileStorage):
-        self.database, self.storage = database, storage
+    def __init__(self, database: Database, storage: FileStorage, settings=None):
+        self.database, self.storage, self.settings = database, storage, settings
 
     async def _compensate(self, staged: StagedFile) -> None:
         if staged.published:
@@ -154,6 +154,12 @@ class DocumentService:
                 else:
                     result = page_read(page, original)
                 await run_in_threadpool(self.storage.publish, staged)
+                if self.settings is not None and self.settings.auto_process_uploads:
+                    from genealogy_api.services.queue import JobQueueService
+
+                    await JobQueueService(
+                        self.database, self.storage, self.settings
+                    ).create_in_session(session, document.id, automatic=True)
             await run_in_threadpool(self.storage.complete, staged)
             return result
         except BaseException:
