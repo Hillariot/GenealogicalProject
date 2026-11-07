@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0",
+  "engines": [
+    {"engine": "trocr-ru", "weights": "trocr-ru", "input_scope": "line", "device": "cpu", "timeout_seconds": 300, "max_new_tokens": 256},
+    {"engine": "qwen3-vl-2b", "weights": "qwen3-vl-2b", "input_scope": "region", "device": "cpu", "timeout_seconds": 600, "max_new_tokens": 512, "max_pixels": 262144}
+  ]
+}

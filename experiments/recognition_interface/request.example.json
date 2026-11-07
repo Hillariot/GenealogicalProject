@@ -1,0 +1,13 @@
+{
+  "schema_version": "0.1-experimental",
+  "processing_id": "processing-example-001",
+  "sample_path": "samples/newspaper/REGISTERED_IMAGE_ID.json",
+  "source_ids": {
+    "source_id": "source-1",
+    "document_id": "document-1",
+    "page_id": "page-1"
+  },
+  "model": "print-cpu-pilot",
+  "fallback_model": "print-reserve-pilot",
+  "allow_fallback": false
+}

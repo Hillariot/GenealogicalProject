@@ -1,0 +1,415 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "HumanReview": {
+      "additionalProperties": false,
+      "properties": {
+        "reviewer_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "title": "Reviewer Id",
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "reviewed",
+            "approved"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "content_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Content Sha256",
+          "type": "string"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        }
+      },
+      "required": [
+        "reviewer_id",
+        "checked_at",
+        "decision",
+        "content_sha256"
+      ],
+      "title": "HumanReview",
+      "type": "object"
+    },
+    "Image": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "width",
+        "height"
+      ],
+      "title": "Image",
+      "type": "object"
+    },
+    "Quality": {
+      "additionalProperties": false,
+      "properties": {
+        "assessment": {
+          "enum": [
+            "good",
+            "fair",
+            "poor",
+            "unknown"
+          ],
+          "title": "Assessment",
+          "type": "string"
+        },
+        "issues": {
+          "items": {
+            "enum": [
+              "blur",
+              "skew",
+              "perspective",
+              "low_contrast",
+              "bleed_through",
+              "cropped",
+              "damage",
+              "compression",
+              "other"
+            ],
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        }
+      },
+      "required": [
+        "assessment"
+      ],
+      "title": "Quality",
+      "type": "object"
+    },
+    "ReferenceRegion": {
+      "additionalProperties": false,
+      "properties": {
+        "region_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "title": "Region Id",
+          "type": "string"
+        },
+        "bbox": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Bbox",
+          "type": "array"
+        },
+        "reading_order": {
+          "minimum": 0,
+          "title": "Reading Order",
+          "type": "integer"
+        },
+        "transcript": {
+          "$ref": "#/$defs/Transcript"
+        }
+      },
+      "required": [
+        "region_id",
+        "bbox",
+        "reading_order",
+        "transcript"
+      ],
+      "title": "ReferenceRegion",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uri"
+        },
+        "archive": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Archive"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "rights": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rights"
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "Transcript": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "missing_reference",
+            "draft",
+            "reviewed",
+            "approved"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "original_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Original Text"
+        },
+        "normalized_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normalized Text"
+        },
+        "normalization_policy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normalization Policy"
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HumanReview"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "status",
+        "original_text"
+      ],
+      "title": "Transcript",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "image_id": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+      "title": "Image Id",
+      "type": "string"
+    },
+    "document_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Document Id"
+    },
+    "document_type": {
+      "enum": [
+        "newspaper",
+        "metric_book",
+        "revision_list"
+      ],
+      "title": "Document Type",
+      "type": "string"
+    },
+    "synthetic": {
+      "title": "Synthetic",
+      "type": "boolean"
+    },
+    "page_number": {
+      "minimum": 1,
+      "title": "Page Number",
+      "type": "integer"
+    },
+    "image": {
+      "$ref": "#/$defs/Image"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "language": {
+      "minLength": 1,
+      "title": "Language",
+      "type": "string"
+    },
+    "script": {
+      "enum": [
+        "printed",
+        "handwritten",
+        "mixed",
+        "unknown"
+      ],
+      "title": "Script",
+      "type": "string"
+    },
+    "orthography": {
+      "enum": [
+        "prereform",
+        "modern",
+        "mixed",
+        "unknown"
+      ],
+      "title": "Orthography",
+      "type": "string"
+    },
+    "quality": {
+      "$ref": "#/$defs/Quality"
+    },
+    "transcript": {
+      "$ref": "#/$defs/Transcript"
+    },
+    "regions": {
+      "items": {
+        "$ref": "#/$defs/ReferenceRegion"
+      },
+      "title": "Regions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "image_id",
+    "document_type",
+    "synthetic",
+    "page_number",
+    "image",
+    "source",
+    "language",
+    "script",
+    "orthography",
+    "quality",
+    "transcript"
+  ],
+  "title": "Sample",
+  "type": "object"
+}

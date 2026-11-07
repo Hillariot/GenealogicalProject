@@ -1,0 +1,20 @@
+{
+  "print-cpu-pilot": {
+    "adapter": {
+      "engine": "tesseract",
+      "weights": "tesseract",
+      "device": "cpu",
+      "timeout_seconds": 120
+    },
+    "expected_model_version": null
+  },
+  "print-reserve-pilot": {
+    "adapter": {
+      "engine": "paddleocr",
+      "weights": "paddleocr",
+      "device": "cpu",
+      "timeout_seconds": 120
+    },
+    "expected_model_version": null
+  }
+}

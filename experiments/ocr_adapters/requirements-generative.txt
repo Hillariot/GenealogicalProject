@@ -1,0 +1,6 @@
+# Optional experiment only; install the appropriate CPU/CUDA torch wheel explicitly.
+Pillow>=10,<13
+torch>=2.6,<3
+torchvision>=0.21,<1
+transformers>=4.57,<5
+safetensors>=0.4,<1

@@ -1,0 +1,3 @@
+# Lightweight pipeline/smoke dependencies only. Model runtimes and weights are separate opt-ins.
+-r ../image_preparation/requirements.txt
+-r ../ocr_evaluation/requirements.txt

@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "engine": "synthetic-fixture",
+  "model_id": "no-model-executed",
+  "model_version": "fixture-v1",
+  "image_id": "synthetic-newspaper-001",
+  "image_sha256": "7707507467774a7091ae67fbd1849270c312e3a5b8c97992aabd976547f8f934",
+  "synthetic": true,
+  "recognized_text": null,
+  "regions": [],
+  "runtime": {
+    "seconds": 0.0,
+    "includes_model_loading": false
+  },
+  "device": {
+    "kind": "cpu",
+    "name": "synthetic fixture; no inference"
+  },
+  "configuration": {
+    "synthetic": true,
+    "seed": 0,
+    "preprocessing": [],
+    "note": "Фикстура формата, а не результат измерения."
+  },
+  "status": "failed",
+  "errors": [
+    {
+      "code": "synthetic_failure",
+      "message": "Синтетический пример отказа, не реальная ошибка.",
+      "region_id": null
+    }
+  ]
+}

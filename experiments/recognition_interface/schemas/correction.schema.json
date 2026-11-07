@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1-experimental",
+      "default": "0.1-experimental",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "processing_id": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+      "title": "Processing Id",
+      "type": "string"
+    },
+    "correction_id": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+      "title": "Correction Id",
+      "type": "string"
+    },
+    "attempt_id": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+      "title": "Attempt Id",
+      "type": "string"
+    },
+    "based_on_result_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Based On Result Sha256",
+      "type": "string"
+    },
+    "corrected_text": {
+      "title": "Corrected Text",
+      "type": "string"
+    },
+    "editor_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+      "title": "Editor Id",
+      "type": "string"
+    },
+    "corrected_at": {
+      "format": "date-time",
+      "title": "Corrected At",
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    }
+  },
+  "required": [
+    "processing_id",
+    "correction_id",
+    "attempt_id",
+    "based_on_result_sha256",
+    "corrected_text",
+    "editor_id",
+    "corrected_at"
+  ],
+  "title": "TextCorrection",
+  "type": "object"
+}

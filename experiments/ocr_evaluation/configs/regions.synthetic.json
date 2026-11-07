@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "track": "regions",
+  "include_synthetic": true,
+  "soft_enabled": true,
+  "region_matches": [
+    {
+      "image_id": "synthetic-newspaper-001",
+      "reference_region_id": "line-001",
+      "prediction_region_id": "predicted-line-001"
+    }
+  ]
+}

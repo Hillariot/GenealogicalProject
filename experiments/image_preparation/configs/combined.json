@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "variants": [
+    {
+      "name": "original",
+      "kind": "original"
+    },
+    {
+      "name": "explicit-combination",
+      "contrast_factor": 1.2,
+      "denoise_kernel": 3,
+      "binarization": {
+        "method": "adaptive",
+        "block_size": 31,
+        "c": 11
+      },
+      "scale": 1.5,
+      "interpolation": "nearest"
+    }
+  ]
+}

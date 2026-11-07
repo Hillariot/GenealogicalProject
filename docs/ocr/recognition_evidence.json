@@ -1,0 +1,1832 @@
+{
+  "schema_version": "0.1-evidence-snapshot",
+  "audit_date": "2026-11-03",
+  "scope": "Explicit persisted demonstration/evaluation reports only; disposable pytest basetemps and stubs excluded as empirical evidence",
+  "registered_real_samples": 0,
+  "real_model_runs_in_scope": 0,
+  "reports": [
+    {
+      "path": ".verification/ocr-benchmark/evaluate-final-001/evaluation/report.json",
+      "sha256": "5ae29201d35fd9017524618acc817a62015929b7df46b95359f761ae06b0e615",
+      "status": "EVALUATED",
+      "execution_kind": "SMOKE_FIXTURE_ONLY",
+      "models": [
+        {
+          "engine": "synthetic-stub",
+          "model_id": "synthetic-stub",
+          "model_version": "sha256:df1b93198ded9a7f4bfe6296f163c63eea52716c89c168a55d3240e862898cb1",
+          "variant": "original",
+          "cohort": "synthetic",
+          "summary": {
+            "status": "EVALUATED",
+            "units_total": 1,
+            "approved_units": 1,
+            "units_evaluated": 1,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {},
+            "metrics": {
+              "diplomatic": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              },
+              "soft": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              }
+            }
+          },
+          "runtime_seconds_total": 0.0,
+          "resources": {
+            "peak_rss_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "peak_vram_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "cpu_seconds": {
+              "value": null,
+              "measured_results": 0
+            }
+          },
+          "by_document_type": {
+            "newspaper": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "metric_book": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "revision_list": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          },
+          "by_script": {
+            "printed": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "handwritten": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "mixed": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "unknown": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          }
+        },
+        {
+          "engine": "synthetic-stub",
+          "model_id": "synthetic-stub",
+          "model_version": "sha256:df1b93198ded9a7f4bfe6296f163c63eea52716c89c168a55d3240e862898cb1",
+          "variant": "contrast",
+          "cohort": "synthetic",
+          "summary": {
+            "status": "EVALUATED",
+            "units_total": 1,
+            "approved_units": 1,
+            "units_evaluated": 1,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {},
+            "metrics": {
+              "diplomatic": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              },
+              "soft": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              }
+            }
+          },
+          "runtime_seconds_total": 0.0,
+          "resources": {
+            "peak_rss_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "peak_vram_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "cpu_seconds": {
+              "value": null,
+              "measured_results": 0
+            }
+          },
+          "by_document_type": {
+            "newspaper": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "metric_book": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "revision_list": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          },
+          "by_script": {
+            "printed": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "handwritten": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "mixed": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "unknown": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "path": ".verification/ocr-benchmark/smoke-final-001/evaluation/report.json",
+      "sha256": "00d4549a845cd7d613d1e6de48abeb71dad638af86ca724839fffacd83a78afd",
+      "status": "EVALUATED",
+      "execution_kind": "SMOKE_FIXTURE_ONLY",
+      "models": [
+        {
+          "engine": "synthetic-stub",
+          "model_id": "synthetic-stub",
+          "model_version": "sha256:df1b93198ded9a7f4bfe6296f163c63eea52716c89c168a55d3240e862898cb1",
+          "variant": "original",
+          "cohort": "synthetic",
+          "summary": {
+            "status": "EVALUATED",
+            "units_total": 1,
+            "approved_units": 1,
+            "units_evaluated": 1,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {},
+            "metrics": {
+              "diplomatic": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              },
+              "soft": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              }
+            }
+          },
+          "runtime_seconds_total": 0.0,
+          "resources": {
+            "peak_rss_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "peak_vram_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "cpu_seconds": {
+              "value": null,
+              "measured_results": 0
+            }
+          },
+          "by_document_type": {
+            "newspaper": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "metric_book": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "revision_list": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          },
+          "by_script": {
+            "printed": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "handwritten": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "mixed": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "unknown": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          }
+        },
+        {
+          "engine": "synthetic-stub",
+          "model_id": "synthetic-stub",
+          "model_version": "sha256:df1b93198ded9a7f4bfe6296f163c63eea52716c89c168a55d3240e862898cb1",
+          "variant": "contrast",
+          "cohort": "synthetic",
+          "summary": {
+            "status": "EVALUATED",
+            "units_total": 1,
+            "approved_units": 1,
+            "units_evaluated": 1,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {},
+            "metrics": {
+              "diplomatic": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              },
+              "soft": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              }
+            }
+          },
+          "runtime_seconds_total": 0.0,
+          "resources": {
+            "peak_rss_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "peak_vram_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "cpu_seconds": {
+              "value": null,
+              "measured_results": 0
+            }
+          },
+          "by_document_type": {
+            "newspaper": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "metric_book": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "revision_list": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          },
+          "by_script": {
+            "printed": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "handwritten": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "mixed": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "unknown": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "path": ".verification/ocr-benchmark/smoke-integration-001/evaluation/report.json",
+      "sha256": "c8ef7a23069fc94f717c29dfda425189d6038af29a5becebc1badf45d11c75c3",
+      "status": "EVALUATED",
+      "execution_kind": "SMOKE_FIXTURE_ONLY",
+      "models": [
+        {
+          "engine": "synthetic-stub",
+          "model_id": "synthetic-stub",
+          "model_version": "sha256:df1b93198ded9a7f4bfe6296f163c63eea52716c89c168a55d3240e862898cb1",
+          "variant": "original",
+          "cohort": "synthetic",
+          "summary": {
+            "status": "EVALUATED",
+            "units_total": 1,
+            "approved_units": 1,
+            "units_evaluated": 1,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {},
+            "metrics": {
+              "diplomatic": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              },
+              "soft": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              }
+            }
+          },
+          "runtime_seconds_total": 0.0,
+          "resources": {
+            "peak_rss_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "peak_vram_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "cpu_seconds": {
+              "value": null,
+              "measured_results": 0
+            }
+          },
+          "by_document_type": {
+            "newspaper": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "metric_book": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "revision_list": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          },
+          "by_script": {
+            "printed": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "handwritten": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "mixed": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "unknown": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          }
+        },
+        {
+          "engine": "synthetic-stub",
+          "model_id": "synthetic-stub",
+          "model_version": "sha256:df1b93198ded9a7f4bfe6296f163c63eea52716c89c168a55d3240e862898cb1",
+          "variant": "contrast",
+          "cohort": "synthetic",
+          "summary": {
+            "status": "EVALUATED",
+            "units_total": 1,
+            "approved_units": 1,
+            "units_evaluated": 1,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {},
+            "metrics": {
+              "diplomatic": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              },
+              "soft": {
+                "cer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 4,
+                  "errors": 1,
+                  "rate": 0.25,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 1,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 1,
+                  "errors": 1,
+                  "rate": 1.0,
+                  "status": "DEFINED"
+                }
+              }
+            }
+          },
+          "runtime_seconds_total": 0.0,
+          "resources": {
+            "peak_rss_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "peak_vram_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "cpu_seconds": {
+              "value": null,
+              "measured_results": 0
+            }
+          },
+          "by_document_type": {
+            "newspaper": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "metric_book": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "revision_list": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          },
+          "by_script": {
+            "printed": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 4,
+                    "errors": 1,
+                    "rate": 0.25,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 1,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 1,
+                    "errors": 1,
+                    "rate": 1.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "handwritten": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "mixed": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            },
+            "unknown": {
+              "status": "NOT_EVALUATED",
+              "units_total": 0,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "path": ".verification/ocr-quality-default-001/report.json",
+      "sha256": "17bae367a3fb0a742dcec38958900885b641f190e315582ed85df65a5b756eb6",
+      "status": "NOT_EVALUATED",
+      "execution_kind": null,
+      "models": []
+    },
+    {
+      "path": ".verification/ocr-quality-synthetic-page-001/report.json",
+      "sha256": "9d2d6a755cd02884415b44e3e39d149c708f00b1c6570b39717edd57a89b375f",
+      "status": "EVALUATED",
+      "execution_kind": null,
+      "models": [
+        {
+          "engine": "synthetic-fixture",
+          "model_id": "no-model-executed",
+          "model_version": "fixture-v1",
+          "variant": null,
+          "cohort": "synthetic",
+          "summary": {
+            "status": "EVALUATED",
+            "units_total": 3,
+            "approved_units": 1,
+            "units_evaluated": 1,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "MISSING_RESULT": 2,
+              "REFERENCE_NOT_APPROVED": 2
+            },
+            "metrics": {
+              "diplomatic": {
+                "cer": {
+                  "substitutions": 0,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 35,
+                  "errors": 0,
+                  "rate": 0.0,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 0,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 7,
+                  "errors": 0,
+                  "rate": 0.0,
+                  "status": "DEFINED"
+                }
+              },
+              "soft": {
+                "cer": {
+                  "substitutions": 0,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 35,
+                  "errors": 0,
+                  "rate": 0.0,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 0,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 7,
+                  "errors": 0,
+                  "rate": 0.0,
+                  "status": "DEFINED"
+                }
+              }
+            }
+          },
+          "runtime_seconds_total": 0.0,
+          "resources": {
+            "peak_rss_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "peak_vram_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "cpu_seconds": {
+              "value": null,
+              "measured_results": 0
+            }
+          },
+          "by_document_type": {
+            "newspaper": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 0,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 35,
+                    "errors": 0,
+                    "rate": 0.0,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 0,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 7,
+                    "errors": 0,
+                    "rate": 0.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 0,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 35,
+                    "errors": 0,
+                    "rate": 0.0,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 0,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 7,
+                    "errors": 0,
+                    "rate": 0.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "metric_book": {
+              "status": "NOT_EVALUATED",
+              "units_total": 1,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {
+                "MISSING_RESULT": 1,
+                "REFERENCE_NOT_APPROVED": 1
+              },
+              "metrics": null
+            },
+            "revision_list": {
+              "status": "NOT_EVALUATED",
+              "units_total": 1,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {
+                "MISSING_RESULT": 1,
+                "REFERENCE_NOT_APPROVED": 1
+              },
+              "metrics": null
+            }
+          },
+          "by_script": null
+        }
+      ]
+    },
+    {
+      "path": ".verification/ocr-quality-synthetic-regions-001/report.json",
+      "sha256": "bce19c51eaeb0cef2cdb0f90335971537aa942de080c17733f01c18c4fa377ba",
+      "status": "EVALUATED",
+      "execution_kind": null,
+      "models": [
+        {
+          "engine": "synthetic-fixture",
+          "model_id": "no-model-executed",
+          "model_version": "fixture-v1",
+          "variant": null,
+          "cohort": "synthetic",
+          "summary": {
+            "status": "EVALUATED",
+            "units_total": 3,
+            "approved_units": 1,
+            "units_evaluated": 1,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": true,
+            "not_evaluated_reasons": {
+              "MISSING_REGION_OR_EXPLICIT_MAPPING": 2,
+              "MISSING_RESULT": 2,
+              "REFERENCE_NOT_APPROVED": 2
+            },
+            "metrics": {
+              "diplomatic": {
+                "cer": {
+                  "substitutions": 0,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 13,
+                  "errors": 0,
+                  "rate": 0.0,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 0,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 5,
+                  "errors": 0,
+                  "rate": 0.0,
+                  "status": "DEFINED"
+                }
+              },
+              "soft": {
+                "cer": {
+                  "substitutions": 0,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 13,
+                  "errors": 0,
+                  "rate": 0.0,
+                  "status": "DEFINED"
+                },
+                "wer": {
+                  "substitutions": 0,
+                  "deletions": 0,
+                  "insertions": 0,
+                  "reference_length": 5,
+                  "errors": 0,
+                  "rate": 0.0,
+                  "status": "DEFINED"
+                }
+              }
+            }
+          },
+          "runtime_seconds_total": 0.0,
+          "resources": {
+            "peak_rss_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "peak_vram_bytes": {
+              "value": null,
+              "measured_results": 0
+            },
+            "cpu_seconds": {
+              "value": null,
+              "measured_results": 0
+            }
+          },
+          "by_document_type": {
+            "newspaper": {
+              "status": "EVALUATED",
+              "units_total": 1,
+              "approved_units": 1,
+              "units_evaluated": 1,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": true,
+              "not_evaluated_reasons": {},
+              "metrics": {
+                "diplomatic": {
+                  "cer": {
+                    "substitutions": 0,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 13,
+                    "errors": 0,
+                    "rate": 0.0,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 0,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 5,
+                    "errors": 0,
+                    "rate": 0.0,
+                    "status": "DEFINED"
+                  }
+                },
+                "soft": {
+                  "cer": {
+                    "substitutions": 0,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 13,
+                    "errors": 0,
+                    "rate": 0.0,
+                    "status": "DEFINED"
+                  },
+                  "wer": {
+                    "substitutions": 0,
+                    "deletions": 0,
+                    "insertions": 0,
+                    "reference_length": 5,
+                    "errors": 0,
+                    "rate": 0.0,
+                    "status": "DEFINED"
+                  }
+                }
+              }
+            },
+            "metric_book": {
+              "status": "NOT_EVALUATED",
+              "units_total": 1,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {
+                "MISSING_REGION_OR_EXPLICIT_MAPPING": 1,
+                "MISSING_RESULT": 1,
+                "REFERENCE_NOT_APPROVED": 1
+              },
+              "metrics": null
+            },
+            "revision_list": {
+              "status": "NOT_EVALUATED",
+              "units_total": 1,
+              "approved_units": 0,
+              "units_evaluated": 0,
+              "approved_units_not_evaluated": 0,
+              "comparison_complete": false,
+              "not_evaluated_reasons": {
+                "MISSING_REGION_OR_EXPLICIT_MAPPING": 1,
+                "MISSING_RESULT": 1,
+                "REFERENCE_NOT_APPROVED": 1
+              },
+              "metrics": null
+            }
+          },
+          "by_script": null
+        }
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "path": ".verification/ocr-benchmark/evaluate-final-001/run.json",
+      "sha256": "4af694c8ea0682ec83da1e40a1fd5d37bf5fbec187c526eb59f4082b92c33731",
+      "mode": "evaluate",
+      "status": "success",
+      "duration_seconds": 0.8179828999564052,
+      "configuration_sha256": "28cea1359920957c1175a392641c8de61aed8644d5c58a704bca1fc2de7a66da",
+      "environment": {
+        "python": "3.12.14",
+        "platform": "Windows-11-10.0.26200-SP0",
+        "packages": {
+          "devbridge": "0.3.0",
+          "pydantic": "2.14.2",
+          "Pillow": "13.0.0",
+          "opencv-python-headless": "4.14.0.94",
+          "numpy": "2.5.4",
+          "jiwer": "4.0.0",
+          "rapidfuzz": "3.14.6",
+          "torch": null,
+          "torchvision": null,
+          "transformers": null,
+          "paddleocr": null,
+          "easyocr": null
+        },
+        "git": {
+          "sha": "55df9720c636d9334843049b40ca4cb1c72f6609",
+          "dirty": true
+        }
+      }
+    },
+    {
+      "path": ".verification/ocr-benchmark/smoke-final-001/run.json",
+      "sha256": "5de38f1dbe77eef6cd4e3c09b3556c51dbf44f8a10a6635b229bdb88c6b03062",
+      "mode": "smoke",
+      "status": "success",
+      "duration_seconds": 0.9072529999539256,
+      "configuration_sha256": "6880bab7e51ebce65cec81efa4c56028255fb8312608113fe39efb5bb35ed42e",
+      "environment": {
+        "python": "3.12.14",
+        "platform": "Windows-11-10.0.26200-SP0",
+        "packages": {
+          "devbridge": "0.3.0",
+          "pydantic": "2.14.2",
+          "Pillow": "13.0.0",
+          "opencv-python-headless": "4.14.0.94",
+          "numpy": "2.5.4",
+          "jiwer": "4.0.0",
+          "rapidfuzz": "3.14.6",
+          "torch": null,
+          "torchvision": null,
+          "transformers": null,
+          "paddleocr": null,
+          "easyocr": null
+        },
+        "git": {
+          "sha": "55df9720c636d9334843049b40ca4cb1c72f6609",
+          "dirty": true
+        }
+      }
+    },
+    {
+      "path": ".verification/ocr-benchmark/smoke-integration-001/run.json",
+      "sha256": "53036a00c6ce0adb7c0f99a0111968311514aa4c2bcc2e78c3a7fe6465acbdd8",
+      "mode": "smoke",
+      "status": "success",
+      "duration_seconds": 0.8442855000030249,
+      "configuration_sha256": "6880bab7e51ebce65cec81efa4c56028255fb8312608113fe39efb5bb35ed42e",
+      "environment": {
+        "python": "3.12.14",
+        "platform": "Windows-11-10.0.26200-SP0",
+        "packages": {
+          "devbridge": "0.3.0",
+          "pydantic": "2.14.2",
+          "Pillow": "13.0.0",
+          "opencv-python-headless": "4.14.0.94",
+          "numpy": "2.5.4",
+          "jiwer": "4.0.0",
+          "rapidfuzz": "3.14.6"
+        },
+        "git": {
+          "sha": "55df9720c636d9334843049b40ca4cb1c72f6609",
+          "dirty": true
+        }
+      }
+    }
+  ]
+}
