@@ -1,0 +1,48 @@
+{
+  "id": "C-01",
+  "title": "C-01.1 and C-01.2: matching records and name normalization",
+  "description": "User-authorized local library, B-03 adapter, tests and documentation; no identity merging.",
+  "assignee": "C",
+  "direction": "genealogy",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/genealogy"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "FactAssertion",
+    "Person",
+    "Source"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    },
+    "Person": {
+      "version": "1.0.0",
+      "sha256": "2e041ccc0d37b7376fca52c0c5dcf4a310ba53701cbe7cafbc8610465dfa580b"
+    },
+    "Source": {
+      "version": "1.0.0",
+      "sha256": "8197154696eb049d199606ad83090a80c08e0ad8d0bb9716b53300f11f34f384"
+    }
+  },
+  "completion_criteria": [
+    "Validated provenance models and B-03 adapter",
+    "Explained conservative name comparison; synthetic tests"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-07T16:53:46.322458+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}
