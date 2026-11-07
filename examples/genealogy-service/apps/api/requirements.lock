@@ -1,4 +1,4 @@
-# Python 3.12 runtime and build dependencies, exact verified versions.
+# Verified Python 3.12 runtime/build dependencies; local OCR/extraction packages are installed separately.
 alembic==1.20.1
 annotated-doc==0.0.5
 annotated-types==0.8.0
@@ -21,6 +21,7 @@ pydantic-settings==2.16.2
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 python-multipart==0.0.33
+pyyaml==6.0.3
 redis==8.1.0
 rq==2.12.0
 setuptools==80.9.0

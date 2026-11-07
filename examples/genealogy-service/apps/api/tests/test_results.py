@@ -1,0 +1,658 @@
+"""SQLite + opt-in real PostgreSQL and filesystem; fixture OCR is explicitly labeled."""
+
+import asyncio
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+from genealogy_api.json_storage import JsonStorage
+from genealogy_api.models import ArtifactPayload, ArtifactVersion, Document, ProcessingJob, User
+from genealogy_api.ocr_process import run_process
+from genealogy_api.pipeline import process
+from genealogy_api.processing import LeaseLost, ProcessingContext
+from genealogy_api.service_errors import ServiceError
+from genealogy_api.services.documents import OriginalImageService
+from genealogy_api.services.results import ResultService, stable_id
+from genealogy_api.worker import run_delivery
+from genealogy_ocr.adapters import EngineConfig
+from genealogy_ocr.api import OCRService, PageRequest
+from genealogy_ocr.contracts import Profile
+from sqlalchemy import event, func, select, text
+from sqlalchemy.exc import DBAPIError
+from test_database import empty_store as empty_store
+from test_database import store as store
+from test_queue import deliveries, run
+from test_queue import q as q
+from test_queue import redis_endpoint as redis_endpoint
+from test_uploads import api as api
+from test_uploads import upload
+
+ROOT = Path(__file__).resolve().parents[5]
+
+
+@pytest.fixture
+def r(q, tmp_path):
+    settings = q.settings.model_copy(
+        update={
+            "result_storage_root": tmp_path / "results",
+            "processing_timeout_seconds": 180,
+            "worker_job_timeout_seconds": 240,
+            "job_lease_seconds": 3600,
+            "job_heartbeat_seconds": 1,
+            "enable_local_corrections": True,
+            "ocr_python": sys.executable,
+            "ocr_page_timeout_seconds": 20,
+        }
+    )
+    q.settings = settings
+    q.service.settings = settings
+    q.app.state.settings = settings
+    q.results = ResultService(q.database, settings, q.service)
+    return q
+
+
+def context(r, claim):
+    async def report(stage):
+        await r.service.heartbeat(claim[0], claim[-1], stage)
+
+    return ProcessingContext(
+        claim[0],
+        claim[1],
+        claim[2],
+        claim[3],
+        claim[4],
+        claim[-1],
+        OriginalImageService(r.database, r.storage),
+        report,
+        r.results,
+    )
+
+
+def make_payload(
+    r, ctx, page_id, text="Петров Иван Петрович родился 1860 года", status="completed"
+):
+    # Explicit synthetic fixture engine: no real model executed by these unit tests.
+    from genealogy_ocr.data import Result
+
+    def executor(sample, root, config, weights):
+        return Result(
+            schema_version="1.0",
+            engine="tesseract",
+            model_id="tesseract/rus",
+            model_version="test-fixture-only",
+            image_id=sample.image_id,
+            image_sha256=sample.image.sha256,
+            synthetic=True,
+            recognized_text=None if status == "failed" else text,
+            regions=[],
+            runtime={"seconds": 0, "includes_model_loading": False},
+            device={"kind": "cpu", "name": "cpu"},
+            configuration={"test_only": True, "diagnostics": "secret-internal-path"},
+            status="failed"
+            if status == "failed"
+            else "partial"
+            if status == "partial"
+            else "success",
+            errors=[] if status == "completed" else [{"code": "test", "message": "test-only"}],
+        )
+
+    with r.engine.connect() as c:
+        source_id = c.scalar(select(Document.source_id).where(Document.id == ctx.document_id))
+    opened = run(ctx.originals.open(ctx.document_id, page_id))
+    try:
+        from PIL import Image
+
+        with Image.open(opened.stream) as im:
+            w, h = im.size
+        req = PageRequest(
+            processing_id=stable_id(ctx.attempt_id, page_id),
+            source_ids={
+                "source_id": source_id,
+                "document_id": ctx.document_id,
+                "page_id": page_id,
+            },
+            image_id=stable_id("image", page_id),
+            image={
+                "path": "not-read-by-fixture",
+                "sha256": opened.metadata.sha256,
+                "width": w,
+                "height": h,
+            },
+            document_type="metric_book",
+            page_number=1,
+            source={"description": "Synthetic fixture only"},
+            synthetic=True,
+            model="test",
+        )
+        return (
+            OCRService(
+                r.root,
+                r.root,
+                {"test": Profile(adapter=EngineConfig(engine="tesseract", weights="missing"))},
+                executor=executor,
+            )
+            .recognize_page(req)
+            .model_dump(mode="json")
+        )
+    finally:
+        opened.stream.close()
+
+
+def start(r, pages=1):
+    doc = upload(r).json()
+    for i in range(2, pages + 1):
+        assert (
+            upload(
+                r, url=f"/api/v1/documents/{doc['id']}/pages", fields={"page_number": str(i)}
+            ).status_code
+            == 201
+        )
+    response = r.client.post(f"/api/v1/documents/{doc['id']}/process", json={"kind": "recognition"})
+    assert response.status_code == 202, response.text
+    return doc, context(r, run(r.service.claim(deliveries(r)[0])))
+
+
+def test_publish_read_correction_and_frozen_reextraction(r):
+    doc, ctx = start(r, 2)
+    versions = []
+    for page in ctx.page_ids:
+        payload = make_payload(r, ctx, page)
+        version = run(r.results.publish(ctx, page, "recognition", payload))
+        versions.append(version["artifact_version_id"])
+        assert run(r.results.publish(ctx, page, "recognition", payload)) == version
+    assert run(
+        r.service.finish(
+            ctx.job_id,
+            ctx.execution_token,
+            result=__import__("genealogy_api.processing", fromlist=["HandlerResult"]).HandlerResult(
+                completed=True, stage="recognition"
+            ),
+        )
+    )
+    listing = r.client.get(f"/api/v1/documents/{doc['id']}/results").json()
+    assert listing["pipeline_status"] == "incomplete_module_c" and listing["total"] == 2
+    assert "secret-internal-path" not in json.dumps(listing)
+    original = next(x for x in listing["artifacts"] if x["id"] == versions[0])
+    with r.engine.begin() as c:
+        c.execute(
+            User.__table__.insert().values(
+                id="researcher", login="local-test", role="researcher", is_active=True
+            )
+        )
+    body = {
+        "correction_id": "correction-one",
+        "editor_id": "researcher",
+        "based_on_sha256": original["sha256"],
+        "text": "Петров Иван Петрович родился около 1861 года; место рождения: Тула",
+    }
+    response = r.client.post(
+        f"/api/v1/documents/{doc['id']}/results/{versions[0]}/corrections", json=body
+    )
+    assert response.status_code == 201, response.text
+    corrected = response.json()
+    assert corrected["parent_version_id"] == versions[0]
+    assert (
+        r.client.post(
+            f"/api/v1/documents/{doc['id']}/results/{versions[0]}/corrections", json=body
+        ).json()["id"]
+        == corrected["id"]
+    )
+    assert (
+        r.client.post(
+            f"/api/v1/documents/{doc['id']}/results/{versions[0]}/corrections",
+            json={**body, "text": "different"},
+        ).status_code
+        == 409
+    )
+    assert r.client.get(f"/api/v1/documents/{doc['id']}/results/{versions[0]}").json() == original
+    response = r.client.post(
+        f"/api/v1/documents/{doc['id']}/reprocess",
+        json={"input_version_ids": [corrected["id"], versions[1]]},
+    )
+    assert response.status_code == 202, response.text
+    assert run(run_delivery(deliveries(r)[-1], r.service, process))
+    result = r.client.get(f"/api/v1/documents/{doc['id']}/results?limit=100").json()
+    extracted = [v for v in result["artifacts"] if v["kind"] == "extraction"]
+    assert len(extracted) == 2
+    facts = [f for v in extracted for f in v["payload"]["data"]["facts"]]
+    assert any(
+        f["value"]["precision"] == "approximate" and f["value"]["value"] == "1861" for f in facts
+    )
+    assert all(f["source_refs"][0]["document_id"] == doc["id"] for f in facts)
+
+
+def test_lost_lease_refuses_publication_and_payload_mutation(r):
+    doc, ctx = start(r)
+    page = ctx.page_ids[0]
+    data = make_payload(r, ctx, page)
+    with r.engine.begin() as c:
+        c.execute(
+            ProcessingJob.__table__.update()
+            .where(ProcessingJob.id == ctx.job_id)
+            .values(lease_expires_at=text("CURRENT_TIMESTAMP"))
+        )
+    with pytest.raises(LeaseLost):
+        run(r.results.publish(ctx, page, "recognition", data))
+    with r.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(ArtifactPayload)) == 0
+    assert not list(r.settings.result_storage_root.glob("json_*"))
+    assert run(r.service.recover()) == 1
+
+
+def test_ambiguous_commit_retains_blob_and_idempotent_reconciliation(r):
+    _, ctx = start(r)
+    page = ctx.page_ids[0]
+    data = make_payload(r, ctx, page)
+
+    # Inject metadata commit failure after blob fsync, before transaction acknowledgement.
+    def fail(connection):
+        raise RuntimeError("injected commit failure")
+
+    event.listen(r.database.engine.sync_engine, "commit", fail)
+    with pytest.raises(RuntimeError):
+        run(r.results.publish(ctx, page, "recognition", data))
+    event.remove(r.database.engine.sync_engine, "commit", fail)
+    blobs = list(r.settings.result_storage_root.glob("json_*"))
+    assert len(blobs) == 1
+    with r.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(ArtifactPayload)) == 0
+    # Adopt exact content on retry; do not overwrite/delete the possibly committed blob.
+    version = run(r.results.publish(ctx, page, "recognition", data))
+    assert len(list(r.settings.result_storage_root.glob("json_*"))) == 1
+    assert run(r.results.get(ctx.document_id, version["artifact_version_id"])).kind == "recognition"
+
+
+def test_json_write_failure_and_integrity_and_paths(r, monkeypatch):
+    _, ctx = start(r)
+    page = ctx.page_ids[0]
+    data = make_payload(r, ctx, page)
+
+    def fail(*args):
+        raise ServiceError(503, "injected storage failure")
+
+    original = r.results.storage.put
+    monkeypatch.setattr(r.results.storage, "put", fail)
+    with pytest.raises(ServiceError):
+        run(r.results.publish(ctx, page, "recognition", data))
+    with r.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(ArtifactVersion)) == 0
+    monkeypatch.setattr(r.results.storage, "put", original)
+    v = run(r.results.publish(ctx, page, "recognition", data))
+    path = next(r.settings.result_storage_root.glob("json_*"))
+    path.write_bytes(b"corrupt")
+    assert (
+        r.client.get(
+            f"/api/v1/documents/{ctx.document_id}/results/{v['artifact_version_id']}"
+        ).status_code
+        == 503
+    )
+    with pytest.raises(ServiceError):
+        r.results.storage.read_bytes("../escape")
+    with pytest.raises(ServiceError):
+        JsonStorage(r.settings.result_storage_root, max_bytes=2).put({"too": "large"})
+
+
+def test_unknown_results_and_invalid_corrections(r):
+    assert r.client.get("/api/v1/documents/missing/results").status_code == 404
+    doc, ctx = start(r)
+    assert r.client.get(f"/api/v1/documents/{doc['id']}/results/missing").status_code == 404
+    assert (
+        r.client.post(
+            f"/api/v1/documents/{doc['id']}/reprocess", json={"input_version_ids": ["missing"]}
+        ).status_code
+        == 409
+    )  # active job
+
+
+def test_subprocess_cancellation_and_timeout(tmp_path):
+    pid = tmp_path / "pid"
+    script = "import os,time,subprocess,sys; from pathlib import Path; child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(120)']); Path('child-pid').write_text(str(child.pid)); Path('pid').write_text(str(os.getpid())); time.sleep(120)"
+
+    async def exercise():
+        task = asyncio.create_task(run_process([sys.executable, "-c", script], tmp_path, 30))
+        for _ in range(100):
+            if pid.exists():
+                break
+            await asyncio.sleep(0.05)
+        assert pid.exists()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        # OS-level process existence check, rather than a mocked cancellation assertion.
+        if os.name == "nt":
+            import ctypes
+
+            handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid.read_text()))
+            if handle:
+                code = ctypes.c_ulong()
+                ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+                ctypes.windll.kernel32.CloseHandle(handle)
+                assert code.value != 259
+        else:
+            with pytest.raises(ProcessLookupError):
+                os.kill(int(pid.read_text()), 0)
+        child_pid = int((tmp_path / "child-pid").read_text())
+        if os.name == "nt":
+            handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, child_pid)
+            if handle:
+                code = ctypes.c_ulong()
+                ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+                ctypes.windll.kernel32.CloseHandle(handle)
+                assert code.value != 259
+        else:
+            # A killed child may briefly be a zombie until reaped; no execution survives.
+            status = Path(f"/proc/{child_pid}/stat")
+            assert not status.exists() or status.read_text().split()[2] == "Z"
+        with pytest.raises(TimeoutError):
+            await run_process([sys.executable, "-c", "import time;time.sleep(120)"], tmp_path, 0.2)
+
+    run(exercise())
+
+
+def test_real_pipeline_worker_process(r, tmp_path, monkeypatch):
+    """Actual JPEG -> SDK -> external Tesseract -> extraction -> PostgreSQL, with an explicitly emulated TCP broker when configured."""
+    native = os.getenv("GENEALOGY_TEST_REAL_OCR_ROOT")
+    if not native or r.engine.dialect.name != "postgresql":
+        pytest.skip("Explicit real Tesseract root and PostgreSQL required")
+    from fastapi.testclient import TestClient
+    from genealogy_api.main import create_app
+    from test_queue import worker_process
+
+    base = Path(native).resolve()
+    assert (base / "runtime/tesseract.exe").is_file() and (
+        base / "weights/tesseract/rus.traineddata"
+    ).is_file()
+    repository = Path(__file__).resolve().parents[5]
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(
+        json.dumps(
+            {
+                "real": {
+                    "adapter": {
+                        "engine": "tesseract",
+                        "weights": "tesseract",
+                        "executable": str(base / "runtime/tesseract.exe"),
+                        "timeout_seconds": 30,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    settings = r.settings.model_copy(
+        update={
+            "processing_handler": "genealogy_api.pipeline:process",
+            "processing_timeout_seconds": 300,
+            "worker_job_timeout_seconds": 330,
+            "job_lease_seconds": 90,
+            "job_heartbeat_seconds": 1,
+            "max_upload_bytes": 1048576,
+            "max_image_pixels": 1000000,
+            "max_image_dimension": 2000,
+            "ocr_catalog_path": catalog,
+            "ocr_weights_root": base / "weights",
+            "ocr_profile": "real",
+            "ocr_python": sys.executable,
+            "result_storage_root": tmp_path / "real-results",
+        }
+    )
+    r.settings = settings
+    r.service.settings = settings
+    r.transport.settings = settings
+    app = create_app(
+        settings, probes={"postgres": lambda: None, "redis": lambda: None}, database=r.database
+    )
+    for key, value in {
+        "OCR_CATALOG_PATH": str(catalog),
+        "OCR_WEIGHTS_ROOT": str(base / "weights"),
+        "OCR_PROFILE": "real",
+        "OCR_PYTHON": sys.executable,
+        "RESULT_STORAGE_ROOT": str(settings.result_storage_root),
+        "MAX_IMAGE_PIXELS": "1000000",
+        "MAX_IMAGE_DIMENSION": "2000",
+        "MAX_UPLOAD_BYTES": "1048576",
+    }.items():
+        monkeypatch.setenv(key, value)
+    with TestClient(app, backend_options={"loop_factory": asyncio.SelectorEventLoop}) as client:
+        first = (repository / "tests/ocr_benchmark/images/newspaper_01.jpg").read_bytes()
+        second = (repository / "tests/ocr_benchmark/images/newspaper_02.jpg").read_bytes()
+        response = client.post(
+            "/api/v1/documents",
+            data={
+                "kind": "newspaper",
+                "title": "Real OCR integration test",
+                "repository": "Local test archive",
+                "fond": "test-fond",
+            },
+            files={"file": ("first.jpg", first, "image/jpeg")},
+        )
+        assert response.status_code == 201, response.text
+        doc = response.json()
+        added = client.post(
+            f"/api/v1/documents/{doc['id']}/pages",
+            data={"page_number": "2"},
+            files={"file": ("second.jpg", second, "image/jpeg")},
+        )
+        assert added.status_code == 201, added.text
+        requested = client.post(
+            f"/api/v1/documents/{doc['id']}/process", json={"kind": "integration"}
+        )
+        assert requested.status_code == 202, requested.text
+        assert run(r.service.dispatch_once(r.transport)) == 1
+        with worker_process(
+            r,
+            tmp_path,
+            handler="genealogy_api.pipeline:process",
+            lease=90,
+            processing_timeout=300,
+            job_timeout=330,
+        ) as (
+            child,
+            log,
+            kill,
+        ):
+            assert child.wait(timeout=300) == 0, log.read_text(errors="replace")
+        state = client.get(f"/api/v1/jobs/{requested.json()['id']}").json()
+        assert state["status"] == "completed", (state, log.read_text(errors="replace"))
+        listing = client.get(f"/api/v1/documents/{doc['id']}/results?limit=100").json()
+        assert len(listing["artifacts"]) == 4, listing
+        structured = client.get(f"/api/v1/documents/{doc['id']}/structured").json()
+        assert structured["genealogy_status"] == "not_implemented"
+        assert len(structured["pages"]) == 2 and all(
+            p["status"] == "available" for p in structured["pages"]
+        )
+        assert sum(len(p["mentions"]) for p in structured["pages"]) > 0
+        from jsonschema import Draft202012Validator
+
+        for page_result in structured["pages"]:
+            for name, values in [
+                ("Source", [page_result["source"]]),
+                ("DocumentPage", [page_result["page"]]),
+                ("PersonMention", page_result["mentions"]),
+                ("FactAssertion", page_result["facts"]),
+            ]:
+                schema = json.loads(
+                    (repository / f"examples/genealogy-service/contracts/{name}.json").read_text(
+                        encoding="utf-8"
+                    )
+                )["output_schema"]
+                for value in values:
+                    Draft202012Validator(schema).validate(value)
+
+        for page, payload in zip([doc["pages"][0], added.json()], [first, second], strict=True):
+            assert client.get(page["image_url"]).content == payload
+        # Persist reviewable evidence outside project; test IDs are not production records.
+        evidence = {
+            "real_model": True,
+            "broker": "real Redis" if r.real_redis else "fakeredis TCP emulator",
+            "job": state,
+            "results": listing,
+            "structured": structured,
+        }
+        from tempfile import NamedTemporaryFile
+
+        output = repository / ".verification/b03-real-chain.json"
+        with NamedTemporaryFile("w", encoding="utf-8", dir=output.parent, delete=False) as f:
+            json.dump(evidence, f, ensure_ascii=False, indent=2, default=str)
+            temp = Path(f.name)
+        temp.replace(output)
+
+
+def test_partial_payload_preserved_and_structured_view_stale(r):
+    _, ctx = start(r)
+    page = ctx.page_ids[0]
+    payload = run(
+        r.results.publish(ctx, page, "recognition", make_payload(r, ctx, page, status="partial"))
+    )
+    dto = run(r.results.get(ctx.document_id, payload["artifact_version_id"]))
+    assert dto.payload["data"]["status"] == "partial" and dto.payload["data"]["text"]
+    with r.engine.begin() as c:
+        with pytest.raises(DBAPIError):
+            c.execute(ArtifactPayload.__table__.update().values(payload={"mutated": True}))
+    # No extractor execution is claimed merely by saving a partial OCR result.
+    view = r.client.get(f"/api/v1/documents/{ctx.document_id}/structured").json()
+    assert view["pages"][0]["status"] == "not_extracted"
+
+
+def test_lease_expiring_during_blob_write_is_not_published(r, monkeypatch):
+    import time
+
+    _, ctx = start(r)
+    page = ctx.page_ids[0]
+    data = make_payload(r, ctx, page)
+    from datetime import UTC, datetime, timedelta
+
+    with r.engine.begin() as c:
+        c.execute(
+            ProcessingJob.__table__.update()
+            .where(ProcessingJob.id == ctx.job_id)
+            .values(lease_expires_at=datetime.now(UTC) + timedelta(seconds=2))
+        )
+    original = r.results.storage.put
+
+    def slow(payload):
+        value = original(payload)
+        time.sleep(3.2)
+        return value
+
+    monkeypatch.setattr(r.results.storage, "put", slow)
+    with pytest.raises(LeaseLost):
+        run(r.results.publish(ctx, page, "recognition", data))
+    with r.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(ArtifactPayload)) == 0
+    assert list(
+        r.settings.result_storage_root.glob("json_*")
+    )  # retained immutable orphan, never falsely published
+
+
+def test_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypatch):
+    """Explicit mocked process transport; model output is a synthetic fixture, not real OCR."""
+    from types import SimpleNamespace
+
+    import genealogy_api.pipeline as pipeline
+
+    doc = upload(r).json()
+    queued = r.client.post(f"/api/v1/documents/{doc['id']}/process", json={"kind": "recognition"})
+    assert queued.status_code == 202
+    ctx = SimpleNamespace(job_id=queued.json()["id"])
+    config = tmp_path / "fixture-catalog.json"
+    config.write_text(
+        json.dumps({"test": {"adapter": {"engine": "tesseract", "weights": "not-executed"}}}),
+        encoding="utf-8",
+    )
+    r.settings = r.settings.model_copy(
+        update={"ocr_catalog_path": config, "ocr_weights_root": tmp_path, "ocr_profile": "test"}
+    )
+    r.service.settings = r.settings
+    r.app.state.settings = r.settings
+    stage = ["partial"]
+
+    async def fixture_process(args, cwd, timeout):
+        # Deliberately mocked transport with typed, request-bound fixture output.
+        from genealogy_ocr.data import Result
+
+        request = PageRequest.model_validate_json((cwd / "request.json").read_bytes())
+
+        def executor(sample, root, config, weights):
+            return Result(
+                schema_version="1.0",
+                engine="tesseract",
+                model_id="tesseract/rus",
+                model_version="fixture-only",
+                image_id=sample.image_id,
+                image_sha256=sample.image.sha256,
+                synthetic=sample.synthetic,
+                recognized_text="Петров Иван Петрович родился 1860 года",
+                regions=[],
+                runtime={"seconds": 0, "includes_model_loading": False},
+                device={"kind": "cpu", "name": "cpu"},
+                configuration={"fixture": True},
+                status="partial" if stage[0] == "partial" else "success",
+                errors=[{"code": "fixture", "message": "fixture partial"}]
+                if stage[0] == "partial"
+                else [],
+            )
+
+        payload = OCRService(
+            cwd,
+            tmp_path,
+            {"test": Profile(adapter=EngineConfig(engine="tesseract", weights="missing"))},
+            executor=executor,
+        ).recognize_page(request)
+        (cwd / "out").mkdir()
+        (cwd / "out/result.json").write_text(payload.model_dump_json(), encoding="utf-8")
+        return 2 if stage[0] != "completed" else 0
+
+    monkeypatch.setattr(pipeline, "run_process", fixture_process)
+    assert not run(run_delivery(deliveries(r)[0], r.service, pipeline.process))
+    state = r.client.get(f"/api/v1/jobs/{ctx.job_id}").json()
+    assert state["status"] == "failed" and state["attempts"][0]["failure_code"] == "OCR_PARTIAL"
+    first = r.client.get(f"/api/v1/documents/{doc['id']}/results").json()
+    assert first["total"] == 1  # recognition-only job
+    assert r.client.post(f"/api/v1/jobs/{ctx.job_id}/retry").status_code == 202
+    stage[0] = "completed"
+    assert run(run_delivery(deliveries(r)[-1], r.service, pipeline.process))
+    final = r.client.get(f"/api/v1/documents/{doc['id']}/results").json()
+    assert final["total"] == 2 and len({v["attempt_id"] for v in final["artifacts"]}) == 2
+    assert (
+        r.client.get(f"/api/v1/documents/{doc['id']}/results/{first['artifacts'][0]['id']}").json()
+        == first["artifacts"][0]
+    )
+
+
+def test_a015_migration_preserves_existing_rows(empty_store):
+    from alembic import command
+    from alembic.config import Config
+
+    engine = empty_store[0]
+    api_root = Path(__file__).resolve().parents[1]
+    with engine.begin() as c:
+        config = Config(str(api_root / "alembic.ini"))
+        config.attributes["connection"] = c
+        command.upgrade(config, "0002_a014")
+        c.execute(
+            text(
+                "INSERT INTO documents(id,kind,title) VALUES ('retained','other','Retained source')"
+            )
+        )
+        c.execute(
+            text(
+                "INSERT INTO processing_jobs(id,document_id,kind,status,stage) VALUES ('legacy-job','retained','recognition','queued','pending')"
+            )
+        )
+    with engine.begin() as c:
+        config = Config(str(api_root / "alembic.ini"))
+        config.attributes["connection"] = c
+        command.upgrade(config, "head")
+        command.upgrade(config, "head")
+        assert (
+            c.scalar(text("SELECT title FROM documents WHERE id='retained'")) == "Retained source"
+        )
+        assert (
+            c.scalar(text("SELECT input_version_ids FROM processing_jobs WHERE id='legacy-job'"))
+            is None
+        )
+        assert c.scalar(text("SELECT count(*) FROM artifact_payloads")) == 0
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0003_a015"

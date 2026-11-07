@@ -25,6 +25,7 @@ class AttemptRead(BaseModel):
 
 
 class JobRead(BaseModel):
+    pipeline_status: Literal["incomplete_module_c"] = "incomplete_module_c"
     id: str
     document_id: str
     kind: JobKind

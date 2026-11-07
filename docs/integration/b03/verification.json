@@ -1,0 +1,108 @@
+{
+  "base_head": "04189a93be2d04e41fc9f8e08c7bd80105441317",
+  "branch": "integration/A-B",
+  "tests": {
+    "b03-root.xml": {
+      "tests": 314,
+      "passed": 314,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1625.442,
+      "failure_details": []
+    },
+    "b03-backend-final.xml": {
+      "tests": 187,
+      "passed": 176,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 10,
+      "seconds": 612.342,
+      "failure_details": [
+        {
+          "test": "test_killed_worker_recovery_with_tcp_transport[postgres]",
+          "message": "Failed: INFO:rq.worker:Worker 6ad0b79b0f2b44ae839cacfd21c9a3d1: started with PID 10804, version 2.12.0\nINFO:rq.worker:Worker 6ad0b79b0f2b44ae839cacfd21c9a3d1: subscribing to channel rq:pubsub:6ad0b79b0f2b44ae839cacfd21c9a3d1\nINFO:rq.worker:*** Listening on a014_fa8d689d70bf42ceb1933198a441af43...\nINFO:rq.worker:Worker 6ad0b79b0f2b44ae839cacfd21c9a3d1: cleaning registries for queue: a014_fa8d689d70bf42ceb1933198a441af43\n[+48 more lines; full report in element text]"
+        }
+      ]
+    },
+    "b03-results-final.xml": {
+      "tests": 21,
+      "passed": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "seconds": 268.275,
+      "failure_details": []
+    },
+    "b03-rq-retry.xml": {
+      "tests": 1,
+      "passed": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 80.827,
+      "failure_details": []
+    },
+    "b03-unit-final.xml": {
+      "tests": 10,
+      "passed": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.269,
+      "failure_details": []
+    },
+    "b03-unit-boundary.xml": {
+      "tests": 13,
+      "passed": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 2.291,
+      "failure_details": []
+    },
+    "b03-results-boundary.xml": {
+      "tests": 21,
+      "passed": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 11,
+      "seconds": 29.005,
+      "failure_details": []
+    }
+  },
+  "real_chain": {
+    "model": "native Tesseract 5.5.3.20260724, Russian weights from B-01/B-02",
+    "database": "real local PostgreSQL 18.6",
+    "broker": "fakeredis TCP emulator, NOT real Redis",
+    "worker": "separate Windows RQ SimpleWorker process",
+    "pages": 2,
+    "artifacts": 4,
+    "mentions": 16,
+    "facts": 0,
+    "pipeline_status": "incomplete_module_c",
+    "quality_measured": false,
+    "real_chain_sha256": "997a7ae0454fa4a7bb55adb8e44fc95950a079971d871f427a41b814fe9ada8c"
+  },
+  "unverified": [
+    "real Redis",
+    "Docker build/runtime and volume persistence",
+    "Linux fork worker and SIGTERM",
+    "real CER/WER and person recall without approved references",
+    "module C and authentication"
+  ],
+  "capture_note": "real-chain.json is the unchanged API capture of the final real test. Additive public image_id projection was added afterwards and verified against the same two stored raw OCR artifacts; no model output was edited.",
+  "final_revision_checks": {
+    "extraction_wheel_installed_in_clean_env": true,
+    "installed_source_equal": true,
+    "extraction_core_sha256": "e144ddbfa1dd16ffc5ba99b43b65f555f7145401c758783856ffc4e1e2167c96",
+    "wheel_sha256": "3e05d2d841236ec073b0e5a42ba561aac9316d2a080301c93b73d2f98a5afc95",
+    "independent_imports_without_backend_devbridge_tests_experiments": true,
+    "pip_check_both_envs": "passed",
+    "real_extraction_replayed_exactly_equal_pages": 2,
+    "public_image_id_mapping_checked_pages": 2,
+    "ruff_check": "passed",
+    "ruff_format": "192 files formatted",
+    "full_run_timing_note": "314 root tests and PostgreSQL results suite preceded the final age-word-boundary fix. Afterwards 13 focused unit cases and 10 portable API results tests passed; two stored real OCR texts were re-extracted with byte-equivalent structured data. Full suites and real model inference were not rerun after that isolated regex change."
+  }
+}

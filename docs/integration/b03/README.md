@@ -1,0 +1,11 @@
+# B-03 / A-01.5 — verification evidence
+
+`real-chain.json` is the unchanged public API capture from the real two-page PostgreSQL / filesystem / outbox / separate RQ Worker / Tesseract test. The broker is a fakeredis TCP emulator, **not real Redis**. The original-image endpoint returned the exact uploaded JPEG bytes. Four immutable artifacts were read back and shared Source/DocumentPage/PersonMention/FactAssertion JSON Schemas were checked. Archive metadata in this local test is a fixture, not a verified archive attribution.
+
+The two newspaper fragments yield 9 and 7 proposed text mentions, and zero explicit event facts. There is no approved person control sample or transcription, no accuracy/recall/CER/WER claim, and no module C. A completed integration job means OCR plus extraction; the full pipeline remains `incomplete_module_c`.
+
+The capture precedes the final additive public `image_id` field; a subsequent source/installed-package check confirmed its stable page mapping against both original raw OCR blobs. The capture has not been rewritten. Private model configuration, transient paths, execution tokens and diagnostics are excluded by the API projection. A final age-word-boundary fix prevents interpreting the suffix of a four-digit year as an age; 13 focused unit cases and 10 portable API cases passed afterwards. Re-extraction from both stored real OCR texts returned exactly the captured extraction data. Full suites and model inference were not rerun after this isolated regex change.
+
+`verification.json` records exact test counts, the full-backend TCP-emulator failure and its isolated successful repeat. That full run is not represented as green. Tests using synthetic text, mocks or fakeredis are separate from the actual Tesseract inference. `branches.json` is the read-only local-ref snapshot; no network refresh was performed. Absence of overlapping changes does not prove semantic compatibility.
+
+Reproduction, configuration, immutable storage recovery and manual-only reference registration: `examples/genealogy-service/apps/api/docs/results.md`. Local environments, raw process logs, weights and PostgreSQL data under `.verification` are intentionally not project deliverables. See the root `B-03-A-01.5-report.md` for commands, limitations and the file inventory.

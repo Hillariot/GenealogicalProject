@@ -1,0 +1,58 @@
+{
+  "id": "B-03",
+  "title": "Extraction and OCR integration: B-03",
+  "description": "User-authorized joint implementation with immutable source/result provenance; no C algorithms.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/extraction"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "FactAssertion",
+    "Source",
+    "Document",
+    "DocumentPage",
+    "ProcessingJob"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    },
+    "Source": {
+      "version": "1.0.0",
+      "sha256": "8197154696eb049d199606ad83090a80c08e0ad8d0bb9716b53300f11f34f384"
+    },
+    "Document": {
+      "version": "1.0.0",
+      "sha256": "684500a41d1d48d335313c815cfa2761502e95b98a92ac0b25569f653a052172"
+    },
+    "DocumentPage": {
+      "version": "1.0.0",
+      "sha256": "b5c5f881ad73c62217e1ad564527f9d3960d5726091783ff4e3a0e6b6851cd19"
+    },
+    "ProcessingJob": {
+      "version": "1.0.0",
+      "sha256": "c58ca5e7770cf606d273b4124c9e7e45188a9add181a90b7fc8dc5e3ae74ccc2"
+    }
+  },
+  "completion_criteria": [
+    "Real data pipeline and immutable results",
+    "Safe lease-aware publication and regression checks"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-07T07:34:44.501218+00:00",
+  "cycle_id": "cycle-0001-281f285f5814",
+  "origin_task_id": null
+}

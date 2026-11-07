@@ -1,0 +1,453 @@
+"""Immutable artifacts. PostgreSQL owns publication; blobs precede commit and are never deleted on ambiguous commit."""
+
+import hashlib
+import json
+
+from sqlalchemy import func, select
+from starlette.concurrency import run_in_threadpool
+
+from genealogy_api.json_storage import JsonStorage
+from genealogy_api.models import (
+    ArtifactPayload,
+    ArtifactVersion,
+    Document,
+    DocumentPage,
+    StoredFile,
+    User,
+)
+from genealogy_api.repositories.documents import DocumentRepository
+from genealogy_api.repositories.queue import QueueRepository, aware
+from genealogy_api.schemas.results import ArtifactRead, ResultList
+from genealogy_api.service_errors import ServiceError
+
+
+def stable_id(*parts):
+    return (
+        "id_"
+        + hashlib.sha256(
+            json.dumps(parts, ensure_ascii=False, separators=(",", ":")).encode()
+        ).hexdigest()[:32]
+    )
+
+
+def text_of(payload):
+    if payload["stage"] == "correction":
+        return payload["data"]["text"]
+    if payload["stage"] == "recognition":
+        data = payload["data"]
+        chosen = data["attempts"][-1]["result"]
+        return chosen["recognized_text"]
+    raise ServiceError(409, "Version is not an OCR text or correction")
+
+
+def public_payload(payload):
+    if payload["stage"] != "recognition":
+        return payload
+    data = payload["data"]
+    chosen = data["attempts"][-1]["result"]
+    return {
+        **{k: v for k, v in payload.items() if k != "data"},
+        "data": {
+            "status": data["status"],
+            "quality_status": data["quality_status"],
+            "processing_id": data["processing_id"],
+            "source_ids": data["source"]["ids"],
+            "image_id": data["source"]["image_id"],
+            "image_sha256": data["source"]["image"]["sha256"],
+            "text": chosen["recognized_text"],
+            "regions": chosen["regions"],
+            "models": [
+                {
+                    "attempt_id": a["attempt_id"],
+                    "model_id": a["result"]["model_id"],
+                    "model_version": a["result"]["model_version"],
+                    "status": a["result"]["status"],
+                    "seconds": a["result"]["runtime"]["seconds"],
+                    "result_sha256": a["result_sha256"],
+                }
+                for a in data["attempts"]
+            ],
+        },
+    }
+
+
+class ResultService:
+    def __init__(self, database, settings, queue=None):
+        self.database, self.settings, self.queue = database, settings, queue
+        self.storage = JsonStorage(settings.result_storage_root, settings.max_result_bytes)
+
+    async def _load(self, session, version_id, document_id=None):
+        v = await session.get(ArtifactVersion, version_id)
+        if v is None or (document_id and v.document_id != document_id):
+            raise ServiceError(404, "Result version not found")
+        file = await session.get(StoredFile, v.file_id)
+        row = await session.get(ArtifactPayload, v.id)
+        if row is None:
+            raise ServiceError(409, "Legacy artifact has no structured result payload")
+        data = await run_in_threadpool(self.storage.read_bytes, file.storage_key)
+        if hashlib.sha256(data).hexdigest() != file.sha256 or len(data) != file.size_bytes:
+            raise ServiceError(503, "Result integrity check failed")
+        payload = json.loads(data)
+        if payload != row.payload:
+            raise ServiceError(503, "Result metadata integrity check failed")
+        return v, file, payload
+
+    async def dto(self, session, version_id, document_id=None):
+        v, f, p = await self._load(session, version_id, document_id)
+        return ArtifactRead(
+            id=v.id,
+            document_id=v.document_id,
+            page_id=v.page_id,
+            attempt_id=v.attempt_id,
+            kind=v.artifact_kind,
+            origin=v.origin,
+            parent_version_id=v.parent_version_id,
+            sha256=f.sha256,
+            created_at=v.created_at,
+            payload=public_payload(p),
+        )
+
+    async def get(self, document_id, version_id):
+        async with self.database.transaction() as session:
+            return await self.dto(session, version_id, document_id)
+
+    async def list(self, document_id, limit=50, offset=0):
+        async with self.database.transaction() as session:
+            if await session.get(Document, document_id) is None:
+                raise ServiceError(404, "Document not found")
+            query = (
+                select(ArtifactVersion.id)
+                .join(ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id)
+                .where(ArtifactVersion.document_id == document_id)
+            )
+            total = await session.scalar(select(func.count()).select_from(query.subquery()))
+            ids = list(
+                await session.scalars(
+                    query.order_by(ArtifactVersion.created_at.desc(), ArtifactVersion.id)
+                    .limit(limit)
+                    .offset(offset)
+                )
+            )
+            return ResultList(
+                document_id=document_id,
+                artifacts=[await self.dto(session, id) for id in ids],
+                total=total,
+                limit=limit,
+                offset=offset,
+            )
+
+    async def _record(
+        self,
+        session,
+        version_id,
+        document_id,
+        page_id,
+        kind,
+        payload,
+        *,
+        attempt_id=None,
+        parent_id=None,
+        author_id=None,
+    ):
+        existing = await session.get(ArtifactVersion, version_id)
+        if existing:
+            old, _, data = await self._load(session, version_id, document_id)
+            if data != payload or old.page_id != page_id:
+                raise ServiceError(409, "Idempotency key has different content")
+            return existing
+        key, size, sha = await run_in_threadpool(self.storage.put, payload)
+        # Each version envelope has its own immutable provenance bytes.
+        file = StoredFile(
+            storage_key=key, mime_type="application/json", size_bytes=size, sha256=sha
+        )
+        session.add(file)
+        await session.flush()
+        from datetime import timedelta
+
+        now = await QueueRepository(session).now()
+        last = await session.scalar(
+            select(func.max(ArtifactVersion.created_at)).where(
+                ArtifactVersion.document_id == document_id
+            )
+        )
+        if last is not None and aware(last) >= now:
+            now = aware(last) + timedelta(microseconds=1)
+        version = ArtifactVersion(
+            created_at=now,
+            id=version_id,
+            document_id=document_id,
+            page_id=page_id,
+            attempt_id=attempt_id,
+            file_id=file.id,
+            artifact_kind=kind,
+            origin="researcher" if author_id else "automatic",
+            parent_version_id=parent_id,
+            author_id=author_id,
+        )
+        session.add(version)
+        await session.flush()
+        session.add(ArtifactPayload(artifact_version_id=version_id, payload=payload))
+        await session.flush()
+        return version
+
+    async def published(self, context, page_id, stage):
+        id = stable_id(context.attempt_id, page_id, stage)
+        async with self.database.transaction() as session:
+            if await session.get(ArtifactPayload, id):
+                return (await self._load(session, id, context.document_id))[2]
+        return None
+
+    async def publish(self, context, page_id, stage, data, parent_id=None):
+        if stage not in {"recognition", "extraction"} or page_id not in context.page_ids:
+            raise ServiceError(409, "Unsupported page or result stage")
+        if stage == "recognition":
+            from genealogy_ocr.api import PageOutcome
+
+            parsed = PageOutcome.model_validate(data)
+            if (
+                parsed.source.ids.document_id != context.document_id
+                or parsed.source.ids.page_id != page_id
+            ):
+                raise ServiceError(409, "OCR payload source differs")
+            data = parsed.model_dump(mode="json")
+        else:
+            from genealogy_extraction import ExtractionResult
+
+            parsed = ExtractionResult.model_validate(data)
+            if (
+                parsed.request.document_id != context.document_id
+                or parsed.request.page_id != page_id
+                or parsed.request.input_version_id != parent_id
+            ):
+                raise ServiceError(409, "Extraction payload input differs")
+            data = parsed.model_dump(mode="json")
+        async with self.database.transaction() as session:
+            job, attempt, _ = await self.queue._owned(
+                session, context.job_id, context.execution_token
+            )
+            if attempt.id != context.attempt_id or job.document_id != context.document_id:
+                raise ServiceError(409, "Processing identity mismatch")
+            page = await session.get(DocumentPage, page_id)
+            if page is None or page.document_id != context.document_id:
+                raise ServiceError(404, "Document page not found")
+            if stage == "recognition":
+                original = await session.get(StoredFile, page.original_file_id)
+                if (
+                    data["source"]["image"]["sha256"] != original.sha256
+                    or data["processing_id"] != stable_id(context.attempt_id, page_id)
+                    or data["source"]["image_id"] != stable_id("image", page_id)
+                ):
+                    raise ServiceError(409, "OCR payload original/processing identity differs")
+                if parent_id is not None:
+                    raise ServiceError(409, "OCR cannot replace a text correction")
+            elif (
+                parent_id is None
+                or (job.kind == "extraction" and parent_id not in (job.input_version_ids or []))
+                or (
+                    job.kind == "integration"
+                    and parent_id != stable_id(context.attempt_id, page_id, "recognition")
+                )
+            ):
+                raise ServiceError(409, "Extraction input is not authorized by this job")
+            version_id = stable_id(context.attempt_id, page_id, stage)
+            payload = {
+                "schema_version": "1.0",
+                "stage": stage,
+                "document_id": context.document_id,
+                "page_id": page_id,
+                "job_id": context.job_id,
+                "worker_attempt_id": context.attempt_id,
+                "artifact_version_id": version_id,
+                "input_version_id": parent_id,
+                "data": data,
+            }
+            if parent_id:
+                parent, _, parent_payload = await self._load(
+                    session, parent_id, context.document_id
+                )
+                if stage == "extraction" and data["request"]["text"] != text_of(parent_payload):
+                    raise ServiceError(409, "Extraction text differs from immutable input")
+                if parent.page_id != page_id:
+                    raise ServiceError(409, "Input belongs to another page")
+            document = await DocumentRepository(session).get(context.document_id)
+            if (
+                data["source"]["ids"]["source_id"]
+                if stage == "recognition"
+                else data["request"]["source_id"]
+            ) != document.source_id:
+                raise ServiceError(409, "Payload source id differs")
+            archive = document.archive_reference
+            original_text = (
+                data["attempts"][-1]["result"]["recognized_text"]
+                if stage == "recognition"
+                else data["request"]["text"]
+            )
+            payload["source_snapshot"] = {
+                "id": document.source_id,
+                "kind": "archive"
+                if archive and archive.repository
+                else "newspaper"
+                if document.kind == "newspaper"
+                else "other",
+                "title": document.title,
+                "url": None,
+                "original_text": original_text or "",
+                "archive_description": {
+                    k: getattr(archive, k, None)
+                    for k in ["repository", "fond", "inventory", "file", "sheets", "description"]
+                },
+            }
+            await self._record(
+                session,
+                version_id,
+                context.document_id,
+                page_id,
+                stage,
+                payload,
+                attempt_id=context.attempt_id,
+                parent_id=parent_id,
+            )
+            # Re-evaluate database-clock lease AFTER writing/flushing and before allowing commit.
+            await self.queue._owned(session, context.job_id, context.execution_token)
+            return payload
+
+    async def inputs(self, session, document_id, explicit=None):
+        pages = list(
+            await session.scalars(
+                select(DocumentPage.id)
+                .where(DocumentPage.document_id == document_id)
+                .order_by(DocumentPage.page_number)
+            )
+        )
+        selected = {}
+        if explicit:
+            ids = explicit
+        else:
+            ids = list(
+                await session.scalars(
+                    select(ArtifactVersion.id)
+                    .join(
+                        ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id
+                    )
+                    .where(
+                        ArtifactVersion.document_id == document_id,
+                        ArtifactVersion.artifact_kind.in_(["recognition", "correction"]),
+                    )
+                    .order_by(ArtifactVersion.created_at.desc(), ArtifactVersion.id)
+                )
+            )
+        for id in ids:
+            v, _, p = await self._load(session, id, document_id)
+            if v.page_id in selected:
+                if explicit:
+                    raise ServiceError(409, "Duplicate page inputs")
+                continue
+            text = text_of(p)
+            if text is not None:
+                selected[v.page_id] = id
+            elif explicit:
+                raise ServiceError(409, "Input contains no OCR text")
+        if set(selected) != set(pages):
+            raise ServiceError(409, "A text version is required for every document page")
+        return [selected[page] for page in pages]
+
+    async def correction(self, document_id, parent_id, body):
+        if not self.settings.enable_local_corrections:
+            raise ServiceError(403, "Local correction API is disabled")
+        async with self.database.transaction() as session:
+            if await QueueRepository(session).lock_document(document_id) is None:
+                raise ServiceError(404, "Document not found")
+            parent, file, payload = await self._load(session, parent_id, document_id)
+            text_of(payload)
+            if file.sha256 != body.based_on_sha256:
+                raise ServiceError(409, "Correction base checksum differs")
+            user = await session.get(User, body.editor_id)
+            if user is None or not user.is_active or user.role != "researcher":
+                raise ServiceError(403, "An active researcher record is required")
+            id = stable_id(document_id, body.correction_id)
+            data = {
+                "schema_version": "1.0",
+                "stage": "correction",
+                "document_id": document_id,
+                "page_id": parent.page_id,
+                "artifact_version_id": id,
+                "input_version_id": parent_id,
+                "data": {
+                    "text": body.text,
+                    "editor_id": user.id,
+                    "based_on_sha256": body.based_on_sha256,
+                },
+            }
+            data["source_snapshot"] = {**payload["source_snapshot"], "original_text": body.text}
+            await self._record(
+                session,
+                id,
+                document_id,
+                parent.page_id,
+                "correction",
+                data,
+                parent_id=parent_id,
+                author_id=user.id,
+            )
+            return await self.dto(session, id)
+
+    async def structured(self, document_id):
+        async with self.database.transaction() as session:
+            document = await DocumentRepository(session).get(document_id)
+            if document is None:
+                raise ServiceError(404, "Document not found")
+            rows = list(
+                await session.scalars(
+                    select(ArtifactVersion)
+                    .join(
+                        ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id
+                    )
+                    .where(ArtifactVersion.document_id == document_id)
+                    .order_by(ArtifactVersion.created_at.desc(), ArtifactVersion.id)
+                )
+            )
+            extraction = {}
+            latest_text = {}
+            for row in rows:
+                if row.artifact_kind == "extraction" and row.page_id not in extraction:
+                    extraction[row.page_id] = row
+                if (
+                    row.artifact_kind in {"recognition", "correction"}
+                    and row.page_id not in latest_text
+                ):
+                    latest_text[row.page_id] = row.id
+            items = []
+            for page in document.pages:
+                row = extraction.get(page.id)
+                if row is None:
+                    items.append({"page_id": page.id, "status": "not_extracted"})
+                    continue
+                _, _, payload = await self._load(session, row.id, document_id)
+                data = payload["data"]
+                items.append(
+                    {
+                        "page_id": page.id,
+                        "status": "stale"
+                        if latest_text.get(page.id) != row.parent_version_id
+                        else "available",
+                        "artifact_version_id": row.id,
+                        "input_version_id": row.parent_version_id,
+                        "source": payload["source_snapshot"],
+                        "page": {
+                            "id": page.id,
+                            "document_id": document_id,
+                            "page_number": page.page_number,
+                            "original_text": data["request"]["text"],
+                            "image_reference": f"/api/v1/documents/{document_id}/pages/{page.id}/image",
+                        },
+                        "mentions": data["mentions"],
+                        "facts": data["facts"],
+                    }
+                )
+            return {
+                "schema_version": "1.0",
+                "document_id": document_id,
+                "genealogy_status": "not_implemented",
+                "pipeline_status": "incomplete_module_c",
+                "pages": items,
+            }

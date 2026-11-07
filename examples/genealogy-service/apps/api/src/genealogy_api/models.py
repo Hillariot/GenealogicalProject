@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -164,6 +165,7 @@ class ProcessingJob(Identity, Created, Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
+    input_version_ids: Mapped[list[str] | None] = mapped_column(JSON)
     max_attempts: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     lease_token: Mapped[str | None] = mapped_column(String(32))
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
@@ -291,3 +293,24 @@ class JobOutbox(Identity, Created, Base):
     last_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_code: Mapped[str | None] = mapped_column(String(64))
+
+
+class ArtifactPayload(Base):
+    """Append-only structured JSON mirror, referenced by the existing provenance ledger."""
+
+    __tablename__ = "artifact_payloads"
+    artifact_version_id: Mapped[str] = mapped_column(
+        ForeignKey("artifact_versions.id", ondelete="RESTRICT"), primary_key=True
+    )
+    payload: Mapped[dict] = mapped_column(JSON)
+
+
+Index(
+    "uq_artifact_automatic_page_kind",
+    ArtifactVersion.attempt_id,
+    ArtifactVersion.page_id,
+    ArtifactVersion.artifact_kind,
+    unique=True,
+    postgresql_where=text("origin = 'automatic' AND page_id IS NOT NULL"),
+    sqlite_where=text("origin = 'automatic' AND page_id IS NOT NULL"),
+)

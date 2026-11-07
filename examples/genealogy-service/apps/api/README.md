@@ -99,3 +99,5 @@ specification is not configured. Shared DevBridge config/contracts are unchanged
 Implementation follows FastAPI lifespan resource management and Docker Compose health dependencies:
 - https://fastapi.tiangolo.com/advanced/events/
 - https://docs.docker.com/compose/how-tos/startup-order/
+
+B-03/A-01.5 adds the optional real OCR/extraction handler, append-only result storage and correction/reprocessing APIs: [results and pipeline](docs/results.md). The genealogy module C is still absent.

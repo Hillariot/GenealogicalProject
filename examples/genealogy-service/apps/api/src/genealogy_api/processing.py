@@ -11,6 +11,9 @@ from pydantic import BaseModel, ConfigDict
 from genealogy_api.services.documents import OriginalImageService
 
 SAFE_ERRORS = {
+    "OCR_PARTIAL": "Some pages require review; full pipeline did not complete",
+    "OCR_FAILED": "One or more pages could not be recognized",
+    "UNSUPPORTED_STAGE": "This processing stage is not implemented",
     "HANDLER_TEMPORARY": "Processing is temporarily unavailable",
     "HANDLER_PERMANENT": "Processing failed",
     "HANDLER_CONFIGURATION": "Processing handler is not available",
@@ -56,6 +59,7 @@ class ProcessingContext:
     execution_token: str
     originals: OriginalImageService
     report_stage: Callable[[str], Awaitable[None]]
+    results: object | None = None
 
 
 class ProcessingHandler(Protocol):

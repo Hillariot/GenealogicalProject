@@ -1,0 +1,53 @@
+from fastapi import APIRouter, Query, Request
+
+from genealogy_api.schemas.jobs import JobRead
+from genealogy_api.schemas.results import (
+    ArtifactRead,
+    CorrectionRequest,
+    ReprocessRequest,
+    ResultList,
+    StructuredResult,
+)
+from genealogy_api.services.queue import JobQueueService
+from genealogy_api.services.results import ResultService
+
+router = APIRouter(prefix="/api/v1/documents", tags=["results"])
+
+
+def service(request):
+    return ResultService(request.app.state.database, request.app.state.settings)
+
+
+@router.get("/{document_id}/results", response_model=ResultList)
+async def results(
+    document_id: str,
+    request: Request,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    return await service(request).list(document_id, limit, offset)
+
+
+@router.get("/{document_id}/results/{version_id}", response_model=ArtifactRead)
+async def result(document_id: str, version_id: str, request: Request):
+    return await service(request).get(document_id, version_id)
+
+
+@router.post(
+    "/{document_id}/results/{version_id}/corrections", response_model=ArtifactRead, status_code=201
+)
+async def correction(document_id: str, version_id: str, body: CorrectionRequest, request: Request):
+    return await service(request).correction(document_id, version_id, body)
+
+
+@router.post("/{document_id}/reprocess", response_model=JobRead, status_code=202)
+async def reprocess(document_id: str, body: ReprocessRequest, request: Request):
+    state = request.app.state
+    return await JobQueueService(state.database, state.file_storage, state.settings).request(
+        document_id, "extraction", body.input_version_ids
+    )
+
+
+@router.get("/{document_id}/structured", response_model=StructuredResult)
+async def structured(document_id: str, request: Request):
+    return await service(request).structured(document_id)

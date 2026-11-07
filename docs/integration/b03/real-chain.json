@@ -1,0 +1,1743 @@
+{
+  "real_model": true,
+  "broker": "fakeredis TCP emulator",
+  "job": {
+    "pipeline_status": "incomplete_module_c",
+    "id": "id_a42b2ca275fe42db85dcf9776182a628",
+    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+    "kind": "integration",
+    "status": "completed",
+    "stage": "extraction",
+    "created_at": "2026-11-07T12:30:13.344295+04:00",
+    "started_at": "2026-11-07T12:31:09.522458+04:00",
+    "finished_at": "2026-11-07T12:31:44.382849+04:00",
+    "error": null,
+    "attempt_count": 1,
+    "max_attempts": 3,
+    "processing_enabled": true,
+    "rerun_requested": false,
+    "dispatch_error": null,
+    "attempts": [
+      {
+        "id": "id_15743065b1354d7c8f4f3869f6e9115a",
+        "attempt_number": 1,
+        "status": "completed",
+        "stage": "extraction",
+        "created_at": "2026-11-07T12:30:13.344295+04:00",
+        "started_at": "2026-11-07T12:31:09.522458+04:00",
+        "finished_at": "2026-11-07T12:31:44.382849+04:00",
+        "error": null,
+        "failure_code": null
+      }
+    ]
+  },
+  "results": {
+    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+    "pipeline_status": "incomplete_module_c",
+    "artifacts": [
+      {
+        "id": "id_2ee73475b4c5c40a645e1d27ef82f567",
+        "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+        "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+        "attempt_id": "id_15743065b1354d7c8f4f3869f6e9115a",
+        "kind": "extraction",
+        "origin": "automatic",
+        "parent_version_id": "id_e297b0c9711086ed107f5a7c9c45dadb",
+        "sha256": "e881eb976ad72b87c92a53fe2b0b2348450f035870b2564ab71403b21d76caad",
+        "created_at": "2026-11-07T12:31:44.344482+04:00",
+        "payload": {
+          "artifact_version_id": "id_2ee73475b4c5c40a645e1d27ef82f567",
+          "data": {
+            "extractor": "explicit-rules-0.1",
+            "facts": [],
+            "limitations": [
+              "Heuristic rules, confidence 0.5 is not calibrated accuracy",
+              "Only explicit full names with patronymics and same-line labeled facts",
+              "No identity merging, inferred sex, reconstructed dates or kinship",
+              "Recall/75 percent threshold not measured on an agreed real control set"
+            ],
+            "mentions": [
+              {
+                "confidence": 0.5,
+                "id": "id_fb9f572ad938717ae4dad838c5217c44",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Брочкина Анна Мироновна",
+                  "precision": "exact",
+                  "value": "Брочкина Анна Мироновна"
+                },
+                "original_text": "Брочкина Анна Мироновна",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_0ab6464e20e23d9d5182d31d690db810",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Пантелейкин Михаил Алексеевич",
+                  "precision": "exact",
+                  "value": "Пантелейкин Михаил Алексеевич"
+                },
+                "original_text": "Пантелейкин Михаил Алексеевич",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                    "quote": "Пантелейкин Михаил Алексеевич",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_b6d974b1eaa27b895f5481e21c2aa9dd",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Тряпкин Герасим Назарович",
+                  "precision": "exact",
+                  "value": "Тряпкин Герасим Назарович"
+                },
+                "original_text": "Тряпкин Герасим Назарович",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                    "quote": "Тряпкин Герасим Назарович",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_118428eb8352fcf296b4f18c07e04b49",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Вельмяйкина Татьяна Федоровна",
+                  "precision": "exact",
+                  "value": "Вельмяйкина Татьяна Федоровна"
+                },
+                "original_text": "Вельмяйкина Татьяна Федоровна",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                    "quote": "Вельмяйкина Татьяна Федоровна",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_2e5f64f7deb66e10c55baf30db85cd61",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Пантелейкин Петр Барисович",
+                  "precision": "exact",
+                  "value": "Пантелейкин Петр Барисович"
+                },
+                "original_text": "Пантелейкин Петр Барисович",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                    "quote": "Пантелейкин Петр Барисович",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_8a0388f66612a3b68449eb2a1b301e1f",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Самоварнов Степан Ильич",
+                  "precision": "exact",
+                  "value": "Самоварнов Степан Ильич"
+                },
+                "original_text": "Самоварнов Степан Ильич",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                    "quote": "Самоварнов Степан Ильич",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_72c1d6899e29b8004367bd417930e093",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Самоварнов Дмитрий Иванович",
+                  "precision": "exact",
+                  "value": "Самоварнов Дмитрий Иванович"
+                },
+                "original_text": "Самоварнов Дмитрий Иванович",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                    "quote": "Самоварнов Дмитрий Иванович",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              }
+            ],
+            "request": {
+              "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+              "input_version_id": "id_e297b0c9711086ed107f5a7c9c45dadb",
+              "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+              "schema_version": "1.0",
+              "source_id": "id_8489b8bf78418da0cc06092174f4767f",
+              "text": "|По Мордовско-Паевско-\nму сельскому совету\n\nБрочкина Анна Мироновна\nПантелейкин Михаил Алексеевич\nТряпкин Герасим Назарович\nВельмяйкина Татьяна Федоровна\nПантелейкин Петр Барисович\nСамоварнов Степан Ильич\nСамоварнов Дмитрий Иванович\n"
+            },
+            "schema_version": "1.0",
+            "spans": [
+              {
+                "end": 67,
+                "entity_id": "id_fb9f572ad938717ae4dad838c5217c44",
+                "start": 44
+              },
+              {
+                "end": 97,
+                "entity_id": "id_0ab6464e20e23d9d5182d31d690db810",
+                "start": 68
+              },
+              {
+                "end": 123,
+                "entity_id": "id_b6d974b1eaa27b895f5481e21c2aa9dd",
+                "start": 98
+              },
+              {
+                "end": 153,
+                "entity_id": "id_118428eb8352fcf296b4f18c07e04b49",
+                "start": 124
+              },
+              {
+                "end": 180,
+                "entity_id": "id_2e5f64f7deb66e10c55baf30db85cd61",
+                "start": 154
+              },
+              {
+                "end": 204,
+                "entity_id": "id_8a0388f66612a3b68449eb2a1b301e1f",
+                "start": 181
+              },
+              {
+                "end": 232,
+                "entity_id": "id_72c1d6899e29b8004367bd417930e093",
+                "start": 205
+              }
+            ],
+            "text_sha256": "42849106ae624f44c9256fa88955804977bbb3877466f53f28f64cf98dc3ba70"
+          },
+          "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+          "input_version_id": "id_e297b0c9711086ed107f5a7c9c45dadb",
+          "job_id": "id_a42b2ca275fe42db85dcf9776182a628",
+          "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+          "schema_version": "1.0",
+          "source_snapshot": {
+            "archive_description": {
+              "description": null,
+              "file": null,
+              "fond": "test-fond",
+              "inventory": null,
+              "repository": "Local test archive",
+              "sheets": null
+            },
+            "id": "id_8489b8bf78418da0cc06092174f4767f",
+            "kind": "archive",
+            "original_text": "|По Мордовско-Паевско-\nму сельскому совету\n\nБрочкина Анна Мироновна\nПантелейкин Михаил Алексеевич\nТряпкин Герасим Назарович\nВельмяйкина Татьяна Федоровна\nПантелейкин Петр Барисович\nСамоварнов Степан Ильич\nСамоварнов Дмитрий Иванович\n",
+            "title": "Real OCR integration test",
+            "url": null
+          },
+          "stage": "extraction",
+          "worker_attempt_id": "id_15743065b1354d7c8f4f3869f6e9115a"
+        }
+      },
+      {
+        "id": "id_1fedf1bcb8d34b404d8be03257e73281",
+        "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+        "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+        "attempt_id": "id_15743065b1354d7c8f4f3869f6e9115a",
+        "kind": "extraction",
+        "origin": "automatic",
+        "parent_version_id": "id_47eb432ecf5e0875d3b753a6ed361faa",
+        "sha256": "c5843f0e504cac1cecdbe06fceeaf1089e71067e6b8034e64cb86661eabf0704",
+        "created_at": "2026-11-07T12:31:44.207914+04:00",
+        "payload": {
+          "artifact_version_id": "id_1fedf1bcb8d34b404d8be03257e73281",
+          "data": {
+            "extractor": "explicit-rules-0.1",
+            "facts": [],
+            "limitations": [
+              "Heuristic rules, confidence 0.5 is not calibrated accuracy",
+              "Only explicit full names with patronymics and same-line labeled facts",
+              "No identity merging, inferred sex, reconstructed dates or kinship",
+              "Recall/75 percent threshold not measured on an agreed real control set"
+            ],
+            "mentions": [
+              {
+                "confidence": 0.5,
+                "id": "id_16e27f123efa8571588042707c29964a",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Хромова Екатерина Андреевна",
+                  "precision": "exact",
+                  "value": "Хромова Екатерина Андреевна"
+                },
+                "original_text": "Хромова Екатерина Андреевна",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_84c0fe2d3a3a48773a7681bab43b1120",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Семин Винедикт Дмитриевич",
+                  "precision": "exact",
+                  "value": "Семин Винедикт Дмитриевич"
+                },
+                "original_text": "Семин Винедикт Дмитриевич",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                    "quote": "Семин Винедикт Дмитриевич",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_15fbc1e9d187ad8ac514486163bded0d",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Мосевцев Иван Павлович",
+                  "precision": "exact",
+                  "value": "Мосевцев Иван Павлович"
+                },
+                "original_text": "Мосевцев Иван Павлович",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                    "quote": "Мосевцев Иван Павлович",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_8b1f331eb93fd4eec7646b6ca428702e",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Кострюмина Варвара Степановна",
+                  "precision": "exact",
+                  "value": "Кострюмина Варвара Степановна"
+                },
+                "original_text": "Кострюмина Варвара Степановна",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                    "quote": "Кострюмина Варвара Степановна",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_e27f51c8538ba5a9a9f0942fa1132b14",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Брюханов Михаил Иванович",
+                  "precision": "exact",
+                  "value": "Брюханов Михаил Иванович"
+                },
+                "original_text": "Брюханов Михаил Иванович",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                    "quote": "Брюханов Михаил Иванович",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_c10ce4fe51f52931c63dd5637c1ccacc",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Мосевцев Василий Павлович",
+                  "precision": "exact",
+                  "value": "Мосевцев Василий Павлович"
+                },
+                "original_text": "Мосевцев Василий Павлович",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                    "quote": "Мосевцев Василий Павлович",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_885e1e6f9ec3ccf69f9686eb5435caf5",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Меркушкин Федор Петрович",
+                  "precision": "exact",
+                  "value": "Меркушкин Федор Петрович"
+                },
+                "original_text": "Меркушкин Федор Петрович",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                    "quote": "Меркушкин Федор Петрович",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_a74cc1e1cc0c314edc4fa57e505f5abc",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Патапкин Федор Степанович",
+                  "precision": "exact",
+                  "value": "Патапкин Федор Степанович"
+                },
+                "original_text": "Патапкин Федор Степанович",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                    "quote": "Патапкин Федор Степанович",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              },
+              {
+                "confidence": 0.5,
+                "id": "id_24b52ebab7734755698b6591744936c6",
+                "name": {
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Меркушкин Сергей Григорьевич",
+                  "precision": "exact",
+                  "value": "Меркушкин Сергей Григорьевич"
+                },
+                "original_text": "Меркушкин Сергей Григорьевич",
+                "person_id": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                    "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                    "quote": "Меркушкин Сергей Григорьевич",
+                    "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+                  }
+                ]
+              }
+            ],
+            "request": {
+              "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+              "input_version_id": "id_47eb432ecf5e0875d3b753a6ed361faa",
+              "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+              "schema_version": "1.0",
+              "source_id": "id_8489b8bf78418da0cc06092174f4767f",
+              "text": "По Кашаевскому\nсельскому совету\n\nХромова Екатерина Андреевна\nСемин Винедикт Дмитриевич\nМосевцев Иван Павлович\nКострюмина Варвара Степановна\nБрюханов Михаил Иванович\nМосевцев Василий Павлович\n\n| Меркушкин Федор Петрович\n\nПатапкин Федор Степанович\nМеркушкин Сергей Григорьевич,\n"
+            },
+            "schema_version": "1.0",
+            "spans": [
+              {
+                "end": 60,
+                "entity_id": "id_16e27f123efa8571588042707c29964a",
+                "start": 33
+              },
+              {
+                "end": 86,
+                "entity_id": "id_84c0fe2d3a3a48773a7681bab43b1120",
+                "start": 61
+              },
+              {
+                "end": 109,
+                "entity_id": "id_15fbc1e9d187ad8ac514486163bded0d",
+                "start": 87
+              },
+              {
+                "end": 139,
+                "entity_id": "id_8b1f331eb93fd4eec7646b6ca428702e",
+                "start": 110
+              },
+              {
+                "end": 164,
+                "entity_id": "id_e27f51c8538ba5a9a9f0942fa1132b14",
+                "start": 140
+              },
+              {
+                "end": 190,
+                "entity_id": "id_c10ce4fe51f52931c63dd5637c1ccacc",
+                "start": 165
+              },
+              {
+                "end": 218,
+                "entity_id": "id_885e1e6f9ec3ccf69f9686eb5435caf5",
+                "start": 194
+              },
+              {
+                "end": 245,
+                "entity_id": "id_a74cc1e1cc0c314edc4fa57e505f5abc",
+                "start": 220
+              },
+              {
+                "end": 274,
+                "entity_id": "id_24b52ebab7734755698b6591744936c6",
+                "start": 246
+              }
+            ],
+            "text_sha256": "f859147541527047bc9502b12aa9dd05e88060f80b9177b08abcdcaa5faab2dc"
+          },
+          "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+          "input_version_id": "id_47eb432ecf5e0875d3b753a6ed361faa",
+          "job_id": "id_a42b2ca275fe42db85dcf9776182a628",
+          "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+          "schema_version": "1.0",
+          "source_snapshot": {
+            "archive_description": {
+              "description": null,
+              "file": null,
+              "fond": "test-fond",
+              "inventory": null,
+              "repository": "Local test archive",
+              "sheets": null
+            },
+            "id": "id_8489b8bf78418da0cc06092174f4767f",
+            "kind": "archive",
+            "original_text": "По Кашаевскому\nсельскому совету\n\nХромова Екатерина Андреевна\nСемин Винедикт Дмитриевич\nМосевцев Иван Павлович\nКострюмина Варвара Степановна\nБрюханов Михаил Иванович\nМосевцев Василий Павлович\n\n| Меркушкин Федор Петрович\n\nПатапкин Федор Степанович\nМеркушкин Сергей Григорьевич,\n",
+            "title": "Real OCR integration test",
+            "url": null
+          },
+          "stage": "extraction",
+          "worker_attempt_id": "id_15743065b1354d7c8f4f3869f6e9115a"
+        }
+      },
+      {
+        "id": "id_e297b0c9711086ed107f5a7c9c45dadb",
+        "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+        "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+        "attempt_id": "id_15743065b1354d7c8f4f3869f6e9115a",
+        "kind": "recognition",
+        "origin": "automatic",
+        "parent_version_id": null,
+        "sha256": "319cd40c12e5dd8edb6699d41dbc7c02e678165c07b59e0ac81629b6e5901405",
+        "created_at": "2026-11-07T12:31:43.970662+04:00",
+        "payload": {
+          "artifact_version_id": "id_e297b0c9711086ed107f5a7c9c45dadb",
+          "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+          "input_version_id": null,
+          "job_id": "id_a42b2ca275fe42db85dcf9776182a628",
+          "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+          "schema_version": "1.0",
+          "source_snapshot": {
+            "archive_description": {
+              "description": null,
+              "file": null,
+              "fond": "test-fond",
+              "inventory": null,
+              "repository": "Local test archive",
+              "sheets": null
+            },
+            "id": "id_8489b8bf78418da0cc06092174f4767f",
+            "kind": "archive",
+            "original_text": "|По Мордовско-Паевско-\nму сельскому совету\n\nБрочкина Анна Мироновна\nПантелейкин Михаил Алексеевич\nТряпкин Герасим Назарович\nВельмяйкина Татьяна Федоровна\nПантелейкин Петр Барисович\nСамоварнов Степан Ильич\nСамоварнов Дмитрий Иванович\n",
+            "title": "Real OCR integration test",
+            "url": null
+          },
+          "stage": "recognition",
+          "worker_attempt_id": "id_15743065b1354d7c8f4f3869f6e9115a",
+          "data": {
+            "status": "completed",
+            "quality_status": "NOT_ASSESSED",
+            "processing_id": "id_c08c699c460de0e4acdb4a662fe0dc2f",
+            "source_ids": {
+              "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+              "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+              "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+            },
+            "image_sha256": "8afb7c775ee14c0dde37ea1afcc763d1734356788f24fb2fbaa453e7e167c577",
+            "text": "|По Мордовско-Паевско-\nму сельскому совету\n\nБрочкина Анна Мироновна\nПантелейкин Михаил Алексеевич\nТряпкин Герасим Назарович\nВельмяйкина Татьяна Федоровна\nПантелейкин Петр Барисович\nСамоварнов Степан Ильич\nСамоварнов Дмитрий Иванович\n",
+            "regions": [
+              {
+                "bbox": [
+                  0,
+                  34,
+                  107,
+                  114
+                ],
+                "reading_order": 0,
+                "recognized_text": "|По",
+                "region_id": "fragment-000000"
+              },
+              {
+                "bbox": [
+                  140,
+                  33,
+                  693,
+                  100
+                ],
+                "reading_order": 1,
+                "recognized_text": "Мордовско-Паевско-",
+                "region_id": "fragment-000001"
+              },
+              {
+                "bbox": [
+                  72,
+                  119,
+                  139,
+                  171
+                ],
+                "reading_order": 2,
+                "recognized_text": "му",
+                "region_id": "fragment-000002"
+              },
+              {
+                "bbox": [
+                  173,
+                  118,
+                  447,
+                  170
+                ],
+                "reading_order": 3,
+                "recognized_text": "сельскому",
+                "region_id": "fragment-000003"
+              },
+              {
+                "bbox": [
+                  481,
+                  118,
+                  656,
+                  171
+                ],
+                "reading_order": 4,
+                "recognized_text": "совету",
+                "region_id": "fragment-000004"
+              },
+              {
+                "bbox": [
+                  24,
+                  187,
+                  200,
+                  230
+                ],
+                "reading_order": 5,
+                "recognized_text": "Брочкина",
+                "region_id": "fragment-000005"
+              },
+              {
+                "bbox": [
+                  223,
+                  188,
+                  312,
+                  221
+                ],
+                "reading_order": 6,
+                "recognized_text": "Анна",
+                "region_id": "fragment-000006"
+              },
+              {
+                "bbox": [
+                  335,
+                  188,
+                  541,
+                  230
+                ],
+                "reading_order": 7,
+                "recognized_text": "Мироновна",
+                "region_id": "fragment-000007"
+              },
+              {
+                "bbox": [
+                  24,
+                  234,
+                  261,
+                  266
+                ],
+                "reading_order": 8,
+                "recognized_text": "Пантелейкин",
+                "region_id": "fragment-000008"
+              },
+              {
+                "bbox": [
+                  297,
+                  233,
+                  441,
+                  266
+                ],
+                "reading_order": 9,
+                "recognized_text": "Михаил",
+                "region_id": "fragment-000009"
+              },
+              {
+                "bbox": [
+                  475,
+                  233,
+                  694,
+                  267
+                ],
+                "reading_order": 10,
+                "recognized_text": "Алексеевич",
+                "region_id": "fragment-000010"
+              },
+              {
+                "bbox": [
+                  20,
+                  276,
+                  177,
+                  320
+                ],
+                "reading_order": 11,
+                "recognized_text": "Тряпкин",
+                "region_id": "fragment-000011"
+              },
+              {
+                "bbox": [
+                  200,
+                  277,
+                  352,
+                  320
+                ],
+                "reading_order": 12,
+                "recognized_text": "Герасим",
+                "region_id": "fragment-000012"
+              },
+              {
+                "bbox": [
+                  374,
+                  277,
+                  573,
+                  319
+                ],
+                "reading_order": 13,
+                "recognized_text": "Назарович",
+                "region_id": "fragment-000013"
+              },
+              {
+                "bbox": [
+                  17,
+                  321,
+                  260,
+                  356
+                ],
+                "reading_order": 14,
+                "recognized_text": "Вельмяйкина",
+                "region_id": "fragment-000014"
+              },
+              {
+                "bbox": [
+                  284,
+                  322,
+                  433,
+                  356
+                ],
+                "reading_order": 15,
+                "recognized_text": "Татьяна",
+                "region_id": "fragment-000015"
+              },
+              {
+                "bbox": [
+                  457,
+                  322,
+                  662,
+                  365
+                ],
+                "reading_order": 16,
+                "recognized_text": "Федоровна",
+                "region_id": "fragment-000016"
+              },
+              {
+                "bbox": [
+                  16,
+                  364,
+                  263,
+                  402
+                ],
+                "reading_order": 17,
+                "recognized_text": "Пантелейкин",
+                "region_id": "fragment-000017"
+              },
+              {
+                "bbox": [
+                  286,
+                  367,
+                  380,
+                  411
+                ],
+                "reading_order": 18,
+                "recognized_text": "Петр",
+                "region_id": "fragment-000018"
+              },
+              {
+                "bbox": [
+                  403,
+                  367,
+                  601,
+                  411
+                ],
+                "reading_order": 19,
+                "recognized_text": "Барисович",
+                "region_id": "fragment-000019"
+              },
+              {
+                "bbox": [
+                  14,
+                  412,
+                  239,
+                  456
+                ],
+                "reading_order": 20,
+                "recognized_text": "Самоварнов",
+                "region_id": "fragment-000020"
+              },
+              {
+                "bbox": [
+                  263,
+                  411,
+                  397,
+                  449
+                ],
+                "reading_order": 21,
+                "recognized_text": "Степан",
+                "region_id": "fragment-000021"
+              },
+              {
+                "bbox": [
+                  420,
+                  412,
+                  540,
+                  449
+                ],
+                "reading_order": 22,
+                "recognized_text": "Ильич",
+                "region_id": "fragment-000022"
+              },
+              {
+                "bbox": [
+                  12,
+                  456,
+                  238,
+                  504
+                ],
+                "reading_order": 23,
+                "recognized_text": "Самоварнов",
+                "region_id": "fragment-000023"
+              },
+              {
+                "bbox": [
+                  258,
+                  458,
+                  431,
+                  507
+                ],
+                "reading_order": 24,
+                "recognized_text": "Дмитрий",
+                "region_id": "fragment-000024"
+              },
+              {
+                "bbox": [
+                  452,
+                  458,
+                  636,
+                  503
+                ],
+                "reading_order": 25,
+                "recognized_text": "Иванович",
+                "region_id": "fragment-000025"
+              }
+            ],
+            "models": [
+              {
+                "attempt_id": "attempt-6eddb7b25a734f5c96d5551a5ace7867",
+                "model_id": "tesseract/rus",
+                "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+                "status": "success",
+                "seconds": 3.979469300014898,
+                "result_sha256": "34bb36e690bb78aac3d3f4af3318ae47ddccf6d1ccb6b4b1a116a8ae86a3d935"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "id_47eb432ecf5e0875d3b753a6ed361faa",
+        "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+        "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+        "attempt_id": "id_15743065b1354d7c8f4f3869f6e9115a",
+        "kind": "recognition",
+        "origin": "automatic",
+        "parent_version_id": null,
+        "sha256": "1bac5dcd8ecaa063796d2c5f159395953683bcc708aefa82648f6fe5518f516c",
+        "created_at": "2026-11-07T12:31:27.964169+04:00",
+        "payload": {
+          "artifact_version_id": "id_47eb432ecf5e0875d3b753a6ed361faa",
+          "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+          "input_version_id": null,
+          "job_id": "id_a42b2ca275fe42db85dcf9776182a628",
+          "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+          "schema_version": "1.0",
+          "source_snapshot": {
+            "archive_description": {
+              "description": null,
+              "file": null,
+              "fond": "test-fond",
+              "inventory": null,
+              "repository": "Local test archive",
+              "sheets": null
+            },
+            "id": "id_8489b8bf78418da0cc06092174f4767f",
+            "kind": "archive",
+            "original_text": "По Кашаевскому\nсельскому совету\n\nХромова Екатерина Андреевна\nСемин Винедикт Дмитриевич\nМосевцев Иван Павлович\nКострюмина Варвара Степановна\nБрюханов Михаил Иванович\nМосевцев Василий Павлович\n\n| Меркушкин Федор Петрович\n\nПатапкин Федор Степанович\nМеркушкин Сергей Григорьевич,\n",
+            "title": "Real OCR integration test",
+            "url": null
+          },
+          "stage": "recognition",
+          "worker_attempt_id": "id_15743065b1354d7c8f4f3869f6e9115a",
+          "data": {
+            "status": "completed",
+            "quality_status": "NOT_ASSESSED",
+            "processing_id": "id_4f7e4ab3cd8994bc5d522a6e14e56707",
+            "source_ids": {
+              "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+              "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+              "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+            },
+            "image_sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+            "text": "По Кашаевскому\nсельскому совету\n\nХромова Екатерина Андреевна\nСемин Винедикт Дмитриевич\nМосевцев Иван Павлович\nКострюмина Варвара Степановна\nБрюханов Михаил Иванович\nМосевцев Василий Павлович\n\n| Меркушкин Федор Петрович\n\nПатапкин Федор Степанович\nМеркушкин Сергей Григорьевич,\n",
+            "regions": [
+              {
+                "bbox": [
+                  143,
+                  28,
+                  212,
+                  74
+                ],
+                "reading_order": 0,
+                "recognized_text": "По",
+                "region_id": "fragment-000000"
+              },
+              {
+                "bbox": [
+                  251,
+                  26,
+                  593,
+                  84
+                ],
+                "reading_order": 1,
+                "recognized_text": "Кашаевскому",
+                "region_id": "fragment-000001"
+              },
+              {
+                "bbox": [
+                  136,
+                  103,
+                  399,
+                  150
+                ],
+                "reading_order": 2,
+                "recognized_text": "сельскому",
+                "region_id": "fragment-000002"
+              },
+              {
+                "bbox": [
+                  432,
+                  101,
+                  596,
+                  148
+                ],
+                "reading_order": 3,
+                "recognized_text": "совету",
+                "region_id": "fragment-000003"
+              },
+              {
+                "bbox": [
+                  44,
+                  169,
+                  199,
+                  207
+                ],
+                "reading_order": 4,
+                "recognized_text": "Хромова",
+                "region_id": "fragment-000004"
+              },
+              {
+                "bbox": [
+                  221,
+                  167,
+                  405,
+                  205
+                ],
+                "reading_order": 5,
+                "recognized_text": "Екатерина",
+                "region_id": "fragment-000005"
+              },
+              {
+                "bbox": [
+                  428,
+                  165,
+                  615,
+                  203
+                ],
+                "reading_order": 6,
+                "recognized_text": "Андреевна",
+                "region_id": "fragment-000006"
+              },
+              {
+                "bbox": [
+                  42,
+                  209,
+                  155,
+                  240
+                ],
+                "reading_order": 7,
+                "recognized_text": "Семин",
+                "region_id": "fragment-000007"
+              },
+              {
+                "bbox": [
+                  176,
+                  208,
+                  345,
+                  240
+                ],
+                "reading_order": 8,
+                "recognized_text": "Винедикт",
+                "region_id": "fragment-000008"
+              },
+              {
+                "bbox": [
+                  368,
+                  206,
+                  587,
+                  244
+                ],
+                "reading_order": 9,
+                "recognized_text": "Дмитриевич",
+                "region_id": "fragment-000009"
+              },
+              {
+                "bbox": [
+                  42,
+                  250,
+                  214,
+                  282
+                ],
+                "reading_order": 10,
+                "recognized_text": "Мосевцев",
+                "region_id": "fragment-000010"
+              },
+              {
+                "bbox": [
+                  237,
+                  248,
+                  325,
+                  278
+                ],
+                "reading_order": 11,
+                "recognized_text": "Иван",
+                "region_id": "fragment-000011"
+              },
+              {
+                "bbox": [
+                  348,
+                  247,
+                  517,
+                  277
+                ],
+                "reading_order": 12,
+                "recognized_text": "Павлович",
+                "region_id": "fragment-000012"
+              },
+              {
+                "bbox": [
+                  38,
+                  290,
+                  259,
+                  329
+                ],
+                "reading_order": 13,
+                "recognized_text": "Кострюмина",
+                "region_id": "fragment-000013"
+              },
+              {
+                "bbox": [
+                  282,
+                  285,
+                  424,
+                  326
+                ],
+                "reading_order": 14,
+                "recognized_text": "Варвара",
+                "region_id": "fragment-000014"
+              },
+              {
+                "bbox": [
+                  448,
+                  287,
+                  656,
+                  318
+                ],
+                "reading_order": 15,
+                "recognized_text": "Степановна",
+                "region_id": "fragment-000015"
+              },
+              {
+                "bbox": [
+                  36,
+                  328,
+                  213,
+                  370
+                ],
+                "reading_order": 16,
+                "recognized_text": "Брюханов",
+                "region_id": "fragment-000016"
+              },
+              {
+                "bbox": [
+                  236,
+                  329,
+                  372,
+                  360
+                ],
+                "reading_order": 17,
+                "recognized_text": "Михаил",
+                "region_id": "fragment-000017"
+              },
+              {
+                "bbox": [
+                  395,
+                  325,
+                  567,
+                  358
+                ],
+                "reading_order": 18,
+                "recognized_text": "Иванович",
+                "region_id": "fragment-000018"
+              },
+              {
+                "bbox": [
+                  33,
+                  373,
+                  213,
+                  404
+                ],
+                "reading_order": 19,
+                "recognized_text": "Мосевцев",
+                "region_id": "fragment-000019"
+              },
+              {
+                "bbox": [
+                  235,
+                  370,
+                  382,
+                  402
+                ],
+                "reading_order": 20,
+                "recognized_text": "Василий",
+                "region_id": "fragment-000020"
+              },
+              {
+                "bbox": [
+                  405,
+                  369,
+                  575,
+                  400
+                ],
+                "reading_order": 21,
+                "recognized_text": "Павлович",
+                "region_id": "fragment-000021"
+              },
+              {
+                "bbox": [
+                  0,
+                  427,
+                  5,
+                  433
+                ],
+                "reading_order": 22,
+                "recognized_text": "|",
+                "region_id": "fragment-000022"
+              },
+              {
+                "bbox": [
+                  30,
+                  413,
+                  248,
+                  453
+                ],
+                "reading_order": 23,
+                "recognized_text": "Меркушкин",
+                "region_id": "fragment-000023"
+              },
+              {
+                "bbox": [
+                  271,
+                  410,
+                  386,
+                  450
+                ],
+                "reading_order": 24,
+                "recognized_text": "Федор",
+                "region_id": "fragment-000024"
+              },
+              {
+                "bbox": [
+                  409,
+                  409,
+                  583,
+                  451
+                ],
+                "reading_order": 25,
+                "recognized_text": "Петрович",
+                "region_id": "fragment-000025"
+              },
+              {
+                "bbox": [
+                  29,
+                  455,
+                  200,
+                  487
+                ],
+                "reading_order": 26,
+                "recognized_text": "Патапкин",
+                "region_id": "fragment-000026"
+              },
+              {
+                "bbox": [
+                  222,
+                  455,
+                  336,
+                  493
+                ],
+                "reading_order": 27,
+                "recognized_text": "Федор",
+                "region_id": "fragment-000027"
+              },
+              {
+                "bbox": [
+                  360,
+                  452,
+                  574,
+                  484
+                ],
+                "reading_order": 28,
+                "recognized_text": "Степанович",
+                "region_id": "fragment-000028"
+              },
+              {
+                "bbox": [
+                  27,
+                  499,
+                  237,
+                  538
+                ],
+                "reading_order": 29,
+                "recognized_text": "Меркушкин",
+                "region_id": "fragment-000029"
+              },
+              {
+                "bbox": [
+                  260,
+                  495,
+                  388,
+                  536
+                ],
+                "reading_order": 30,
+                "recognized_text": "Сергей",
+                "region_id": "fragment-000030"
+              },
+              {
+                "bbox": [
+                  411,
+                  493,
+                  653,
+                  536
+                ],
+                "reading_order": 31,
+                "recognized_text": "Григорьевич,",
+                "region_id": "fragment-000031"
+              }
+            ],
+            "models": [
+              {
+                "attempt_id": "attempt-25548213cde6461db298d701888f3d76",
+                "model_id": "tesseract/rus",
+                "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+                "status": "success",
+                "seconds": 8.825202600011835,
+                "result_sha256": "2cabd043e052ee7141faf3512bd10b0c1dcb4e6c95cf3db26ab6bc42a300da4f"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "total": 4,
+    "limit": 100,
+    "offset": 0
+  },
+  "structured": {
+    "schema_version": "1.0",
+    "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+    "genealogy_status": "not_implemented",
+    "pipeline_status": "incomplete_module_c",
+    "pages": [
+      {
+        "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+        "status": "available",
+        "artifact_version_id": "id_1fedf1bcb8d34b404d8be03257e73281",
+        "input_version_id": "id_47eb432ecf5e0875d3b753a6ed361faa",
+        "source": {
+          "archive_description": {
+            "description": null,
+            "file": null,
+            "fond": "test-fond",
+            "inventory": null,
+            "repository": "Local test archive",
+            "sheets": null
+          },
+          "id": "id_8489b8bf78418da0cc06092174f4767f",
+          "kind": "archive",
+          "original_text": "По Кашаевскому\nсельскому совету\n\nХромова Екатерина Андреевна\nСемин Винедикт Дмитриевич\nМосевцев Иван Павлович\nКострюмина Варвара Степановна\nБрюханов Михаил Иванович\nМосевцев Василий Павлович\n\n| Меркушкин Федор Петрович\n\nПатапкин Федор Степанович\nМеркушкин Сергей Григорьевич,\n",
+          "title": "Real OCR integration test",
+          "url": null
+        },
+        "page": {
+          "id": "id_1a570f68eb284b738d38fa39d929cc0e",
+          "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+          "page_number": 1,
+          "original_text": "По Кашаевскому\nсельскому совету\n\nХромова Екатерина Андреевна\nСемин Винедикт Дмитриевич\nМосевцев Иван Павлович\nКострюмина Варвара Степановна\nБрюханов Михаил Иванович\nМосевцев Василий Павлович\n\n| Меркушкин Федор Петрович\n\nПатапкин Федор Степанович\nМеркушкин Сергей Григорьевич,\n",
+          "image_reference": "/api/v1/documents/id_aa1d7233a3c2498c8f37ac8179d1506d/pages/id_1a570f68eb284b738d38fa39d929cc0e/image"
+        },
+        "mentions": [
+          {
+            "confidence": 0.5,
+            "id": "id_16e27f123efa8571588042707c29964a",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Хромова Екатерина Андреевна",
+              "precision": "exact",
+              "value": "Хромова Екатерина Андреевна"
+            },
+            "original_text": "Хромова Екатерина Андреевна",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                "quote": "Хромова Екатерина Андреевна",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_84c0fe2d3a3a48773a7681bab43b1120",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Семин Винедикт Дмитриевич",
+              "precision": "exact",
+              "value": "Семин Винедикт Дмитриевич"
+            },
+            "original_text": "Семин Винедикт Дмитриевич",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                "quote": "Семин Винедикт Дмитриевич",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_15fbc1e9d187ad8ac514486163bded0d",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Мосевцев Иван Павлович",
+              "precision": "exact",
+              "value": "Мосевцев Иван Павлович"
+            },
+            "original_text": "Мосевцев Иван Павлович",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                "quote": "Мосевцев Иван Павлович",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_8b1f331eb93fd4eec7646b6ca428702e",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Кострюмина Варвара Степановна",
+              "precision": "exact",
+              "value": "Кострюмина Варвара Степановна"
+            },
+            "original_text": "Кострюмина Варвара Степановна",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                "quote": "Кострюмина Варвара Степановна",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_e27f51c8538ba5a9a9f0942fa1132b14",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Брюханов Михаил Иванович",
+              "precision": "exact",
+              "value": "Брюханов Михаил Иванович"
+            },
+            "original_text": "Брюханов Михаил Иванович",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                "quote": "Брюханов Михаил Иванович",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_c10ce4fe51f52931c63dd5637c1ccacc",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Мосевцев Василий Павлович",
+              "precision": "exact",
+              "value": "Мосевцев Василий Павлович"
+            },
+            "original_text": "Мосевцев Василий Павлович",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                "quote": "Мосевцев Василий Павлович",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_885e1e6f9ec3ccf69f9686eb5435caf5",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Меркушкин Федор Петрович",
+              "precision": "exact",
+              "value": "Меркушкин Федор Петрович"
+            },
+            "original_text": "Меркушкин Федор Петрович",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                "quote": "Меркушкин Федор Петрович",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_a74cc1e1cc0c314edc4fa57e505f5abc",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Патапкин Федор Степанович",
+              "precision": "exact",
+              "value": "Патапкин Федор Степанович"
+            },
+            "original_text": "Патапкин Федор Степанович",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                "quote": "Патапкин Федор Степанович",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_24b52ebab7734755698b6591744936c6",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Меркушкин Сергей Григорьевич",
+              "precision": "exact",
+              "value": "Меркушкин Сергей Григорьевич"
+            },
+            "original_text": "Меркушкин Сергей Григорьевич",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_1a570f68eb284b738d38fa39d929cc0e",
+                "quote": "Меркушкин Сергей Григорьевич",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          }
+        ],
+        "facts": []
+      },
+      {
+        "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+        "status": "available",
+        "artifact_version_id": "id_2ee73475b4c5c40a645e1d27ef82f567",
+        "input_version_id": "id_e297b0c9711086ed107f5a7c9c45dadb",
+        "source": {
+          "archive_description": {
+            "description": null,
+            "file": null,
+            "fond": "test-fond",
+            "inventory": null,
+            "repository": "Local test archive",
+            "sheets": null
+          },
+          "id": "id_8489b8bf78418da0cc06092174f4767f",
+          "kind": "archive",
+          "original_text": "|По Мордовско-Паевско-\nму сельскому совету\n\nБрочкина Анна Мироновна\nПантелейкин Михаил Алексеевич\nТряпкин Герасим Назарович\nВельмяйкина Татьяна Федоровна\nПантелейкин Петр Барисович\nСамоварнов Степан Ильич\nСамоварнов Дмитрий Иванович\n",
+          "title": "Real OCR integration test",
+          "url": null
+        },
+        "page": {
+          "id": "id_c3e9255439d34d17a24be2f55192b694",
+          "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+          "page_number": 2,
+          "original_text": "|По Мордовско-Паевско-\nму сельскому совету\n\nБрочкина Анна Мироновна\nПантелейкин Михаил Алексеевич\nТряпкин Герасим Назарович\nВельмяйкина Татьяна Федоровна\nПантелейкин Петр Барисович\nСамоварнов Степан Ильич\nСамоварнов Дмитрий Иванович\n",
+          "image_reference": "/api/v1/documents/id_aa1d7233a3c2498c8f37ac8179d1506d/pages/id_c3e9255439d34d17a24be2f55192b694/image"
+        },
+        "mentions": [
+          {
+            "confidence": 0.5,
+            "id": "id_fb9f572ad938717ae4dad838c5217c44",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Брочкина Анна Мироновна",
+              "precision": "exact",
+              "value": "Брочкина Анна Мироновна"
+            },
+            "original_text": "Брочкина Анна Мироновна",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                "quote": "Брочкина Анна Мироновна",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_0ab6464e20e23d9d5182d31d690db810",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Пантелейкин Михаил Алексеевич",
+              "precision": "exact",
+              "value": "Пантелейкин Михаил Алексеевич"
+            },
+            "original_text": "Пантелейкин Михаил Алексеевич",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                "quote": "Пантелейкин Михаил Алексеевич",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_b6d974b1eaa27b895f5481e21c2aa9dd",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Тряпкин Герасим Назарович",
+              "precision": "exact",
+              "value": "Тряпкин Герасим Назарович"
+            },
+            "original_text": "Тряпкин Герасим Назарович",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                "quote": "Тряпкин Герасим Назарович",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_118428eb8352fcf296b4f18c07e04b49",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Вельмяйкина Татьяна Федоровна",
+              "precision": "exact",
+              "value": "Вельмяйкина Татьяна Федоровна"
+            },
+            "original_text": "Вельмяйкина Татьяна Федоровна",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                "quote": "Вельмяйкина Татьяна Федоровна",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_2e5f64f7deb66e10c55baf30db85cd61",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Пантелейкин Петр Барисович",
+              "precision": "exact",
+              "value": "Пантелейкин Петр Барисович"
+            },
+            "original_text": "Пантелейкин Петр Барисович",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                "quote": "Пантелейкин Петр Барисович",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_8a0388f66612a3b68449eb2a1b301e1f",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Самоварнов Степан Ильич",
+              "precision": "exact",
+              "value": "Самоварнов Степан Ильич"
+            },
+            "original_text": "Самоварнов Степан Ильич",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                "quote": "Самоварнов Степан Ильич",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          },
+          {
+            "confidence": 0.5,
+            "id": "id_72c1d6899e29b8004367bd417930e093",
+            "name": {
+              "earliest": null,
+              "latest": null,
+              "original": "Самоварнов Дмитрий Иванович",
+              "precision": "exact",
+              "value": "Самоварнов Дмитрий Иванович"
+            },
+            "original_text": "Самоварнов Дмитрий Иванович",
+            "person_id": null,
+            "source_refs": [
+              {
+                "document_id": "id_aa1d7233a3c2498c8f37ac8179d1506d",
+                "page_id": "id_c3e9255439d34d17a24be2f55192b694",
+                "quote": "Самоварнов Дмитрий Иванович",
+                "source_id": "id_8489b8bf78418da0cc06092174f4767f"
+              }
+            ]
+          }
+        ],
+        "facts": []
+      }
+    ]
+  }
+}

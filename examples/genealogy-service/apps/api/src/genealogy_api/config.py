@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     max_concurrent_uploads: int = Field(default=2, ge=1, le=16)
     upload_timeout_seconds: float = Field(default=60, gt=0, le=3600)
 
+    result_storage_root: Path = Path("/data/results")
+    enable_local_corrections: bool = False
+    max_result_bytes: int = Field(default=16777216, ge=1024, le=67108864)
+    ocr_python: str = "python"
+    ocr_catalog_path: Path | None = None
+    ocr_weights_root: Path | None = None
+    ocr_profile: str | None = None
+    ocr_page_timeout_seconds: int = Field(default=180, ge=1, le=3600)
+
     postgres_schema: str | None = Field(default=None, pattern=r"^[a-z_][a-z0-9_]{0,62}$")
 
     processing_enabled: bool = False
@@ -48,7 +57,14 @@ class Settings(BaseSettings):
     queue_message_ttl_seconds: int = Field(default=120, ge=1, le=86400)
     queue_socket_timeout_seconds: float = Field(default=2, gt=0, le=30)
 
-    @field_validator("processing_handler", "postgres_schema", mode="before")
+    @field_validator(
+        "processing_handler",
+        "postgres_schema",
+        "ocr_catalog_path",
+        "ocr_weights_root",
+        "ocr_profile",
+        mode="before",
+    )
     @classmethod
     def empty_configuration(cls, value):
         return value or None
@@ -57,6 +73,17 @@ class Settings(BaseSettings):
     def processing_configuration(self):
         if self.processing_enabled and not self.processing_handler:
             raise ValueError("PROCESSING_HANDLER is required when processing is enabled")
+        if self.processing_enabled and self.processing_handler == "genealogy_api.pipeline:process":
+            if not self.ocr_catalog_path or not self.ocr_weights_root or not self.ocr_profile:
+                raise ValueError(
+                    "Built-in pipeline requires OCR_CATALOG_PATH, OCR_WEIGHTS_ROOT, OCR_PROFILE"
+                )
+        if (
+            self.result_storage_root.absolute() == self.file_storage_root.absolute()
+            or self.result_storage_root.absolute().is_relative_to(self.file_storage_root.absolute())
+            or self.file_storage_root.absolute().is_relative_to(self.result_storage_root.absolute())
+        ):
+            raise ValueError("Original and result roots must be separate")
         if self.job_lease_seconds < 3 * self.job_heartbeat_seconds:
             raise ValueError("Lease must cover at least three heartbeat intervals")
         if self.worker_job_timeout_seconds <= self.processing_timeout_seconds:

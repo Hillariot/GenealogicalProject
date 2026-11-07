@@ -59,7 +59,19 @@ class JobQueueService:
         await session.flush()
         return row
 
-    async def create_in_session(self, session, document_id, kind="recognition", *, automatic=False):
+    async def create_in_session(
+        self, session, document_id, kind=None, *, automatic=False, input_version_ids=None
+    ):
+        kind = kind or (
+            "integration"
+            if self.settings.processing_handler == "genealogy_api.pipeline:process"
+            else "recognition"
+        )
+        document = await session.get(Document, document_id)
+        if document.source_id is None:
+            from genealogy_api.services.results import stable_id
+
+            document.source_id = stable_id("source", document_id)
         repository = QueueRepository(session)
         active = await repository.active(document_id)
         if active:
@@ -76,6 +88,12 @@ class JobQueueService:
                     await self._outbox(session, attempt, await repository.now())
             return active
         job = await ProcessingJobService(session).create(document_id, kind)
+        if kind == "extraction":
+            from genealogy_api.services.results import ResultService
+
+            job.input_version_ids = await ResultService(self.database, self.settings).inputs(
+                session, document_id, input_version_ids
+            )
         job.max_attempts = self.settings.processing_max_attempts
         job.created_at = await repository.now()
         job, attempt = await ProcessingJobService(session)._locked(job.id)
@@ -129,13 +147,20 @@ class JobQueueService:
             ],
         )
 
-    async def request(self, document_id, kind):
+    async def request(self, document_id, kind, input_version_ids=None):
         async with self.database.transaction() as session:
             repo = QueueRepository(session)
             if await repo.lock_document(document_id) is None:
                 raise ServiceError(404, "Document not found")
             await self.ready_sources(session, document_id)
-            job = await self.create_in_session(session, document_id, kind)
+            if (
+                self.settings.processing_handler == "genealogy_api.pipeline:process"
+                and kind == "genealogy"
+            ):
+                raise ServiceError(409, "Genealogy module C is not implemented")
+            job = await self.create_in_session(
+                session, document_id, kind, input_version_ids=input_version_ids
+            )
             job = await repo.job(job.id)
             return self._dto(job)
 
@@ -233,6 +258,18 @@ class JobQueueService:
             except ServiceError:
                 outbox.error_code = "SOURCE_NOT_FINALIZED"
                 return None
+            if job.kind == "extraction" and job.input_version_ids:
+                from genealogy_api.models import ArtifactVersion
+
+                frozen = list(
+                    await session.scalars(
+                        select(ArtifactVersion.page_id).where(
+                            ArtifactVersion.id.in_(job.input_version_ids),
+                            ArtifactVersion.document_id == job.document_id,
+                        )
+                    )
+                )
+                pages = tuple(p for p in pages if p in frozen)
             await ProcessingJobService(session).start(job.id, "handler_running", now=now)
             token = uuid4().hex
             job.lease_token, job.heartbeat_at = token, now
@@ -291,7 +328,14 @@ class JobQueueService:
                 await (
                     session.flush()
                 )  # Retire the active unique-index entry before follow-up creation.
-                await self.create_in_session(session, job.document_id, job.kind, automatic=True)
+                await self.create_in_session(
+                    session,
+                    job.document_id,
+                    "integration"
+                    if self.settings.processing_handler == "genealogy_api.pipeline:process"
+                    else job.kind,
+                    automatic=True,
+                )
             logger.info("Processing outcome job=%s code=%s", job.id, failure_code or "completed")
             return True
 

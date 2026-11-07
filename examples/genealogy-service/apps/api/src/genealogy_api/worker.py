@@ -52,6 +52,8 @@ async def run_delivery(delivery_id, service, handler=None):
     async def report_stage(stage):
         await service.heartbeat(job_id, token, stage)
 
+    from genealogy_api.services.results import ResultService
+
     context = ProcessingContext(
         job_id,
         attempt_id,
@@ -61,6 +63,7 @@ async def run_delivery(delivery_id, service, handler=None):
         token,
         OriginalImageService(service.database, service.storage),
         report_stage,
+        ResultService(service.database, service.settings, service),
     )
 
     heartbeat_stop = asyncio.Event()
@@ -93,6 +96,11 @@ async def run_delivery(delivery_id, service, handler=None):
     except LeaseLost:
         logger.warning("Processing lease lost job=%s", job_id)
         return False
+    except PermanentProcessingError as exc:
+        code = getattr(exc, "code", "HANDLER_PERMANENT")
+        if code not in {"OCR_PARTIAL", "OCR_FAILED"}:
+            code = "HANDLER_PERMANENT"
+        await service.finish(job_id, token, failure_code=code)
     except TimeoutError:
         await service.finish(job_id, token, failure_code="HANDLER_TIMEOUT", transient=True)
     except TransientProcessingError:
@@ -146,6 +154,13 @@ def main():
     logging.basicConfig(level=settings.log_level)
     if not settings.processing_enabled:
         logger.warning("Processing disabled; configure PROCESSING_HANDLER before starting Worker")
+    if (
+        settings.processing_enabled
+        and settings.processing_handler == "genealogy_api.pipeline:process"
+    ):
+        from genealogy_api.pipeline import check_configuration
+
+        check_configuration(settings)
     transport = RQTransport(settings, redis_connection(settings, worker=True))
     try:
         # Native Windows has no os.wait4: use RQ SimpleWorker in its own process.

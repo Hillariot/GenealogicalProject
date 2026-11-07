@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "genealogy-extraction"
+version = "0.1.0"
+requires-python = ">=3.12"
+description = "Conservative explicit-evidence baseline for Russian historical text"
+dependencies = ["pydantic>=2.7,<3"]
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false

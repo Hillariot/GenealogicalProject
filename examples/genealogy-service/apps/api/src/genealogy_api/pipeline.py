@@ -1,0 +1,199 @@
+"""Actual OCR -> conservative extraction. No genealogy completion is implied."""
+
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from genealogy_extraction import BaselineExtractor, ExtractionRequest
+from genealogy_ocr.api import PageOutcome, PageRequest
+from genealogy_ocr.contracts import Profile
+from genealogy_ocr.local import LocalStorage
+from PIL import Image
+from starlette.concurrency import run_in_threadpool
+
+from genealogy_api.models import ProcessingJob
+from genealogy_api.ocr_process import run_process
+from genealogy_api.processing import HandlerResult, PermanentProcessingError
+from genealogy_api.repositories.documents import DocumentRepository
+from genealogy_api.services.results import stable_id, text_of
+
+
+async def process(context):
+    if context.kind not in {"recognition", "extraction", "integration"}:
+        raise PermanentProcessingError("C is not implemented")
+    results = context.results
+    settings = results.settings
+    async with results.database.transaction() as session:
+        document = await DocumentRepository(session).get(context.document_id)
+        job = await session.get(ProcessingJob, context.job_id)
+        frozen = list(job.input_version_ids or [])
+        source_id = document.source_id
+        kind = document.kind
+        title = document.title
+        archive = document.archive_reference
+        archive_description = {
+            k: getattr(archive, k, None)
+            for k in ["repository", "fond", "inventory", "file", "sheets", "description"]
+        }
+        pages = {p.id: p.page_number for p in document.pages}
+    if kind == "other" and context.kind != "extraction":
+        raise PermanentProcessingError("Unsupported document type")
+    texts = {}
+    if context.kind == "extraction":
+        async with results.database.transaction() as session:
+            for id in frozen:
+                version, _, payload = await results._load(session, id, context.document_id)
+                texts[version.page_id] = (id, text_of(payload))
+        if set(texts) != set(context.page_ids):
+            raise PermanentProcessingError("Incomplete frozen inputs")
+    else:
+        if (
+            not settings.ocr_catalog_path
+            or not settings.ocr_weights_root
+            or not settings.ocr_profile
+        ):
+            raise PermanentProcessingError("OCR not configured")
+        catalog = json.loads(settings.ocr_catalog_path.read_text(encoding="utf-8"))
+        # Resolve executable now, before using an isolated cwd. No client-controlled paths.
+        for entry in catalog.values():
+            profile = Profile.model_validate(entry)
+            exe = profile.adapter.executable
+            if "/" in exe or chr(92) in exe:
+                entry["adapter"]["executable"] = str(Path(exe).resolve())
+        if settings.ocr_profile not in catalog:
+            raise PermanentProcessingError("Profile is absent")
+        failed = False
+        partial = False
+        for page_id in context.page_ids:
+            await context.report_stage("recognition")
+            old = await results.published(context, page_id, "recognition")
+            if old:
+                payload = old
+            else:
+                opened = await context.originals.open(context.document_id, page_id)
+                try:
+                    with TemporaryDirectory(prefix="genealogy-ocr-page-") as temp:
+                        work = Path(temp)
+                        store = LocalStorage(work)
+
+                        # File is a temporary verified copy; child never receives access to originals root.
+                        def prepare(work=work, opened=opened, page_id=page_id, store=store):
+                            with (work / "image").open("xb") as dest:
+                                while block := opened.stream.read(65536):
+                                    dest.write(block)
+                            with Image.open(work / "image") as image:
+                                width, height = image.size
+                            request = PageRequest(
+                                processing_id=stable_id(context.attempt_id, page_id),
+                                source_ids={
+                                    "source_id": source_id,
+                                    "document_id": context.document_id,
+                                    "page_id": page_id,
+                                },
+                                image_id=stable_id("image", page_id),
+                                image={
+                                    "path": "image",
+                                    "sha256": opened.metadata.sha256,
+                                    "width": width,
+                                    "height": height,
+                                },
+                                document_type=kind,
+                                page_number=pages[page_id],
+                                source={
+                                    "description": title,
+                                    "archive": json.dumps(archive_description, ensure_ascii=False),
+                                },
+                                language="ru",
+                                script="unknown",
+                                orthography="unknown",
+                                model=settings.ocr_profile,
+                            )
+                            store.write("request.json", request.model_dump(mode="json"))
+                            store.write("catalog.json", catalog)
+
+                        await run_in_threadpool(prepare)
+                        args = [
+                            settings.ocr_python,
+                            "-I",
+                            "-m",
+                            "genealogy_ocr",
+                            "--request",
+                            str(work / "request.json"),
+                            "--catalog",
+                            str(work / "catalog.json"),
+                            "--image-root",
+                            str(work),
+                            "--weights-root",
+                            str(settings.ocr_weights_root.resolve()),
+                            "--output",
+                            str(work / "out"),
+                        ]
+                        exit_code = await run_process(args, work, settings.ocr_page_timeout_seconds)
+                        if exit_code not in {0, 2}:
+                            raise PermanentProcessingError("OCR process configuration failure")
+                        output = work / "out/result.json"
+                        if output.stat().st_size > settings.max_result_bytes:
+                            raise PermanentProcessingError("OCR output exceeds limit")
+                        outcome = PageOutcome.model_validate_json(output.read_bytes())
+                        if (
+                            outcome.source.ids.document_id != context.document_id
+                            or outcome.source.ids.page_id != page_id
+                            or outcome.source.image.sha256 != opened.metadata.sha256
+                        ):
+                            raise PermanentProcessingError("OCR source identity mismatch")
+                        payload = await results.publish(
+                            context, page_id, "recognition", outcome.model_dump(mode="json")
+                        )
+                finally:
+                    opened.stream.close()
+            state = payload["data"]["status"]
+            failed |= state == "failed"
+            partial |= state == "partial"
+            text = text_of(payload)
+            if text is not None:
+                texts[page_id] = (payload["artifact_version_id"], text)
+        # Preserve successful/partial page outputs and extract available text even if other pages fail.
+    if context.kind in {"integration", "extraction"}:
+        for page_id, (version, text) in texts.items():
+            await context.report_stage("extraction")
+            existing = await results.published(context, page_id, "extraction")
+            if existing:
+                continue
+            request = ExtractionRequest(
+                document_id=context.document_id,
+                page_id=page_id,
+                source_id=source_id,
+                input_version_id=version,
+                text=text,
+            )
+            extracted = await run_in_threadpool(BaselineExtractor().extract, request)
+            await results.publish(
+                context, page_id, "extraction", extracted.model_dump(mode="json"), parent_id=version
+            )
+    if context.kind != "extraction" and (failed or partial):
+        # Safe codes are mapped by Worker; outputs remain readable, full stage is failed for review.
+        raise IncompleteOCR("OCR_PARTIAL" if partial or texts else "OCR_FAILED")
+    return HandlerResult(
+        completed=True,
+        stage="extraction" if context.kind in {"integration", "extraction"} else "recognition",
+    )
+
+
+class IncompleteOCR(PermanentProcessingError):
+    def __init__(self, code):
+        self.code = code
+
+
+def check_configuration(settings):
+    """Worker startup gate, no inference, downloads or implicit profile choice."""
+    import shutil
+
+    from genealogy_ocr.adapters import weight_inventory
+
+    if not settings.ocr_catalog_path or not settings.ocr_weights_root or not settings.ocr_profile:
+        raise ValueError("OCR configuration is incomplete")
+    catalog = json.loads(settings.ocr_catalog_path.read_text(encoding="utf-8"))
+    profile = Profile.model_validate(catalog[settings.ocr_profile])
+    weight_inventory(profile.adapter, settings.ocr_weights_root)
+    if profile.adapter.engine == "tesseract" and shutil.which(profile.adapter.executable) is None:
+        raise ValueError("Configured Tesseract executable is unavailable")

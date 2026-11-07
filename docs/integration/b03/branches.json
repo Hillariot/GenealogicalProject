@@ -1,0 +1,67 @@
+{
+  "head": "04189a93be2d04e41fc9f8e08c7bd80105441317",
+  "branch": "integration/A-B",
+  "refs": [
+    {
+      "ref": "backup/A-before-B-integration",
+      "sha": "82dfeca633e3a4c21564fdaf5e13d31c6814168d",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "devbridge/A/A-01.1",
+      "sha": "82dfeca633e3a4c21564fdaf5e13d31c6814168d",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "devbridge/codex/benchmark-runner",
+      "sha": "d67e938f4a1e4c6d80dcbedfcd50f3d184ea2151",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "main",
+      "sha": "89d354ef63297f81ac24f8f22fe6a1607a16a122",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "origin/devbridge/codex/benchmark-runner",
+      "sha": "d67e938f4a1e4c6d80dcbedfcd50f3d184ea2151",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "origin/devbridge/codex/htr-vlm-review",
+      "sha": "55df9720c636d9334843049b40ca4cb1c72f6609",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "origin/devbridge/codex/image-preparation",
+      "sha": "0b1bf910d7eebd984adc4d9e464fe224b6f3b50b",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "origin/devbridge/codex/ocr-adapters",
+      "sha": "c2d443658e090982d472c80734944df1f281b7ae",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "origin/devbridge/codex/ocr-benchmark",
+      "sha": "a3517e759c7a11717e05e146bb45c0bce6745a10",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "origin/devbridge/codex/ocr-evaluation",
+      "sha": "7e07ef634a46a81436dd6e0f54de11002d6deb6f",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "origin/devbridge/codex/recognition-decision",
+      "sha": "59c24da124b2544e1c9f9415eddfddd9f2035db8",
+      "overlapping_changes": []
+    },
+    {
+      "ref": "origin/main",
+      "sha": "89d354ef63297f81ac24f8f22fe6a1607a16a122",
+      "overlapping_changes": []
+    }
+  ],
+  "checks": "Local ancestry and file overlap only; no fetch, merge or proof of semantic compatibility"
+}

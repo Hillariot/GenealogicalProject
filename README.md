@@ -121,7 +121,7 @@ python scripts/simulate_cycles.py --output .verification/cycles-demo
 зависимости benchmark (без движков и весов моделей):
 
 ```text
-python -m pip install ./examples/genealogy-service/services/recognition
+python -m pip install ./examples/genealogy-service/services/recognition ./examples/genealogy-service/services/extraction
 python -m pip install -r experiments/ocr_benchmark/requirements.txt
 ```
 

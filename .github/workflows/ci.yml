@@ -32,7 +32,7 @@ jobs:
       - name: Ruff format
         run: python -m ruff format --check .
       - name: Install standalone OCR runtime (no model weights)
-        run: python -m pip install ./examples/genealogy-service/services/recognition
+        run: python -m pip install ./examples/genealogy-service/services/recognition ./examples/genealogy-service/services/extraction
       - name: Install lightweight OCR benchmark dependencies (no model runtimes or weights)
         run: python -m pip install -r experiments/ocr_benchmark/requirements.txt
       - name: Reproducible synthetic OCR benchmark smoke (no model inference)
@@ -41,6 +41,10 @@ jobs:
         run: python -m pytest -q tests/unit tests/integration
       - name: End-to-end tests
         run: python -m pytest -q tests/e2e
+      - name: Install Backend test dependencies (no model weights)
+        run: python -m pip install -r examples/genealogy-service/apps/api/requirements-test.lock
+      - name: Backend portable regression (real PostgreSQL/Redis require an explicit integration environment)
+        run: python -m pytest -q examples/genealogy-service/apps/api/tests
       - name: Validate accepted DevBridge contracts
         run: python -m devbridge --project examples/genealogy-service contracts
       - name: Compare contracts with the PR base

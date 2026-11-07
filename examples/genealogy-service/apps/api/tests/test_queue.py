@@ -419,7 +419,13 @@ def test_partial_unique_index_and_migration_data_preservation(empty_store):
 
 @contextmanager
 def worker_process(
-    q, tmp_path, handler="processing_test_handlers:success", lease=10, component="worker"
+    q,
+    tmp_path,
+    handler="processing_test_handlers:success",
+    lease=10,
+    component="worker",
+    processing_timeout=30,
+    job_timeout=45,
 ):
     if not q.process_transport or q.engine.dialect.name != "postgresql":
         pytest.skip(
@@ -439,8 +445,8 @@ def worker_process(
         PROCESSING_ENABLED="true",
         AUTO_PROCESS_UPLOADS="false",
         PROCESSING_HANDLER=handler,
-        PROCESSING_TIMEOUT_SECONDS="30",
-        WORKER_JOB_TIMEOUT_SECONDS="45",
+        PROCESSING_TIMEOUT_SECONDS=str(processing_timeout),
+        WORKER_JOB_TIMEOUT_SECONDS=str(job_timeout),
         JOB_LEASE_SECONDS=str(lease),
         JOB_HEARTBEAT_SECONDS="0.2",
         QUEUE_NAME=q.settings.queue_name,

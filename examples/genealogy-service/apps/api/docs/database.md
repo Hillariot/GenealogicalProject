@@ -139,3 +139,5 @@ semantics and authorization remain future work.
 
 Reference APIs: https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html and
 https://alembic.sqlalchemy.org/en/latest/cookbook.html#using-asyncio-with-alembic.
+
+B-03/A-01.5 adds revision `0003_a015`: frozen extraction inputs and append-only structured JSON mirrors. See [result publication and recovery](results.md). Prior migrations remain frozen.

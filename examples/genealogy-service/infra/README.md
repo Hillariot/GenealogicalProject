@@ -19,3 +19,5 @@ Database models and migration policy: [A-01.2 database guide](../apps/api/docs/d
 Original image API, storage limits, pending-intent recovery and production restrictions: [A-01.3 uploads](../apps/api/docs/uploads.md).
 
 Durable queue, status/retry API, handler interface, all processing settings and native process commands: [A-01.4 processing](../apps/api/docs/processing.md).
+
+B-03/A-01.5: apply migration 0003_a015, prepare local infra/ocr resources, and configure the explicit handler before enabling processing. JSON artifacts use results_data, separate from originals: [pipeline guide](../apps/api/docs/results.md).

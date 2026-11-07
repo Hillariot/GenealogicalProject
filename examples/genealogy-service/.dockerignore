@@ -1,0 +1,14 @@
+**/.devbridge
+**/.env
+**/.env.*
+**/.venv
+**/.verification
+**/__pycache__
+**/*.egg-info
+**/build
+**/dist
+**/tests
+**/*.pem
+**/*.key
+**/*.traineddata
+**/*.safetensors

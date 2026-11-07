@@ -1,0 +1,58 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ArtifactRead(BaseModel):
+    id: str
+    document_id: str
+    page_id: str | None
+    attempt_id: str | None
+    kind: str
+    origin: str
+    parent_version_id: str | None
+    sha256: str
+    created_at: datetime
+    payload: dict
+
+
+class ResultList(BaseModel):
+    document_id: str
+    pipeline_status: Literal["incomplete_module_c"] = "incomplete_module_c"
+    artifacts: list[ArtifactRead]
+    total: int
+    limit: int
+    offset: int
+
+
+class CorrectionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    correction_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    based_on_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    editor_id: str
+    text: str = Field(max_length=2000000)
+
+
+class ReprocessRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    input_version_ids: list[str] = Field(min_length=1, max_length=10000)
+
+
+class StructuredPage(BaseModel):
+    page_id: str
+    status: Literal["available", "stale", "not_extracted"]
+    artifact_version_id: str | None = None
+    input_version_id: str | None = None
+    source: dict | None = None
+    page: dict | None = None
+    mentions: list[dict] = Field(default_factory=list)
+    facts: list[dict] = Field(default_factory=list)
+
+
+class StructuredResult(BaseModel):
+    schema_version: Literal["1.0"] = "1.0"
+    document_id: str
+    genealogy_status: Literal["not_implemented"] = "not_implemented"
+    pipeline_status: Literal["incomplete_module_c"] = "incomplete_module_c"
+    pages: list[StructuredPage]
