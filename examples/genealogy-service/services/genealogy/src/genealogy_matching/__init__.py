@@ -1,4 +1,4 @@
-"""C-01.1/C-01.2 public library interface, usable without a database or API."""
+"""C-01.1–C-01.4 public library interface, usable without a database or API."""
 
 from .adapters import from_artifact, from_extraction, from_structured
 from .models import (
@@ -69,4 +69,28 @@ __all__ = [
     "from_artifact",
     "from_extraction",
     "from_structured",
+]
+
+from .candidates import (
+    CandidateBatch,
+    CandidateSource,
+    CollectionCandidateSource,
+    MatchingEngine,
+    SearchConfig,
+    SearchResult,
+)
+from .ranking import CandidateMatch, Evidence, Explanation, ScoreConfig, compare_records
+
+__all__ += [
+    "CandidateBatch",
+    "CandidateSource",
+    "CollectionCandidateSource",
+    "MatchingEngine",
+    "SearchConfig",
+    "SearchResult",
+    "CandidateMatch",
+    "Evidence",
+    "Explanation",
+    "ScoreConfig",
+    "compare_records",
 ]

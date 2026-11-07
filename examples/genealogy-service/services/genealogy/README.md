@@ -1,4 +1,4 @@
-# genealogy-matching — C-01.1 + C-01.2
+# genealogy-matching — C-01.1–C-01.4
 
 Самостоятельная Python 3.12+ библиотека в существующем `services/genealogy`.
 Зависимость ядра — Pydantic 2. PostgreSQL, FastAPI, OCR, сеть и модели не нужны.
@@ -180,7 +180,77 @@ spans, источники/архивное описание, extraction ID, arti
 неизвестные/приблизительные/альтернативные значения, сериализация, неправильные ссылки,
 OCR, компоненты ФИО, календарь и отсутствие автоматического подтверждения.
 
-Для C-01.3/C-01.4 готовы входные записи, варианты и объяснимые строковые признаки.
-Поиск кандидатов, окончательное ранжирование, учёт совокупности биографических признаков,
-UI подтверждения и пересчёт по зависимостям требуют отдельной реализации.
-Библиотека не ищет по БД, не определяет родство, не строит дерево и не объединяет людей.
+## Поиск и ранжирование C-01.3/C-01.4
+
+`PreparedRecord` и нормализатор остаются прежними. Обязательных зависимостей не добавлено.
+Индекс строится один раз, затем используется для многих запросов:
+
+```python
+from genealogy_matching import (
+    CollectionCandidateSource,
+    MatchingEngine,
+    ScoreConfig,
+    SearchConfig,
+    prepare_record,
+)
+
+records = [prepare_record(dataset, mention.id) for mention in dataset.mentions]
+weights = ScoreConfig(location_aliases=(("Симбирск", "Ульяновск"),))
+source = CollectionCandidateSource(records, score_config=weights)
+engine = MatchingEngine(source, score_config=weights)
+result = engine.search(
+    records[0],
+    SearchConfig(
+        max_candidates=100,
+        max_results=20,
+        min_score=20,
+    ),
+)
+for candidate in result.candidates:
+    print(candidate.candidate_id, candidate.score, candidate.status)
+    for reason in candidate.explanations:
+        print(reason.code, reason.description, reason.impact)
+json_payload = result.model_dump(mode="json")
+```
+
+`CandidateSource.candidates(query, config) -> CandidateBatch` позволяет заменить источник
+без зависимости ядра от PostgreSQL/Backend. `compare_records(a, b, config=weights)`
+выполняет самостоятельное подробное сравнение. При собственном словаре один экземпляр
+`RussianNameNormalizer` передаётся в prepare_record, индекс и MatchingEngine.
+
+Индекс объединяет блоки через OR: токены, словарные/OCR-варианты, триграммы, десятилетия,
+точные ключи атрибутов, имена родственников, документ/источник. Пропущенный признак не
+является фильтром исключения. Редкие ключи имеют больший вес при отборе. Лимит касается
+подробных сравнений; общие posting lists могут потребовать O(N) работы и памяти запроса.
+При лимите возможна потеря правильного кандидата; `pool_size`, `postings_visited` и
+`truncated` показывают это явно. Полный перебор всех пар базы не производится.
+
+`SearchConfig`: max_candidates=100, max_results=20, min_score=0; порядок по убыванию
+score, затем ID по возрастанию (либо id_asc). Пустой/неинформативный запрос возвращает
+пустую выдачу либо ошибку (`empty_query`). Переполнение пула: ограниченная выдача,
+пустая выдача либо ошибка (`ambiguous_query`: bounded/empty/error). Само упоминание
+исключается по ID. Однофамильцы и разные версии не схлопываются в персону.
+
+Оценка — сумма баллов фиксированных слотов с отдельными штрафами, приведённая к 0–100.
+Отсутствующие сведения дают 0 без отрицательного штрафа и без перераспределения веса.
+Это эвристика сходства, не вероятность. Настройки, формула, веса и ограничения описаны
+в корневом `C-01.3-C-01.4-report.md`. Все Fact в текущей модели proposed: объяснения
+помечены `is_assumption=True`; точность записи даты не означает достоверность факта.
+Исходные данные не изменяются. Никаких merge, person_id или подтверждений не создаётся.
+
+`CandidateMatch` содержит исходные/нормализованные имена, отдельные сравнения компонентов,
+объяснения, positives/contradictions/insufficient, версии алгоритма/словаря/конфигурации,
+SHA конфигурации и нормализатора. Evidence каждого объяснения сохраняет mention/fact ID,
+revision, source/document/page/quote, ID входных OCR/исправлений, extraction ID,
+artifact SHA и stale. Для пустой выдачи SearchResult тоже содержит версию и SHA весов.
+
+```powershell
+python -m pytest examples/genealogy-service/services/genealogy/tests -q
+python examples/genealogy-service/services/genealogy/benchmarks/matching.py --sizes 100 1000 5000 --repeats 3
+```
+
+Нужен установленный локальный C-пакет либо PYTHONPATH на его src; для совместимости B
+также нужен локальный genealogy-extraction. Benchmark полностью синтетический; итог
+запуска сохранён в `benchmarks/results.json`. Наличие правильного top-1 в этом сценарии
+не является измерением исторической точности, полноты поиска или доказательством
+масштабируемости. PostgreSQL, миграции, API и UI остаются для следующего этапа.
