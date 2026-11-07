@@ -72,10 +72,10 @@ class CollectionCandidateSource:
             if record.dictionary_version != self.normalizer.dictionary.version:
                 raise ValueError("Dictionary version differs from index normalizer")
             self._records[mid] = record
-            for key in self._keys(record):
+            for key in self.blocking_keys(record):
                 self._index[key].add(mid)
 
-    def _keys(self, record):
+    def blocking_keys(self, record):
         keys = set()
         names = [record.name, record.surname, record.given_name, record.patronymic]
         names.extend(
@@ -128,7 +128,7 @@ class CollectionCandidateSource:
     def candidates(self, query, config):
         if query.dictionary_version != self.normalizer.dictionary.version:
             raise ValueError("Query dictionary differs from index normalizer")
-        keys = self._keys(query)
+        keys = self.blocking_keys(query)
         if not keys:
             if config.empty_query == "error":
                 raise ValueError("Empty or uninformative query")

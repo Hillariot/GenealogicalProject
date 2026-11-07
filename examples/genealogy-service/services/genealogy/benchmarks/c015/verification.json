@@ -1,0 +1,67 @@
+{
+  "date": "2026-11-07",
+  "timezone": "Europe/Samara",
+  "branch": "devbridge/C/C-01",
+  "baseline_head": "c82a886b37d651b0797fc955533d936e7ca48a58",
+  "root_tests": {
+    "passed": 246,
+    "skipped": 3,
+    "failed": 0,
+    "seconds": 156.45
+  },
+  "final_wheel_test_groups": {
+    "backend_previous": {
+      "passed": 103,
+      "skipped": 102
+    },
+    "matching_api": {
+      "passed": 23,
+      "skipped": 23
+    },
+    "matching_library": {
+      "passed": 91
+    }
+  },
+  "final_wheel_tests": {
+    "passed": 217,
+    "skipped": 125,
+    "failed": 0,
+    "seconds": 45.2
+  },
+  "real_postgresql_run": false,
+  "real_postgresql_skip_reason": "No disposable PostgreSQL URL or installed binaries supplied; PostgreSQL cases explicitly skipped",
+  "real_redis_run": false,
+  "docker_run": false,
+  "new_ocr_run": false,
+  "historical_accuracy_verified": false,
+  "verified_identity_labels": false,
+  "wheel_source_equal": {
+    "genealogy_api": true,
+    "genealogy_matching": true
+  },
+  "migrations_0001_0004_unchanged": {
+    "0001_a012_platform.py": true,
+    "0002_a014_queue.py": true,
+    "0003_a015_results.py": true,
+    "0004_a016_auth.py": true
+  },
+  "wheel_sha256": {
+    "genealogy_api-0.1.0-py3-none-any.whl": "434356c6cc7b62e82ad67d2161d74173b703726eb90c3eb3c92ceec5b8a9307c",
+    "genealogy_matching-0.1.0-py3-none-any.whl": "a8834338234543c97b44aac2787509e7408bde8f3aca752e0f8d6c30010fd2fe"
+  },
+  "commands": [
+    "python -m pytest -q --tb=short -r f",
+    "python -m pytest examples/genealogy-service/apps/api/tests examples/genealogy-service/services/genealogy/tests -q --tb=short -r f",
+    "python -m ruff check .",
+    "python -m ruff format --check ."
+  ],
+  "git_mutations_performed": false,
+  "production_data_changed": false,
+  "trusted_stub_demo": "passed",
+  "ruff_check": "passed",
+  "ruff_format_check": {
+    "passed": true,
+    "files": 228
+  },
+  "git_diff_check": "passed"
+}

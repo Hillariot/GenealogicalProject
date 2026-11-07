@@ -1,0 +1,78 @@
+"""Authenticated mention matching; all writes require the existing researcher principal."""
+
+from fastapi import APIRouter, Depends, Query, Request
+
+from genealogy_api.auth import researcher
+from genealogy_api.schemas.matches import DecisionRequest, MatchSearch, RefreshMatches
+from genealogy_api.services.auth import Principal
+from genealogy_api.services.matches import MatchingService
+
+router = APIRouter(prefix="/api/v1", tags=["matching"])
+
+
+def service(request):
+    return MatchingService(request.app.state.database, request.app.state.settings)
+
+
+@router.post("/matches/index")
+async def index(
+    request: Request,
+    after_page_id: str = Query("", max_length=200),
+    limit: int = Query(50, ge=1, le=100),
+    user: Principal = Depends(researcher),
+):
+    return await service(request).index(after_page_id, limit)
+
+
+@router.post("/matches/search")
+async def search(body: MatchSearch, request: Request, user: Principal = Depends(researcher)):
+    return await service(request).search(body)
+
+
+@router.get("/mentions/{mention_id}")
+async def mention(mention_id: str, request: Request):
+    return await service(request).mention(mention_id)
+
+
+@router.get("/mentions/{mention_id}/matches")
+async def matches(
+    mention_id: str,
+    request: Request,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=10000),
+):
+    return await service(request).list_matches(mention_id, limit, offset)
+
+
+@router.post("/mentions/{mention_id}/matches")
+async def refresh(
+    mention_id: str, body: RefreshMatches, request: Request, user: Principal = Depends(researcher)
+):
+    return await service(request).refresh(mention_id, body.min_score)
+
+
+@router.get("/matches/{match_id}")
+async def detail(
+    match_id: str,
+    request: Request,
+    history_limit: int = Query(50, ge=1, le=100),
+    history_offset: int = Query(0, ge=0, le=10000),
+):
+    return await service(request).detail(match_id, history_limit, history_offset)
+
+
+@router.get("/matches/{match_id}/revisions")
+async def revisions(
+    match_id: str,
+    request: Request,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=10000),
+):
+    return await service(request).revisions(match_id, limit, offset)
+
+
+@router.post("/matches/{match_id}/decision")
+async def decision(
+    match_id: str, body: DecisionRequest, request: Request, user: Principal = Depends(researcher)
+):
+    return await service(request).decide(match_id, body, user)

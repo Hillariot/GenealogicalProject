@@ -1,0 +1,3252 @@
+{
+  "archive_attribution_verified": false,
+  "capture": "docs/integration/a016/real-chain.json",
+  "capture_sha256": "05f0b7c1a98929f65d94d8aee9d6a8c71be24377de58a3ffe7b9283254d1c1cc",
+  "controls": [
+    {
+      "candidate": {
+        "current": true,
+        "document_id": "id_209203c4484a41be85669851dc2a1843",
+        "extraction_url": "/api/v1/documents/id_209203c4484a41be85669851dc2a1843/results/id_99220667ae230a1057ca84cab2f9e678",
+        "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+        "image_url": "/api/v1/documents/id_209203c4484a41be85669851dc2a1843/pages/id_459cd93aed61443c82afd9ba209389e7/image",
+        "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+        "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+        "person_id": null,
+        "record": {
+          "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+          "dictionary_version": "ru-given-names-0.1",
+          "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+          "given_name": {
+            "key": null,
+            "original": null,
+            "parts": {
+              "given_name": null,
+              "patronymic": null,
+              "surname": null
+            },
+            "transformations": [],
+            "variants": []
+          },
+          "input_status": "available",
+          "inputs": [
+            {
+              "document_id": "id_209203c4484a41be85669851dc2a1843",
+              "id": "id_5cd856132e01a62ce4c900caf9d4a3ea",
+              "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+              "sha256": "f859147541527047bc9502b12aa9dd05e88060f80b9177b08abcdcaa5faab2dc",
+              "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+            }
+          ],
+          "limitations": [
+            "B-03 extractor: explicit-rules-0.1",
+            "Heuristic rules, confidence 0.5 is not calibrated accuracy",
+            "Only explicit full names with patronymics and same-line labeled facts",
+            "No identity merging, inferred sex, reconstructed dates or kinship",
+            "Recall/75 percent threshold not measured on an agreed real control set"
+          ],
+          "name": {
+            "key": "хромова екатерина андреевна",
+            "original": "Хромова Екатерина Андреевна",
+            "parts": {
+              "given_name": null,
+              "patronymic": null,
+              "surname": null
+            },
+            "transformations": [
+              {
+                "after": "хромова екатерина андреевна",
+                "before": "Хромова Екатерина Андреевна",
+                "rule": "casefold"
+              }
+            ],
+            "variants": [
+              {
+                "explanation": "Deterministic search spelling; original preserved",
+                "kind": "orthographic",
+                "value": "хромова екатерина андреевна"
+              }
+            ]
+          },
+          "patronymic": {
+            "key": null,
+            "original": null,
+            "parts": {
+              "given_name": null,
+              "patronymic": null,
+              "surname": null
+            },
+            "transformations": [],
+            "variants": []
+          },
+          "record": {
+            "facts": [],
+            "mention": {
+              "alternative_names": [],
+              "confidence": 0.5,
+              "id": "id_a3df600b721d23f1b38dab6523e2cb42",
+              "input_version_ids": [
+                "id_5cd856132e01a62ce4c900caf9d4a3ea"
+              ],
+              "name": {
+                "earliest": null,
+                "latest": null,
+                "original": "Хромова Екатерина Андреевна",
+                "precision": "exact",
+                "value": "Хромова Екатерина Андреевна"
+              },
+              "original_text": "Хромова Екатерина Андреевна",
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "person_id": null,
+              "source_refs": [
+                {
+                  "document_id": "id_209203c4484a41be85669851dc2a1843",
+                  "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                  "quote": "Хромова Екатерина Андреевна",
+                  "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                }
+              ]
+            }
+          },
+          "source_snapshot": {
+            "archive_description": {
+              "description": null,
+              "file": null,
+              "fond": "test-fond",
+              "inventory": null,
+              "repository": "Local test archive",
+              "sheets": null
+            },
+            "id": "id_0dc66fc03e7d0969d14a810e6e3bde08",
+            "kind": "archive",
+            "title": "Real OCR integration test",
+            "url": null
+          },
+          "spans": [
+            {
+              "end": 60,
+              "entity_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+              "input_version_id": "id_5cd856132e01a62ce4c900caf9d4a3ea",
+              "start": 33
+            }
+          ],
+          "surname": {
+            "key": null,
+            "original": null,
+            "parts": {
+              "given_name": null,
+              "patronymic": null,
+              "surname": null
+            },
+            "transformations": [],
+            "variants": []
+          }
+        },
+        "record_id": "id_3e45c9807eb7c91d3e846ebb47339e04",
+        "text_url": "/api/v1/documents/id_209203c4484a41be85669851dc2a1843/results/id_5cd856132e01a62ce4c900caf9d4a3ea",
+        "text_version_id": "id_5cd856132e01a62ce4c900caf9d4a3ea"
+      },
+      "comparison": {
+        "algorithm_version": "c-01.4-1",
+        "candidate_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+        "candidate_name": {
+          "key": "хромова екатерина андреевна",
+          "original": "Хромова Екатерина Андреевна",
+          "parts": {
+            "given_name": null,
+            "patronymic": null,
+            "surname": null
+          },
+          "transformations": [
+            {
+              "after": "хромова екатерина андреевна",
+              "before": "Хромова Екатерина Андреевна",
+              "rule": "casefold"
+            }
+          ],
+          "variants": [
+            {
+              "explanation": "Deterministic search spelling; original preserved",
+              "kind": "orthographic",
+              "value": "хромова екатерина андреевна"
+            }
+          ]
+        },
+        "config_sha256": "a073b733c4ca1d2bda333212d0e16cf05a90196052dd45710e3f4f3dd8f9e438",
+        "config_version": "weights-1",
+        "contradictions": [],
+        "dictionary_version": "ru-given-names-0.1",
+        "explanations": [
+          {
+            "code": "NAME_FULL_EXACT",
+            "description": "Сравнение полного ФИО: совпало исходное написание.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 10.0,
+            "is_assumption": true,
+            "kind": "positive",
+            "left_values": [
+              {
+                "key": "хромова екатерина андреевна",
+                "original": "Хромова Екатерина Андреевна"
+              }
+            ],
+            "right_values": [
+              {
+                "key": "хромова екатерина андреевна",
+                "original": "Хромова Екатерина Андреевна"
+              }
+            ]
+          },
+          {
+            "code": "NAME_SURNAME_INSUFFICIENT",
+            "description": "Сравнение фамилии: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "NAME_GIVEN_NAME_INSUFFICIENT",
+            "description": "Сравнение имени: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "NAME_PATRONYMIC_INSUFFICIENT",
+            "description": "Сравнение отчества: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "BIRTH_DATE_MISSING",
+            "description": "Нет сопоставимых числовых дат.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "DEATH_DATE_MISSING",
+            "description": "Нет сопоставимых числовых дат.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "AGE_MISSING",
+            "description": "Недостаточно связанных сведений о возрасте и дате документа.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "LOCATION_MISSING",
+            "description": "Недостаточно сведений: LOCATION.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "RELATIVE_MISSING",
+            "description": "Недостаточно сведений: RELATIVE.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "SOCIAL_MISSING",
+            "description": "Недостаточно сведений: SOCIAL.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "SOURCE_NOT_INDEPENDENT",
+            "description": "Дополнительная независимая поддержка источников не установлена.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "uncertain",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "INSUFFICIENT_EVIDENCE",
+            "description": "Недостаточно отличительных сведений сверх ФИО.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "uncertain",
+            "left_values": [],
+            "right_values": []
+          }
+        ],
+        "insufficient": [
+          {
+            "code": "NAME_SURNAME_INSUFFICIENT",
+            "description": "Сравнение фамилии: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "NAME_GIVEN_NAME_INSUFFICIENT",
+            "description": "Сравнение имени: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "NAME_PATRONYMIC_INSUFFICIENT",
+            "description": "Сравнение отчества: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "BIRTH_DATE_MISSING",
+            "description": "Нет сопоставимых числовых дат.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "DEATH_DATE_MISSING",
+            "description": "Нет сопоставимых числовых дат.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "AGE_MISSING",
+            "description": "Недостаточно связанных сведений о возрасте и дате документа.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "LOCATION_MISSING",
+            "description": "Недостаточно сведений: LOCATION.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "RELATIVE_MISSING",
+            "description": "Недостаточно сведений: RELATIVE.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "SOCIAL_MISSING",
+            "description": "Недостаточно сведений: SOCIAL.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "SOURCE_NOT_INDEPENDENT",
+            "description": "Дополнительная независимая поддержка источников не установлена.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "uncertain",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "INSUFFICIENT_EVIDENCE",
+            "description": "Недостаточно отличительных сведений сверх ФИО.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "uncertain",
+            "left_values": [],
+            "right_values": []
+          }
+        ],
+        "name_comparison": {
+          "dictionary_version": "ru-given-names-0.1",
+          "full": {
+            "explanations": [
+              "Equality of spelling is not equality of people"
+            ],
+            "kind": "exact",
+            "left": {
+              "key": "хромова екатерина андреевна",
+              "original": "Хромова Екатерина Андреевна",
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [
+                {
+                  "after": "хромова екатерина андреевна",
+                  "before": "Хромова Екатерина Андреевна",
+                  "rule": "casefold"
+                }
+              ],
+              "variants": [
+                {
+                  "explanation": "Deterministic search spelling; original preserved",
+                  "kind": "orthographic",
+                  "value": "хромова екатерина андреевна"
+                }
+              ]
+            },
+            "right": {
+              "key": "хромова екатерина андреевна",
+              "original": "Хромова Екатерина Андреевна",
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [
+                {
+                  "after": "хромова екатерина андреевна",
+                  "before": "Хромова Екатерина Андреевна",
+                  "rule": "casefold"
+                }
+              ],
+              "variants": [
+                {
+                  "explanation": "Deterministic search spelling; original preserved",
+                  "kind": "orthographic",
+                  "value": "хромова екатерина андреевна"
+                }
+              ]
+            },
+            "score": 1.0
+          },
+          "given_name": {
+            "explanations": [
+              "Missing, damaged-only or initial-only input"
+            ],
+            "kind": "insufficient",
+            "left": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "right": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "score": null
+          },
+          "identity_status": "unassessed",
+          "patronymic": {
+            "explanations": [
+              "Missing, damaged-only or initial-only input"
+            ],
+            "kind": "insufficient",
+            "left": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "right": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "score": null
+          },
+          "surname": {
+            "explanations": [
+              "Missing, damaged-only or initial-only input"
+            ],
+            "kind": "insufficient",
+            "left": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "right": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "score": null
+          }
+        },
+        "normalizer_sha256": "531cfc7220168baa33a0a22edfe4b9f61c611bda4ffc1c6cd202a72737350d72",
+        "positives": [
+          {
+            "code": "NAME_FULL_EXACT",
+            "description": "Сравнение полного ФИО: совпало исходное написание.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ff7c8b6d01dd215dbb5176813bd2673d07bc9119245104798fd107f33be91571",
+                "extraction_version_id": "id_99220667ae230a1057ca84cab2f9e678",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_5cd856132e01a62ce4c900caf9d4a3ea"
+                ],
+                "mention_id": "id_a3df600b721d23f1b38dab6523e2cb42",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_459cd93aed61443c82afd9ba209389e7",
+                    "quote": "Хромова Екатерина Андреевна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 10.0,
+            "is_assumption": true,
+            "kind": "positive",
+            "left_values": [
+              {
+                "key": "хромова екатерина андреевна",
+                "original": "Хромова Екатерина Андреевна"
+              }
+            ],
+            "right_values": [
+              {
+                "key": "хромова екатерина андреевна",
+                "original": "Хромова Екатерина Андреевна"
+              }
+            ]
+          }
+        ],
+        "score": 10.0,
+        "source_id": "user-query",
+        "source_name": {
+          "key": "хромова екатерина андреевна",
+          "original": "Хромова Екатерина Андреевна",
+          "parts": {
+            "given_name": null,
+            "patronymic": null,
+            "surname": null
+          },
+          "transformations": [
+            {
+              "after": "хромова екатерина андреевна",
+              "before": "Хромова Екатерина Андреевна",
+              "rule": "casefold"
+            }
+          ],
+          "variants": [
+            {
+              "explanation": "Deterministic search spelling; original preserved",
+              "kind": "orthographic",
+              "value": "хромова екатерина андреевна"
+            }
+          ]
+        },
+        "status": "proposed"
+      },
+      "image_sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+      "query": "Хромова Екатерина Андреевна"
+    },
+    {
+      "candidate": {
+        "current": true,
+        "document_id": "id_209203c4484a41be85669851dc2a1843",
+        "extraction_url": "/api/v1/documents/id_209203c4484a41be85669851dc2a1843/results/id_fa5073c45059dec332a965981183edeb",
+        "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+        "image_url": "/api/v1/documents/id_209203c4484a41be85669851dc2a1843/pages/id_3e33bae29234417fb93a7b63f6e9c7c6/image",
+        "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+        "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+        "person_id": null,
+        "record": {
+          "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+          "dictionary_version": "ru-given-names-0.1",
+          "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+          "given_name": {
+            "key": null,
+            "original": null,
+            "parts": {
+              "given_name": null,
+              "patronymic": null,
+              "surname": null
+            },
+            "transformations": [],
+            "variants": []
+          },
+          "input_status": "available",
+          "inputs": [
+            {
+              "document_id": "id_209203c4484a41be85669851dc2a1843",
+              "id": "id_ee34dcea401397763adfdfa903fc938c",
+              "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+              "sha256": "42849106ae624f44c9256fa88955804977bbb3877466f53f28f64cf98dc3ba70",
+              "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+            }
+          ],
+          "limitations": [
+            "B-03 extractor: explicit-rules-0.1",
+            "Heuristic rules, confidence 0.5 is not calibrated accuracy",
+            "Only explicit full names with patronymics and same-line labeled facts",
+            "No identity merging, inferred sex, reconstructed dates or kinship",
+            "Recall/75 percent threshold not measured on an agreed real control set"
+          ],
+          "name": {
+            "key": "брочкина анна мироновна",
+            "original": "Брочкина Анна Мироновна",
+            "parts": {
+              "given_name": null,
+              "patronymic": null,
+              "surname": null
+            },
+            "transformations": [
+              {
+                "after": "брочкина анна мироновна",
+                "before": "Брочкина Анна Мироновна",
+                "rule": "casefold"
+              }
+            ],
+            "variants": [
+              {
+                "explanation": "Deterministic search spelling; original preserved",
+                "kind": "orthographic",
+                "value": "брочкина анна мироновна"
+              }
+            ]
+          },
+          "patronymic": {
+            "key": null,
+            "original": null,
+            "parts": {
+              "given_name": null,
+              "patronymic": null,
+              "surname": null
+            },
+            "transformations": [],
+            "variants": []
+          },
+          "record": {
+            "facts": [],
+            "mention": {
+              "alternative_names": [],
+              "confidence": 0.5,
+              "id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+              "input_version_ids": [
+                "id_ee34dcea401397763adfdfa903fc938c"
+              ],
+              "name": {
+                "earliest": null,
+                "latest": null,
+                "original": "Брочкина Анна Мироновна",
+                "precision": "exact",
+                "value": "Брочкина Анна Мироновна"
+              },
+              "original_text": "Брочкина Анна Мироновна",
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "person_id": null,
+              "source_refs": [
+                {
+                  "document_id": "id_209203c4484a41be85669851dc2a1843",
+                  "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                  "quote": "Брочкина Анна Мироновна",
+                  "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                }
+              ]
+            }
+          },
+          "source_snapshot": {
+            "archive_description": {
+              "description": null,
+              "file": null,
+              "fond": "test-fond",
+              "inventory": null,
+              "repository": "Local test archive",
+              "sheets": null
+            },
+            "id": "id_0dc66fc03e7d0969d14a810e6e3bde08",
+            "kind": "archive",
+            "title": "Real OCR integration test",
+            "url": null
+          },
+          "spans": [
+            {
+              "end": 67,
+              "entity_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+              "input_version_id": "id_ee34dcea401397763adfdfa903fc938c",
+              "start": 44
+            }
+          ],
+          "surname": {
+            "key": null,
+            "original": null,
+            "parts": {
+              "given_name": null,
+              "patronymic": null,
+              "surname": null
+            },
+            "transformations": [],
+            "variants": []
+          }
+        },
+        "record_id": "id_4311b09b2ea4e0d488eb904b229f9b76",
+        "text_url": "/api/v1/documents/id_209203c4484a41be85669851dc2a1843/results/id_ee34dcea401397763adfdfa903fc938c",
+        "text_version_id": "id_ee34dcea401397763adfdfa903fc938c"
+      },
+      "comparison": {
+        "algorithm_version": "c-01.4-1",
+        "candidate_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+        "candidate_name": {
+          "key": "брочкина анна мироновна",
+          "original": "Брочкина Анна Мироновна",
+          "parts": {
+            "given_name": null,
+            "patronymic": null,
+            "surname": null
+          },
+          "transformations": [
+            {
+              "after": "брочкина анна мироновна",
+              "before": "Брочкина Анна Мироновна",
+              "rule": "casefold"
+            }
+          ],
+          "variants": [
+            {
+              "explanation": "Deterministic search spelling; original preserved",
+              "kind": "orthographic",
+              "value": "брочкина анна мироновна"
+            }
+          ]
+        },
+        "config_sha256": "a073b733c4ca1d2bda333212d0e16cf05a90196052dd45710e3f4f3dd8f9e438",
+        "config_version": "weights-1",
+        "contradictions": [],
+        "dictionary_version": "ru-given-names-0.1",
+        "explanations": [
+          {
+            "code": "NAME_FULL_EXACT",
+            "description": "Сравнение полного ФИО: совпало исходное написание.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 10.0,
+            "is_assumption": true,
+            "kind": "positive",
+            "left_values": [
+              {
+                "key": "брочкина анна мироновна",
+                "original": "Брочкина Анна Мироновна"
+              }
+            ],
+            "right_values": [
+              {
+                "key": "брочкина анна мироновна",
+                "original": "Брочкина Анна Мироновна"
+              }
+            ]
+          },
+          {
+            "code": "NAME_SURNAME_INSUFFICIENT",
+            "description": "Сравнение фамилии: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "NAME_GIVEN_NAME_INSUFFICIENT",
+            "description": "Сравнение имени: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "NAME_PATRONYMIC_INSUFFICIENT",
+            "description": "Сравнение отчества: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "BIRTH_DATE_MISSING",
+            "description": "Нет сопоставимых числовых дат.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "DEATH_DATE_MISSING",
+            "description": "Нет сопоставимых числовых дат.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "AGE_MISSING",
+            "description": "Недостаточно связанных сведений о возрасте и дате документа.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "LOCATION_MISSING",
+            "description": "Недостаточно сведений: LOCATION.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "RELATIVE_MISSING",
+            "description": "Недостаточно сведений: RELATIVE.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "SOCIAL_MISSING",
+            "description": "Недостаточно сведений: SOCIAL.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "SOURCE_NOT_INDEPENDENT",
+            "description": "Дополнительная независимая поддержка источников не установлена.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "uncertain",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "INSUFFICIENT_EVIDENCE",
+            "description": "Недостаточно отличительных сведений сверх ФИО.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "uncertain",
+            "left_values": [],
+            "right_values": []
+          }
+        ],
+        "insufficient": [
+          {
+            "code": "NAME_SURNAME_INSUFFICIENT",
+            "description": "Сравнение фамилии: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "NAME_GIVEN_NAME_INSUFFICIENT",
+            "description": "Сравнение имени: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "NAME_PATRONYMIC_INSUFFICIENT",
+            "description": "Сравнение отчества: недостаточно данных.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ],
+            "right_values": [
+              {
+                "key": null,
+                "original": null
+              }
+            ]
+          },
+          {
+            "code": "BIRTH_DATE_MISSING",
+            "description": "Нет сопоставимых числовых дат.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "DEATH_DATE_MISSING",
+            "description": "Нет сопоставимых числовых дат.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "AGE_MISSING",
+            "description": "Недостаточно связанных сведений о возрасте и дате документа.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "LOCATION_MISSING",
+            "description": "Недостаточно сведений: LOCATION.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "RELATIVE_MISSING",
+            "description": "Недостаточно сведений: RELATIVE.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "SOCIAL_MISSING",
+            "description": "Недостаточно сведений: SOCIAL.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "missing",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "SOURCE_NOT_INDEPENDENT",
+            "description": "Дополнительная независимая поддержка источников не установлена.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "uncertain",
+            "left_values": [],
+            "right_values": []
+          },
+          {
+            "code": "INSUFFICIENT_EVIDENCE",
+            "description": "Недостаточно отличительных сведений сверх ФИО.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 0.0,
+            "is_assumption": true,
+            "kind": "uncertain",
+            "left_values": [],
+            "right_values": []
+          }
+        ],
+        "name_comparison": {
+          "dictionary_version": "ru-given-names-0.1",
+          "full": {
+            "explanations": [
+              "Equality of spelling is not equality of people"
+            ],
+            "kind": "exact",
+            "left": {
+              "key": "брочкина анна мироновна",
+              "original": "Брочкина Анна Мироновна",
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [
+                {
+                  "after": "брочкина анна мироновна",
+                  "before": "Брочкина Анна Мироновна",
+                  "rule": "casefold"
+                }
+              ],
+              "variants": [
+                {
+                  "explanation": "Deterministic search spelling; original preserved",
+                  "kind": "orthographic",
+                  "value": "брочкина анна мироновна"
+                }
+              ]
+            },
+            "right": {
+              "key": "брочкина анна мироновна",
+              "original": "Брочкина Анна Мироновна",
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [
+                {
+                  "after": "брочкина анна мироновна",
+                  "before": "Брочкина Анна Мироновна",
+                  "rule": "casefold"
+                }
+              ],
+              "variants": [
+                {
+                  "explanation": "Deterministic search spelling; original preserved",
+                  "kind": "orthographic",
+                  "value": "брочкина анна мироновна"
+                }
+              ]
+            },
+            "score": 1.0
+          },
+          "given_name": {
+            "explanations": [
+              "Missing, damaged-only or initial-only input"
+            ],
+            "kind": "insufficient",
+            "left": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "right": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "score": null
+          },
+          "identity_status": "unassessed",
+          "patronymic": {
+            "explanations": [
+              "Missing, damaged-only or initial-only input"
+            ],
+            "kind": "insufficient",
+            "left": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "right": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "score": null
+          },
+          "surname": {
+            "explanations": [
+              "Missing, damaged-only or initial-only input"
+            ],
+            "kind": "insufficient",
+            "left": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "right": {
+              "key": null,
+              "original": null,
+              "parts": {
+                "given_name": null,
+                "patronymic": null,
+                "surname": null
+              },
+              "transformations": [],
+              "variants": []
+            },
+            "score": null
+          }
+        },
+        "normalizer_sha256": "531cfc7220168baa33a0a22edfe4b9f61c611bda4ffc1c6cd202a72737350d72",
+        "positives": [
+          {
+            "code": "NAME_FULL_EXACT",
+            "description": "Сравнение полного ФИО: совпало исходное написание.",
+            "evidence": [
+              {
+                "artifact_sha256": null,
+                "extraction_version_id": null,
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "user-query"
+                ],
+                "mention_id": "user-query",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "user-query",
+                    "page_id": null,
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "user-query"
+                  }
+                ]
+              },
+              {
+                "artifact_sha256": "ed950e33fc8f1a7429f387fec12ce70dc46e816bf59fc31e9f5681576ee42310",
+                "extraction_version_id": "id_fa5073c45059dec332a965981183edeb",
+                "fact_id": null,
+                "input_status": "available",
+                "input_version_ids": [
+                  "id_ee34dcea401397763adfdfa903fc938c"
+                ],
+                "mention_id": "id_139f3c99f7cf21fcb4daa311fef14fe9",
+                "revision": null,
+                "source_refs": [
+                  {
+                    "document_id": "id_209203c4484a41be85669851dc2a1843",
+                    "page_id": "id_3e33bae29234417fb93a7b63f6e9c7c6",
+                    "quote": "Брочкина Анна Мироновна",
+                    "source_id": "id_0dc66fc03e7d0969d14a810e6e3bde08"
+                  }
+                ]
+              }
+            ],
+            "impact": 10.0,
+            "is_assumption": true,
+            "kind": "positive",
+            "left_values": [
+              {
+                "key": "брочкина анна мироновна",
+                "original": "Брочкина Анна Мироновна"
+              }
+            ],
+            "right_values": [
+              {
+                "key": "брочкина анна мироновна",
+                "original": "Брочкина Анна Мироновна"
+              }
+            ]
+          }
+        ],
+        "score": 10.0,
+        "source_id": "user-query",
+        "source_name": {
+          "key": "брочкина анна мироновна",
+          "original": "Брочкина Анна Мироновна",
+          "parts": {
+            "given_name": null,
+            "patronymic": null,
+            "surname": null
+          },
+          "transformations": [
+            {
+              "after": "брочкина анна мироновна",
+              "before": "Брочкина Анна Мироновна",
+              "rule": "casefold"
+            }
+          ],
+          "variants": [
+            {
+              "explanation": "Deterministic search spelling; original preserved",
+              "kind": "orthographic",
+              "value": "брочкина анна мироновна"
+            }
+          ]
+        },
+        "status": "proposed"
+      },
+      "image_sha256": "8afb7c775ee14c0dde37ea1afcc763d1734356788f24fb2fbaa453e7e167c577",
+      "query": "Брочкина Анна Мироновна"
+    }
+  ],
+  "database": "sqlite",
+  "historical_accuracy_metrics": null,
+  "historical_identity_labels_available": false,
+  "mentions": 16,
+  "new_ocr_run": false,
+  "real_saved_ocr": true,
+  "technical_decision": [
+    {
+      "action": "reject",
+      "created_at": "2026-11-07T18:39:44.652046",
+      "id": "id_ca0b58dd63604769bf18aa2e9e7c6e8f",
+      "previous_status": "proposed",
+      "reason": "Technical replay exercise; not a historical identity review",
+      "reviewer_id": "api-researcher",
+      "revision_id": "id_c524932471d1f62cf607a987af6ba98a"
+    }
+  ]
+}

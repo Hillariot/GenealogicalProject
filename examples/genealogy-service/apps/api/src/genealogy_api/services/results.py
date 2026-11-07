@@ -188,6 +188,10 @@ class ResultService:
         await session.flush()
         session.add(ArtifactPayload(artifact_version_id=version_id, payload=payload))
         await session.flush()
+        if page_id is not None:
+            from genealogy_api.services.matches import sync_page
+
+            await sync_page(session, page_id, self)
         return version
 
     async def published(self, context, page_id, stage):
@@ -447,7 +451,7 @@ class ResultService:
             return {
                 "schema_version": "1.0",
                 "document_id": document_id,
-                "genealogy_status": "not_implemented",
+                "genealogy_status": "matching_available",
                 "pipeline_status": "incomplete_module_c",
                 "pages": items,
             }

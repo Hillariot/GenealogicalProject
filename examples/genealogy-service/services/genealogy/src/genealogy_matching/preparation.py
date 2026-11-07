@@ -14,9 +14,19 @@ from .models import (
 from .names import NormalizedName, RussianNameNormalizer
 
 
+class TextVersionReference(Model):
+    """Reference to an already validated immutable input; full text remains in its artifact."""
+
+    id: Identifier
+    sha256: Digest
+    source_id: Identifier
+    document_id: Identifier
+    page_id: Identifier
+
+
 class PreparedRecord(Model):
     record: MentionFacts
-    inputs: tuple[TextVersion, ...]
+    inputs: tuple[TextVersion | TextVersionReference, ...]
     spans: tuple[EvidenceSpan, ...]
     name: NormalizedName
     surname: NormalizedName
@@ -35,7 +45,26 @@ def prepare_record(
 ) -> PreparedRecord:
     dataset = MatchingDataset.model_validate(dataset.model_dump())
     normalizer = normalizer or RussianNameNormalizer()
-    record = dataset.record(mention_id)
+    return _prepare_record(dataset, dataset.record(mention_id), normalizer)
+
+
+def prepare_records(dataset: MatchingDataset, *, normalizer=None) -> tuple[PreparedRecord, ...]:
+    """Validate one artifact once and prepare all its occurrences without revalidation per row."""
+    dataset = MatchingDataset.model_validate(dataset.model_dump())
+    normalizer = normalizer or RussianNameNormalizer()
+    grouped = {}
+    for fact in dataset.facts:
+        grouped.setdefault(fact.subject_id, []).append(fact)
+    return tuple(
+        _prepare_record(
+            dataset, MentionFacts(mention=m, facts=tuple(grouped.get(m.id, ()))), normalizer
+        )
+        for m in dataset.mentions
+    )
+
+
+def _prepare_record(dataset, record, normalizer):
+    mention_id = record.mention.id
     parts = record.mention.parts
     # name.value may be a corrected/alternative value. Its origin is retained in record.
     raw = record.mention.name.original

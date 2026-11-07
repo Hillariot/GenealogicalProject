@@ -9,6 +9,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -328,4 +329,132 @@ Index(
     unique=True,
     postgresql_where=text("origin = 'automatic' AND page_id IS NOT NULL"),
     sqlite_where=text("origin = 'automatic' AND page_id IS NOT NULL"),
+)
+
+
+class MatchingMention(Base):
+    """Stable occurrence card, without assigning or inferring a Person."""
+
+    __tablename__ = "matching_mentions"
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    page_id: Mapped[str] = mapped_column(
+        ForeignKey("document_pages.id", ondelete="RESTRICT"), index=True
+    )
+
+
+class MatchingPage(Base):
+    __tablename__ = "matching_pages"
+    page_id: Mapped[str] = mapped_column(
+        ForeignKey("document_pages.id", ondelete="RESTRICT"), primary_key=True
+    )
+    extraction_id: Mapped[str | None] = mapped_column(
+        ForeignKey("artifact_versions.id", ondelete="RESTRICT")
+    )
+    text_id: Mapped[str | None] = mapped_column(
+        ForeignKey("artifact_versions.id", ondelete="RESTRICT")
+    )
+
+
+class MatchingRecord(Base):
+    __tablename__ = "matching_records"
+    __table_args__ = (
+        UniqueConstraint("extraction_id", "mention_id"),
+        ForeignKeyConstraint(
+            ["document_id", "page_id"],
+            ["document_pages.document_id", "document_pages.id"],
+            ondelete="RESTRICT",
+        ),
+    )
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    mention_id: Mapped[str] = mapped_column(
+        ForeignKey("matching_mentions.id", ondelete="RESTRICT"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(Text)
+    page_id: Mapped[str] = mapped_column(Text, index=True)
+    extraction_id: Mapped[str] = mapped_column(
+        ForeignKey("artifact_versions.id", ondelete="RESTRICT"), index=True
+    )
+    text_id: Mapped[str] = mapped_column(ForeignKey("artifact_versions.id", ondelete="RESTRICT"))
+    source_signature: Mapped[str] = mapped_column(Text)
+    prepared: Mapped[dict] = mapped_column(JSON)
+
+
+class MatchingKey(Base):
+    __tablename__ = "matching_keys"
+    __table_args__ = (Index("ix_matching_keys_lookup", "kind", "value", "record_id"),)
+    record_id: Mapped[str] = mapped_column(
+        ForeignKey("matching_records.id", ondelete="RESTRICT"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
+class MatchProposal(Identity, Created, Base):
+    __tablename__ = "match_proposals"
+    __table_args__ = (
+        UniqueConstraint("left_mention_id", "right_mention_id"),
+        CheckConstraint("left_mention_id < right_mention_id", name="canonical_pair"),
+        CheckConstraint("status IN ('proposed','confirmed','rejected')", name="status"),
+    )
+    left_mention_id: Mapped[str] = mapped_column(
+        ForeignKey("matching_mentions.id", ondelete="RESTRICT"), index=True
+    )
+    right_mention_id: Mapped[str] = mapped_column(
+        ForeignKey("matching_mentions.id", ondelete="RESTRICT"), index=True
+    )
+    status: Mapped[str] = mapped_column(Text, default="proposed", server_default="proposed")
+
+
+class MatchRevision(Identity, Created, Base):
+    __tablename__ = "match_revisions"
+    __table_args__ = (
+        UniqueConstraint("proposal_id", "revision"),
+        UniqueConstraint("proposal_id", "fingerprint"),
+        UniqueConstraint("proposal_id", "id"),
+        CheckConstraint("score >= 0 AND score <= 100", name="score"),
+    )
+    proposal_id: Mapped[str] = mapped_column(
+        ForeignKey("match_proposals.id", ondelete="RESTRICT"), index=True
+    )
+    revision: Mapped[int] = mapped_column(Integer)
+    fingerprint: Mapped[str] = mapped_column(Text)
+    left_record_id: Mapped[str] = mapped_column(
+        ForeignKey("matching_records.id", ondelete="RESTRICT")
+    )
+    right_record_id: Mapped[str] = mapped_column(
+        ForeignKey("matching_records.id", ondelete="RESTRICT")
+    )
+    score: Mapped[float] = mapped_column(Float)
+    result: Mapped[dict] = mapped_column(JSON)
+
+
+class MatchDecision(Identity, Created, Base):
+    __tablename__ = "match_decisions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["proposal_id", "revision_id"],
+            ["match_revisions.proposal_id", "match_revisions.id"],
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("action IN ('confirm','reject')", name="action"),
+        CheckConstraint(
+            "previous_status IN ('proposed','confirmed','rejected')", name="previous_status"
+        ),
+    )
+    proposal_id: Mapped[str] = mapped_column(
+        ForeignKey("match_proposals.id", ondelete="RESTRICT"), index=True
+    )
+    revision_id: Mapped[str] = mapped_column(Text)
+    reviewer_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    action: Mapped[str] = mapped_column(Text)
+    previous_status: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+
+
+Index(
+    "ix_artifact_matching_head",
+    ArtifactVersion.page_id,
+    ArtifactVersion.artifact_kind,
+    ArtifactVersion.created_at,
+    ArtifactVersion.id,
 )

@@ -121,7 +121,7 @@ def run(base_url, login, password, images, output, compare=None, timeout=600):
         structured = request("GET", f"/api/v1/documents/{document_id}/structured")
         assert (
             structured["pipeline_status"] == "incomplete_module_c"
-            and structured["genealogy_status"] == "not_implemented"
+            and structured["genealogy_status"] == "matching_available"
         )
         assert all(p["status"] == "available" for p in structured["pages"]), (
             "Extraction incomplete/stale"
