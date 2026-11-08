@@ -1,0 +1,15 @@
+// Generated from the existing FastAPI OpenAPI; see scripts/export_openapi.py.
+import type { components } from './schema';
+
+type Schemas = components['schemas'];
+export type User = Schemas['UserRead'];
+export type Role = User['role'];
+export type TokenRead = Schemas['TokenRead'];
+export type Summary = Schemas['DocumentSummary'];
+export type Kind = Summary['kind'];
+export type Archive = Schemas['ArchiveRead'];
+export type Page = Schemas['PageRead'];
+export type Document = Schemas['DocumentRead'];
+export type DocumentList = Schemas['DocumentList'];
+export type Job = Schemas['JobRead'];
+export type JobStatus = Job['status'];

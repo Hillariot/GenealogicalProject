@@ -1,0 +1,34 @@
+{
+  "id": "A-02-1",
+  "title": "Frontend foundation and document uploads",
+  "description": "User-authorized A-02.1: React/TypeScript/Vite frontend for existing FastAPI; no production or backend changes.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Authentication and viewer/researcher access",
+    "Document catalogue, image uploads and page additions",
+    "Accurate job polling, tests, build and A-02.1 report"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-08T19:55:23.092024+00:00"
+    }
+  ],
+  "updated_at": "2026-11-08T19:55:32.739668+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}
