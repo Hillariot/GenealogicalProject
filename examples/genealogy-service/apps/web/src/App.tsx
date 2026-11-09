@@ -3,9 +3,11 @@ import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { Catalog } from './pages/Catalog';
 import { DocumentPage, NewDocument } from './pages/Document';
 import { Login } from './pages/Login';
+import { DraftGuardProvider, useDraftGuard } from './navigation/DraftGuard';
 
 function Layout() {
   const { user, logout } = useAuth();
+  const guard = useDraftGuard();
   if (!user) return <Navigate to="/login" replace />;
   return (
     <div className="app-shell">
@@ -40,7 +42,11 @@ function Layout() {
             <strong>{user.login}</strong>
             <small>{user.role === 'researcher' ? 'Исследователь' : 'Наблюдатель'}</small>
           </div>
-          <button aria-label="Выйти" title="Выйти" onClick={() => void logout()}>
+          <button
+            aria-label="Выйти"
+            title="Выйти"
+            onClick={() => guard.request(() => void logout())}
+          >
             ↪
           </button>
         </div>
@@ -88,7 +94,9 @@ export function AppRoutes() {
 export function App() {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <DraftGuardProvider>
+        <AppRoutes />
+      </DraftGuardProvider>
     </AuthProvider>
   );
 }

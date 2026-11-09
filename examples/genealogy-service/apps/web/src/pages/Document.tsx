@@ -4,7 +4,8 @@ import { api, errorText, isAbort } from '../api/client';
 import type { Document as DocumentData } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { ArchiveLine, date, ErrorBox, kinds } from '../components/common';
-import { Jobs } from '../components/Jobs';
+import { OcrWorkspace } from '../components/OcrWorkspace';
+import { useDraftGuard } from '../navigation/DraftGuard';
 import { UploadForm } from '../components/UploadForm';
 export function NewDocument() {
   const navigate = useNavigate();
@@ -38,6 +39,7 @@ export function NewDocument() {
 export function DocumentPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
+  const guard = useDraftGuard();
   const [document, setDocument] = useState<DocumentData | null>(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -86,62 +88,41 @@ export function DocumentPage() {
           </p>
         </div>
       </header>
+      <section className="panel document-description">
+        <h2>Архивное описание</h2>
+        <p>
+          <ArchiveLine archive={document.archive_reference} />
+        </p>
+        {document.description && <p className="preserve">{document.description}</p>}
+        {document.archive_reference?.description && (
+          <p className="preserve">{document.archive_reference.description}</p>
+        )}
+      </section>
+      <OcrWorkspace key={id} document={document} />
       {notice && (
         <p className="notice" role="status">
           {notice}
         </p>
       )}
-      <div className="detail-grid">
-        <section className="panel detail-panel">
-          <h2>Архивное описание</h2>
-          <p>
-            <ArchiveLine archive={document.archive_reference} />
-          </p>
-          {document.description && <p className="preserve">{document.description}</p>}
-          {document.archive_reference?.description && (
-            <p className="preserve">{document.archive_reference.description}</p>
-          )}
-          <h3>Страницы документа</h3>
-          <ol className="pages-list">
-            {document.pages.map((page) => (
-              <li key={page.id}>
-                <span className="page-symbol">▤</span>
-                <div>
-                  <strong>Страница {page.page_number}</strong>
-                  <small>
-                    {page.archive_sheet ? 'Лист ' + page.archive_sheet : 'Лист не указан'}
-                    {page.scan_number && ' · Скан ' + page.scan_number}
-                  </small>
-                </div>
-                <span className="muted">
-                  {page.original_file.mime_type.replace('image/', '').toUpperCase()}
-                  <small>{Math.ceil(page.original_file.size_bytes / 1024)} КиБ</small>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-        <section className="panel detail-panel">
-          <div className="section-title">
-            <h2>Обработка</h2>
-            <span className="live-dot" aria-hidden="true" />
-          </div>
-          <Jobs documentId={id} revision={revision} />
-        </section>
-      </div>
       {user?.role === 'researcher' && (
-        <section className="panel form-panel">
-          <h2>Добавить страницу</h2>
-          <UploadForm
-            key={document.pages.length}
-            documentId={id}
-            nextPage={nextPage}
-            onSuccess={() => {
-              setNotice('Страница сохранена.');
-              setRevision((value) => value + 1);
-            }}
-          />
-        </section>
+        <details className="panel form-panel add-page">
+          <summary>Добавить страницу</summary>
+          {guard.dirty ? (
+            <p className="warning">
+              Сначала сохраните правки OCR или явно откажитесь от них перед добавлением страницы.
+            </p>
+          ) : (
+            <UploadForm
+              key={document.pages.length}
+              documentId={id}
+              nextPage={nextPage}
+              onSuccess={() => {
+                setNotice('Страница сохранена.');
+                setRevision((value) => value + 1);
+              }}
+            />
+          )}
+        </details>
       )}
     </>
   );

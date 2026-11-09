@@ -155,3 +155,72 @@ it('uses real FastAPI/OpenAPI, both roles, multipart upload, catalogue, page add
   await viewer.logout();
   await expect(viewer.me()).rejects.toMatchObject({ status: 401 });
 });
+
+it('loads protected scans and immutable OCR versions, appends corrections, handles conflicts and freezes all page inputs for extraction', async () => {
+  const researcher = makeClient();
+  const viewer = makeClient();
+  await researcher.login('web-test-researcher', password);
+  await viewer.login('web-test-viewer', password);
+  const bytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+    'base64',
+  );
+  const first = new FormData();
+  first.set('file', new File([bytes], 'original.png', { type: 'image/png' }));
+  first.set('kind', 'metric_book');
+  first.set('title', 'OCR acceptance, synthetic');
+  const doc = (await researcher.upload(first)) as Document;
+  const second = new FormData();
+  second.set('file', new File([bytes], 'second.png', { type: 'image/png' }));
+  second.set('page_number', '2');
+  await researcher.upload(second, doc.id);
+  const full = await viewer.document(doc.id);
+  const seed = spawnSync(
+    python,
+    [resolve(root, 'tests/backend/fixture.py'), directory, '--seed-ocr', doc.id],
+    { timeout: 20000, windowsHide: true, encoding: 'utf8' },
+  );
+  expect(seed.status, seed.stderr).toBe(0);
+  const before = await viewer.allResults(doc.id);
+  const original = before.find(
+    (version) => version.page_id === full.pages[0].id && version.kind === 'recognition',
+  )!;
+  const other = before.find(
+    (version) => version.page_id === full.pages[1].id && version.kind === 'recognition',
+  )!;
+  expect((original.payload.data as { text: string }).text).toContain('ѣ, і, ѳ, ѵ');
+  expect((await viewer.structured(doc.id)).pages[0].status).toBe('available');
+  const scan = await viewer.image(doc.id, full.pages[0].id);
+  expect(Buffer.from(await scan.arrayBuffer())).toEqual(bytes);
+  const direct = await fetch(origin + full.pages[0].image_url);
+  expect(direct.status).toBe(401);
+  const text = '  Исправлено: Въ селѣ\nѣ, і, ѳ, ѵ.  ';
+  const body = { correction_id: 'web-ocr-correction-1', based_on_sha256: original.sha256, text };
+  await expect(viewer.correct(doc.id, original.id, body)).rejects.toMatchObject({ status: 403 });
+  await expect(
+    researcher.correct(doc.id, original.id, { ...body, based_on_sha256: 'f'.repeat(64) }),
+  ).rejects.toMatchObject({ status: 409 });
+  const saved = await researcher.correct(doc.id, original.id, body);
+  expect(saved.kind).toBe('correction');
+  expect(saved.parent_version_id).toBe(original.id);
+  expect((saved.payload.data as { text: string }).text).toBe(text);
+  expect((await researcher.correct(doc.id, original.id, body)).id).toBe(saved.id);
+  await expect(
+    researcher.correct(doc.id, original.id, { ...body, text: 'Different' }),
+  ).rejects.toMatchObject({ status: 409 });
+  expect(await viewer.result(doc.id, original.id)).toEqual(original);
+  expect(Buffer.from(await (await viewer.image(doc.id, full.pages[0].id)).arrayBuffer())).toEqual(
+    bytes,
+  );
+  expect((await viewer.structured(doc.id)).pages[0].status).toBe('stale');
+  await expect(viewer.reprocess(doc.id, [saved.id, other.id])).rejects.toMatchObject({
+    status: 403,
+  });
+  await expect(researcher.reprocess(doc.id, [saved.id])).rejects.toMatchObject({ status: 409 });
+  const queued = await researcher.reprocess(doc.id, [saved.id, other.id]);
+  expect(queued.kind).toBe('extraction');
+  expect(queued.status).toBe('queued');
+  const after = await viewer.allResults(doc.id);
+  expect(after.some((version) => version.id === original.id)).toBe(true);
+  expect((await viewer.job(queued.id)).pipeline_status).toBe('incomplete_module_c');
+});

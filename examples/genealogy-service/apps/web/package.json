@@ -14,12 +14,13 @@
     "test:watch": "vitest",
     "test:backend": "vitest run --config vitest.backend.config.ts",
     "api:types": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts",
-    "format:check": "prettier --check src tests *.ts *.json index.html README.md A-02.1-report.md"
+    "format:check": "prettier --check src tests *.ts *.json index.html README.md A-02.*-report.md"
   },
   "dependencies": {
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.9.0"
+    "react-router-dom": "^7.9.0",
+    "utif": "3.1.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",

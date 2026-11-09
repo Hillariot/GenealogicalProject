@@ -98,3 +98,32 @@ describe('API client', () => {
     await expect(result).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
+
+describe('OCR history pagination', () => {
+  it('loads all result pages, retains old versions and stops at the reported total', async () => {
+    const transport = vi.fn<typeof fetch>();
+    const client = new ApiClient(transport);
+    transport
+      .mockResolvedValueOnce(
+        json({
+          access_token: 'temporary',
+          expires_at: '2099-01-01T00:00:00Z',
+          token_type: 'bearer',
+          user: researcher,
+        }),
+      )
+      .mockResolvedValueOnce(json(researcher));
+    await client.login('user', 'password');
+    const one = { id: 'one' };
+    const two = { id: 'two' };
+    transport
+      .mockResolvedValueOnce(json({ artifacts: [one], total: 2, offset: 0, limit: 100 }))
+      .mockResolvedValueOnce(json({ artifacts: [two], total: 2, offset: 1, limit: 100 }));
+    expect(await client.allResults('doc/1')).toEqual([one, two]);
+    expect(transport.mock.calls[2][0]).toBe('/api/v1/documents/doc%2F1/results?limit=100&offset=0');
+    expect(transport.mock.calls[3][0]).toBe('/api/v1/documents/doc%2F1/results?limit=100&offset=1');
+    expect(new Headers(transport.mock.calls[3][1]?.headers).get('Authorization')).toBe(
+      'Bearer temporary',
+    );
+  });
+});

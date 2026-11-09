@@ -20,10 +20,6 @@ def main():
         and not any(
             part in path
             for part in (
-                "/results",
-                "/corrections",
-                "/reprocess",
-                "/structured",
                 "/matches",
                 "/process",
                 "/retry",

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter } from 'react-router-dom';
+import { Link, createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { api } from '../src/api/client';
@@ -34,12 +34,21 @@ function transportFor(user: User, expiresIn = 3600000) {
   return transport;
 }
 function start(path = '/documents') {
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <Link to="/documents/new">Проверить доступ</Link>
-      <App />
-    </MemoryRouter>,
+  const router = createMemoryRouter(
+    [
+      {
+        path: '*',
+        element: (
+          <>
+            <Link to="/documents/new">Проверить доступ</Link>
+            <App />
+          </>
+        ),
+      },
+    ],
+    { initialEntries: [path] },
   );
+  render(<RouterProvider router={router} />);
 }
 async function signIn() {
   await userEvent.type(screen.getByLabelText('Логин'), 'user');
@@ -72,7 +81,7 @@ it('researcher can upload through client and reach the saved document card', asy
   await userEvent.type(screen.getByLabelText('Название документа'), document.title);
   fireEvent.submit(screen.getByRole('form'));
   expect(await screen.findByRole('heading', { name: document.title })).toBeVisible();
-  expect(screen.getByRole('heading', { name: 'Добавить страницу' })).toBeVisible();
+  expect(screen.getByText('Добавить страницу', { selector: 'summary' })).toBeVisible();
   const upload = transport.mock.calls.find(
     ([url, init]) => String(url).endsWith('/documents') && init?.method === 'POST',
   );

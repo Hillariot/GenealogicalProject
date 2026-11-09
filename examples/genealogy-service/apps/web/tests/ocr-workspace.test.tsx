@@ -1,0 +1,227 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { api, ApiError } from '../src/api/client';
+import { DraftGuardProvider } from '../src/navigation/DraftGuard';
+import { OcrWorkspace } from '../src/components/OcrWorkspace';
+import { researcher, viewer, job } from './fixtures';
+import { correction, multipage, ocr1, ocr2, structured } from './ocr-fixtures';
+import type { Artifact, User } from '../src/api/types';
+
+let user: User = researcher;
+vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user }) }));
+vi.mock('../src/components/ScanViewer', () => ({
+  ScanViewer: ({ page }: { page: { page_number: number } }) => (
+    <div>Оригинал страницы {page.page_number}</div>
+  ),
+}));
+beforeEach(() => {
+  user = researcher;
+  vi.spyOn(api, 'allResults').mockResolvedValue([ocr1, ocr2]);
+  vi.spyOn(api, 'structured').mockResolvedValue(structured);
+  vi.spyOn(api, 'jobs').mockResolvedValue([]);
+  vi.spyOn(api, 'document').mockResolvedValue(multipage);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+function show() {
+  const router = createMemoryRouter([
+    {
+      path: '*',
+      element: (
+        <DraftGuardProvider>
+          <Link to="/elsewhere">В каталог</Link>
+          <OcrWorkspace document={multipage} />
+        </DraftGuardProvider>
+      ),
+    },
+  ]);
+  render(<RouterProvider router={router} />);
+  return router;
+}
+async function ready() {
+  return await screen.findByRole('textbox', { name: 'Текст страницы' });
+}
+it('pairs the correct scan/text on multiple pages, retains Unicode and shows partial OCR', async () => {
+  show();
+  expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);
+  expect(screen.getByText('Оригинал страницы 1')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Следующая →' }));
+  expect(await ready()).toHaveValue('Страница вторая');
+  expect(screen.getByText('Оригинал страницы 2')).toBeVisible();
+  expect(screen.getByText(/Распознавание завершено частично/)).toBeVisible();
+});
+it('viewer can read history but cannot edit, save or reprocess', async () => {
+  user = viewer;
+  vi.mocked(api.allResults).mockResolvedValue([correction, ocr1, ocr2]);
+  show();
+  expect(await ready()).toHaveAttribute('readonly');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'История версий' }), ocr1.id);
+  expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);
+  expect(screen.queryByRole('button', { name: 'Сохранить новую версию' })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Повторно извлечь сведения' }),
+  ).not.toBeInTheDocument();
+});
+it('saves exact text and checksum to an append-only version and marks extraction stale', async () => {
+  const original = JSON.stringify(ocr1);
+  const savedText = '  Въ селѣ\nі ѳ ѣ ѵ — исправлено.  ';
+  const saved: Artifact = {
+    ...correction,
+    payload: { stage: 'correction', data: { text: savedText } },
+  };
+  vi.spyOn(api, 'correct').mockResolvedValue(saved);
+  vi.mocked(api.allResults)
+    .mockResolvedValueOnce([ocr1, ocr2])
+    .mockResolvedValue([saved, ocr1, ocr2]);
+  vi.mocked(api.structured)
+    .mockResolvedValueOnce(structured)
+    .mockResolvedValue({
+      ...structured,
+      pages: structured.pages.map((page) =>
+        page.page_id === 'page-1' ? { ...page, status: 'stale' } : page,
+      ),
+    });
+  show();
+  const textarea = await ready();
+  fireEvent.change(textarea, { target: { value: savedText } });
+  expect(screen.getByRole('button', { name: 'Повторно извлечь сведения' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить новую версию' }));
+  await waitFor(() =>
+    expect(api.correct).toHaveBeenCalledWith(
+      'doc-1',
+      'ocr-1',
+      {
+        correction_id: expect.stringMatching(/^[a-zA-Z0-9_-]+$/),
+        based_on_sha256: ocr1.sha256,
+        text: savedText,
+      },
+      expect.any(AbortSignal),
+    ),
+  );
+  expect(await screen.findByText(/Исправление сохранено новой версией/)).toBeVisible();
+  expect(await screen.findByText('Извлечение устарело после изменения текста.')).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'История версий' })).toHaveValue(saved.id);
+  expect(JSON.stringify(ocr1)).toBe(original);
+});
+it('preserves a conflicting draft through history refresh and requires explicit discard before selecting another version', async () => {
+  vi.spyOn(api, 'correct').mockRejectedValue(new ApiError(409));
+  show();
+  fireEvent.change(await ready(), { target: { value: 'Мой несохранённый текстъ' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить новую версию' }));
+  expect(await screen.findByText(/Конфликт версии. Ваш текст сохранён/)).toBeVisible();
+  vi.mocked(api.allResults).mockResolvedValue([correction, ocr1, ocr2]);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Обновить историю, сохранив мой текст' }),
+  );
+  await waitFor(() => expect(api.allResults).toHaveBeenCalledTimes(2));
+  expect(await ready()).toHaveValue('Мой несохранённый текстъ');
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'История версий' }),
+    correction.id,
+  );
+  expect(screen.getByRole('dialog')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+  expect(await ready()).toHaveValue('Мой несохранённый текстъ');
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'История версий' }),
+    correction.id,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Продолжить без сохранения' }));
+  expect(await ready()).toHaveValue('Ручная правка');
+});
+it('blocks page switching, router navigation and unload while text is unsaved', async () => {
+  const router = show();
+  fireEvent.change(await ready(), { target: { value: 'Не сохранено' } });
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Версия для страницы 2' }),
+    ocr2.id,
+  );
+  expect(await ready()).toHaveValue('Не сохранено');
+  expect(screen.getByRole('button', { name: 'Повторно извлечь сведения' })).toBeDisabled();
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Следующая →' }));
+  expect(screen.getByRole('dialog')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+  expect(screen.getByText('Оригинал страницы 1')).toBeVisible();
+  await userEvent.click(screen.getByRole('link', { name: 'В каталог' }));
+  expect(router.state.location.pathname).toBe('/');
+  expect(screen.getByRole('dialog')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Остаться' }));
+  expect(await ready()).toHaveValue('Не сохранено');
+  await userEvent.click(screen.getByRole('link', { name: 'В каталог' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Продолжить без сохранения' }));
+  expect(router.state.location.pathname).toBe('/elsewhere');
+  expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);
+  const afterDiscard = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(afterDiscard);
+  expect(afterDiscard.defaultPrevented).toBe(false);
+});
+it('reuses correction_id after uncertain network acknowledgement and prevents simultaneous saves', async () => {
+  const save = vi.spyOn(api, 'correct').mockRejectedValue(new ApiError(0));
+  show();
+  fireEvent.change(await ready(), { target: { value: 'Правка' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить новую версию' }));
+  await screen.findByRole('alert');
+  const id = save.mock.calls[0][2].correction_id;
+  let finish!: (value: Artifact) => void;
+  save.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить новую версию' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Сохраняем…' }));
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save.mock.calls[1][2].correction_id).toBe(id);
+  await act(async () => finish({ ...correction, payload: { data: { text: 'Правка' } } }));
+});
+it('sends a selected text version for every page and displays the new queued job', async () => {
+  vi.mocked(api.allResults).mockResolvedValue([correction, ocr1, ocr2]);
+  const process = vi
+    .spyOn(api, 'reprocess')
+    .mockResolvedValue({ ...job, id: 'new-job', kind: 'extraction' });
+  show();
+  await ready();
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Версия для страницы 2' }),
+    ocr2.id,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Повторно извлечь сведения' }));
+  await waitFor(() =>
+    expect(process).toHaveBeenCalledWith(
+      'doc-1',
+      [correction.id, ocr2.id],
+      expect.any(AbortSignal),
+    ),
+  );
+  expect(await screen.findByText(/Повторное извлечение поставлено в очередь/)).toBeVisible();
+  expect(screen.getByText('new-job')).toBeVisible();
+});
+it('does not enqueue an incomplete document and shows absence/error states', async () => {
+  vi.mocked(api.allResults).mockResolvedValue([ocr1]);
+  const process = vi.spyOn(api, 'reprocess');
+  show();
+  await ready();
+  expect(screen.getByRole('button', { name: 'Повторно извлечь сведения' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Следующая →' }));
+  expect(await screen.findByText('Для этой страницы пока нет OCR')).toBeVisible();
+  expect(process).not.toHaveBeenCalled();
+});
+it('refuses a reprocess preflight when a page was added elsewhere', async () => {
+  const process = vi.spyOn(api, 'reprocess');
+  vi.mocked(api.document).mockResolvedValue({
+    ...multipage,
+    pages: [...multipage.pages, { ...multipage.pages[0], id: 'new-page', page_number: 3 }],
+  });
+  show();
+  await ready();
+  await userEvent.click(screen.getByRole('button', { name: 'Повторно извлечь сведения' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Состав страниц изменился');
+  expect(process).not.toHaveBeenCalled();
+});

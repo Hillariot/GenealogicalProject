@@ -13,3 +13,7 @@ export type Document = Schemas['DocumentRead'];
 export type DocumentList = Schemas['DocumentList'];
 export type Job = Schemas['JobRead'];
 export type JobStatus = Job['status'];
+export type Artifact = Schemas['ArtifactRead'];
+export type ResultList = Schemas['ResultList'];
+export type CorrectionRequest = Schemas['CorrectionRequest'];
+export type StructuredResult = Schemas['StructuredResult'];

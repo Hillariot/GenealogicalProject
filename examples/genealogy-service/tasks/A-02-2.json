@@ -1,0 +1,37 @@
+{
+  "id": "A-02-2",
+  "title": "Document viewer and immutable OCR corrections",
+  "description": "User-authorized A-02.2: protected scans, per-page OCR versions, corrections and extraction reprocessing in existing frontend.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [
+    "A-02-1"
+  ],
+  "allowed_paths": [
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Protected multipage scan/OCR viewer",
+    "Researcher append-only corrections and viewer read-only access",
+    "Conflict/unsaved text protection and complete reprocess input",
+    "Build, automated tests and A-02.2 report"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-09T05:49:56.108447+00:00"
+    }
+  ],
+  "updated_at": "2026-11-09T05:50:05.061176+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

@@ -1,0 +1,361 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, errorText, isAbort } from '../api/client';
+import type { Artifact, Document, Job, StructuredResult } from '../api/types';
+import { useAuth } from '../auth/AuthProvider';
+import { useDraftGuard } from '../navigation/DraftGuard';
+import { pageVersions, reprocessInputs, versionLabel } from '../ocr/versions';
+import { useJobs } from '../hooks/useJobs';
+import { ErrorBox } from './common';
+import { JobBadge } from './Jobs';
+import { ScanViewer } from './ScanViewer';
+import { OcrEditor } from './OcrEditor';
+
+export function OcrWorkspace({ document }: { document: Document }) {
+  const pages = [...document.pages].sort((a, b) => a.page_number - b.page_number);
+  const [pageId, setPageId] = useState(pages[0]?.id || '');
+  const [versions, setVersions] = useState<Artifact[]>([]);
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
+  const [structured, setStructured] = useState<StructuredResult | null>(null);
+  const [structuredError, setStructuredError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [reprocessing, setReprocessing] = useState(false);
+  const [processError, setProcessError] = useState('');
+  const [submittedJob, setSubmittedJob] = useState<Job | null>(null);
+  const processController = useRef<AbortController | null>(null);
+  const processLock = useRef(false);
+  const completedJobs = useRef(new Set<string>());
+  const { user } = useAuth();
+  const guard = useDraftGuard();
+  const { jobs, error: jobsError, refresh: refreshJobs } = useJobs(document.id, revision);
+  const page = pages.find((value) => value.id === pageId) || pages[0];
+  const available = pageVersions(versions, page?.id || '');
+  const current = available.find(
+    (value) => value.artifact.id === selected[page?.id || ''],
+  )?.artifact;
+  const inputIds = reprocessInputs(pages, versions, selected);
+  const activeJobs = jobs?.some((job) => ['queued', 'running'].includes(job.status)) || false;
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  useEffect(() => {
+    const request = new AbortController();
+    setLoading(true);
+    setHistoryError('');
+    setStructured(null);
+    setStructuredError('');
+    void api
+      .allResults(document.id, request.signal)
+      .then((result) => {
+        if (request.signal.aborted) return;
+        setVersions(result);
+        setSelected((previous) => {
+          const next = { ...previous };
+          for (const page of document.pages)
+            if (!next[page.id]) next[page.id] = pageVersions(result, page.id)[0]?.artifact.id || '';
+          return next;
+        });
+      })
+      .catch((error) => {
+        if (!isAbort(error)) setHistoryError(errorText(error));
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setLoading(false);
+      });
+    void api
+      .structured(document.id, request.signal)
+      .then((value) => {
+        if (!request.signal.aborted) setStructured(value);
+      })
+      .catch((error) => {
+        if (!isAbort(error)) setStructuredError(errorText(error));
+      });
+    return () => request.abort();
+  }, [document.id, document.pages, revision]);
+  useEffect(() => {
+    if (!jobs) return;
+    let changed = false;
+    for (const job of jobs)
+      if (['completed', 'failed'].includes(job.status)) {
+        const key = job.id + ':' + job.attempt_count + ':' + job.status;
+        if (!completedJobs.current.has(key)) {
+          completedJobs.current.add(key);
+          changed = true;
+        }
+      }
+    if (changed) reload();
+  }, [jobs, reload]);
+  useEffect(() => () => processController.current?.abort(), []);
+  const choose = (targetPage: string, version: string) => {
+    const action = () => {
+      setSelected((value) => ({ ...value, [targetPage]: version }));
+      setNotice('');
+    };
+    if (targetPage === page?.id && version !== current?.id) guard.request(action);
+    else action();
+  };
+  async function reprocess() {
+    if (!inputIds || guard.dirty || processLock.current || user?.role !== 'researcher') return;
+    processLock.current = true;
+    setReprocessing(true);
+    setProcessError('');
+    setSubmittedJob(null);
+    processController.current = new AbortController();
+    try {
+      // Refresh document + history before enqueue to detect pages added elsewhere.
+      const fresh = await api.document(document.id, processController.current.signal);
+      const freshHistory = await api.allResults(document.id, processController.current.signal);
+      const checked = reprocessInputs(fresh.pages, freshHistory, selected);
+      if (!checked || fresh.pages.length !== pages.length)
+        throw new ApiError(
+          409,
+          'Состав страниц изменился или текст недоступен. Обновите карточку и выберите версии для всех страниц.',
+        );
+      const job = await api.reprocess(document.id, checked, processController.current.signal);
+      if (processController.current.signal.aborted) return;
+      setSubmittedJob(job);
+      setNotice(
+        'Повторное извлечение поставлено в очередь. Входные версии зафиксированы сервером.',
+      );
+      setStructured(null);
+      reload();
+    } catch (error) {
+      if (!isAbort(error)) setProcessError(errorText(error));
+    } finally {
+      processLock.current = false;
+      setReprocessing(false);
+    }
+  }
+  if (!page)
+    return (
+      <section className="panel detail-panel">
+        <p>У документа пока нет страниц.</p>
+      </section>
+    );
+  const extracted = structured?.pages.find((item) => item.page_id === page.id);
+  let extractionState = 'Получаем состояние извлечения…';
+  if (guard.dirty)
+    extractionState = 'Текст изменён, но ещё не сохранён. Извлечение не относится к этим правкам.';
+  else if (extracted?.status === 'stale')
+    extractionState = 'Извлечение устарело после изменения текста.';
+  else if (extracted?.status === 'not_extracted')
+    extractionState = 'Сведения из этой страницы ещё не извлечены.';
+  else if (extracted?.status === 'available')
+    extractionState =
+      extracted.input_version_id === current?.id
+        ? 'Извлечение соответствует выбранной сохранённой версии.'
+        : 'Извлечение относится к другой версии текста.';
+  const displayedJob = jobs?.find((job) => job.id === submittedJob?.id) || submittedJob;
+  return (
+    <section className="ocr-workspace" aria-label="Проверка OCR">
+      <div className="review-heading">
+        <div>
+          <p className="eyebrow">ПРОВЕРКА ПЕРВОИСТОЧНИКА</p>
+          <h2>Скан и текст</h2>
+        </div>
+        <span className="muted">
+          Страниц с текстом:{' '}
+          {
+            pages.filter((page) =>
+              pageVersions(versions, page.id).some((value) => value.text !== null),
+            ).length
+          }{' '}
+          / {pages.length} стр.
+        </span>
+      </div>
+      <nav className="page-navigation" aria-label="Страницы документа">
+        <button
+          disabled={pages[0].id === page.id}
+          onClick={() =>
+            guard.request(() =>
+              setPageId(pages[pages.findIndex((value) => value.id === page.id) - 1].id),
+            )
+          }
+        >
+          ← Предыдущая
+        </button>
+        <label>
+          Страница
+          <select
+            value={page.id}
+            onChange={(event) => {
+              const id = event.target.value;
+              guard.request(() => setPageId(id));
+            }}
+          >
+            {pages.map((item) => (
+              <option key={item.id} value={item.id}>
+                Страница {item.page_number}
+                {item.archive_sheet ? ' · лист ' + item.archive_sheet : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          disabled={pages[pages.length - 1].id === page.id}
+          onClick={() =>
+            guard.request(() =>
+              setPageId(pages[pages.findIndex((value) => value.id === page.id) + 1].id),
+            )
+          }
+        >
+          Следующая →
+        </button>
+      </nav>
+      <div className="review-columns">
+        <ScanViewer key={page.id} page={page} />
+        <section className="panel text-panel" aria-label="Распознанный текст">
+          <div className="text-toolbar">
+            <h2>Распознанный текст</h2>
+            <button className="text-button" disabled={loading} onClick={reload}>
+              Обновить историю
+            </button>
+          </div>
+          {historyError && <ErrorBox message={'История OCR: ' + historyError} retry={reload} />}
+          {loading && (
+            <p role="status" className="muted">
+              Загружаем версии OCR…
+            </p>
+          )}
+          {!!available.length && (
+            <label className="version-select">
+              История версий
+              <select
+                value={current?.id || ''}
+                onChange={(event) => choose(page.id, event.target.value)}
+              >
+                {available.map((value) => (
+                  <option key={value.artifact.id} value={value.artifact.id}>
+                    {versionLabel(value.artifact)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {current ? (
+            <OcrEditor
+              key={page.id + ':' + current.id}
+              version={current}
+              onRefresh={reload}
+              onSaved={(saved) => {
+                setVersions((value) => [saved, ...value.filter((item) => item.id !== saved.id)]);
+                setSelected((value) => ({ ...value, [page.id]: saved.id }));
+                setStructured(null);
+                setNotice('Исправление сохранено новой версией. Исходный OCR доступен в истории.');
+                reload();
+              }}
+            />
+          ) : (
+            !loading &&
+            !historyError && (
+              <div className="no-ocr">
+                <h3>Для этой страницы пока нет OCR</h3>
+                <p>
+                  Оригинал доступен слева. Результат появится после распознавания; успешное
+                  завершение других страниц не означает завершения этой.
+                </p>
+              </div>
+            )
+          )}
+          {structuredError ? (
+            <ErrorBox message={'Состояние извлечения: ' + structuredError} retry={reload} />
+          ) : (
+            <p
+              className={
+                'extraction-state ' +
+                (guard.dirty || extracted?.status === 'stale' ? 'warning' : '')
+              }
+              role="status"
+            >
+              {extractionState}
+            </p>
+          )}
+        </section>
+      </div>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      <section className="panel reprocess-panel">
+        <h2>Повторное извлечение сведений</h2>
+        <p className="muted">
+          Выберите сохранённый текст для каждой страницы. Повторное извлечение использует эти версии
+          и не запускает новое распознавание сканов.
+        </p>
+        <div className="reprocess-inputs">
+          {pages.map((item) => (
+            <label key={item.id}>
+              Текст страницы {item.page_number}
+              <select
+                aria-label={'Версия для страницы ' + item.page_number}
+                value={selected[item.id] || ''}
+                onChange={(event) => choose(item.id, event.target.value)}
+                disabled={reprocessing}
+              >
+                {!selected[item.id] && <option value="">Нет выбранного текста</option>}
+                {pageVersions(versions, item.id).map((value) => (
+                  <option key={value.artifact.id} value={value.artifact.id}>
+                    {versionLabel(value.artifact)}
+                    {value.text === null ? ' · нет текста' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        {!inputIds && (
+          <p className="warning">Для запуска нужна одна версия с текстом для каждой страницы.</p>
+        )}
+        {guard.dirty && (
+          <p className="warning">Сначала сохраните правки или явно откажитесь от них.</p>
+        )}
+        {jobsError && <ErrorBox message={'Задания: ' + jobsError} retry={refreshJobs} />}
+        <div className="job-summary">
+          {jobs?.map((job) => (
+            <div key={job.id}>
+              <JobBadge job={job} />
+              <span>
+                {job.kind} · {job.stage}
+              </span>
+              {job.error && <ErrorBox message={job.error} />}
+              {!job.processing_enabled && ['queued', 'running'].includes(job.status) && (
+                <small>Обработчик выключен на сервере.</small>
+              )}
+            </div>
+          ))}
+        </div>
+        {displayedJob && (
+          <p role="status">
+            Новое задание <code>{displayedJob.id}</code>: <JobBadge job={displayedJob} />
+          </p>
+        )}
+        {processError && <ErrorBox message={processError} />}
+        {user?.role === 'researcher' ? (
+          <button
+            className="primary"
+            onClick={() => void reprocess()}
+            disabled={
+              !inputIds ||
+              guard.dirty ||
+              loading ||
+              !!historyError ||
+              !jobs ||
+              !!jobsError ||
+              activeJobs ||
+              reprocessing
+            }
+          >
+            {reprocessing ? 'Ставим в очередь…' : 'Повторно извлечь сведения'}
+          </button>
+        ) : (
+          <p className="muted">Запуск повторного извлечения доступен исследователю.</p>
+        )}
+        <p className="footnote">
+          Завершение задания — завершение отдельного этапа. Полный генеалогический цикл ещё не
+          завершён.
+        </p>
+      </section>
+    </section>
+  );
+}

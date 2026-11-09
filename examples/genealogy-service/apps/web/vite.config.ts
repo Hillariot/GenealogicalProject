@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
   if (!/^https?:\/\//.test(target)) throw new Error('WEB_API_PROXY_TARGET must be HTTP(S)');
   return {
     plugins: [react()],
+    optimizeDeps: { include: ['utif'] },
     server: { port: 3000, strictPort: true, proxy: { '/api': { target, changeOrigin: true } } },
     preview: { port: 3000, strictPort: true },
   };
