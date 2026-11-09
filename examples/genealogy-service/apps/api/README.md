@@ -104,3 +104,5 @@ Implementation follows FastAPI lifespan resource management and Docker Compose h
 B-03/A-01.5 adds the optional real OCR/extraction handler, append-only result storage and correction/reprocessing APIs: [results and pipeline](docs/results.md). C-01 matching is available: [matching API and replay](docs/matching.md). Kinship/tree stages remain absent.
 
 A-01.6: [authentication, operator CLI, protected API and backup/restore](docs/auth-operations.md).
+
+A-02.3: [structured evidence review and immutable manual corrections](docs/structured-review.md).

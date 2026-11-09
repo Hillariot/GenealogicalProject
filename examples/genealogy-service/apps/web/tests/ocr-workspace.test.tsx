@@ -9,6 +9,7 @@ import { researcher, viewer, job } from './fixtures';
 import { correction, multipage, ocr1, ocr2, structured } from './ocr-fixtures';
 import type { Artifact, User } from '../src/api/types';
 
+vi.mock('../src/components/StructuredReviewPanel', () => ({ StructuredReviewPanel: () => null }));
 let user: User = researcher;
 vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user }) }));
 vi.mock('../src/components/ScanViewer', () => ({

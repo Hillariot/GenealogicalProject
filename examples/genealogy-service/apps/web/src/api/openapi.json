@@ -775,6 +775,301 @@
         "title": "ResultList",
         "type": "object"
       },
+      "ReviewValue": {
+        "additionalProperties": false,
+        "properties": {
+          "earliest": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original"
+          },
+          "precision": {
+            "enum": [
+              "exact",
+              "approximate",
+              "range",
+              "unknown"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "precision"
+        ],
+        "title": "ReviewValue",
+        "type": "object"
+      },
+      "StructuredCorrectionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StructuredCorrectionRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "StructuredCorrectionList",
+        "type": "object"
+      },
+      "StructuredCorrectionRead": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "artifact_version_id": {
+            "title": "Artifact Version Id",
+            "type": "string"
+          },
+          "author_id": {
+            "title": "Author Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "mention_name",
+              "fact_value",
+              "add_fact"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "page_id": {
+            "title": "Page Id",
+            "type": "string"
+          },
+          "predicate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicate"
+          },
+          "previous_value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source_refs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ReviewValue"
+          }
+        },
+        "required": [
+          "id",
+          "document_id",
+          "page_id",
+          "artifact_version_id",
+          "author_id",
+          "created_at",
+          "operation",
+          "target_id",
+          "predicate",
+          "value",
+          "previous_value",
+          "source_refs",
+          "reason",
+          "active"
+        ],
+        "title": "StructuredCorrectionRead",
+        "type": "object"
+      },
+      "StructuredCorrectionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_version_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Artifact Version Id",
+            "type": "string"
+          },
+          "based_on_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Based On Sha256",
+            "type": "string"
+          },
+          "correction_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Correction Id",
+            "type": "string"
+          },
+          "expected_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "mention_name",
+              "fact_value",
+              "add_fact"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "predicate": {
+            "anyOf": [
+              {
+                "enum": [
+                  "birth_date",
+                  "birth_place",
+                  "death_date",
+                  "death_place",
+                  "sex",
+                  "residence",
+                  "age",
+                  "occupation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicate"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Target Id",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ReviewValue"
+          }
+        },
+        "required": [
+          "correction_id",
+          "artifact_version_id",
+          "based_on_sha256",
+          "expected_revision",
+          "operation",
+          "target_id",
+          "value"
+        ],
+        "title": "StructuredCorrectionRequest",
+        "type": "object"
+      },
       "StructuredPage": {
         "properties": {
           "artifact_version_id": {
@@ -830,6 +1125,16 @@
           "page_id": {
             "title": "Page Id",
             "type": "string"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructuredReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source": {
             "anyOf": [
@@ -897,6 +1202,68 @@
           "pages"
         ],
         "title": "StructuredResult",
+        "type": "object"
+      },
+      "StructuredReview": {
+        "properties": {
+          "applied_correction_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Applied Correction Ids",
+            "type": "array"
+          },
+          "base_sha256": {
+            "title": "Base Sha256",
+            "type": "string"
+          },
+          "effective_facts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Effective Facts",
+            "type": "array"
+          },
+          "effective_mentions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Effective Mentions",
+            "type": "array"
+          },
+          "field_corrections": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Field Corrections",
+            "type": "object"
+          },
+          "needs_recalculation": {
+            "title": "Needs Recalculation",
+            "type": "boolean"
+          },
+          "previous_correction_count": {
+            "title": "Previous Correction Count",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "field_corrections",
+          "base_sha256",
+          "effective_mentions",
+          "effective_facts",
+          "applied_correction_ids",
+          "previous_correction_count",
+          "needs_recalculation"
+        ],
+        "title": "StructuredReview",
         "type": "object"
       },
       "TokenRead": {
@@ -2547,6 +2914,167 @@
           }
         ],
         "summary": "Structured",
+        "tags": [
+          "results"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/structured/corrections": {
+      "get": {
+        "operationId": "structured_corrections_api_v1_documents__document_id__structured_corrections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredCorrectionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Structured Corrections",
+        "tags": [
+          "results"
+        ]
+      },
+      "post": {
+        "operationId": "structured_correction_api_v1_documents__document_id__structured_corrections_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StructuredCorrectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredCorrectionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Structured Correction",
         "tags": [
           "results"
         ]

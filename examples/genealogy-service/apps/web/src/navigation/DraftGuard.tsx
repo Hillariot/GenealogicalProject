@@ -12,13 +12,27 @@ import { useAuth } from '../auth/AuthProvider';
 
 type Guard = {
   dirty: boolean;
+  track: (source: string, dirty: boolean) => void;
   discardRevision: number;
   setDirty: (value: boolean) => void;
   request: (action: () => void) => void;
 };
 const Context = createContext<Guard | null>(null);
 export function DraftGuardProvider({ children }: { children: ReactNode }) {
-  const [dirty, setDirty] = useState(false);
+  const [sources, setSources] = useState<Record<string, boolean>>({});
+  const track = useCallback(
+    (source: string, value: boolean) =>
+      setSources((previous) => {
+        if (!!previous[source] === value) return previous;
+        const next = { ...previous };
+        if (value) next[source] = true;
+        else delete next[source];
+        return next;
+      }),
+    [],
+  );
+  const setDirty = useCallback((value: boolean) => track('ocr', value), [track]);
+  const dirty = Object.values(sources).some(Boolean);
   const [discardRevision, setDiscardRevision] = useState(0);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,7 +65,7 @@ export function DraftGuardProvider({ children }: { children: ReactNode }) {
     setPending(null);
   };
   const discard = () => {
-    setDirty(false);
+    setSources({});
     setDiscardRevision((value) => value + 1);
     if (blocked) blocker.proceed();
     const action = pending;
@@ -59,7 +73,7 @@ export function DraftGuardProvider({ children }: { children: ReactNode }) {
     action?.();
   };
   return (
-    <Context.Provider value={{ dirty, discardRevision, setDirty, request }}>
+    <Context.Provider value={{ dirty, discardRevision, setDirty, track, request }}>
       {children}
       <dialog
         className="draft-dialog"
@@ -71,7 +85,7 @@ export function DraftGuardProvider({ children }: { children: ReactNode }) {
         }}
       >
         <h2 id="draft-title">Есть несохранённые изменения</h2>
-        <p>Текст ещё не сохранён на сервере. Если продолжить, эти изменения будут потеряны.</p>
+        <p>Изменения ещё не сохранены на сервере. Если продолжить, они будут потеряны.</p>
         <div className="dialog-actions">
           <button onClick={stay} autoFocus>
             Остаться

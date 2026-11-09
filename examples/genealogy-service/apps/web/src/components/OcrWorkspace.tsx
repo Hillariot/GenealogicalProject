@@ -9,6 +9,7 @@ import { ErrorBox } from './common';
 import { JobBadge } from './Jobs';
 import { ScanViewer } from './ScanViewer';
 import { OcrEditor } from './OcrEditor';
+import { StructuredReviewPanel } from './StructuredReviewPanel';
 
 export function OcrWorkspace({ document }: { document: Document }) {
   const pages = [...document.pages].sort((a, b) => a.page_number - b.page_number);
@@ -272,6 +273,22 @@ export function OcrWorkspace({ document }: { document: Document }) {
           )}
         </section>
       </div>
+      <StructuredReviewPanel
+        key={page.id}
+        documentId={document.id}
+        pageId={page.id}
+        pageNumber={page.page_number}
+        data={extracted}
+        textVersionId={current?.id}
+        loading={!structured && !structuredError}
+        revision={revision}
+        onRefresh={reload}
+        onSource={() => {
+          const target = window.document.querySelector<HTMLElement>('.scan-viewport');
+          target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target?.focus();
+        }}
+      />
       {notice && (
         <p className="notice" role="status">
           {notice}

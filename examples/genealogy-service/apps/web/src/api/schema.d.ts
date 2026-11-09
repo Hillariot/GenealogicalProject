@@ -227,6 +227,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/structured/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Structured Corrections */
+        get: operations["structured_corrections_api_v1_documents__document_id__structured_corrections_get"];
+        put?: never;
+        /** Structured Correction */
+        post: operations["structured_correction_api_v1_documents__document_id__structured_corrections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -515,6 +533,93 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ReviewValue */
+        ReviewValue: {
+            /** Earliest */
+            earliest?: string | null;
+            /** Latest */
+            latest?: string | null;
+            /** Original */
+            original?: string | null;
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision: "exact" | "approximate" | "range" | "unknown";
+            /** Value */
+            value: string | null;
+        };
+        /** StructuredCorrectionList */
+        StructuredCorrectionList: {
+            /** Items */
+            items: components["schemas"]["StructuredCorrectionRead"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** StructuredCorrectionRead */
+        StructuredCorrectionRead: {
+            /** Active */
+            active: boolean;
+            /** Artifact Version Id */
+            artifact_version_id: string;
+            /** Author Id */
+            author_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Document Id */
+            document_id: string;
+            /** Id */
+            id: string;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "mention_name" | "fact_value" | "add_fact";
+            /** Page Id */
+            page_id: string;
+            /** Predicate */
+            predicate: string | null;
+            previous_value: components["schemas"]["ReviewValue"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Source Refs */
+            source_refs: {
+                [key: string]: unknown;
+            }[];
+            /** Target Id */
+            target_id: string;
+            value: components["schemas"]["ReviewValue"];
+        };
+        /** StructuredCorrectionRequest */
+        StructuredCorrectionRequest: {
+            /** Artifact Version Id */
+            artifact_version_id: string;
+            /** Based On Sha256 */
+            based_on_sha256: string;
+            /** Correction Id */
+            correction_id: string;
+            /** Expected Revision */
+            expected_revision: string;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "mention_name" | "fact_value" | "add_fact";
+            /** Predicate */
+            predicate?: ("birth_date" | "birth_place" | "death_date" | "death_place" | "sex" | "residence" | "age" | "occupation") | null;
+            /** Reason */
+            reason?: string | null;
+            /** Target Id */
+            target_id: string;
+            value: components["schemas"]["ReviewValue"];
+        };
         /** StructuredPage */
         StructuredPage: {
             /** Artifact Version Id */
@@ -535,6 +640,7 @@ export interface components {
             } | null;
             /** Page Id */
             page_id: string;
+            review?: components["schemas"]["StructuredReview"] | null;
             /** Source */
             source?: {
                 [key: string]: unknown;
@@ -569,6 +675,31 @@ export interface components {
              * @constant
              */
             schema_version: "1.0";
+        };
+        /** StructuredReview */
+        StructuredReview: {
+            /** Applied Correction Ids */
+            applied_correction_ids: string[];
+            /** Base Sha256 */
+            base_sha256: string;
+            /** Effective Facts */
+            effective_facts: {
+                [key: string]: unknown;
+            }[];
+            /** Effective Mentions */
+            effective_mentions: {
+                [key: string]: unknown;
+            }[];
+            /** Field Corrections */
+            field_corrections: {
+                [key: string]: string;
+            };
+            /** Needs Recalculation */
+            needs_recalculation: boolean;
+            /** Previous Correction Count */
+            previous_correction_count: number;
+            /** Revision */
+            revision: string;
         };
         /** TokenRead */
         TokenRead: {
@@ -1651,6 +1782,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StructuredResult"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    structured_corrections_api_v1_documents__document_id__structured_corrections_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                page_id?: string | null;
+            };
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuredCorrectionList"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    structured_correction_api_v1_documents__document_id__structured_corrections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StructuredCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuredCorrectionRead"];
                 };
             };
             /** @description Unprocessable Entity */

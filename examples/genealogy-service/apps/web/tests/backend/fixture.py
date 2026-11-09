@@ -1,7 +1,7 @@
 """Test launcher for the EXISTING FastAPI app; no new routes or runtime backend.
 
-Only a disposable SQLite database and originals directory are used. Never imports
-production configuration or connects to PostgreSQL/Redis. Credentials come from
+Only disposable SQLite or explicitly opted-in loopback PostgreSQL schemas are used.
+Never imports production configuration or connects to Redis. Credentials come from
 the test runner environment and are not written to files.
 """
 
@@ -37,21 +37,55 @@ def test_root(raw: str) -> Path:
     return root
 
 
+def pg_url(root: Path):
+    from sqlalchemy.engine import make_url
+
+    raw = os.environ.get("GENEALOGY_WEB_TEST_POSTGRES_URL")
+    if not raw:
+        return None
+    url = make_url(raw)
+    if url.host not in {"127.0.0.1", "localhost"} or not (url.database or "").endswith("_test"):
+        raise ValueError(
+            "Web tests require a disposable loopback PostgreSQL database ending in _test"
+        )
+    return url.set(drivername="postgresql+psycopg")
+
+
+def schema_name(root: Path):
+    import hashlib
+
+    return "web_test_" + hashlib.sha256(root.name.encode()).hexdigest()[:20]
+
+
 def database(root: Path) -> Database:
+    url = pg_url(root)
     engine = create_async_engine(
-        "sqlite+aiosqlite:///" + (root / "test.sqlite").as_posix(),
+        url if url else "sqlite+aiosqlite:///" + (root / "test.sqlite").as_posix(),
+        connect_args={"options": "-csearch_path=" + schema_name(root)} if url else {},
         poolclass=NullPool,
+        hide_parameters=True,
     )
-    event.listen(
-        engine.sync_engine,
-        "connect",
-        lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"),
-    )
+    if not url:
+        event.listen(
+            engine.sync_engine,
+            "connect",
+            lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"),
+        )
     return Database(engine)
 
 
 def prepare(root: Path) -> None:
-    engine = create_engine("sqlite:///" + (root / "test.sqlite").as_posix())
+    url = pg_url(root)
+    engine = create_engine(
+        url if url else "sqlite:///" + (root / "test.sqlite").as_posix(),
+        connect_args={"options": "-csearch_path=" + schema_name(root)} if url else {},
+        hide_parameters=True,
+    )
+    if url:
+        from sqlalchemy import text
+
+        with engine.begin() as connection:
+            connection.execute(text('CREATE SCHEMA "' + schema_name(root) + '"'))
     cfg = Config(str(API_ROOT / "alembic.ini"))
     with engine.begin() as connection:
         cfg.attributes["connection"] = connection
@@ -85,12 +119,10 @@ async def transition(root: Path, job_id: str, state: str) -> None:
 
 
 async def seed_ocr(root: Path, document_id: str) -> list[str]:
-    """Synthetic immutable fixtures only. No OCR model or extraction algorithm runs."""
-    import hashlib
-
+    """Synthetic OCR fixtures, followed by the existing baseline extractor. No OCR model runs."""
     from genealogy_api.models import Document, DocumentPage, StoredFile
     from genealogy_api.services.results import ResultService, stable_id
-    from genealogy_extraction import ExtractionRequest, ExtractionResult
+    from genealogy_extraction import BaselineExtractor, ExtractionRequest
     from genealogy_ocr.adapters import EngineConfig
     from genealogy_ocr.api import OCRService, PageRequest
     from genealogy_ocr.contracts import Profile
@@ -134,7 +166,10 @@ async def seed_ocr(root: Path, document_id: str) -> list[str]:
                 pages.append((page.id, page.page_number, original.storage_key, original.sha256))
         ids = []
         for page_id, number, key, sha256 in pages:
-            text = "Въ селѣ Ивановскомъ. Буквы: ѣ, і, ѳ, ѵ.\nСтраница " + str(number)
+            text = (
+                "Петров Иван Петрович родился около 1860 года; место рождения: Тула. Буквы: ѣ, і, ѳ, ѵ.\nСтраница "
+                + str(number)
+            )
             status = "success" if number == 1 else "partial"
 
             def executor(sample, image_root, config, weights, text=text, status=status):
@@ -219,20 +254,16 @@ async def seed_ocr(root: Path, document_id: str) -> list[str]:
                     attempt_id=attempt_id,
                 )
             ids.append(version_id)
-            extraction = ExtractionResult(
-                request=ExtractionRequest(
+            extraction = BaselineExtractor().extract(
+                ExtractionRequest(
                     document_id=document_id,
                     page_id=page_id,
                     source_id=source_id,
                     input_version_id=version_id,
                     text=text,
-                ),
-                text_sha256=hashlib.sha256(text.encode()).hexdigest(),
-                mentions=[],
-                facts=[],
-                spans=[],
-                limitations=["Synthetic fixture only; no extraction engine ran"],
+                )
             )
+            extraction.limitations.append("Synthetic web fixture; existing baseline extractor only")
             extracted_id = stable_id("web-fixture-extraction", page_id)
             extracted_payload = {
                 "schema_version": "1.0",
@@ -264,14 +295,87 @@ async def seed_ocr(root: Path, document_id: str) -> list[str]:
         await db.close()
 
 
+async def extract_job(root: Path, job_id: str):
+    """Test-only execution of the existing extractor against frozen inputs, no OCR."""
+    from genealogy_api.models import ProcessingJob
+    from genealogy_api.services.results import ResultService, stable_id, text_of
+    from genealogy_extraction import BaselineExtractor, ExtractionRequest
+
+    db = database(root)
+    settings = Settings(
+        _env_file=None,
+        postgres_password="unused-test-only",
+        file_storage_root=root / "originals",
+        result_storage_root=root / "results",
+    )
+    results = ResultService(db, settings)
+    try:
+        async with db.transaction() as session:
+            job = await session.get(ProcessingJob, job_id)
+            if job is None or job.kind != "extraction" or job.status != "queued":
+                raise ValueError("An owned queued extraction fixture job is required")
+            document_id = job.document_id
+            inputs = list(job.input_version_ids or [])
+            jobs = ProcessingJobService(session)
+            await jobs.start(job_id, "extracting")
+            _, attempt = await jobs._locked(job_id)
+            attempt_id = attempt.id
+        for version_id in inputs:
+            async with db.transaction() as session:
+                version, _, payload = await results._load(session, version_id, document_id)
+                page_id = version.page_id
+                snapshot = payload["source_snapshot"]
+                extracted = BaselineExtractor().extract(
+                    ExtractionRequest(
+                        document_id=document_id,
+                        page_id=page_id,
+                        source_id=snapshot["id"],
+                        input_version_id=version_id,
+                        text=text_of(payload),
+                    )
+                )
+                extracted.limitations.append(
+                    "Synthetic workflow fixture; no OCR model or queue worker ran"
+                )
+                artifact_id = stable_id(attempt_id, page_id, "extraction")
+                envelope = {
+                    "schema_version": "1.0",
+                    "stage": "extraction",
+                    "document_id": document_id,
+                    "page_id": page_id,
+                    "artifact_version_id": artifact_id,
+                    "input_version_id": version_id,
+                    "source_snapshot": snapshot,
+                    "data": extracted.model_dump(mode="json"),
+                }
+                await results._record(
+                    session,
+                    artifact_id,
+                    document_id,
+                    page_id,
+                    "extraction",
+                    envelope,
+                    parent_id=version_id,
+                    attempt_id=attempt_id,
+                )
+        async with db.transaction() as session:
+            await ProcessingJobService(session).finish(job_id)
+    finally:
+        await db.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("root")
     parser.add_argument("--job")
     parser.add_argument("--seed-ocr")
+    parser.add_argument("--extract-job")
     parser.add_argument("--state", choices=["running", "completed", "failed"])
     args = parser.parse_args()
     root = test_root(args.root)
+    if args.extract_job:
+        asyncio.run(extract_job(root, args.extract_job), loop_factory=asyncio.SelectorEventLoop)
+        return
     if args.seed_ocr:
         ids = asyncio.run(seed_ocr(root, args.seed_ocr), loop_factory=asyncio.SelectorEventLoop)
         print(json.dumps({"version_ids": ids}), flush=True)

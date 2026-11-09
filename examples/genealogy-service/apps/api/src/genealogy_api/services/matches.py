@@ -351,12 +351,27 @@ class MatchingService:
             else {}
         )
         sigs = await signatures(session, pids)
+        # Structured edits are not consumed by the matching algorithm yet.
+        # Preserve old evidence, but never advertise its assumptions as current.
+        reviewed = (
+            set(
+                await session.scalars(
+                    select(ArtifactVersion.page_id).where(
+                        ArtifactVersion.page_id.in_(pids),
+                        ArtifactVersion.artifact_kind == "structured_correction",
+                    )
+                )
+            )
+            if pids
+            else set()
+        )
         return {
             r.id: bool(
                 (p := states.get(r.page_id))
                 and p.extraction_id == r.extraction_id
                 and p.text_id == r.text_id
                 and sigs.get(r.page_id) == r.source_signature
+                and r.page_id not in reviewed
             )
             for r in records
         }

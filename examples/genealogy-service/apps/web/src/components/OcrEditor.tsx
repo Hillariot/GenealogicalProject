@@ -22,7 +22,7 @@ export function OcrEditor({
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
   const { user } = useAuth();
-  const { setDirty, discardRevision } = useDraftGuard();
+  const { setDirty, discardRevision, dirty: anyDirty } = useDraftGuard();
   const writable = user?.role === 'researcher';
   const dirty = text !== original;
   const lock = useRef(false);
@@ -86,6 +86,9 @@ export function OcrEditor({
   }
   return (
     <div className="ocr-editor">
+      {anyDirty && !dirty && (
+        <p className="warning">Сначала сохраните или отмените правку структурированных сведений.</p>
+      )}
       <div className="version-meta">
         <span className={'badge ' + (version.kind === 'correction' ? 'completed' : 'neutral')}>
           {version.kind === 'correction' ? 'Ручное исправление' : 'Автоматический OCR'}
@@ -121,7 +124,7 @@ export function OcrEditor({
           aria-label="Текст страницы"
           className="ocr-text"
           value={text}
-          readOnly={!writable || busy}
+          readOnly={!writable || busy || (anyDirty && !dirty)}
           maxLength={2000000}
           spellCheck={false}
           autoCorrect="off"

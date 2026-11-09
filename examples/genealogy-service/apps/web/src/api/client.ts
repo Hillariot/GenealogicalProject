@@ -10,6 +10,9 @@ import type {
   ResultList,
   CorrectionRequest,
   StructuredResult,
+  StructuredCorrectionRequest,
+  StructuredCorrectionList,
+  StructuredCorrection,
 } from './types';
 
 const messages: Record<number, string> = {
@@ -206,6 +209,24 @@ export class ApiClient {
     return this.request<StructuredResult>(
       '/documents/' + encodeURIComponent(documentId) + '/structured',
       { signal },
+    );
+  }
+  structuredHistory(documentId: string, pageId: string, offset = 0, signal?: AbortSignal) {
+    const query = new URLSearchParams({ page_id: pageId, limit: '100', offset: String(offset) });
+    return this.request<StructuredCorrectionList>(
+      '/documents/' + encodeURIComponent(documentId) + '/structured/corrections?' + query,
+      { signal },
+    );
+  }
+  correctStructured(documentId: string, body: StructuredCorrectionRequest, signal?: AbortSignal) {
+    return this.request<StructuredCorrection>(
+      '/documents/' + encodeURIComponent(documentId) + '/structured/corrections',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      },
     );
   }
   reprocess(documentId: string, inputVersionIds: string[], signal?: AbortSignal) {
