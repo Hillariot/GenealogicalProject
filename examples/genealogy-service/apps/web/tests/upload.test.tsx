@@ -1,0 +1,101 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { api, ApiError } from '../src/api/client';
+import { UploadForm, validateFile, MAX_UPLOAD_BYTES } from '../src/components/UploadForm';
+import { researcher, viewer, document } from './fixtures';
+let user = researcher;
+vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user }) }));
+beforeEach(() => {
+  vi.restoreAllMocks();
+  user = researcher;
+});
+function renderForm(props = {}) {
+  return render(
+    <MemoryRouter>
+      <UploadForm onSuccess={vi.fn()} {...props} />
+    </MemoryRouter>,
+  );
+}
+it('denies viewer at the component boundary', () => {
+  user = viewer;
+  renderForm();
+  expect(screen.getByText(/Загрузка доступна только/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Загрузить документ' })).not.toBeInTheDocument();
+});
+it('validates allowed formats and configured size', () => {
+  expect(validateFile(new File(['bytes'], 'scan.tif', { type: 'application/octet-stream' }))).toBe(
+    '',
+  );
+  expect(validateFile(new File(['bytes'], 'scan.pdf', { type: 'application/pdf' }))).toMatch(
+    /JPEG/,
+  );
+  const big = new File(['x'], 'scan.png', { type: 'image/png' });
+  Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
+  expect(validateFile(big)).toMatch(/лимит/);
+});
+it('submits complete archive metadata once while pending and remains locked after success', async () => {
+  const onSuccess = vi.fn();
+  let resolve!: (value: typeof document) => void;
+  const upload = vi.spyOn(api, 'upload').mockImplementation(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  renderForm({ onSuccess });
+  const file = new File(['png'], 'scan.png', { type: 'image/png' });
+  await userEvent.upload(screen.getByLabelText(/Скан документа/), file);
+  await userEvent.type(screen.getByLabelText('Название документа'), 'Источник');
+  for (const [label, value] of [
+    ['Архив', 'ГАРФ'],
+    ['Фонд', '1'],
+    ['Опись', '2'],
+    ['Дело', '3'],
+    ['Лист', '4 об.'],
+    ['Номер скана', 'scan-01'],
+  ])
+    await userEvent.type(screen.getByLabelText(label), value);
+  const form = screen.getByRole('form');
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(upload).toHaveBeenCalledOnce();
+  const payload = upload.mock.calls[0][0];
+  expect(payload.get('archive_file')).toBe('3');
+  expect(payload.get('archive_sheet')).toBe('4 об.');
+  expect(payload.get('file')).toBe(file);
+  resolve(document);
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(document.id));
+  fireEvent.submit(form);
+  expect(upload).toHaveBeenCalledOnce();
+});
+it('blocks blind retries after an uncertain acknowledgement', async () => {
+  vi.spyOn(api, 'upload').mockRejectedValue(new ApiError(503));
+  renderForm();
+  await userEvent.upload(
+    screen.getByLabelText(/Скан документа/),
+    new File(['png'], 'scan.png', { type: 'image/png' }),
+  );
+  await userEvent.type(screen.getByLabelText('Название документа'), 'Источник');
+  fireEvent.submit(screen.getByRole('form'));
+  expect(await screen.findByText(/Сервер мог сохранить/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Загрузить документ' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('checkbox'));
+  expect(screen.getByRole('button', { name: 'Загрузить документ' })).toBeEnabled();
+});
+it('shows format errors from the server and sends only page fields for additions', async () => {
+  const upload = vi.spyOn(api, 'upload').mockRejectedValue(new ApiError(415));
+  renderForm({ documentId: document.id, nextPage: 7 });
+  await userEvent.upload(
+    screen.getByLabelText(/Скан документа/),
+    new File(['bad'], 'scan.png', { type: 'image/png' }),
+  );
+  fireEvent.submit(screen.getByRole('form'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('одностраничный TIFF');
+  const data = upload.mock.calls[0][0];
+  expect(data.get('page_number')).toBe('7');
+  expect(data.has('kind')).toBe(false);
+  expect(data.has('title')).toBe(false);
+  expect(upload.mock.calls[0][1]).toBe(document.id);
+});

@@ -1,0 +1,247 @@
+import type {
+  Document,
+  DocumentList,
+  Job,
+  Kind,
+  Page,
+  TokenRead,
+  User,
+  Artifact,
+  ResultList,
+  CorrectionRequest,
+  StructuredResult,
+  StructuredCorrectionRequest,
+  StructuredCorrectionList,
+  StructuredCorrection,
+} from './types';
+
+const messages: Record<number, string> = {
+  400: 'Не удалось прочитать запрос.',
+  401: 'Сессия завершена. Войдите снова.',
+  403: 'Недостаточно прав для этого действия.',
+  404: 'Запись не найдена.',
+  408: 'Время загрузки истекло. Проверьте каталог перед повторной отправкой.',
+  409: 'Конфликт данных. Проверьте выбранную версию или номер страницы.',
+  413: 'Превышен допустимый размер файла или изображения.',
+  415: 'Нужен JPEG, PNG или одностраничный TIFF. Анимированные изображения не поддерживаются.',
+  422: 'Проверьте поля формы и целостность изображения.',
+  429: 'Слишком много попыток. Попробуйте позже.',
+  503: 'Сервис временно недоступен.',
+};
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message = messages[status] || 'Не удалось выполнить запрос.',
+  ) {
+    super(message);
+  }
+}
+export const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : 'Не удалось выполнить запрос.';
+export const isAbort = (error: unknown) => error instanceof Error && error.name === 'AbortError';
+
+export class ApiClient {
+  private token: string | null = null;
+  private session = new AbortController();
+  onExpired: (() => void) | undefined;
+  onForbidden: (() => void) | undefined;
+
+  constructor(private fetcher: typeof fetch = (...args) => fetch(...args)) {}
+  clearSession() {
+    this.token = null;
+    this.session.abort();
+    this.session = new AbortController();
+  }
+
+  private async request<T>(
+    path: string,
+    init: RequestInit = {},
+    authenticated = true,
+    format: 'json' | 'blob' = 'json',
+  ): Promise<T> {
+    const token = authenticated ? this.token : null;
+    if (authenticated && !token) throw new ApiError(401);
+    const session = this.session;
+    const headers = new Headers(init.headers);
+    if (token) headers.set('Authorization', 'Bearer ' + token);
+    const signals = [session.signal, ...(init.signal ? [init.signal] : [])];
+    const signal = AbortSignal.any(signals);
+    let response: Response;
+    try {
+      response = await this.fetcher('/api/v1' + path, {
+        ...init,
+        headers,
+        signal,
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
+      });
+    } catch (error) {
+      if (isAbort(error)) throw error;
+      throw new ApiError(0, 'Нет связи с API. Проверьте подключение.');
+    }
+    if (signal.aborted) throw new DOMException('Session changed', 'AbortError');
+    if (!response.ok) {
+      if (response.status === 401 && authenticated) {
+        this.clearSession();
+        this.onExpired?.();
+      }
+      if (response.status === 403 && authenticated && path !== '/auth/me') this.onForbidden?.();
+      throw new ApiError(
+        response.status,
+        !authenticated && response.status === 401 ? 'Неверный логин или пароль.' : undefined,
+      );
+    }
+    if (response.status === 204) return undefined as T;
+    const result = (format === 'blob' ? await response.blob() : await response.json()) as T;
+    if (signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
+    return result;
+  }
+
+  async login(login: string, password: string) {
+    const result = await this.request<TokenRead>(
+      '/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ login, password }),
+      },
+      false,
+    );
+    this.clearSession();
+    this.token = result.access_token;
+    try {
+      const user = await this.me();
+      return { user, expiresAt: result.expires_at };
+    } catch (error) {
+      this.clearSession();
+      throw error;
+    }
+  }
+  me(signal?: AbortSignal) {
+    return this.request<User>('/auth/me', { signal });
+  }
+  async logout() {
+    const token = this.token;
+    this.clearSession();
+    if (!token) return;
+    let response: Response;
+    try {
+      response = await this.fetcher('/api/v1/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token },
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch {
+      throw new ApiError(0, 'Нет связи с API.');
+    }
+    if (!response.ok) throw new ApiError(response.status);
+  }
+  documents(kind: Kind | '', offset: number, signal?: AbortSignal) {
+    const query = new URLSearchParams({ limit: '10', offset: String(offset) });
+    if (kind) query.set('kind', kind);
+    return this.request<DocumentList>('/documents?' + query, { signal });
+  }
+  document(id: string, signal?: AbortSignal) {
+    return this.request<Document>('/documents/' + encodeURIComponent(id), { signal });
+  }
+  jobs(id: string, signal?: AbortSignal) {
+    return this.request<Job[]>('/documents/' + encodeURIComponent(id) + '/jobs', { signal });
+  }
+  job(id: string, signal?: AbortSignal) {
+    return this.request<Job>('/jobs/' + encodeURIComponent(id), { signal });
+  }
+  image(documentId: string, pageId: string, signal?: AbortSignal) {
+    return this.request<Blob>(
+      '/documents/' +
+        encodeURIComponent(documentId) +
+        '/pages/' +
+        encodeURIComponent(pageId) +
+        '/image',
+      { signal },
+      true,
+      'blob',
+    );
+  }
+  results(documentId: string, offset = 0, signal?: AbortSignal) {
+    return this.request<ResultList>(
+      '/documents/' + encodeURIComponent(documentId) + '/results?limit=100&offset=' + offset,
+      { signal },
+    );
+  }
+  async allResults(documentId: string, signal?: AbortSignal) {
+    const versions = new Map<string, Artifact>();
+    let offset = 0;
+    while (true) {
+      const result = await this.results(documentId, offset, signal);
+      for (const version of result.artifacts) versions.set(version.id, version);
+      offset += result.artifacts.length;
+      if (offset >= result.total) return [...versions.values()];
+      if (!result.artifacts.length)
+        throw new ApiError(409, 'История версий изменилась во время загрузки. Обновите её.');
+    }
+  }
+  result(documentId: string, versionId: string, signal?: AbortSignal) {
+    return this.request<Artifact>(
+      '/documents/' + encodeURIComponent(documentId) + '/results/' + encodeURIComponent(versionId),
+      { signal },
+    );
+  }
+  correct(documentId: string, versionId: string, body: CorrectionRequest, signal?: AbortSignal) {
+    return this.request<Artifact>(
+      '/documents/' +
+        encodeURIComponent(documentId) +
+        '/results/' +
+        encodeURIComponent(versionId) +
+        '/corrections',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      },
+    );
+  }
+  structured(documentId: string, signal?: AbortSignal) {
+    return this.request<StructuredResult>(
+      '/documents/' + encodeURIComponent(documentId) + '/structured',
+      { signal },
+    );
+  }
+  structuredHistory(documentId: string, pageId: string, offset = 0, signal?: AbortSignal) {
+    const query = new URLSearchParams({ page_id: pageId, limit: '100', offset: String(offset) });
+    return this.request<StructuredCorrectionList>(
+      '/documents/' + encodeURIComponent(documentId) + '/structured/corrections?' + query,
+      { signal },
+    );
+  }
+  correctStructured(documentId: string, body: StructuredCorrectionRequest, signal?: AbortSignal) {
+    return this.request<StructuredCorrection>(
+      '/documents/' + encodeURIComponent(documentId) + '/structured/corrections',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      },
+    );
+  }
+  reprocess(documentId: string, inputVersionIds: string[], signal?: AbortSignal) {
+    return this.request<Job>('/documents/' + encodeURIComponent(documentId) + '/reprocess', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input_version_ids: inputVersionIds }),
+      signal,
+    });
+  }
+  upload(data: FormData, documentId?: string, signal?: AbortSignal) {
+    return this.request<Document | Page>(
+      documentId ? '/documents/' + encodeURIComponent(documentId) + '/pages' : '/documents',
+      { method: 'POST', body: data, signal },
+    );
+  }
+}
+export const api = new ApiClient();

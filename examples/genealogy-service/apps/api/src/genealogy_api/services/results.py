@@ -410,6 +410,9 @@ class ResultService:
                     .order_by(ArtifactVersion.created_at.desc(), ArtifactVersion.id)
                 )
             )
+            from genealogy_api.services.structured import StructuredReviewService
+
+            reviews = StructuredReviewService(self)
             extraction = {}
             latest_text = {}
             for row in rows:
@@ -426,7 +429,8 @@ class ResultService:
                 if row is None:
                     items.append({"page_id": page.id, "status": "not_extracted"})
                     continue
-                _, _, payload = await self._load(session, row.id, document_id)
+                _, file, payload = await self._load(session, row.id, document_id)
+                review = await reviews.project(session, row, file, payload)
                 data = payload["data"]
                 items.append(
                     {
@@ -435,6 +439,7 @@ class ResultService:
                         if latest_text.get(page.id) != row.parent_version_id
                         else "available",
                         "artifact_version_id": row.id,
+                        "review": review,
                         "input_version_id": row.parent_version_id,
                         "source": payload["source_snapshot"],
                         "page": {

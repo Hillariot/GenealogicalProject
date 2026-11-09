@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from genealogy_api.schemas.structured import StructuredReview
+
 
 class ArtifactRead(BaseModel):
     id: str
@@ -40,6 +42,7 @@ class ReprocessRequest(BaseModel):
 
 
 class StructuredPage(BaseModel):
+    review: StructuredReview | None = None
     page_id: str
     status: Literal["available", "stale", "not_extracted"]
     artifact_version_id: str | None = None

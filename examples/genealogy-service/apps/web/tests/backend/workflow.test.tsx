@@ -1,0 +1,224 @@
+import { beforeAll, afterAll, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { App } from '../../src/App';
+import { api } from '../../src/api/client';
+const web = resolve(import.meta.dirname, '../..');
+const python = process.env.WEB_TEST_PYTHON || resolve(web, '../../../../.venv/Scripts/python.exe');
+const password = randomBytes(20).toString('base64url');
+const nativeFetch = globalThis.fetch;
+let child: ChildProcess;
+let origin = '';
+let root = '';
+let errors = '';
+beforeAll(async () => {
+  mkdirSync(resolve(web, '.test-runtime'), { recursive: true });
+  root = mkdtempSync(resolve(web, '.test-runtime/workflow-'));
+  child = spawn(python, [resolve(web, 'tests/backend/fixture.py'), root], {
+    cwd: web,
+    env: { ...process.env, GENEALOGY_WEB_TEST_PASSWORD: password },
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stderr?.on('data', (chunk) => {
+    errors += String(chunk);
+  });
+  origin = await new Promise<string>((done, reject) => {
+    const timer = setTimeout(() => reject(new Error(errors || 'API startup timeout')), 20000);
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on('exit', (code) => {
+      if (code) {
+        clearTimeout(timer);
+        reject(new Error(errors));
+      }
+    });
+    createInterface({ input: child.stdout! }).on('line', (line) => {
+      try {
+        const data = JSON.parse(line);
+        if (data.port) {
+          clearTimeout(timer);
+          done('http://127.0.0.1:' + data.port);
+        }
+      } catch {
+        /* logging */
+      }
+    });
+  });
+  for (let n = 0; n < 50; n++) {
+    try {
+      if ((await nativeFetch(origin + '/health/live')).ok) break;
+    } catch {
+      /* starting */
+    }
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  URL.createObjectURL = vi.fn().mockReturnValue('blob:workflow');
+  URL.revokeObjectURL = vi.fn();
+  // JSDOM files use FileReader. Serialize test multipart for the real native HTTP transport.
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    let body = init?.body;
+    const headers = new Headers(init?.headers);
+    if (body instanceof FormData) {
+      const boundary = 'test-' + randomBytes(16).toString('hex');
+      const chunks: Uint8Array[] = [];
+      const encoder = new TextEncoder();
+      for (const [key, value] of body.entries()) {
+        chunks.push(
+          encoder.encode(
+            '--' +
+              boundary +
+              '\r\nContent-Disposition: form-data; name="' +
+              key +
+              '"' +
+              (typeof value === 'string' ? '' : ' ; filename="' + value.name + '"') +
+              '\r\n' +
+              (typeof value === 'string' ? '' : 'Content-Type: ' + value.type + '\r\n') +
+              '\r\n',
+          ),
+        );
+        if (typeof value === 'string') chunks.push(encoder.encode(value));
+        else
+          chunks.push(
+            new Uint8Array(
+              await new Promise<ArrayBuffer>((done, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => done(reader.result as ArrayBuffer);
+                reader.onerror = () => reject(reader.error);
+                reader.readAsArrayBuffer(value);
+              }),
+            ),
+          );
+        chunks.push(encoder.encode('\r\n'));
+      }
+      chunks.push(encoder.encode('--' + boundary + '--\r\n'));
+      const joined = new Uint8Array(chunks.reduce((sum, item) => sum + item.length, 0));
+      let offset = 0;
+      for (const chunk of chunks) {
+        joined.set(chunk, offset);
+        offset += chunk.length;
+      }
+      body = joined;
+      headers.set('Content-Type', 'multipart/form-data; boundary=' + boundary);
+    }
+    return nativeFetch(origin + String(input), { ...init, headers, body });
+  });
+}, 30000);
+afterAll(() => {
+  cleanup();
+  api.clearSession();
+  child?.kill();
+  vi.unstubAllGlobals();
+});
+function mount(path = '/documents') {
+  return render(
+    <RouterProvider
+      router={createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [path] })}
+    />,
+  );
+}
+async function login(role = 'researcher') {
+  await userEvent.type(screen.getByLabelText('Логин'), 'web-test-' + role);
+  await userEvent.type(screen.getByLabelText('Пароль'), password);
+  await userEvent.click(screen.getByRole('button', { name: /Войти в пространство/ }));
+  await screen.findByRole('heading', { name: 'Архив документов' });
+}
+function fixture(...args: string[]) {
+  const result = spawnSync(python, [resolve(web, 'tests/backend/fixture.py'), root, ...args], {
+    timeout: 25000,
+    windowsHide: true,
+    encoding: 'utf8',
+  });
+  expect(result.status, result.stderr).toBe(0);
+}
+it('uploads, corrects OCR, re-extracts frozen text, edits one fact and reopens persistent source-linked evidence', async () => {
+  mount();
+  await login();
+  await userEvent.click(screen.getAllByRole('link', { name: /Загрузить документ/ }).at(-1)!);
+  const bytes = Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+    ),
+    (c) => c.charCodeAt(0),
+  );
+  await userEvent.upload(
+    screen.getByLabelText(/Скан документа/),
+    new File([bytes], 'scan.png', { type: 'image/png' }),
+  );
+  await userEvent.type(screen.getByLabelText('Название документа'), 'Сквозной тест источника');
+  // JSDOM does not implement native file-input constraint validation.
+  fireEvent.submit(screen.getByRole('form', { name: 'Загрузить документ' }));
+  await screen.findByRole('heading', { name: 'Сквозной тест источника' });
+  const listing = await api.documents('', 0);
+  const id = listing.items[0].id;
+  fixture('--seed-ocr', id);
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить историю' }));
+  const editor = await screen.findByRole('textbox', { name: 'Текст страницы' });
+  await waitFor(() => {
+    expect(editor).toBeEnabled();
+    expect(editor).not.toHaveAttribute('readonly');
+  });
+  const text =
+    'Петров Иван Петрович родился около 1861 года; место рождения: Тула. Буквы: ѣ, і, ѳ, ѵ.';
+  await userEvent.clear(editor);
+  await userEvent.type(editor, text);
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить новую версию' }));
+  await screen.findByText('Исправление сохранено новой версией. Исходный OCR доступен в истории.');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Повторно извлечь сведения' })).toBeEnabled(),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Повторно извлечь сведения' }));
+  await screen.findByText(
+    'Повторное извлечение поставлено в очередь. Входные версии зафиксированы сервером.',
+  );
+  const job = (await api.jobs(id)).find(
+    (item) => item.kind === 'extraction' && item.status === 'queued',
+  )!;
+  fixture('--extract-job', job.id);
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить историю' }));
+  await screen.findByRole('button', { name: 'Исправить Дата рождения' });
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Исправить Дата рождения' })).toBeEnabled(),
+  );
+  await waitFor(() => {
+    fireEvent.click(screen.getByRole('button', { name: 'Исправить Дата рождения' }));
+    expect(screen.getByLabelText('Исправленное значение')).toBeVisible();
+  });
+  await waitFor(() => expect(screen.getByLabelText('Исправленное значение')).toBeEnabled());
+  await userEvent.clear(screen.getByLabelText('Исправленное значение'));
+  await userEvent.type(screen.getByLabelText('Исправленное значение'), '1862');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить исправление сведений' }));
+  await screen.findByText(
+    'Исправление сведений сохранено. Автоматический результат и источники сохранены.',
+  );
+  await waitFor(() => expect(screen.getByText('1862', { selector: '.fact-value' })).toBeVisible());
+  const persisted = (await api.structured(id)).pages[0];
+  expect(persisted.facts?.some((f) => (f.value as { value: string }).value === '1862')).toBe(false);
+  const effective = persisted.review!.effective_facts.find(
+    (f) => (f.value as { value: string }).value === '1862',
+  )!;
+  expect((effective.source_refs as { document_id: string }[])[0].document_id).toBe(id);
+  cleanup();
+  api.clearSession();
+  mount('/documents/' + id);
+  await login();
+  await userEvent.click(await screen.findByRole('link', { name: 'Сквозной тест источника' }));
+  expect(await screen.findByText('1862', { selector: '.fact-value' })).toBeVisible();
+  expect(screen.getByText('Автоматическое значение:', { exact: false })).toHaveTextContent('1861');
+  expect(screen.getByText(/Зависимые предположения требуют пересмотра/)).toBeVisible();
+}, 60000);

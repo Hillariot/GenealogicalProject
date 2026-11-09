@@ -1,0 +1,102 @@
+import { Link, NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './auth/AuthProvider';
+import { Catalog } from './pages/Catalog';
+import { DocumentPage, NewDocument } from './pages/Document';
+import { Login } from './pages/Login';
+import { DraftGuardProvider, useDraftGuard } from './navigation/DraftGuard';
+
+function Layout() {
+  const { user, logout } = useAuth();
+  const guard = useDraftGuard();
+  if (!user) return <Navigate to="/login" replace />;
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#content">
+        К содержимому
+      </a>
+      <aside className="sidebar">
+        <Link className="brand" to="/documents">
+          И<span>·</span> ИСТОКИ
+        </Link>
+        <div className="workspace-label">ЛИЧНЫЙ АРХИВ</div>
+        <nav aria-label="Основная навигация">
+          <NavLink to="/documents" end>
+            ▤ <span>Документы</span>
+          </NavLink>
+          {user.role === 'researcher' && (
+            <NavLink to="/documents/new">
+              ＋ <span>Загрузить документ</span>
+            </NavLink>
+          )}
+        </nav>
+        <div className="sidebar-note">
+          <span>✳</span>
+          <p>
+            Каждая запись —<br />
+            часть большой истории.
+          </p>
+        </div>
+        <div className="account">
+          <span className="avatar">{user.login[0]?.toUpperCase()}</span>
+          <div>
+            <strong>{user.login}</strong>
+            <small>{user.role === 'researcher' ? 'Исследователь' : 'Наблюдатель'}</small>
+          </div>
+          <button
+            aria-label="Выйти"
+            title="Выйти"
+            onClick={() => guard.request(() => void logout())}
+          >
+            ↪
+          </button>
+        </div>
+      </aside>
+      <div className="main-column">
+        <div className="topbar">
+          <span>Рабочее пространство / Документы</span>
+          <span className="private-label">◈ Личный архив</span>
+        </div>
+        <main id="content" tabIndex={-1} className="main-content">
+          <Outlet />
+        </main>
+        <footer className="app-footer">
+          ИСТОКИ <span>Источники. Свидетельства. История семьи.</span>
+        </footer>
+      </div>
+    </div>
+  );
+}
+function ResearcherRoute() {
+  const { user } = useAuth();
+  return user?.role === 'researcher' ? (
+    <NewDocument />
+  ) : (
+    <section className="panel detail-panel">
+      <h1>Просмотр без загрузки</h1>
+      <p>Загрузка доступна только исследователю.</p>
+      <Link to="/documents">Вернуться в каталог</Link>
+    </section>
+  );
+}
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route element={<Layout />}>
+        <Route path="/documents" element={<Catalog />} />
+        <Route path="/documents/new" element={<ResearcherRoute />} />
+        <Route path="/documents/:id" element={<DocumentPage />} />
+        <Route path="*" element={<Navigate to="/documents" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+export function App() {
+  return (
+    <AuthProvider>
+      <DraftGuardProvider>
+        <AppRoutes />
+      </DraftGuardProvider>
+    </AuthProvider>
+  );
+}

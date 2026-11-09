@@ -9,9 +9,15 @@ from genealogy_api.schemas.results import (
     ResultList,
     StructuredResult,
 )
+from genealogy_api.schemas.structured import (
+    StructuredCorrectionList,
+    StructuredCorrectionRead,
+    StructuredCorrectionRequest,
+)
 from genealogy_api.services.auth import Principal
 from genealogy_api.services.queue import JobQueueService
 from genealogy_api.services.results import ResultService
+from genealogy_api.services.structured import StructuredReviewService
 
 router = APIRouter(prefix="/api/v1/documents", tags=["results"])
 
@@ -53,6 +59,33 @@ async def reprocess(document_id: str, body: ReprocessRequest, request: Request):
     state = request.app.state
     return await JobQueueService(state.database, state.file_storage, state.settings).request(
         document_id, "extraction", body.input_version_ids
+    )
+
+
+@router.post(
+    "/{document_id}/structured/corrections",
+    response_model=StructuredCorrectionRead,
+    status_code=201,
+)
+async def structured_correction(
+    document_id: str,
+    body: StructuredCorrectionRequest,
+    request: Request,
+    user: Principal = Depends(researcher),
+):
+    return await StructuredReviewService(service(request)).correct(document_id, body, user.id)
+
+
+@router.get("/{document_id}/structured/corrections", response_model=StructuredCorrectionList)
+async def structured_corrections(
+    document_id: str,
+    request: Request,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    page_id: str | None = None,
+):
+    return await StructuredReviewService(service(request)).history(
+        document_id, limit, offset, page_id
     )
 
 

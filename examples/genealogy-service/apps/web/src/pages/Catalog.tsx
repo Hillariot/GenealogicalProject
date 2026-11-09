@@ -1,0 +1,203 @@
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { api, errorText, isAbort } from '../api/client';
+import type { Document, DocumentList, Kind, Summary } from '../api/types';
+import { useAuth } from '../auth/AuthProvider';
+import { ArchiveLine, date, ErrorBox, kinds } from '../components/common';
+import { Jobs } from '../components/Jobs';
+
+function DocumentRow({ document }: { document: Summary }) {
+  const [detail, setDetail] = useState<Document | null>(null);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setDetail(null);
+    setError('');
+    void api
+      .document(document.id, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) setDetail(value);
+      })
+      .catch((error) => {
+        if (!isAbort(error)) setError(errorText(error));
+      });
+    return () => controller.abort();
+  }, [document.id, retry]);
+  return (
+    <tr>
+      <td>
+        <Link className="document-title" to={'/documents/' + encodeURIComponent(document.id)}>
+          {document.title}
+        </Link>
+        <span className="document-type">{kinds[document.kind]}</span>
+      </td>
+      <td className="archive-cell">
+        {error ? (
+          <ErrorBox message={error} retry={() => setRetry((value) => value + 1)} />
+        ) : detail ? (
+          <ArchiveLine archive={detail.archive_reference} />
+        ) : (
+          <span className="muted">Получаем реквизиты…</span>
+        )}
+      </td>
+      <td className="date-cell">{date(document.created_at)}</td>
+      <td>
+        <Jobs documentId={document.id} compact />
+      </td>
+      <td>
+        <Link
+          aria-label={'Открыть: ' + document.title}
+          className="row-arrow"
+          to={'/documents/' + encodeURIComponent(document.id)}
+        >
+          ↗
+        </Link>
+      </td>
+    </tr>
+  );
+}
+export function Catalog() {
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const rawKind = params.get('kind') || '';
+  const kind: Kind | '' = Object.hasOwn(kinds, rawKind) ? (rawKind as Kind) : '';
+  const rawOffset = Number(params.get('offset') || 0);
+  const offset =
+    Number.isSafeInteger(rawOffset) && rawOffset >= 0
+      ? Math.min(Math.floor(rawOffset / 10) * 10, 1000000)
+      : 0;
+  const [data, setData] = useState<DocumentList | null>(null);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(null);
+    setError('');
+    void api
+      .documents(kind, offset, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
+      .catch((error) => {
+        if (!isAbort(error)) setError(errorText(error));
+      });
+    return () => controller.abort();
+  }, [kind, offset, retry]);
+  const change = (nextKind: string, nextOffset: number) =>
+    setParams({
+      ...(nextKind ? { kind: nextKind } : {}),
+      ...(nextOffset ? { offset: String(nextOffset) } : {}),
+    });
+  return (
+    <>
+      <header className="page-heading">
+        <div>
+          <p className="eyebrow">ВАШИ ПЕРВОИСТОЧНИКИ</p>
+          <h1>Архив документов</h1>
+          <p className="muted">Исторические записи, с которых начинается исследование.</p>
+        </div>
+        {user?.role === 'researcher' && (
+          <Link className="primary" to="/documents/new">
+            ＋ Загрузить документ
+          </Link>
+        )}
+      </header>
+      <section className="panel">
+        <div className="catalog-toolbar">
+          <div>
+            <h2>
+              Все документы <span className="count">{data?.total ?? '—'}</span>
+            </h2>
+            <p className="muted">Оригиналы и состояние обработки</p>
+          </div>
+          <label className="filter">
+            Тип документа
+            <select value={kind} onChange={(event) => change(event.target.value, 0)}>
+              <option value="">Все типы</option>
+              {Object.entries(kinds).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {error ? (
+          <ErrorBox message={error} retry={() => setRetry((value) => value + 1)} />
+        ) : !data ? (
+          <div className="empty" role="status">
+            Загружаем документы…
+          </div>
+        ) : !data.items.length ? (
+          <div className="empty">
+            <div className="empty-icon">▤</div>
+            <h3>
+              {offset
+                ? 'На этой странице документов нет'
+                : kind
+                  ? 'Документов этого типа пока нет'
+                  : 'Начните с первого документа'}
+            </h3>
+            <p className="muted">Здесь появятся загруженные исторические источники.</p>
+            {offset > 0 && <button onClick={() => change(kind, 0)}>На первую страницу</button>}
+            {!offset && user?.role === 'researcher' && (
+              <Link to="/documents/new" className="text-button">
+                Загрузить скан →
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Документ</th>
+                  <th>Архивные реквизиты</th>
+                  <th>Дата загрузки</th>
+                  <th>Обработка</th>
+                  <th>
+                    <span className="sr-only">Открыть</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((document) => (
+                  <DocumentRow key={document.id} document={document} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <footer className="pagination">
+          <span className="muted">
+            {data && data.items.length
+              ? offset + 1 + '–' + (offset + data.items.length) + ' из ' + data.total
+              : 'Документы'}{' '}
+            · по 10 на странице
+          </span>
+          <div>
+            <button
+              aria-label="Предыдущая страница"
+              disabled={!offset || !data}
+              onClick={() => change(kind, Math.max(0, offset - 10))}
+            >
+              ←
+            </button>
+            <span>Страница {offset / 10 + 1}</span>
+            <button
+              aria-label="Следующая страница"
+              disabled={!data || offset + data.items.length >= data.total}
+              onClick={() => change(kind, offset + 10)}
+            >
+              →
+            </button>
+          </div>
+        </footer>
+      </section>
+      <p className="footnote">
+        Завершение отдельного этапа не означает завершения генеалогического исследования.
+      </p>
+    </>
+  );
+}
