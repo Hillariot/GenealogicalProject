@@ -31,3 +31,9 @@ test-results*.xml
 .vscode/
 .DS_Store
 Thumbs.db
+
+# GenealogicalProject Web UI
+/examples/genealogy-service/apps/web/node_modules/
+/examples/genealogy-service/apps/web/dist/
+/examples/genealogy-service/apps/web/.vite/
+/examples/genealogy-service/apps/web/*.tsbuildinfo
