@@ -4,6 +4,7 @@ import copy
 import hashlib
 from datetime import UTC, datetime
 
+import genealogy_matching.relationships.inference as inference
 import pytest
 from genealogy_matching.models import (
     ConfirmedIdentity,
@@ -435,16 +436,60 @@ def test_reproducible_under_collection_order_and_configuration_recorded():
         (InferenceConfig(max_context_bytes=1), "max_context_bytes"),
         (InferenceConfig(max_evidence=1), "max_evidence"),
         (InferenceConfig(max_hypotheses=1), "max_hypotheses"),
-        (InferenceConfig(time_budget_seconds=1e-12), "time_budget"),
+        (InferenceConfig(time_budget_seconds=1), "time_budget"),
     ],
 )
-def test_budgets_are_explicit(config, reason):
+def test_budgets_are_explicit(config, reason, monkeypatch):
+    # First read starts the run; subsequent reads deterministically reach its deadline.
+    # Other resource budgets run with a frozen, unexpired clock.
+    readings = iter([1024.0])
+    checkpoint = 1025.0 if reason == "time_budget" else 1024.0
+    monkeypatch.setattr(inference, "monotonic", lambda: next(readings, checkpoint))
     result = infer_relationships(
         fixture((("a", "parent", "parent", "p"), ("b", "parent", "parent", "p"))), config
     )
     assert result.truncated and reason in result.truncation_reasons
     assert len(result.proposals) <= config.max_hypotheses
     assert len(result.evidence) <= config.max_evidence
+
+
+@pytest.mark.parametrize("elapsed", [0.0, 0.5, 1.0, 2.0])
+def test_time_budget_checkpoint_boundary(elapsed, monkeypatch):
+    readings = iter([1024.0])
+    monkeypatch.setattr(inference, "monotonic", lambda: next(readings, 1024.0 + elapsed))
+    result = infer_relationships(
+        fixture((("a", "parent", "parent", "p"),)),
+        InferenceConfig(time_budget_seconds=1),
+    )
+    assert result.truncated == (elapsed >= 1)
+    assert result.truncation_reasons == (("time_budget",) if elapsed >= 1 else ())
+    if elapsed < 1:
+        assert result.evidence and result.proposals
+
+
+def test_time_budget_expires_after_partial_scoring(monkeypatch):
+    now = [1024.0]
+    monkeypatch.setattr(inference, "monotonic", lambda: now[0])
+    original = inference._Run.contextual
+
+    def advance_after_first_score(run, *args):
+        factors = original(run, *args)
+        now[0] = 1025.0
+        return factors
+
+    monkeypatch.setattr(inference._Run, "contextual", advance_after_first_score)
+    ctx = fixture((("a", "parent", "parent", "p"), ("b", "parent", "parent", "p")))
+    result = infer_relationships(ctx, InferenceConfig(time_budget_seconds=1))
+    assert result.truncated and result.truncation_reasons == ("time_budget",)
+    assert len(result.evidence) == 2 and len(result.proposals) == 1
+
+
+def test_empty_inference_checks_time_before_indirect_phase(monkeypatch):
+    readings = iter([1024.0])
+    monkeypatch.setattr(inference, "monotonic", lambda: next(readings, 1025.0))
+    result = infer_relationships(fixture(), InferenceConfig(time_budget_seconds=1))
+    assert result.truncated and result.truncation_reasons == ("time_budget",)
+    assert not result.evidence and not result.proposals
 
 
 def test_hidden_low_scores_are_kept_in_result():

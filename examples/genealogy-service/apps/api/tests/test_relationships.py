@@ -84,6 +84,25 @@ def test_inference_sources_replay_and_graph(matching, monkeypatch):
     )
 
 
+def test_time_budget_result_is_not_published_as_complete(matching, monkeypatch):
+    import genealogy_api.services.relationships as service
+    import genealogy_matching.relationships.inference as inference
+
+    page = seed_page(matching, TEXT)
+    readings = iter([1024.0])
+    monkeypatch.setattr(
+        inference, "monotonic", lambda: next(readings, 1024.0 + service.CONFIG.time_budget_seconds)
+    )
+    response = matching.client.post(
+        "/api/v1/relationships/infer", json={"document_id": page["document_id"]}
+    )
+    assert response.status_code == 422, response.text
+    assert "budget" in response.text
+    with matching.engine.connect() as connection:
+        for model in (RelationRun, RelationProposal, RelationRevision):
+            assert connection.scalar(select(func.count()).select_from(model)) == 0
+
+
 def test_decisions_idempotence_conflict_and_append_only(matching):
     m = matching
     _, pid, d = parent(m)
