@@ -59,3 +59,6 @@ class StructuredResult(BaseModel):
     genealogy_status: Literal["matching_available"] = "matching_available"
     pipeline_status: Literal["incomplete_module_c"] = "incomplete_module_c"
     pages: list[StructuredPage]
+    relationships_status: Literal["pending", "current", "stale"] = "pending"
+    relationships_url: str | None = None
+    tree_status: Literal["pending"] = "pending"

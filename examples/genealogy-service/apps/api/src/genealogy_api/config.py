@@ -44,6 +44,10 @@ class Settings(BaseSettings):
 
     postgres_schema: str | None = Field(default=None, pattern=r"^[a-z_][a-z0-9_]{0,62}$")
 
+    relationship_publication_threshold: float | None = Field(
+        default=None, ge=0, le=100, allow_inf_nan=False
+    )
+    auto_relationship_inference: bool = False
     processing_enabled: bool = False
     auto_process_uploads: bool = False
     processing_handler: str | None = Field(

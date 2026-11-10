@@ -123,6 +123,11 @@ afterAll(() => {
   cleanup();
   api.clearSession();
   child?.kill();
+  if (root)
+    spawnSync(python, [resolve(web, 'tests/backend/fixture.py'), root, '--cleanup'], {
+      windowsHide: true,
+      timeout: 15000,
+    });
   vi.unstubAllGlobals();
 });
 function mount(path = '/documents') {
@@ -221,4 +226,72 @@ it('uploads, corrects OCR, re-extracts frozen text, edits one fact and reopens p
   expect(await screen.findByText('1862', { selector: '.fact-value' })).toBeVisible();
   expect(screen.getByText('Автоматическое значение:', { exact: false })).toHaveTextContent('1861');
   expect(screen.getByText(/Зависимые предположения требуют пересмотра/)).toBeVisible();
+}, 60000);
+
+it('reviews persistent relationships, follows a source and retains a reviewed revision after correction/recompute', async () => {
+  cleanup();
+  api.clearSession();
+  mount();
+  await login();
+  await userEvent.click(screen.getAllByRole('link', { name: /Загрузить документ/ }).at(-1)!);
+  const bytes = Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+    ),
+    (c) => c.charCodeAt(0),
+  );
+  await userEvent.upload(
+    screen.getByLabelText(/Скан документа/),
+    new File([bytes], 'relationship.png', { type: 'image/png' }),
+  );
+  await userEvent.type(screen.getByLabelText('Название документа'), 'C-02 проверка связи');
+  fireEvent.submit(screen.getByRole('form', { name: 'Загрузить документ' }));
+  await screen.findByRole('heading', { name: 'C-02 проверка связи' });
+  const listing = await api.documents('', 0);
+  const id = listing.items.find((doc) => doc.title === 'C-02 проверка связи')!.id;
+  fixture('--seed-relationships', id);
+  await userEvent.click(screen.getByRole('link', { name: 'Родственные связи этого документа' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Повторить анализ документа' }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Родитель → ребёнок' }));
+  await screen.findByText('Предположение — требует проверки');
+  await userEvent.click(screen.getByRole('button', { name: 'Открыть скан и точный OCR' }));
+  await screen.findByRole('img', { hidden: true });
+  expect(
+    await screen.findByText('Петров Иван Петрович — сын Петров Петр Иванович.', {
+      selector: 'pre',
+    }),
+  ).toBeVisible();
+  await userEvent.type(
+    screen.getByLabelText('Основание решения'),
+    'Сверено с синтетическим источником',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Подтвердить связь' }));
+  await screen.findByText('Решение сохранено.');
+  const relation = (await api.relationships(new URLSearchParams({ document_id: id }))).items[0];
+  const reviewed = relation.reviewed_revision_id;
+  const structured = (await api.structured(id)).pages[0];
+  await api.correctStructured(id, {
+    correction_id: crypto.randomUUID(),
+    artifact_version_id: structured.artifact_version_id!,
+    based_on_sha256: structured.review!.base_sha256,
+    expected_revision: structured.review!.revision,
+    operation: 'add_fact',
+    target_id: relation.target_endpoint,
+    predicate: 'birth_date',
+    value: { value: '1860', precision: 'approximate', original: 'около 1860' },
+    reason: 'Synthetic correction acceptance',
+  });
+  expect((await api.relationship(relation.id)).freshness).toBe('stale');
+  await api.inferRelations(id);
+  const updated = await api.relationship(relation.id);
+  expect(updated.status).toBe('confirmed');
+  expect(updated.reviewed_revision_id).toBe(reviewed);
+  expect(updated.revision_id).not.toBe(reviewed);
+  await userEvent.click(screen.getByRole('link', { name: /♧/ }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Родитель → ребёнок' }));
+  await screen.findByText(
+    'Новый результат алгоритма ещё не проверен. Решение относится к другой ревизии.',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'История решений и ревизий' }));
+  await screen.findByText('Ревизий: 2; решений: 1');
 }, 60000);

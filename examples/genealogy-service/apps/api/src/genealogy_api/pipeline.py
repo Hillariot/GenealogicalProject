@@ -1,4 +1,4 @@
-"""Actual OCR -> conservative extraction. No genealogy completion is implied."""
+"""OCR -> extraction -> optional relationships. Tree construction remains pending."""
 
 import json
 from pathlib import Path
@@ -19,6 +19,10 @@ from genealogy_api.services.results import stable_id, text_of
 
 
 async def process(context):
+    if context.kind == "genealogy":
+        from genealogy_api.relationship_pipeline import process as relationships
+
+        return await relationships(context)
     if context.kind not in {"recognition", "extraction", "integration"}:
         raise PermanentProcessingError("C is not implemented")
     results = context.results
@@ -173,6 +177,10 @@ async def process(context):
     if context.kind != "extraction" and (failed or partial):
         # Safe codes are mapped by Worker; outputs remain readable, full stage is failed for review.
         raise IncompleteOCR("OCR_PARTIAL" if partial or texts else "OCR_FAILED")
+    if settings.auto_relationship_inference and context.kind in {"integration", "extraction"}:
+        from genealogy_api.relationship_pipeline import process as relationships
+
+        return await relationships(context)
     return HandlerResult(
         completed=True,
         stage="extraction" if context.kind in {"integration", "extraction"} else "recognition",

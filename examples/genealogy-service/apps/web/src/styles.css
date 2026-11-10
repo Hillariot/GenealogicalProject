@@ -1533,3 +1533,80 @@ body {
     padding: 18px;
   }
 }
+
+/* Relationship review uses the existing archive workspace. */
+.relation-card,
+.relation-filters {
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.relation-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+}
+.relation-filters p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.relation-filters label,
+.relation-card form > label,
+.relation-card > label,
+.relation-card fieldset label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.relation-filters .checkbox-row {
+  flex-direction: row;
+  align-items: center;
+}
+.relation-filters input[type='checkbox'] {
+  width: auto;
+}
+.relation-state {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.relation-card.proposed {
+  border-left: 4px dashed #9a8250;
+}
+.relation-card.confirmed {
+  border-left: 4px solid #2d4b3f;
+}
+.relation-card.rejected {
+  border-left: 4px solid #8f625b;
+}
+.relation-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.relation-source {
+  border-top: 1px solid #d9dfd6;
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.source-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 450px;
+  overflow: auto;
+  font-size: 13px;
+}
+.relation-card p,
+.relation-source small {
+  overflow-wrap: anywhere;
+}
+.relation-card fieldset {
+  border: 1px solid #d9dfd6;
+  margin: 16px 0;
+  padding: 16px;
+  min-width: 0;
+}
+.relation-card select {
+  max-width: 100%;
+}

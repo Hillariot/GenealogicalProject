@@ -1,4 +1,11 @@
 import type {
+  Relation,
+  RelationList,
+  RelationHistory,
+  RelationDecision,
+  ManualRelation,
+  MentionCard,
+  MentionList,
   Document,
   DocumentList,
   Job,
@@ -89,7 +96,11 @@ export class ApiClient {
       if (response.status === 403 && authenticated && path !== '/auth/me') this.onForbidden?.();
       throw new ApiError(
         response.status,
-        !authenticated && response.status === 401 ? 'Неверный логин или пароль.' : undefined,
+        !authenticated && response.status === 401
+          ? 'Неверный логин или пароль.'
+          : response.status === 422 && path.startsWith('/relationships')
+            ? 'Проверьте участников, поля и даты. Для большого списка или анализа сузьте фильтры и область документа.'
+            : undefined,
       );
     }
     if (response.status === 204) return undefined as T;
@@ -139,6 +150,57 @@ export class ApiClient {
       throw new ApiError(0, 'Нет связи с API.');
     }
     if (!response.ok) throw new ApiError(response.status);
+  }
+  relationships(params: URLSearchParams, signal?: AbortSignal) {
+    return this.request<RelationList>('/relationships?' + params, { signal });
+  }
+  relationship(id: string, signal?: AbortSignal) {
+    return this.request<Relation>('/relationships/' + encodeURIComponent(id), { signal });
+  }
+  relationHistory(id: string, offset = 0, signal?: AbortSignal) {
+    return this.request<RelationHistory>(
+      '/relationships/' + encodeURIComponent(id) + '/history?limit=20&offset=' + offset,
+      { signal },
+    );
+  }
+  decideRelation(id: string, body: RelationDecision, signal?: AbortSignal) {
+    return this.request('/relationships/' + encodeURIComponent(id) + '/decision', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+  }
+  manualRelation(body: ManualRelation, signal?: AbortSignal) {
+    return this.request<Relation>('/relationships/manual', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+  }
+  inferRelations(documentId: string, signal?: AbortSignal) {
+    return this.request('/relationships/infer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ document_id: documentId }),
+      signal,
+    });
+  }
+  mention(id: string, signal?: AbortSignal) {
+    return this.request<MentionCard>('/mentions/' + encodeURIComponent(id), { signal });
+  }
+  mentions(q = '', offset = 0, signal?: AbortSignal) {
+    return this.request<MentionList>(
+      '/mentions?' + new URLSearchParams({ q, offset: String(offset), limit: '20' }),
+      { signal },
+    );
+  }
+  indexMentions(after = '', signal?: AbortSignal) {
+    return this.request<{ complete: boolean; next_after_page_id: string | null }>(
+      '/matches/index?' + new URLSearchParams({ after_page_id: after, limit: '50' }),
+      { method: 'POST', signal },
+    );
   }
   documents(kind: Kind | '', offset: number, signal?: AbortSignal) {
     const query = new URLSearchParams({ limit: '10', offset: String(offset) });

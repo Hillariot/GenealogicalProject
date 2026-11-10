@@ -29,6 +29,17 @@ async def search(body: MatchSearch, request: Request, user: Principal = Depends(
     return await service(request).search(body)
 
 
+@router.get("/mentions")
+async def mentions(
+    request: Request,
+    q: str = Query("", max_length=200),
+    document_id: str | None = Query(None, max_length=200),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=10000),
+):
+    return await service(request).mentions(q, document_id, limit, offset)
+
+
 @router.get("/mentions/{mention_id}")
 async def mention(mention_id: str, request: Request):
     return await service(request).mention(mention_id)

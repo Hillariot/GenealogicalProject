@@ -16,7 +16,15 @@ def main():
     schema["paths"] = {
         path: definition
         for path, definition in schema["paths"].items()
-        if path.startswith(("/api/v1/auth/", "/api/v1/documents", "/api/v1/jobs/"))
+        if path.startswith(
+            (
+                "/api/v1/auth/",
+                "/api/v1/documents",
+                "/api/v1/jobs/",
+                "/api/v1/relationships",
+                "/api/v1/mentions",
+            )
+        )
         and not any(
             part in path
             for part in (

@@ -43,7 +43,13 @@ async def run_delivery(delivery_id, service, handler=None):
     job_id, attempt_id, document_id, kind, pages, token = claimed
     try:
         handler = (
-            handler if handler is not None else load_handler(service.settings.processing_handler)
+            handler
+            if handler is not None
+            else load_handler(
+                "genealogy_api.relationship_pipeline:process"
+                if kind == "genealogy"
+                else service.settings.processing_handler
+            )
         )
     except Exception:
         await service.finish(job_id, token, failure_code="HANDLER_CONFIGURATION")
@@ -77,8 +83,20 @@ async def run_delivery(delivery_id, service, handler=None):
             except TimeoutError:
                 await service.heartbeat(job_id, token)
 
+    async def execute():
+        result = await handler(context)
+        if (
+            isinstance(result, HandlerResult)
+            and result.stage == "extraction"
+            and service.settings.auto_relationship_inference
+        ):
+            from genealogy_api.relationship_pipeline import process
+
+            result = await process(context)
+        return result
+
     work = asyncio.create_task(
-        asyncio.wait_for(handler(context), timeout=service.settings.processing_timeout_seconds)
+        asyncio.wait_for(execute(), timeout=service.settings.processing_timeout_seconds)
     )
     heartbeat = asyncio.create_task(pulse())
     try:

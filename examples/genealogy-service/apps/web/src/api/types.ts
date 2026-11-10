@@ -22,3 +22,26 @@ export type ReviewValue = Schemas['ReviewValue'];
 export type StructuredCorrection = Schemas['StructuredCorrectionRead'];
 export type StructuredCorrectionRequest = Schemas['StructuredCorrectionRequest'];
 export type StructuredCorrectionList = Schemas['StructuredCorrectionList'];
+
+export type Relation = Schemas['RelationRead'];
+export type RelationList = Schemas['RelationList'];
+export type RelationHistory = Schemas['RelationHistory'];
+export type RelationDecision = Schemas['RelationDecisionRequest'];
+export type ManualRelation = Schemas['ManualRelationRequest'];
+export type RelationSpec = Schemas['RelationshipSpec'];
+// Existing C-01 endpoint returns an untyped card; keep occurrence identity explicit.
+export type MentionCard = {
+  mention_id: string;
+  document_id: string;
+  page_id: string;
+  current: boolean;
+  text_version_id: string;
+  extraction_version_id: string;
+  record: {
+    record: {
+      mention: { name: ReviewValue; original_text: string; source_refs: Record<string, unknown>[] };
+      facts: Record<string, unknown>[];
+    };
+  };
+};
+export type MentionList = { items: MentionCard[]; total: number; limit: number; offset: number };

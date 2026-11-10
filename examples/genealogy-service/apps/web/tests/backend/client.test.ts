@@ -65,6 +65,11 @@ beforeAll(async () => {
 }, 30000);
 afterAll(() => {
   server?.kill();
+  if (directory)
+    spawnSync(python, [resolve(root, 'tests/backend/fixture.py'), directory, '--cleanup'], {
+      windowsHide: true,
+      timeout: 15000,
+    });
 });
 it('uses real FastAPI/OpenAPI, both roles, multipart upload, catalogue, page addition and job state transitions', async () => {
   const openapi = await (await fetch(origin + '/openapi.json')).json();

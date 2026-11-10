@@ -1,4 +1,4 @@
-"""Platform metadata and provenance only; no OCR/person/relationship payloads."""
+"""Platform metadata, immutable artifact provenance and C-owned review ledgers."""
 
 from datetime import datetime
 from uuid import uuid4
@@ -458,3 +458,129 @@ Index(
     ArtifactVersion.created_at,
     ArtifactVersion.id,
 )
+
+
+class RelationProposal(Identity, Created, Base):
+    """Stable mention edge. Only decision state is mutable; provenance is immutable."""
+
+    __tablename__ = "relation_proposals"
+    __table_args__ = (
+        UniqueConstraint("subject_id", "object_id", "kind", "event_key", "origin"),
+        CheckConstraint("subject_id <> object_id", name="different_mentions"),
+        CheckConstraint("kind IN ('parent','adoptive_parent','spouse','sibling')", name="kind"),
+        CheckConstraint(
+            "kind NOT IN ('spouse','sibling') OR subject_id < object_id", name="canonical_pair"
+        ),
+        CheckConstraint("status IN ('proposed','confirmed','rejected')", name="status"),
+        CheckConstraint("decision_version >= 0", name="decision_version"),
+        CheckConstraint(
+            "(origin = 'automatic' AND author_id IS NULL) OR (origin = 'manual' AND author_id IS NOT NULL)",
+            name="origin",
+        ),
+    )
+    subject_id: Mapped[str] = mapped_column(
+        ForeignKey("matching_mentions.id", ondelete="RESTRICT"), index=True
+    )
+    object_id: Mapped[str] = mapped_column(
+        ForeignKey("matching_mentions.id", ondelete="RESTRICT"), index=True
+    )
+    kind: Mapped[str] = mapped_column(Text)
+    event_key: Mapped[str] = mapped_column(Text)
+    origin: Mapped[str] = mapped_column(Text)
+    author_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(Text, default="proposed", server_default="proposed")
+    decision_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class RelationRun(Identity, Created, Base):
+    """Immutable exact bounded input manifest, including a zero-proposal analysis."""
+
+    __tablename__ = "relation_runs"
+    document_id: Mapped[str | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="RESTRICT"), index=True
+    )
+    fingerprint: Mapped[str] = mapped_column(Text, unique=True)
+    context_sha256: Mapped[str] = mapped_column(Text)
+    config_version: Mapped[str] = mapped_column(Text)
+    manifest: Mapped[dict] = mapped_column(JSON)
+    result: Mapped[dict] = mapped_column(JSON)
+    attempt_id: Mapped[str | None] = mapped_column(
+        ForeignKey("processing_job_attempts.id", ondelete="RESTRICT")
+    )
+
+
+class RelationRevision(Identity, Created, Base):
+    __tablename__ = "relation_revisions"
+    __table_args__ = (
+        UniqueConstraint("proposal_id", "revision"),
+        UniqueConstraint("proposal_id", "fingerprint"),
+        UniqueConstraint("proposal_id", "id"),
+        CheckConstraint("revision >= 1", name="revision_positive"),
+        CheckConstraint(
+            "confidence IS NULL OR (confidence >= 0 AND confidence <= 100)", name="confidence"
+        ),
+    )
+    proposal_id: Mapped[str] = mapped_column(
+        ForeignKey("relation_proposals.id", ondelete="RESTRICT"), index=True
+    )
+    run_id: Mapped[str] = mapped_column(ForeignKey("relation_runs.id", ondelete="RESTRICT"))
+    revision: Mapped[int] = mapped_column(Integer)
+    fingerprint: Mapped[str] = mapped_column(Text)
+    confidence: Mapped[float | None] = mapped_column(Float)
+    result: Mapped[dict] = mapped_column(JSON)
+
+
+class RelationDependency(Base):
+    """Indexed source dependency; exact snapshot remains in the immutable run manifest."""
+
+    __tablename__ = "relation_dependencies"
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("relation_revisions.id", ondelete="RESTRICT"), primary_key=True
+    )
+    page_id: Mapped[str] = mapped_column(
+        ForeignKey("document_pages.id", ondelete="RESTRICT"), primary_key=True
+    )
+    extraction_id: Mapped[str] = mapped_column(
+        ForeignKey("artifact_versions.id", ondelete="RESTRICT")
+    )
+    text_id: Mapped[str] = mapped_column(ForeignKey("artifact_versions.id", ondelete="RESTRICT"))
+    fingerprint: Mapped[str] = mapped_column(Text)
+    __table_args__ = (Index("ix_relation_dependencies_page", "page_id", "revision_id"),)
+
+
+class RelationEvidence(Base):
+    __tablename__ = "relation_evidence"
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("relation_revisions.id", ondelete="RESTRICT"), primary_key=True
+    )
+    evidence_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON)
+
+
+class RelationDecision(Identity, Created, Base):
+    __tablename__ = "relation_decisions"
+    __table_args__ = (
+        UniqueConstraint("proposal_id", "decision_version"),
+        UniqueConstraint("reviewer_id", "request_id"),
+        ForeignKeyConstraint(
+            ["proposal_id", "revision_id"],
+            ["relation_revisions.proposal_id", "relation_revisions.id"],
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("action IN ('confirm','reject')", name="action"),
+        CheckConstraint(
+            "previous_status IN ('proposed','confirmed','rejected')", name="previous_status"
+        ),
+        CheckConstraint("decision_version >= 1", name="decision_version_positive"),
+    )
+    proposal_id: Mapped[str] = mapped_column(
+        ForeignKey("relation_proposals.id", ondelete="RESTRICT"), index=True
+    )
+    revision_id: Mapped[str] = mapped_column(Text)
+    decision_version: Mapped[int] = mapped_column(Integer)
+    reviewer_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    request_id: Mapped[str] = mapped_column(Text)
+    request_sha256: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+    previous_status: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
