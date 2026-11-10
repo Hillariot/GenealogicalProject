@@ -77,7 +77,8 @@ async def process(context):
                 opened = await context.originals.open(context.document_id, page_id)
                 try:
                     with TemporaryDirectory(prefix="genealogy-ocr-page-") as temp:
-                        work = Path(temp)
+                        # Windows TEMP may use an 8.3 alias; storage requires a canonical root.
+                        work = Path(temp).resolve()
                         store = LocalStorage(work)
 
                         # File is a temporary verified copy; child never receives access to originals root.

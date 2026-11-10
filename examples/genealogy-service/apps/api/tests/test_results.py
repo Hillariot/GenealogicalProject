@@ -552,6 +552,31 @@ def test_lease_expiring_during_blob_write_is_not_published(r, monkeypatch):
 
 
 def test_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypatch):
+    _check_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypatch)
+
+
+def test_pipeline_partial_then_retry_with_noncanonical_temp(r, tmp_path, monkeypatch):
+    from contextlib import contextmanager
+
+    import genealogy_api.pipeline as pipeline
+
+    temporary_directory = pipeline.TemporaryDirectory
+
+    @contextmanager
+    def noncanonical_directory(*args, **kwargs):
+        with temporary_directory(*args, **kwargs) as temp:
+            path = Path(temp)
+            # Same directory with a different spelling, like Windows 8.3 TEMP aliases.
+            # This exercises canonicalization on every platform without symlinks.
+            alias = path / ".." / path.name
+            assert alias != alias.resolve()
+            yield str(alias)
+
+    monkeypatch.setattr(pipeline, "TemporaryDirectory", noncanonical_directory)
+    _check_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypatch)
+
+
+def _check_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypatch):
     """Explicit mocked process transport; model output is a synthetic fixture, not real OCR."""
     from types import SimpleNamespace
 
@@ -612,14 +637,20 @@ def test_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypatch
     monkeypatch.setattr(pipeline, "run_process", fixture_process)
     assert not run(run_delivery(deliveries(r)[0], r.service, pipeline.process))
     state = r.client.get(f"/api/v1/jobs/{ctx.job_id}").json()
-    assert state["status"] == "failed" and state["attempts"][0]["failure_code"] == "OCR_PARTIAL"
+    assert state["status"] == "failed", state
+    assert state["attempts"][0]["failure_code"] == "OCR_PARTIAL", state
     first = r.client.get(f"/api/v1/documents/{doc['id']}/results").json()
     assert first["total"] == 1  # recognition-only job
+    assert first["artifacts"][0]["payload"]["data"]["status"] == "partial"
     assert r.client.post(f"/api/v1/jobs/{ctx.job_id}/retry").status_code == 202
     stage[0] = "completed"
     assert run(run_delivery(deliveries(r)[-1], r.service, pipeline.process))
     final = r.client.get(f"/api/v1/documents/{doc['id']}/results").json()
     assert final["total"] == 2 and len({v["attempt_id"] for v in final["artifacts"]}) == 2
+    assert {v["payload"]["data"]["status"] for v in final["artifacts"]} == {"partial", "completed"}
+    state = r.client.get(f"/api/v1/jobs/{ctx.job_id}").json()
+    assert state["status"] == "completed" and state["attempt_count"] == 2
+    assert [a["failure_code"] for a in state["attempts"]] == ["OCR_PARTIAL", None]
     assert (
         r.client.get(f"/api/v1/documents/{doc['id']}/results/{first['artifacts'][0]['id']}").json()
         == first["artifacts"][0]
