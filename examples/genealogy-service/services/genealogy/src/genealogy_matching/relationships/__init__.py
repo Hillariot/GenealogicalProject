@@ -1,4 +1,4 @@
-"""C-02.1/C-02.2 public offline relationship interface."""
+"""C-02 public offline relationship interface; inference never confirms a relationship."""
 
 from .context import (
     RelationshipContext,
@@ -7,6 +7,17 @@ from .context import (
     context_from_extraction,
 )
 from .engine import extract_direct_evidence, refresh_current, verify_provenance
+from .family import validate_family
+from .inference import infer_relationships, verify_inference_provenance
+from .inference_models import (
+    INFERENCE_VERSION,
+    ConfirmedKinship,
+    ExplanationFactor,
+    FamilyConflict,
+    InferenceConfig,
+    InferenceResult,
+    ScoredRelationship,
+)
 from .models import (
     ALGORITHM_VERSION,
     Participant,
@@ -38,4 +49,17 @@ __all__ = [
     "extract_direct_evidence",
     "refresh_current",
     "verify_provenance",
+]
+
+__all__ += [
+    "INFERENCE_VERSION",
+    "ConfirmedKinship",
+    "ExplanationFactor",
+    "FamilyConflict",
+    "InferenceConfig",
+    "InferenceResult",
+    "ScoredRelationship",
+    "infer_relationships",
+    "validate_family",
+    "verify_inference_provenance",
 ]

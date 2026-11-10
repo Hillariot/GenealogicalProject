@@ -368,3 +368,87 @@ Confidence 85/60 — эвристические баллы правила, бе�
 
 Синтетические unit-тесты: `tests/test_relationships.py`.
 Ограничения, реальные команды и результаты: корневой `C-02.1-C-02.2-report.md`.
+
+
+## C-02.3/C-02.4: косвенные гипотезы и семейные ограничения
+
+```python
+from genealogy_matching.relationships import (
+    InferenceConfig,
+    build_context,
+    infer_relationships,
+    refresh_current,
+    verify_inference_provenance,
+)
+
+context = build_context(dataset)  # тот же MatchingDataset C-01
+config = InferenceConfig(publication_threshold=35, max_hypotheses=5000)
+result = infer_relationships(context, config)
+for proposal in result.proposals:
+    assert proposal.status == "proposed"
+    print(proposal.confidence_percent, proposal.factors, proposal.missing_information)
+    # Слабые результаты остаются в result.proposals; фильтрация — задача потребителя.
+    print(proposal.is_low_confidence, proposal.is_publishable)
+    assert refresh_current(proposal, context, config=config).current
+for evidence in result.evidence:
+    assert verify_inference_provenance(evidence, context, config)
+print(result.truncated, result.truncation_reasons)
+```
+
+`extract_direct_evidence`, `verify_provenance` и прежние модели остаются доступны.
+Новый `ScoredRelationship` расширяет `RelationshipProposal`. `refresh_current` сохраняет
+расширенные поля и прежний статус, а необязательный `config=` проверяет актуальность
+настроек оценки. При изменении входов, внешних решений или provenance-групп прежнее
+основание становится stale. Пересчёт выполняется явным `infer_relationships`.
+
+Внешние решения передаются `build_context(dataset, confirmed_links=...)`, где
+`ConfirmedKinship` содержит `id`, `subject_id`, `object_id`, прежний `RelationshipSpec`,
+проверяемые `ProvenanceRef` и `ResearcherConfirmation`. Это вход уже состоявшегося
+решения исследователя: алгоритм таких решений не создаёт и не аутентифицирует их автора.
+Обычные `Fact`, `PersonHypothesis` и заполненный `Mention.person_id` не заменяют это решение.
+Из подтверждённого общего `parent` выводятся сиблинги; `full`/`half` требуют двух
+подтверждённых биологических родителей каждого ребёнка. Совместное усыновление не
+становится доказательством биологических сиблингов.
+
+Косвенный `parent` ограничен явным фактом `relative` с `related_mention_id`, совместимым
+отчеством и возрастными интервалами. Без источникового указания на родство сочетание
+ФИО, отчества, возраста, места и домохозяйства не порождает связь. Морфология отчества
+намеренно узкая: нормализованное имя + «ович/овна». Пол из имени не выводится.
+Косвенные супруги и юридическое усыновление без явного источника не предполагаются.
+
+Оценка `additive-heuristic` — ограниченная 0–100 сумма объяснимых факторов. Это балл,
+не откалиброванная вероятность. Основные веса, штраф, пороги, возрастные границы,
+приблизительная датировка и лимиты задаются `InferenceConfig`. Факторы одного кода
+учитываются один раз, с объединением всех их цитат и зависимостей. Подтверждения,
+сгенерированные предложения и confidence не передаются обратно в генератор.
+
+`source_groups=(("source-copy", "archive-record"), ("source-original", "archive-record"))`
+позволяет явно указать копии одного происхождения с разными IDs. Также объединяются
+одинаковые SHA текста, документы, источники и fact IDs. Неизвестное происхождение
+производного документа нельзя восстановить только по его тексту; группы должен
+передать вызывающий код. `place_aliases` задаёт явные пары исторических названий;
+разные места проживания сами по себе не считаются отрицанием родства.
+
+`validate_family(proposals, confirmed_links=..., participants=...)` возвращает
+диагностику самосвязей, циклов, обратного родительства, повторов событий, смешанных
+видов связей и альтернативных биологических родителей. `participants` — словарь
+mention ID → Participant для учёта подтверждённых идентичностей; inference передаёт
+его сам. Разные брачные события сохраняются. Несколько супругов не образуют конфликт
+сами по себе и не создают родителей для детей от другого брака. Проверка не изменяет
+входы или решения исследователя.
+
+Лимиты по участникам, гипотезам, свидетельствам, сериализованному контексту и времени
+явно отражены в `truncated/truncation_reasons`. Превышение размера/числа участников
+даёт пустой результат с причиной. Время контролируется кооперативно: отдельная
+валидация, группировка, проверка графа и шаг прежнего прямого парсера не прерываются.
+Для жёсткого wall-clock ограничения нужен внешний процесс. Время и пиковая память
+результата не объявляются гарантированными верхними границами.
+
+Синтетический benchmark (из каталога сервиса, установленный пакет или PYTHONPATH=src):
+
+```text
+python benchmarks/relationship_inference.py --families 10 50 100 --repeats 3
+```
+
+Измеряется throughput и Python allocations, а не точность на историческом корпусе.
+Данные, API, БД, UI, объединение персон и автоматическое подтверждение не добавляются.

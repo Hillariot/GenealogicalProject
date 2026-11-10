@@ -655,14 +655,19 @@ def verify_provenance(evidence: RelationshipEvidence, context: RelationshipConte
 
 
 def refresh_current(
-    proposal: RelationshipProposal, context: RelationshipContext
+    proposal: RelationshipProposal, context: RelationshipContext, *, config=None
 ) -> RelationshipProposal:
-    """Invalidate an old basis without moving its decision to a new revision."""
+    """Invalidate source/config basis without moving a human decision to a new revision."""
     context = _validated(context)
-    return RelationshipProposal.model_validate(
+    return type(proposal).model_validate(
         {
-            **proposal.model_dump(),
+            **proposal.model_dump(exclude={"is_low_confidence", "is_publishable"}),
             "current": proposal.context_sha256 == context.sha256
-            and context.dataset.input_status == "available",
+            and context.dataset.input_status == "available"
+            and (
+                config is None
+                or getattr(proposal, "config_sha256", None)
+                == digest(config.model_dump(mode="json"))
+            ),
         }
     )
