@@ -1,0 +1,48 @@
+{
+  "id": "C-02",
+  "title": "C-02.1 and C-02.2: relationship models and direct evidence",
+  "description": "User-authorized offline C library over verified B/C inputs; no API or identity merging.",
+  "assignee": "C",
+  "direction": "genealogy",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/genealogy"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "FactAssertion",
+    "Relationship",
+    "Source"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    },
+    "Relationship": {
+      "version": "1.0.0",
+      "sha256": "25f0ebba6da39a72de6e6b564fe394109906c6e56bf79549ae0c319c5366a4a6"
+    },
+    "Source": {
+      "version": "1.0.0",
+      "sha256": "8197154696eb049d199606ad83090a80c08e0ad8d0bb9716b53300f11f34f384"
+    }
+  },
+  "completion_criteria": [
+    "Typed relationship evidence with source verification",
+    "Conservative direct cues, unresolved output, tests and report"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-10T09:12:30.361438+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}
