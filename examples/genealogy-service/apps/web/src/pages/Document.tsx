@@ -98,6 +98,11 @@ export function DocumentPage() {
           <p className="preserve">{document.archive_reference.description}</p>
         )}
       </section>
+      <p>
+        <Link className="text-button" to={'/relationships?document_id=' + encodeURIComponent(id)}>
+          Родственные связи этого документа
+        </Link>
+      </p>
       <OcrWorkspace key={id} document={document} />
       {notice && (
         <p className="notice" role="status">

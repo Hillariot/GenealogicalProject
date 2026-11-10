@@ -99,7 +99,30 @@ def seed_page(m, text, label=None, raw_extraction=None):
                 {
                     "stage": "recognition",
                     "source_snapshot": snapshot,
-                    "data": {"attempts": [{"result": {"recognized_text": text}}]},
+                    "data": {
+                        "status": "completed",
+                        "quality_status": "not_evaluated",
+                        "processing_id": token,
+                        "source": {
+                            "ids": {"source_id": source, "document_id": doc["id"], "page_id": page},
+                            "image_id": "fixture-image",
+                            "image": {"sha256": "0" * 64},
+                        },
+                        "attempts": [
+                            {
+                                "attempt_id": "fixture-attempt",
+                                "result_sha256": "0" * 64,
+                                "result": {
+                                    "recognized_text": text,
+                                    "regions": [],
+                                    "model_id": "fixture-only",
+                                    "model_version": "fixture",
+                                    "status": "success",
+                                    "runtime": {"seconds": 0},
+                                },
+                            }
+                        ],
+                    },
                 },
                 attempt_id=attempt_id,
             )

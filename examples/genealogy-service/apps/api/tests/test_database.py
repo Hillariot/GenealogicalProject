@@ -463,7 +463,10 @@ def test_migration_empty_upgrade_repeat_and_metadata(empty_store):
         )
     migrate(engine)
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0005_c015"
+        assert (
+            connection.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0006_c025_relationships"
+        )
         assert (
             connection.scalar(text("SELECT title FROM documents WHERE id='preserved'")) == "Retain"
         )

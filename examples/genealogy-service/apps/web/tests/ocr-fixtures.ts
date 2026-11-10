@@ -67,6 +67,8 @@ export const structured: StructuredResult = {
   document_id: document.id,
   genealogy_status: 'matching_available',
   pipeline_status: 'incomplete_module_c',
+  relationships_status: 'pending',
+  tree_status: 'pending',
   pages: [
     {
       page_id: page1.id,

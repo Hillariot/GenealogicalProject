@@ -80,6 +80,17 @@ class JobQueueService:
             if active.status == "running":
                 active.rerun_requested = True
             else:
+                if self.settings.auto_relationship_inference and kind == "extraction":
+                    if active.kind == "genealogy":
+                        from genealogy_api.services.results import ResultService
+
+                        active.kind = "extraction"
+                        active.input_version_ids = await ResultService(
+                            self.database, self.settings
+                        ).inputs(session, document_id)
+                    elif active.kind == "extraction":
+                        # Preserve explicitly frozen inputs; a follow-up will consume the correction.
+                        active.rerun_requested = True
                 _, attempt = await ProcessingJobService(session)._locked(active.id)
                 existing = await session.scalar(
                     select(JobOutbox).where(JobOutbox.attempt_id == attempt.id)
@@ -153,11 +164,6 @@ class JobQueueService:
             if await repo.lock_document(document_id) is None:
                 raise ServiceError(404, "Document not found")
             await self.ready_sources(session, document_id)
-            if (
-                self.settings.processing_handler == "genealogy_api.pipeline:process"
-                and kind == "genealogy"
-            ):
-                raise ServiceError(409, "Genealogy module C is not implemented")
             job = await self.create_in_session(
                 session, document_id, kind, input_version_ids=input_version_ids
             )
@@ -274,7 +280,7 @@ class JobQueueService:
             token = uuid4().hex
             job.lease_token, job.heartbeat_at = token, now
             job.lease_expires_at = now + timedelta(seconds=self.settings.job_lease_seconds)
-            job.rerun_requested = False
+            # Preserve a queued extraction's deferred correction intent through claim.
             outbox.consumed_at, outbox.error_code = now, None
             await session.flush()
             logger.info("Processing started job=%s attempt=%s", job.id, attempt.id)
@@ -323,19 +329,35 @@ class JobQueueService:
             attempt.failure_code = failure_code
             if failure_code and transient and attempt.attempt_number < job.max_attempts:
                 await self._retry(session, job, now)
-            elif not failure_code and job.rerun_requested and self.settings.auto_process_uploads:
+            elif (
+                not failure_code
+                and job.rerun_requested
+                and (
+                    self.settings.auto_process_uploads or self.settings.auto_relationship_inference
+                )
+            ):
                 job.rerun_requested = False
                 await (
                     session.flush()
                 )  # Retire the active unique-index entry before follow-up creation.
-                await self.create_in_session(
-                    session,
-                    job.document_id,
-                    "integration"
-                    if self.settings.processing_handler == "genealogy_api.pipeline:process"
-                    else job.kind,
-                    automatic=True,
-                )
+                followup = job.kind
+                if self.settings.auto_relationship_inference:
+                    from genealogy_api.models import ArtifactVersion, DocumentPage, MatchingPage
+
+                    stale = await session.scalar(
+                        select(DocumentPage.id)
+                        .join(MatchingPage, MatchingPage.page_id == DocumentPage.id)
+                        .join(ArtifactVersion, ArtifactVersion.id == MatchingPage.extraction_id)
+                        .where(
+                            DocumentPage.document_id == job.document_id,
+                            ArtifactVersion.parent_version_id != MatchingPage.text_id,
+                        )
+                        .limit(1)
+                    )
+                    followup = "extraction" if stale else "genealogy"
+                elif self.settings.processing_handler == "genealogy_api.pipeline:process":
+                    followup = "integration"
+                await self.create_in_session(session, job.document_id, followup, automatic=True)
             logger.info("Processing outcome job=%s code=%s", job.id, failure_code or "completed")
             return True
 

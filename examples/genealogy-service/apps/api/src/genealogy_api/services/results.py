@@ -192,6 +192,19 @@ class ResultService:
             from genealogy_api.services.matches import sync_page
 
             await sync_page(session, page_id, self)
+        if (
+            kind in {"correction", "structured_correction"}
+            and self.settings.auto_relationship_inference
+        ):
+            from genealogy_api.services.relationships import enqueue_analysis
+
+            await enqueue_analysis(
+                session,
+                self.database,
+                self.settings,
+                document_id,
+                "extraction" if kind == "correction" else "genealogy",
+            )
         return version
 
     async def published(self, context, page_id, stage):
@@ -453,9 +466,28 @@ class ResultService:
                         "facts": data["facts"],
                     }
                 )
+            from genealogy_api.models import RelationRun
+            from genealogy_api.services.relationships import RelationshipService
+
+            run = await session.scalar(
+                select(RelationRun)
+                .where(RelationRun.document_id == document_id)
+                .order_by(RelationRun.created_at.desc(), RelationRun.id)
+                .limit(1)
+            )
+            relationship_state = "pending"
+            if run:
+                relationship_state = (
+                    "current"
+                    if await RelationshipService(self.database, self.settings).current(session, run)
+                    else "stale"
+                )
             return {
                 "schema_version": "1.0",
                 "document_id": document_id,
+                "relationships_status": relationship_state,
+                "relationships_url": f"/api/v1/relationships?document_id={document_id}",
+                "tree_status": "pending",
                 "genealogy_status": "matching_available",
                 "pipeline_status": "incomplete_module_c",
                 "pages": items,

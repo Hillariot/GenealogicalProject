@@ -393,6 +393,39 @@ class MatchingService:
             "record": record,
         }
 
+    async def mentions(self, q="", document_id=None, limit=20, offset=0):
+        async with self.database.transaction() as session:
+            query = select(MatchingRecord).join(
+                MatchingPage,
+                (MatchingPage.page_id == MatchingRecord.page_id)
+                & (MatchingPage.extraction_id == MatchingRecord.extraction_id)
+                & (MatchingPage.text_id == MatchingRecord.text_id),
+            )
+            if document_id:
+                query = query.where(MatchingRecord.document_id == document_id)
+            if q.strip():
+                # Literal contains, including Cyrillic, handled by the DB JSON accessor.
+                name = MatchingRecord.prepared["record"]["mention"]["name"]["value"].as_string()
+                query = query.where(
+                    or_(
+                        name.icontains(q.strip(), autoescape=True),
+                        MatchingRecord.mention_id == q.strip(),
+                    )
+                )
+            total = await session.scalar(select(func.count()).select_from(query.subquery()))
+            rows = list(
+                await session.scalars(
+                    query.order_by(MatchingRecord.mention_id).limit(limit).offset(offset)
+                )
+            )
+            fresh = await self.freshness(session, rows)
+            return {
+                "items": [self.card(row, fresh[row.id]) for row in rows],
+                "total": total,
+                "limit": limit,
+                "offset": offset,
+            }
+
     async def mention(self, mention_id):
         async with self.database.transaction() as session:
             row = await self.record(session, mention_id)

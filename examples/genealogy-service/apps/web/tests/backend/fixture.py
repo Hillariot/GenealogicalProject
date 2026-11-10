@@ -34,6 +34,12 @@ def test_root(raw: str) -> Path:
     if not root.is_relative_to(runtime.resolve()) or root == runtime.resolve():
         raise ValueError("Fixture requires its own directory under apps/web/.test-runtime")
     root.mkdir(parents=True, exist_ok=True)
+    # Local runtime artifacts are never delivery files.
+    ignored = runtime / ".gitignore"
+    if not ignored.exists():
+        temporary = ignored.with_suffix(".tmp")
+        temporary.write_text("*\n", encoding="utf-8")
+        temporary.replace(ignored)
     return root
 
 
@@ -118,7 +124,7 @@ async def transition(root: Path, job_id: str, state: str) -> None:
         await db.close()
 
 
-async def seed_ocr(root: Path, document_id: str) -> list[str]:
+async def seed_ocr(root: Path, document_id: str, relationships=False) -> list[str]:
     """Synthetic OCR fixtures, followed by the existing baseline extractor. No OCR model runs."""
     from genealogy_api.models import Document, DocumentPage, StoredFile
     from genealogy_api.services.results import ResultService, stable_id
@@ -170,6 +176,8 @@ async def seed_ocr(root: Path, document_id: str) -> list[str]:
                 "Петров Иван Петрович родился около 1860 года; место рождения: Тула. Буквы: ѣ, і, ѳ, ѵ.\nСтраница "
                 + str(number)
             )
+            if relationships:
+                text = "Петров Иван Петрович — сын Петров Петр Иванович."
             status = "success" if number == 1 else "partial"
 
             def executor(sample, image_root, config, weights, text=text, status=status):
@@ -369,10 +377,33 @@ def main() -> None:
     parser.add_argument("root")
     parser.add_argument("--job")
     parser.add_argument("--seed-ocr")
+    parser.add_argument("--seed-relationships")
+    parser.add_argument("--cleanup", action="store_true")
     parser.add_argument("--extract-job")
     parser.add_argument("--state", choices=["running", "completed", "failed"])
     args = parser.parse_args()
     root = test_root(args.root)
+    if args.cleanup:
+        url = pg_url(root)
+        if url:
+            from sqlalchemy import text
+
+            schema = schema_name(root)
+            assert schema.startswith("web_test_") and len(schema) == 29
+            engine = create_engine(url, hide_parameters=True)
+            try:
+                with engine.begin() as connection:
+                    connection.execute(text('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE'))
+            finally:
+                engine.dispose()
+        return
+    if args.seed_relationships:
+        ids = asyncio.run(
+            seed_ocr(root, args.seed_relationships, relationships=True),
+            loop_factory=asyncio.SelectorEventLoop,
+        )
+        print(json.dumps({"version_ids": ids, "synthetic_ocr": True}), flush=True)
+        return
     if args.extract_job:
         asyncio.run(extract_job(root, args.extract_job), loop_factory=asyncio.SelectorEventLoop)
         return

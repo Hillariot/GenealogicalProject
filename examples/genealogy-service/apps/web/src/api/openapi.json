@@ -74,15 +74,7 @@
             "title": "Sheets"
           }
         },
-        "required": [
-          "id",
-          "repository",
-          "fond",
-          "inventory",
-          "file",
-          "sheets",
-          "description"
-        ],
+        "required": ["id", "repository", "fond", "inventory", "file", "sheets", "description"],
         "title": "ArchiveRead",
         "type": "object"
       },
@@ -233,12 +225,7 @@
             "title": "Started At"
           },
           "status": {
-            "enum": [
-              "queued",
-              "running",
-              "completed",
-              "failed"
-            ],
+            "enum": ["queued", "running", "completed", "failed"],
             "title": "Status",
             "type": "string"
           }
@@ -288,12 +275,36 @@
             "type": "string"
           }
         },
-        "required": [
-          "correction_id",
-          "based_on_sha256",
-          "text"
-        ],
+        "required": ["correction_id", "based_on_sha256", "text"],
         "title": "CorrectionRequest",
+        "type": "object"
+      },
+      "DecisionRead": {
+        "properties": {
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "decision_version": {
+            "title": "Decision Version",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": ["confirmed", "rejected"],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": ["id", "decision_id", "revision_id", "decision_version", "status"],
+        "title": "DecisionRead",
         "type": "object"
       },
       "DocumentList": {
@@ -318,12 +329,7 @@
             "type": "integer"
           }
         },
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
+        "required": ["items", "total", "limit", "offset"],
         "title": "DocumentList",
         "type": "object"
       },
@@ -360,12 +366,7 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "newspaper",
-              "metric_book",
-              "revision_list",
-              "other"
-            ],
+            "enum": ["newspaper", "metric_book", "revision_list", "other"],
             "title": "Kind",
             "type": "string"
           },
@@ -422,12 +423,7 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "newspaper",
-              "metric_book",
-              "revision_list",
-              "other"
-            ],
+            "enum": ["newspaper", "metric_book", "revision_list", "other"],
             "title": "Kind",
             "type": "string"
           },
@@ -441,14 +437,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "id",
-          "kind",
-          "title",
-          "description",
-          "created_at",
-          "updated_at"
-        ],
+        "required": ["id", "kind", "title", "description", "created_at", "updated_at"],
         "title": "DocumentSummary",
         "type": "object"
       },
@@ -459,9 +448,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "error"
-        ],
+        "required": ["error"],
         "title": "ErrorResponse",
         "type": "object"
       },
@@ -489,14 +476,149 @@
             "type": "integer"
           }
         },
-        "required": [
-          "id",
-          "mime_type",
-          "size_bytes",
-          "sha256",
-          "created_at"
-        ],
+        "required": ["id", "mime_type", "size_bytes", "sha256", "created_at"],
         "title": "FileRead",
+        "type": "object"
+      },
+      "HistoricalDate": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar": {
+            "default": "unknown",
+            "enum": ["unknown", "julian", "gregorian"],
+            "title": "Calendar",
+            "type": "string"
+          },
+          "earliest": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original"
+          },
+          "precision": {
+            "default": "unknown",
+            "enum": ["exact", "approximate", "range", "unknown"],
+            "title": "Precision",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "HistoricalDate",
+        "type": "object"
+      },
+      "InferRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "mention_ids": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Mention Ids",
+            "type": "array"
+          }
+        },
+        "title": "InferRequest",
+        "type": "object"
+      },
+      "InferenceRead": {
+        "properties": {
+          "context_sha256": {
+            "title": "Context Sha256",
+            "type": "string"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "next_stage": {
+            "const": "genealogy_tree_pending",
+            "title": "Next Stage",
+            "type": "string"
+          },
+          "relationship_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Relationship Ids",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "truncated": {
+            "const": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "relationship_ids",
+          "fingerprint",
+          "context_sha256",
+          "truncated",
+          "next_stage"
+        ],
+        "title": "InferenceRead",
         "type": "object"
       },
       "JobRead": {
@@ -560,12 +682,7 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "recognition",
-              "extraction",
-              "genealogy",
-              "integration"
-            ],
+            "enum": ["recognition", "extraction", "genealogy", "integration"],
             "title": "Kind",
             "type": "string"
           },
@@ -604,12 +721,7 @@
             "title": "Started At"
           },
           "status": {
-            "enum": [
-              "queued",
-              "running",
-              "completed",
-              "failed"
-            ],
+            "enum": ["queued", "running", "completed", "failed"],
             "title": "Status",
             "type": "string"
           }
@@ -651,11 +763,78 @@
             "writeOnly": true
           }
         },
-        "required": [
-          "login",
-          "password"
-        ],
+        "required": ["login", "password"],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "ManualRelationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Assertion",
+            "type": "string"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "object_mention_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Object Mention Id",
+            "type": "string"
+          },
+          "relationship": {
+            "$ref": "#/components/schemas/RelationshipSpec"
+          },
+          "request_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "source_page_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page Id"
+          },
+          "subject_mention_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Subject Mention Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "subject_mention_id",
+          "object_mention_id",
+          "relationship",
+          "assertion"
+        ],
+        "title": "ManualRelationRequest",
         "type": "object"
       },
       "PageRead": {
@@ -714,6 +893,402 @@
         "title": "PageRead",
         "type": "object"
       },
+      "RelationDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": ["confirm", "reject"],
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_decision_version": {
+            "minimum": 0.0,
+            "title": "Expected Decision Version",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "request_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "revision_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Revision Id",
+            "type": "string"
+          }
+        },
+        "required": ["revision_id", "expected_decision_version", "request_id", "action"],
+        "title": "RelationDecisionRequest",
+        "type": "object"
+      },
+      "RelationHistory": {
+        "properties": {
+          "decision_total": {
+            "title": "Decision Total",
+            "type": "integer"
+          },
+          "decisions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "revision_total": {
+            "title": "Revision Total",
+            "type": "integer"
+          },
+          "revisions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Revisions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "revisions",
+          "decisions",
+          "revision_total",
+          "decision_total",
+          "limit",
+          "offset"
+        ],
+        "title": "RelationHistory",
+        "type": "object"
+      },
+      "RelationList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RelationRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "publication_threshold": {
+            "title": "Publication Threshold",
+            "type": "number"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": ["items", "publication_threshold", "total", "limit", "offset"],
+        "title": "RelationList",
+        "type": "object"
+      },
+      "RelationRead": {
+        "properties": {
+          "adoption_basis": {
+            "enum": ["unspecified", "explicit_adoption", "foster_term"],
+            "title": "Adoption Basis",
+            "type": "string"
+          },
+          "author_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "confidence_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Percent"
+          },
+          "config_version": {
+            "title": "Config Version",
+            "type": "string"
+          },
+          "context_sha256": {
+            "title": "Context Sha256",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "decision_version": {
+            "title": "Decision Version",
+            "type": "integer"
+          },
+          "direction": {
+            "enum": ["parent_to_child", "adoptive_parent_to_child", "symmetric"],
+            "title": "Direction",
+            "type": "string"
+          },
+          "endpoint_kind": {
+            "const": "mention",
+            "title": "Endpoint Kind",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "evidence_current": {
+            "title": "Evidence Current",
+            "type": "boolean"
+          },
+          "freshness": {
+            "enum": ["current", "stale"],
+            "title": "Freshness",
+            "type": "string"
+          },
+          "history_url": {
+            "title": "History Url",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input_fingerprint": {
+            "title": "Input Fingerprint",
+            "type": "string"
+          },
+          "input_versions": {
+            "additionalProperties": true,
+            "title": "Input Versions",
+            "type": "object"
+          },
+          "marriage_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marriage Event"
+          },
+          "origin": {
+            "enum": ["automatic", "manual"],
+            "title": "Origin",
+            "type": "string"
+          },
+          "parentage": {
+            "enum": ["unknown", "biological"],
+            "title": "Parentage",
+            "type": "string"
+          },
+          "relationship": {
+            "$ref": "#/components/schemas/RelationshipSpec"
+          },
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          },
+          "reviewed_evidence_current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Evidence Current"
+          },
+          "reviewed_relationship": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RelationshipSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewed_revision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Revision Id"
+          },
+          "reviewed_source_refs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Reviewed Source Refs",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "source_endpoint": {
+            "title": "Source Endpoint",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "status": {
+            "enum": ["proposed", "confirmed", "rejected"],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_endpoint": {
+            "title": "Target Endpoint",
+            "type": "string"
+          },
+          "type": {
+            "enum": ["parent", "adoptive_parent", "spouse", "sibling"],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "endpoint_kind",
+          "source_endpoint",
+          "target_endpoint",
+          "type",
+          "direction",
+          "origin",
+          "author_id",
+          "status",
+          "decision_version",
+          "revision_id",
+          "revision",
+          "reviewed_revision_id",
+          "relationship",
+          "reviewed_relationship",
+          "reviewed_evidence_current",
+          "reviewed_source_refs",
+          "adoption_basis",
+          "confidence_percent",
+          "current",
+          "evidence_current",
+          "freshness",
+          "source_refs",
+          "evidence",
+          "result",
+          "input_versions",
+          "input_fingerprint",
+          "context_sha256",
+          "config_version",
+          "marriage_event",
+          "parentage",
+          "history_url"
+        ],
+        "title": "RelationRead",
+        "type": "object"
+      },
+      "RelationshipSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "adoption_basis": {
+            "default": "unspecified",
+            "enum": ["unspecified", "explicit_adoption", "foster_term"],
+            "title": "Adoption Basis",
+            "type": "string"
+          },
+          "date": {
+            "$ref": "#/components/schemas/HistoricalDate"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "kind": {
+            "enum": ["parent", "adoptive_parent", "spouse", "sibling"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "marital_status": {
+            "default": "unspecified",
+            "enum": ["unspecified", "current", "former", "historical"],
+            "title": "Marital Status",
+            "type": "string"
+          },
+          "parentage": {
+            "default": "unknown",
+            "enum": ["unknown", "biological"],
+            "title": "Parentage",
+            "type": "string"
+          }
+        },
+        "required": ["kind"],
+        "title": "RelationshipSpec",
+        "type": "object"
+      },
       "ReprocessRequest": {
         "additionalProperties": false,
         "properties": {
@@ -727,9 +1302,7 @@
             "type": "array"
           }
         },
-        "required": [
-          "input_version_ids"
-        ],
+        "required": ["input_version_ids"],
         "title": "ReprocessRequest",
         "type": "object"
       },
@@ -765,13 +1338,7 @@
             "type": "integer"
           }
         },
-        "required": [
-          "document_id",
-          "artifacts",
-          "total",
-          "limit",
-          "offset"
-        ],
+        "required": ["document_id", "artifacts", "total", "limit", "offset"],
         "title": "ResultList",
         "type": "object"
       },
@@ -815,12 +1382,7 @@
             "title": "Original"
           },
           "precision": {
-            "enum": [
-              "exact",
-              "approximate",
-              "range",
-              "unknown"
-            ],
+            "enum": ["exact", "approximate", "range", "unknown"],
             "title": "Precision",
             "type": "string"
           },
@@ -837,10 +1399,7 @@
             "title": "Value"
           }
         },
-        "required": [
-          "value",
-          "precision"
-        ],
+        "required": ["value", "precision"],
         "title": "ReviewValue",
         "type": "object"
       },
@@ -866,12 +1425,7 @@
             "type": "integer"
           }
         },
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
+        "required": ["items", "total", "limit", "offset"],
         "title": "StructuredCorrectionList",
         "type": "object"
       },
@@ -903,11 +1457,7 @@
             "type": "string"
           },
           "operation": {
-            "enum": [
-              "mention_name",
-              "fact_value",
-              "add_fact"
-            ],
+            "enum": ["mention_name", "fact_value", "add_fact"],
             "title": "Operation",
             "type": "string"
           },
@@ -1007,11 +1557,7 @@
             "type": "string"
           },
           "operation": {
-            "enum": [
-              "mention_name",
-              "fact_value",
-              "add_fact"
-            ],
+            "enum": ["mention_name", "fact_value", "add_fact"],
             "title": "Operation",
             "type": "string"
           },
@@ -1149,19 +1695,12 @@
             "title": "Source"
           },
           "status": {
-            "enum": [
-              "available",
-              "stale",
-              "not_extracted"
-            ],
+            "enum": ["available", "stale", "not_extracted"],
             "title": "Status",
             "type": "string"
           }
         },
-        "required": [
-          "page_id",
-          "status"
-        ],
+        "required": ["page_id", "status"],
         "title": "StructuredPage",
         "type": "object"
       },
@@ -1190,17 +1729,37 @@
             "title": "Pipeline Status",
             "type": "string"
           },
+          "relationships_status": {
+            "default": "pending",
+            "enum": ["pending", "current", "stale"],
+            "title": "Relationships Status",
+            "type": "string"
+          },
+          "relationships_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationships Url"
+          },
           "schema_version": {
             "const": "1.0",
             "default": "1.0",
             "title": "Schema Version",
             "type": "string"
+          },
+          "tree_status": {
+            "const": "pending",
+            "default": "pending",
+            "title": "Tree Status",
+            "type": "string"
           }
         },
-        "required": [
-          "document_id",
-          "pages"
-        ],
+        "required": ["document_id", "pages"],
         "title": "StructuredResult",
         "type": "object"
       },
@@ -1287,11 +1846,7 @@
             "$ref": "#/components/schemas/UserRead"
           }
         },
-        "required": [
-          "access_token",
-          "expires_at",
-          "user"
-        ],
+        "required": ["access_token", "expires_at", "user"],
         "title": "TokenRead",
         "type": "object"
       },
@@ -1306,19 +1861,12 @@
             "type": "string"
           },
           "role": {
-            "enum": [
-              "viewer",
-              "researcher"
-            ],
+            "enum": ["viewer", "researcher"],
             "title": "Role",
             "type": "string"
           }
         },
-        "required": [
-          "id",
-          "login",
-          "role"
-        ],
+        "required": ["id", "login", "role"],
         "title": "UserRead",
         "type": "object"
       }
@@ -1383,9 +1931,7 @@
           }
         },
         "summary": "Login",
-        "tags": [
-          "authentication"
-        ]
+        "tags": ["authentication"]
       }
     },
     "/api/v1/auth/logout": {
@@ -1422,9 +1968,7 @@
           }
         ],
         "summary": "Logout",
-        "tags": [
-          "authentication"
-        ]
+        "tags": ["authentication"]
       }
     },
     "/api/v1/auth/me": {
@@ -1468,9 +2012,7 @@
           }
         ],
         "summary": "Me",
-        "tags": [
-          "authentication"
-        ]
+        "tags": ["authentication"]
       }
     },
     "/api/v1/documents": {
@@ -1484,12 +2026,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "newspaper",
-                    "metric_book",
-                    "revision_list",
-                    "other"
-                  ],
+                  "enum": ["newspaper", "metric_book", "revision_list", "other"],
                   "type": "string"
                 },
                 {
@@ -1632,9 +2169,7 @@
           }
         ],
         "summary": "List Documents",
-        "tags": [
-          "documents"
-        ]
+        "tags": ["documents"]
       },
       "post": {
         "operationId": "create_document_api_v1_documents_post",
@@ -1709,12 +2244,7 @@
                     "title": "Inventory"
                   },
                   "kind": {
-                    "enum": [
-                      "newspaper",
-                      "metric_book",
-                      "revision_list",
-                      "other"
-                    ],
+                    "enum": ["newspaper", "metric_book", "revision_list", "other"],
                     "title": "Kind",
                     "type": "string"
                   },
@@ -1774,10 +2304,7 @@
                     "title": "Title"
                   }
                 },
-                "required": [
-                  "kind",
-                  "file"
-                ],
+                "required": ["kind", "file"],
                 "title": "DocumentUpload",
                 "type": "object"
               }
@@ -1893,9 +2420,7 @@
           }
         ],
         "summary": "Create Document",
-        "tags": [
-          "documents"
-        ]
+        "tags": ["documents"]
       }
     },
     "/api/v1/documents/{document_id}": {
@@ -2020,9 +2545,7 @@
           }
         ],
         "summary": "Get Document",
-        "tags": [
-          "documents"
-        ]
+        "tags": ["documents"]
       }
     },
     "/api/v1/documents/{document_id}/jobs": {
@@ -2111,9 +2634,7 @@
           }
         ],
         "summary": "Document Jobs",
-        "tags": [
-          "processing"
-        ]
+        "tags": ["processing"]
       }
     },
     "/api/v1/documents/{document_id}/pages": {
@@ -2242,9 +2763,7 @@
           }
         ],
         "summary": "List Pages",
-        "tags": [
-          "documents"
-        ]
+        "tags": ["documents"]
       },
       "post": {
         "operationId": "add_page_api_v1_documents__document_id__pages_post",
@@ -2300,10 +2819,7 @@
                     "title": "Scan Number"
                   }
                 },
-                "required": [
-                  "page_number",
-                  "file"
-                ],
+                "required": ["page_number", "file"],
                 "title": "PageUpload",
                 "type": "object"
               }
@@ -2419,9 +2935,7 @@
           }
         ],
         "summary": "Add Page",
-        "tags": [
-          "documents"
-        ]
+        "tags": ["documents"]
       }
     },
     "/api/v1/documents/{document_id}/pages/{page_id}/image": {
@@ -2568,9 +3082,7 @@
           }
         ],
         "summary": "Get Image",
-        "tags": [
-          "documents"
-        ]
+        "tags": ["documents"]
       }
     },
     "/api/v1/documents/{document_id}/reprocess": {
@@ -2635,9 +3147,7 @@
           }
         ],
         "summary": "Reprocess",
-        "tags": [
-          "results"
-        ]
+        "tags": ["results"]
       }
     },
     "/api/v1/documents/{document_id}/results": {
@@ -2715,9 +3225,7 @@
           }
         ],
         "summary": "Results",
-        "tags": [
-          "results"
-        ]
+        "tags": ["results"]
       }
     },
     "/api/v1/documents/{document_id}/results/{version_id}": {
@@ -2781,9 +3289,7 @@
           }
         ],
         "summary": "Result",
-        "tags": [
-          "results"
-        ]
+        "tags": ["results"]
       }
     },
     "/api/v1/documents/{document_id}/results/{version_id}/corrections": {
@@ -2857,9 +3363,7 @@
           }
         ],
         "summary": "Correction",
-        "tags": [
-          "results"
-        ]
+        "tags": ["results"]
       }
     },
     "/api/v1/documents/{document_id}/structured": {
@@ -2914,9 +3418,7 @@
           }
         ],
         "summary": "Structured",
-        "tags": [
-          "results"
-        ]
+        "tags": ["results"]
       }
     },
     "/api/v1/documents/{document_id}/structured/corrections": {
@@ -3010,9 +3512,7 @@
           }
         ],
         "summary": "Structured Corrections",
-        "tags": [
-          "results"
-        ]
+        "tags": ["results"]
       },
       "post": {
         "operationId": "structured_correction_api_v1_documents__document_id__structured_corrections_post",
@@ -3075,9 +3575,7 @@
           }
         ],
         "summary": "Structured Correction",
-        "tags": [
-          "results"
-        ]
+        "tags": ["results"]
       }
     },
     "/api/v1/jobs/{job_id}": {
@@ -3162,9 +3660,716 @@
           }
         ],
         "summary": "Job Status",
-        "tags": [
-          "processing"
-        ]
+        "tags": ["processing"]
+      }
+    },
+    "/api/v1/mentions": {
+      "get": {
+        "operationId": "mentions_api_v1_mentions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mentions",
+        "tags": ["matching"]
+      }
+    },
+    "/api/v1/mentions/{mention_id}": {
+      "get": {
+        "operationId": "mention_api_v1_mentions__mention_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mention_id",
+            "required": true,
+            "schema": {
+              "title": "Mention Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mention",
+        "tags": ["matching"]
+      }
+    },
+    "/api/v1/relationships": {
+      "get": {
+        "operationId": "relationships_api_v1_relationships_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "participant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Participant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["parent", "adoptive_parent", "spouse", "sibling"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["proposed", "confirmed", "rejected"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_confidence",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Min Confidence",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_low_confidence",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Low Confidence",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_stale",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Stale",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_rejected",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Rejected",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "id",
+              "enum": ["id", "confidence_desc", "confidence_asc", "newest"],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{4}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{4}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Relationships",
+        "tags": ["relationships"]
+      }
+    },
+    "/api/v1/relationships/infer": {
+      "post": {
+        "operationId": "infer_api_v1_relationships_infer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InferenceRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Infer",
+        "tags": ["relationships"]
+      }
+    },
+    "/api/v1/relationships/manual": {
+      "post": {
+        "operationId": "manual_api_v1_relationships_manual_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualRelationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Manual",
+        "tags": ["relationships"]
+      }
+    },
+    "/api/v1/relationships/{relationship_id}": {
+      "get": {
+        "operationId": "detail_api_v1_relationships__relationship_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_id",
+            "required": true,
+            "schema": {
+              "title": "Relationship Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Detail",
+        "tags": ["relationships"]
+      }
+    },
+    "/api/v1/relationships/{relationship_id}/decision": {
+      "post": {
+        "operationId": "decision_api_v1_relationships__relationship_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_id",
+            "required": true,
+            "schema": {
+              "title": "Relationship Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decision",
+        "tags": ["relationships"]
+      }
+    },
+    "/api/v1/relationships/{relationship_id}/history": {
+      "get": {
+        "operationId": "history_api_v1_relationships__relationship_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "relationship_id",
+            "required": true,
+            "schema": {
+              "title": "Relationship Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": ["relationships"]
       }
     }
   }

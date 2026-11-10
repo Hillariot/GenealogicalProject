@@ -1,5 +1,6 @@
 import { Link, NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
+import { Relationships, RelationshipDetail, MentionPage } from './pages/Relationships';
 import { Catalog } from './pages/Catalog';
 import { DocumentPage, NewDocument } from './pages/Document';
 import { Login } from './pages/Login';
@@ -22,6 +23,9 @@ function Layout() {
         <nav aria-label="Основная навигация">
           <NavLink to="/documents" end>
             ▤ <span>Документы</span>
+          </NavLink>
+          <NavLink to="/relationships">
+            ♧ <span>Родственные связи</span>
           </NavLink>
           {user.role === 'researcher' && (
             <NavLink to="/documents/new">
@@ -53,7 +57,7 @@ function Layout() {
       </aside>
       <div className="main-column">
         <div className="topbar">
-          <span>Рабочее пространство / Документы</span>
+          <span>Рабочее пространство / Личный архив</span>
           <span className="private-label">◈ Личный архив</span>
         </div>
         <main id="content" tabIndex={-1} className="main-content">
@@ -83,6 +87,9 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Layout />}>
+        <Route path="/relationships" element={<Relationships />} />
+        <Route path="/relationships/:id" element={<RelationshipDetail />} />
+        <Route path="/mentions/:id" element={<MentionPage />} />
         <Route path="/documents" element={<Catalog />} />
         <Route path="/documents/new" element={<ResearcherRoute />} />
         <Route path="/documents/:id" element={<DocumentPage />} />
