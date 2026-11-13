@@ -33,6 +33,7 @@ LOGGER = logging.getLogger(__name__)
 MODEL_IDS = {
     "tesseract": "tesseract/rus",
     "rapidocr": "PP-OCRv6_small_det+PP-OCRv6_tiny_rec_cyrillic",
+    "metric-htr": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
     "paddleocr": "PP-OCRv5_mobile_det+cyrillic_PP-OCRv5_mobile_rec",
     "easyocr": "craft_mlt_25k+cyrillic_g2",
     "trocr-ru": "raxtemur/trocr-base-ru",
@@ -41,7 +42,9 @@ MODEL_IDS = {
 
 
 class EngineConfig(Model):
-    engine: Literal["tesseract", "rapidocr", "paddleocr", "easyocr", "trocr-ru", "qwen3-vl-2b"]
+    engine: Literal[
+        "tesseract", "rapidocr", "paddleocr", "easyocr", "trocr-ru", "qwen3-vl-2b", "metric-htr"
+    ]
     weights: str
     device: Annotated[str, Field(pattern=r"^(cpu|cuda:[0-9]+)$")] = "cpu"
     timeout_seconds: Annotated[float, Field(gt=0, le=3600, allow_inf_nan=False)] = 120
@@ -80,7 +83,9 @@ class EngineConfig(Model):
             raise ValueError("Newspaper mode requires page-level Tesseract PSM 3 or 4")
         if self.engine == "trocr-ru" and self.input_scope != "line":
             raise ValueError("TrOCR requires an explicitly registered single-line crop")
-        if self.engine in {"tesseract", "rapidocr"} and self.device != "cpu":
+        if self.engine == "metric-htr" and self.input_scope != "page":
+            raise ValueError("Metric HTR requires page input")
+        if self.engine in {"tesseract", "rapidocr", "metric-htr"} and self.device != "cpu":
             raise ValueError(f"{self.engine} adapter supports CPU only")
         if self.engine == "tesseract" and self.psm == 12:
             raise ValueError("PSM 12 requires an additional OSD model; use PSM 3..11 or 13")
@@ -98,6 +103,10 @@ def weight_inventory(config: EngineConfig, root: Path) -> tuple[Path, dict]:
         from genealogy_ocr.rapid import DETECTOR, RECOGNIZER
 
         paths = [directory / DETECTOR, directory / RECOGNIZER]
+    elif config.engine == "metric-htr":
+        from genealogy_ocr.metric import WEIGHT_FILES
+
+        paths = [directory / filename for filename in WEIGHT_FILES]
     elif config.engine == "easyocr":
         paths = [directory / "craft_mlt_25k.pth", directory / "cyrillic_g2.pth"]
     elif config.engine in {"trocr-ru", "qwen3-vl-2b"}:
@@ -326,6 +335,7 @@ def python_backend(config: EngineConfig, image: Path, weights: Path, work: Path)
         HF_HUB_OFFLINE="1",
         TRANSFORMERS_OFFLINE="1",
         PYTHONIOENCODING="utf-8",
+        PYTHONDONTWRITEBYTECODE="1",
     )
     process = subprocess.run(
         [sys.executable, "-m", "genealogy_ocr.engine_worker", str(work)],
@@ -420,6 +430,8 @@ def run_ocr(
         raw = image_path.read_bytes()
         if hashlib.sha256(raw).hexdigest() != sample.image.sha256:
             raise ValueError("Input image SHA-256 does not match registered sample")
+        if config.engine == "metric-htr" and sample.document_type != "metric_book":
+            raise ValueError("Metric HTR profile requires a metrical book")
         weights, inventory = weight_inventory(config, weights_root)
         configuration["weights_sha256"] = inventory
         version = "sha256:" + digest_json(inventory)

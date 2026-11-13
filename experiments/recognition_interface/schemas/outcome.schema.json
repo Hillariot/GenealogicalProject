@@ -104,7 +104,8 @@
             "paddleocr",
             "easyocr",
             "trocr-ru",
-            "qwen3-vl-2b"
+            "qwen3-vl-2b",
+            "metric-htr"
           ],
           "title": "Engine",
           "type": "string"

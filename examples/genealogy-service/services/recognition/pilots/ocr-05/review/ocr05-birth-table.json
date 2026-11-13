@@ -1,0 +1,1329 @@
+{
+  "page_id": "ocr05-birth-table-p1",
+  "page_number": 1,
+  "document_type": "metric_book",
+  "image_id": "ocr05-birth-table",
+  "image_sha256": "178c7d9dd8d0d6a8a6bccf89ea7c366d6da1ce4568b42fd5c9bc28005491583a",
+  "image_ref": "https://upload.wikimedia.org/wikipedia/commons/d/d9/%D0%9C%D0%B5%D1%82%D1%80%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B0%D1%8F_%D0%BA%D0%BD%D0%B8%D0%B3%D0%B0_%D1%86%D0%B5%D1%80%D0%BA%D0%B2%D0%B8_%D0%9F%D0%BE%D0%BA%D1%80%D0%BE%D0%B2%D0%B0_%D0%9F%D1%80%D0%B5%D1%81%D0%B2%D1%8F%D1%82%D0%BE%D0%B9_%D0%91%D0%BE%D0%B3%D0%BE%D1%80%D0%BE%D0%B4%D0%B8%D1%86%D1%8B_%D0%A1%D0%9F%D0%B1%2C_1903.jpg",
+  "recognized_text": "Зелние, имя, стестко и фямилия\nСнетъ родие\nМеха\nКто сокернилъ кмимстко\nшиития\nи жаия\nЗелиие, имя, суучество и фямилия редителей, и клкзкю\nкосприелиикк\nРексприклйустко свине\n3\n-\n\n3\n\n-\n\nИмкй родившиуея\nкероисповедания.\nкредения.\nтелй запся по желмнт\nАпрель.\nБорисъ. Крестьянинъ Витебской губерни,\nКрестьянинъ той же деревни \nСвященникъ\n113.\nКонстантинъ Ефимовъ Ша-\nДимитрий\nГриссенскаго уезда, Сарьянской волосра,\nбала и крестьянка девица-\nЛюбимовъ съ\nдеревни Глейки Осипъ Ивановъ Ку-\nтой же волости, деревни\nПсаломщикомъ\nхаренокъ и законная жена его Евдо-\n6\nМушина Анна Петрова\nВасилиемъ\nкия Петрова, онъ Римско-Като-\nУнцовичъ.\nДубравицкимъ\nлическаго вероисповедания, а она\nправославнаго, оба первобрачные.\nСвященнимъ Димистрий Мобимав\nПалломщцикъ Васил Дубравицки Крестьянинъ Владимирской\nСвященникъ\nЛидия.\n\"84.\n/Моглевской губернии, Горецкаго уезда,\nгубернии, Переславльскаго уезда, Димитрий\n\nСмоленской волости, села Емо-Любимовъ съ\nЛюбиничской волости, деревни Кри-\nленскаго Александръ Васильевъ Псаломщикомъ\nвеля крестьянинъ Францъ Феликсовъ\n\nКазакевичъ и законная жена его\nПлюхинъ и крестьянки де- Василиемъ\nвица Ярославской губернии, По-Дубравицкимъ\nЕкатерина Михаилова, онъ Рим-\nско-Католическаго вероисповедания.\nшехонскаго уезда, Швкинской\nа она православнаго, оба первобрачные.\nволости, деревни Погорелки\nСвященникъ Димитурнио Мобамда\nАнатолия Федорова Москвина\nПсаломщикъ Вашили Дубравицк\nКрестьянинъ Спь губернии\nСвященникъ\n114.\nВикторъ, Крестьянинъ Ярославской\nЛужскаго уезда, Горо-Димитрий\n\nгубернии, Мологскаго уезда, Воскресен-\nдинской волости, деревни\nЛюбимовъ съ\nской волости, деровни Горокъ Петръ-\nЗаклинье Матвей Стеридоковъ\nПсаломщикомъ\nЯкимовъ Егоровъ и законная жена\nи крестьянка жена Ярослав-\nВасилиемъ.\nего Анна Алексеева, оба пра-\nДубравицкимъ\nской\nгубернии, Мологскаго\nвославные и первобрачные\n\nуезда, Леонтьевской волоси-\nСвящденимъ Димитур Мобилиъ\nдеревни Нова Мария Ар-\nПоаломцикъ Васимъ Дубравиц\nсеньева Бушуева.",
+  "fragments": [
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000000",
+      "text": "Зелние, имя, стестко и фямилия",
+      "order": 0,
+      "bbox": [
+        1301,
+        287,
+        1661,
+        344
+      ],
+      "confidence": 0.8554018487532934
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000001",
+      "text": "Снетъ родие",
+      "order": 1,
+      "bbox": [
+        71,
+        310,
+        194,
+        352
+      ],
+      "confidence": 0.805604260076176
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000002",
+      "text": "Меха",
+      "review_status": "review_required",
+      "order": 2,
+      "bbox": [
+        221,
+        304,
+        304,
+        339
+      ],
+      "confidence": 0.5813267342746258
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000003",
+      "text": "Кто сокернилъ кмимстко",
+      "review_status": "review_required",
+      "order": 3,
+      "bbox": [
+        1796,
+        314,
+        2049,
+        381
+      ],
+      "confidence": 0.7520878179506822
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000004",
+      "text": "шиития",
+      "review_status": "review_required",
+      "order": 4,
+      "bbox": [
+        100,
+        342,
+        169,
+        379
+      ],
+      "confidence": 0.7741852104663849
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000005",
+      "text": "и жаия",
+      "review_status": "review_required",
+      "order": 5,
+      "bbox": [
+        221,
+        333,
+        296,
+        367
+      ],
+      "confidence": 0.6486328194538752
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000006",
+      "text": "Зелиие, имя, суучество и фямилия редителей, и клкзкю",
+      "order": 6,
+      "bbox": [
+        569,
+        308,
+        1115,
+        373
+      ],
+      "confidence": 0.8146593172389728
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000007",
+      "text": "косприелиикк",
+      "order": 7,
+      "bbox": [
+        1398,
+        343,
+        1567,
+        388
+      ],
+      "confidence": 0.8469533969958624
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000008",
+      "text": "Рексприклйустко свине",
+      "review_status": "review_required",
+      "order": 8,
+      "bbox": [
+        2075,
+        336,
+        2314,
+        400
+      ],
+      "confidence": 0.7158183370317731
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000009",
+      "text": "3",
+      "review_status": "review_required",
+      "order": 9,
+      "bbox": [
+        66,
+        389,
+        104,
+        479
+      ],
+      "confidence": 0.5087929368019104
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000010",
+      "text": "-",
+      "review_status": "review_required",
+      "order": 10,
+      "bbox": [
+        96,
+        401,
+        127,
+        462
+      ],
+      "confidence": 0.28946277499198914
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000011",
+      "text": "",
+      "review_status": "unrecognized",
+      "order": 11,
+      "bbox": [
+        126,
+        386,
+        173,
+        472
+      ],
+      "confidence": 0.0
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000012",
+      "text": "3",
+      "review_status": "review_required",
+      "order": 12,
+      "bbox": [
+        159,
+        394,
+        195,
+        457
+      ],
+      "confidence": 0.24417376518249512
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000013",
+      "text": "",
+      "review_status": "unrecognized",
+      "order": 13,
+      "bbox": [
+        190,
+        386,
+        266,
+        471
+      ],
+      "confidence": 0.0
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000014",
+      "text": "-",
+      "review_status": "review_required",
+      "order": 14,
+      "bbox": [
+        262,
+        386,
+        304,
+        458
+      ],
+      "confidence": 0.31488069891929626
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000015",
+      "text": "",
+      "review_status": "unrecognized",
+      "order": 15,
+      "bbox": [
+        288,
+        395,
+        321,
+        446
+      ],
+      "confidence": 0.0
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000016",
+      "text": "Имкй родившиуея",
+      "review_status": "review_required",
+      "order": 16,
+      "bbox": [
+        336,
+        363,
+        518,
+        413
+      ],
+      "confidence": 0.765035347143809
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000017",
+      "text": "кероисповедания.",
+      "order": 17,
+      "bbox": [
+        742,
+        363,
+        919,
+        419
+      ],
+      "confidence": 0.8903242722153664
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000018",
+      "text": "кредения.",
+      "order": 18,
+      "bbox": [
+        1870,
+        380,
+        1974,
+        427
+      ],
+      "confidence": 0.9362533622317843
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000019",
+      "text": "телй запся по желмнт",
+      "review_status": "review_required",
+      "order": 19,
+      "bbox": [
+        2072,
+        392,
+        2318,
+        450
+      ],
+      "confidence": 0.7278501600027084
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000020",
+      "text": "Апрель.",
+      "order": 20,
+      "bbox": [
+        195,
+        470,
+        346,
+        529
+      ],
+      "confidence": 0.9345496041434151
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000021",
+      "text": "Борисъ. Крестьянинъ Витебской губерни,",
+      "order": 21,
+      "bbox": [
+        308,
+        457,
+        1138,
+        588
+      ],
+      "confidence": 0.9344934742701682
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000022",
+      "text": "Крестьянинъ той же деревни ",
+      "order": 22,
+      "bbox": [
+        1216,
+        459,
+        1803,
+        547
+      ],
+      "confidence": 0.9635025351135819
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000023",
+      "text": "Священникъ",
+      "order": 23,
+      "bbox": [
+        1763,
+        475,
+        2071,
+        566
+      ],
+      "confidence": 0.9467835426330566
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000024",
+      "text": "113.",
+      "order": 24,
+      "bbox": [
+        52,
+        502,
+        183,
+        591
+      ],
+      "confidence": 0.9055833518505096
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000025",
+      "text": "Константинъ Ефимовъ Ша-",
+      "order": 25,
+      "bbox": [
+        1209,
+        520,
+        1783,
+        594
+      ],
+      "confidence": 0.9658419308455094
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000026",
+      "text": "Димитрий",
+      "order": 26,
+      "bbox": [
+        1765,
+        530,
+        2061,
+        613
+      ],
+      "confidence": 0.9620685949921608
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000027",
+      "text": "Гриссенскаго уезда, Сарьянской волосра,",
+      "order": 27,
+      "bbox": [
+        524,
+        529,
+        1153,
+        614
+      ],
+      "confidence": 0.9458308219909668
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000028",
+      "text": "бала и крестьянка девица-",
+      "order": 28,
+      "bbox": [
+        1201,
+        579,
+        1758,
+        646
+      ],
+      "confidence": 0.9773322224617005
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000029",
+      "text": "Любимовъ съ",
+      "order": 29,
+      "bbox": [
+        1771,
+        585,
+        2076,
+        659
+      ],
+      "confidence": 0.9471096613190391
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000030",
+      "text": "деревни Глейки Осипъ Ивановъ Ку-",
+      "order": 30,
+      "bbox": [
+        517,
+        574,
+        1153,
+        670
+      ],
+      "confidence": 0.9734641592949629
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000031",
+      "text": "той же волости, деревни",
+      "order": 31,
+      "bbox": [
+        1202,
+        629,
+        1754,
+        696
+      ],
+      "confidence": 0.9989820796510448
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000032",
+      "text": "Псаломщикомъ",
+      "order": 32,
+      "bbox": [
+        1763,
+        635,
+        2094,
+        715
+      ],
+      "confidence": 0.9448475341002146
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000033",
+      "text": "харенокъ и законная жена его Евдо-",
+      "order": 33,
+      "bbox": [
+        515,
+        635,
+        1153,
+        720
+      ],
+      "confidence": 0.984661216244978
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000034",
+      "text": "6",
+      "review_status": "review_required",
+      "order": 34,
+      "bbox": [
+        254,
+        680,
+        323,
+        875
+      ],
+      "confidence": 0.140535369515419
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000035",
+      "text": "Мушина Анна Петрова",
+      "order": 35,
+      "bbox": [
+        1199,
+        675,
+        1768,
+        752
+      ],
+      "confidence": 0.9985355389745612
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000036",
+      "text": "Василиемъ",
+      "order": 36,
+      "bbox": [
+        1756,
+        688,
+        2045,
+        761
+      ],
+      "confidence": 0.9992981288168166
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000037",
+      "text": "кия Петрова, онъ Римско-Като-",
+      "order": 37,
+      "bbox": [
+        518,
+        688,
+        1141,
+        768
+      ],
+      "confidence": 0.9800904228769499
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000038",
+      "text": "Унцовичъ.",
+      "order": 38,
+      "bbox": [
+        1198,
+        732,
+        1398,
+        806
+      ],
+      "confidence": 0.9270759622255961
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000039",
+      "text": "Дубравицкимъ",
+      "order": 39,
+      "bbox": [
+        1762,
+        739,
+        2095,
+        829
+      ],
+      "confidence": 0.9378394236167272
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000040",
+      "text": "лическаго вероисповедания, а она",
+      "order": 40,
+      "bbox": [
+        523,
+        750,
+        1109,
+        819
+      ],
+      "confidence": 0.9981199447065592
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000041",
+      "text": "православнаго, оба первобрачные.",
+      "order": 41,
+      "bbox": [
+        521,
+        799,
+        1117,
+        874
+      ],
+      "confidence": 0.9940753467381
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000042",
+      "text": "Священнимъ Димистрий Мобимав",
+      "order": 42,
+      "bbox": [
+        526,
+        845,
+        1141,
+        928
+      ],
+      "confidence": 0.9164716931326049
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000043",
+      "text": "Палломщцикъ Васил Дубравицки Крестьянинъ Владимирской",
+      "order": 43,
+      "bbox": [
+        525,
+        886,
+        1781,
+        976
+      ],
+      "confidence": 0.8953586226364352
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000044",
+      "text": "Священникъ",
+      "order": 44,
+      "bbox": [
+        1761,
+        895,
+        2046,
+        983
+      ],
+      "confidence": 0.9924627065658569
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000045",
+      "text": "Лидия.",
+      "order": 45,
+      "bbox": [
+        309,
+        935,
+        544,
+        1053
+      ],
+      "confidence": 0.9992888967196146
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000046",
+      "text": "\"84.",
+      "order": 46,
+      "bbox": [
+        52,
+        943,
+        198,
+        1049
+      ],
+      "confidence": 0.9549363851547241
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000047",
+      "text": "/Моглевской губернии, Горецкаго уезда,",
+      "order": 47,
+      "bbox": [
+        504,
+        956,
+        1155,
+        1030
+      ],
+      "confidence": 0.9866116344928741
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000048",
+      "text": "губернии, Переславльскаго уезда, Димитрий",
+      "order": 48,
+      "bbox": [
+        1193,
+        950,
+        2039,
+        1035
+      ],
+      "confidence": 0.9357484259256502
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000049",
+      "text": "",
+      "review_status": "unrecognized",
+      "order": 49,
+      "bbox": [
+        178,
+        991,
+        255,
+        1450
+      ],
+      "confidence": 0.0
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000050",
+      "text": "Смоленской волости, села Емо-Любимовъ съ",
+      "order": 50,
+      "bbox": [
+        1199,
+        1006,
+        2073,
+        1083
+      ],
+      "confidence": 0.9947616770863533
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000051",
+      "text": "Любиничской волости, деревни Кри-",
+      "order": 51,
+      "bbox": [
+        525,
+        1014,
+        1150,
+        1083
+      ],
+      "confidence": 0.98638444777691
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000052",
+      "text": "ленскаго Александръ Васильевъ Псаломщикомъ",
+      "order": 52,
+      "bbox": [
+        1196,
+        1058,
+        2074,
+        1138
+      ],
+      "confidence": 0.9926364081246513
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000053",
+      "text": "веля крестьянинъ Францъ Феликсовъ",
+      "order": 53,
+      "bbox": [
+        513,
+        1066,
+        1169,
+        1137
+      ],
+      "confidence": 0.9968766317223058
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000054",
+      "text": "",
+      "review_status": "unrecognized",
+      "order": 54,
+      "bbox": [
+        247,
+        1121,
+        315,
+        1347
+      ],
+      "confidence": 0.0
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000055",
+      "text": "Казакевичъ и законная жена его",
+      "order": 55,
+      "bbox": [
+        519,
+        1122,
+        1135,
+        1189
+      ],
+      "confidence": 0.9965283294518789
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000056",
+      "text": "Плюхинъ и крестьянки де- Василиемъ",
+      "order": 56,
+      "bbox": [
+        1199,
+        1115,
+        2025,
+        1188
+      ],
+      "confidence": 0.9397350532167098
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000057",
+      "text": "вица Ярославской губернии, По-Дубравицкимъ",
+      "order": 57,
+      "bbox": [
+        1190,
+        1160,
+        2070,
+        1259
+      ],
+      "confidence": 0.9823552923543113
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000058",
+      "text": "Екатерина Михаилова, онъ Рим-",
+      "order": 58,
+      "bbox": [
+        515,
+        1173,
+        1147,
+        1243
+      ],
+      "confidence": 0.9767737717464052
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000059",
+      "text": "ско-Католическаго вероисповедания.",
+      "order": 59,
+      "bbox": [
+        512,
+        1230,
+        1149,
+        1295
+      ],
+      "confidence": 0.9791745718787698
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000060",
+      "text": "шехонскаго уезда, Швкинской",
+      "order": 60,
+      "bbox": [
+        1193,
+        1233,
+        1765,
+        1299
+      ],
+      "confidence": 0.9909025408603527
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000061",
+      "text": "а она православнаго, оба первобрачные.",
+      "order": 61,
+      "bbox": [
+        512,
+        1287,
+        1130,
+        1349
+      ],
+      "confidence": 0.976162662631587
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000062",
+      "text": "волости, деревни Погорелки",
+      "order": 62,
+      "bbox": [
+        1196,
+        1291,
+        1731,
+        1352
+      ],
+      "confidence": 0.9951397822453425
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000063",
+      "text": "Священникъ Димитурнио Мобамда",
+      "order": 63,
+      "bbox": [
+        515,
+        1336,
+        1146,
+        1432
+      ],
+      "confidence": 0.8509416271900309
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000064",
+      "text": "Анатолия Федорова Москвина",
+      "order": 64,
+      "bbox": [
+        1192,
+        1340,
+        1740,
+        1411
+      ],
+      "confidence": 0.9914903869995704
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000065",
+      "text": "Псаломщикъ Вашили Дубравицк",
+      "order": 65,
+      "bbox": [
+        489,
+        1418,
+        1162,
+        1501
+      ],
+      "confidence": 0.8892153490472723
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000066",
+      "text": "Крестьянинъ Спь губернии",
+      "order": 66,
+      "bbox": [
+        1191,
+        1444,
+        1750,
+        1528
+      ],
+      "confidence": 0.9288353684047858
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000067",
+      "text": "Священникъ",
+      "order": 67,
+      "bbox": [
+        1756,
+        1444,
+        2048,
+        1517
+      ],
+      "confidence": 0.9993677198886871
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000068",
+      "text": "114.",
+      "order": 68,
+      "bbox": [
+        42,
+        1468,
+        167,
+        1566
+      ],
+      "confidence": 0.9082961529493332
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000069",
+      "text": "Викторъ, Крестьянинъ Ярославской",
+      "order": 69,
+      "bbox": [
+        303,
+        1474,
+        1006,
+        1584
+      ],
+      "confidence": 0.9585961690172553
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000070",
+      "text": "Лужскаго уезда, Горо-Димитрий",
+      "order": 70,
+      "bbox": [
+        1239,
+        1506,
+        2042,
+        1581
+      ],
+      "confidence": 0.9800066742403754
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000071",
+      "text": "",
+      "review_status": "unrecognized",
+      "order": 71,
+      "bbox": [
+        239,
+        1565,
+        313,
+        1798
+      ],
+      "confidence": 0.0
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000072",
+      "text": "губернии, Мологскаго уезда, Воскресен-",
+      "order": 72,
+      "bbox": [
+        511,
+        1558,
+        1135,
+        1619
+      ],
+      "confidence": 0.9580291729224356
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000073",
+      "text": "динской волости, деревни",
+      "order": 73,
+      "bbox": [
+        1185,
+        1566,
+        1708,
+        1631
+      ],
+      "confidence": 0.9703641360004743
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000074",
+      "text": "Любимовъ съ",
+      "order": 74,
+      "bbox": [
+        1756,
+        1562,
+        2051,
+        1622
+      ],
+      "confidence": 0.9871711243282665
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000075",
+      "text": "ской волости, деровни Горокъ Петръ-",
+      "order": 75,
+      "bbox": [
+        512,
+        1608,
+        1169,
+        1675
+      ],
+      "confidence": 0.9565233434949603
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000076",
+      "text": "Заклинье Матвей Стеридоковъ",
+      "order": 76,
+      "bbox": [
+        1177,
+        1618,
+        1769,
+        1681
+      ],
+      "confidence": 0.9689957499504089
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000077",
+      "text": "Псаломщикомъ",
+      "order": 77,
+      "bbox": [
+        1743,
+        1616,
+        2058,
+        1677
+      ],
+      "confidence": 0.9963926474253336
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000078",
+      "text": "Якимовъ Егоровъ и законная жена",
+      "order": 78,
+      "bbox": [
+        518,
+        1655,
+        1171,
+        1737
+      ],
+      "confidence": 0.9981165643661253
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000079",
+      "text": "и крестьянка жена Ярослав-",
+      "order": 79,
+      "bbox": [
+        1142,
+        1673,
+        1732,
+        1739
+      ],
+      "confidence": 0.9575027892222772
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000080",
+      "text": "Василиемъ.",
+      "order": 80,
+      "bbox": [
+        1756,
+        1668,
+        2021,
+        1727
+      ],
+      "confidence": 0.9613552868366242
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000081",
+      "text": "его Анна Алексеева, оба пра-",
+      "order": 81,
+      "bbox": [
+        512,
+        1712,
+        1155,
+        1784
+      ],
+      "confidence": 0.9694830179214478
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000082",
+      "text": "Дубравицкимъ",
+      "order": 82,
+      "bbox": [
+        1746,
+        1718,
+        2068,
+        1794
+      ],
+      "confidence": 0.9990168958902359
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000083",
+      "text": "ской",
+      "order": 83,
+      "bbox": [
+        1184,
+        1731,
+        1281,
+        1784
+      ],
+      "confidence": 0.9990266263484955
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000084",
+      "text": "губернии, Мологскаго",
+      "order": 84,
+      "bbox": [
+        1320,
+        1727,
+        1739,
+        1801
+      ],
+      "confidence": 0.9507896691560745
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000085",
+      "text": "вославные и первобрачные",
+      "order": 85,
+      "bbox": [
+        513,
+        1768,
+        1003,
+        1839
+      ],
+      "confidence": 0.9998224700490633
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000086",
+      "text": "",
+      "review_status": "unrecognized",
+      "order": 86,
+      "bbox": [
+        1002,
+        1774,
+        1053,
+        1811
+      ],
+      "confidence": 0.0
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000087",
+      "text": "уезда, Леонтьевской волоси-",
+      "order": 87,
+      "bbox": [
+        1184,
+        1784,
+        1759,
+        1848
+      ],
+      "confidence": 0.9645926764717808
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000088",
+      "text": "Свящденимъ Димитур Мобилиъ",
+      "order": 88,
+      "bbox": [
+        514,
+        1828,
+        1156,
+        1906
+      ],
+      "confidence": 0.8616548088880686
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000089",
+      "text": "деревни Нова Мария Ар-",
+      "order": 89,
+      "bbox": [
+        1184,
+        1835,
+        1719,
+        1904
+      ],
+      "confidence": 0.9923644363880157
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000090",
+      "text": "Поаломцикъ Васимъ Дубравиц",
+      "order": 90,
+      "bbox": [
+        505,
+        1886,
+        1171,
+        1975
+      ],
+      "confidence": 0.8409060400265914
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000091",
+      "text": "сеньева Бушуева.",
+      "order": 91,
+      "bbox": [
+        1177,
+        1886,
+        1597,
+        1963
+      ],
+      "confidence": 0.9276780039072037
+    }
+  ],
+  "provider": "metric-htr",
+  "provider_version": "polyscriptor@7bec26e626130fe0e53d442b028ecc337ce09eb2",
+  "model_id": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
+  "model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e",
+  "status": "partial",
+  "errors": [
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000002"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000003"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000004"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000005"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000008"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000009"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000010"
+    },
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000011"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000012"
+    },
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000013"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000014"
+    },
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000015"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000016"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000019"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000034"
+    },
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000049"
+    },
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000054"
+    },
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000071"
+    },
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000086"
+    }
+  ],
+  "quality_note": "Pilot HTR transcription. Verify reading order, table cells and omitted areas against the original."
+}

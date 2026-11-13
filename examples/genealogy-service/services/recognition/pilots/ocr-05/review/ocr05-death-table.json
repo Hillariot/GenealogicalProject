@@ -1,0 +1,799 @@
+{
+  "page_id": "ocr05-death-table-p1",
+  "page_number": 1,
+  "document_type": "metric_book",
+  "image_id": "ocr05-death-table",
+  "image_sha256": "b9bdc6f2801464b6224950ac4f9631a339e15edce9cb7409871fd8c896a9453f",
+  "image_ref": "https://upload.wikimedia.org/wikipedia/commons/6/6d/%D0%9C%D0%B5%D1%82%D1%80%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B0%D1%8F_%D0%BA%D0%BD%D0%B8%D0%B3%D0%B0_%D1%86%D0%B5%D1%80%D0%BA%D0%B2%D0%B8_%D0%9F%D0%B5%D1%82%D1%80%D0%B0_%D0%9C%D0%B8%D1%82%D1%80%D0%BE%D0%BF%D0%BE%D0%BB%D0%B8%D1%82%D0%B0%2C_%D0%A1%D0%9F%D0%B1%2C_1901.jpg",
+  "recognized_text": "276 26\n1дъ, часть третия, о отмерших.\nметрической книги на\nдетя\nОкг кифъ\nКто совершилъ погребение, и где погревеныя.\nСиетъ\nМесяцъ и день\nЗелние, имя, счество и фамилия оумершагоо.\nкумеринго.\nКто исповедывалъ и приокуралъ\nотмершихъ.\n3\n3\n3\n5\nммерти.\nпогребения.\nРоисайй.\nДианонъ Алк\nДекабрь\nдоверити\nСвященникъ Александръ Флеров съ пса-\n396\n2\n4)\nТверской гувернии, Навоторжского уера-\nлолицикомъ Николаели Ломилином\nвторого четвертан Бараньегорской волости церевно Береско крестья-\nна приводеколи Кладбище.\n3г.\nнина Ивана Иванова-сынъ Василий\nКоръ\nна Митрофаниевскаго клода\n4\nС.Пбургской губернии, Лужскаго уезда-\nще очередной Священникъ\n397 первого четверра Югосицкой волости, деревни Шамновичъ Ге-\n4м.\nрасима Флегонхово сынъ Петръ\nСвященникъ Александръ Рлеровапса-\nспаление\n395\n2\n4\nСмоленской губернии Гматскаго упро-\nговир обо\nломщикомъ Николаелиъ Ломилином\nвторои четверни Спасской волости, деревни Староя\nоченъ\nна приходскомъ клаубище-\nТронна крестьянинъ Василья Но-\n19\nкифорови Вавилонова сынъ Николай",
+  "fragments": [
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000000",
+      "text": "276 26",
+      "order": 0,
+      "bbox": [
+        1973,
+        26,
+        2273,
+        124
+      ],
+      "confidence": 0.9009740650653839
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000001",
+      "text": "1дъ, часть третия, о отмерших.",
+      "order": 1,
+      "bbox": [
+        1186,
+        195,
+        1972,
+        293
+      ],
+      "confidence": 0.8237827152013779
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000002",
+      "text": "метрической книги на",
+      "order": 2,
+      "bbox": [
+        486,
+        229,
+        1030,
+        296
+      ],
+      "confidence": 0.9328454077243805
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000003",
+      "text": "детя",
+      "review_status": "review_required",
+      "order": 3,
+      "bbox": [
+        1087,
+        298,
+        1152,
+        348
+      ],
+      "confidence": 0.663224384188652
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000004",
+      "text": "Окг кифъ",
+      "review_status": "review_required",
+      "order": 4,
+      "bbox": [
+        1182,
+        297,
+        1349,
+        389
+      ],
+      "confidence": 0.5859952718019485
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000005",
+      "text": "Кто совершилъ погребение, и где погревеныя.",
+      "order": 5,
+      "bbox": [
+        1812,
+        295,
+        2245,
+        351
+      ],
+      "confidence": 0.9004431089689565
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000006",
+      "text": "Сиетъ",
+      "order": 6,
+      "bbox": [
+        54,
+        331,
+        129,
+        370
+      ],
+      "confidence": 0.8480774462223053
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000007",
+      "text": "Месяцъ и день",
+      "order": 7,
+      "bbox": [
+        201,
+        342,
+        373,
+        386
+      ],
+      "confidence": 0.9172938420222356
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000008",
+      "text": "Зелние, имя, счество и фамилия оумершагоо.",
+      "order": 8,
+      "bbox": [
+        518,
+        337,
+        997,
+        384
+      ],
+      "confidence": 0.89447240176655
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000009",
+      "text": "кумеринго.",
+      "review_status": "review_required",
+      "order": 9,
+      "bbox": [
+        1063,
+        326,
+        1169,
+        384
+      ],
+      "confidence": 0.6002670153975487
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000010",
+      "text": "Кто исповедывалъ и приокуралъ",
+      "order": 10,
+      "bbox": [
+        1418,
+        318,
+        1745,
+        379
+      ],
+      "confidence": 0.8215138963584242
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000011",
+      "text": "отмершихъ.",
+      "order": 11,
+      "bbox": [
+        30,
+        359,
+        146,
+        404
+      ],
+      "confidence": 0.8581014037132263
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000012",
+      "text": "3",
+      "review_status": "review_required",
+      "order": 12,
+      "bbox": [
+        1085,
+        379,
+        1121,
+        479
+      ],
+      "confidence": 0.6186906695365906
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000013",
+      "text": "3",
+      "review_status": "review_required",
+      "order": 13,
+      "bbox": [
+        1131,
+        378,
+        1164,
+        467
+      ],
+      "confidence": 0.1266414374113083
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000014",
+      "text": "3",
+      "review_status": "review_required",
+      "order": 14,
+      "bbox": [
+        45,
+        401,
+        89,
+        504
+      ],
+      "confidence": 0.6013607978820801
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000015",
+      "text": "5",
+      "review_status": "review_required",
+      "order": 15,
+      "bbox": [
+        105,
+        407,
+        145,
+        497
+      ],
+      "confidence": 0.15105396509170532
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000016",
+      "text": "ммерти.",
+      "order": 16,
+      "bbox": [
+        175,
+        428,
+        268,
+        482
+      ],
+      "confidence": 0.8630951472691127
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000017",
+      "text": "погребения.",
+      "order": 17,
+      "bbox": [
+        298,
+        430,
+        418,
+        479
+      ],
+      "confidence": 0.9715405377474698
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000018",
+      "text": "Роисайй.",
+      "review_status": "review_required",
+      "order": 18,
+      "bbox": [
+        1182,
+        796,
+        1403,
+        878
+      ],
+      "confidence": 0.7485543452203274
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000019",
+      "text": "Дианонъ Алк",
+      "order": 19,
+      "bbox": [
+        769,
+        797,
+        1200,
+        911
+      ],
+      "confidence": 0.8228381655432961
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000020",
+      "text": "Декабрь",
+      "order": 20,
+      "bbox": [
+        180,
+        1005,
+        443,
+        1087
+      ],
+      "confidence": 0.9984535319464547
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000021",
+      "text": "доверити",
+      "review_status": "review_required",
+      "order": 21,
+      "bbox": [
+        1171,
+        1030,
+        1358,
+        1137
+      ],
+      "confidence": 0.7778859660029411
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000022",
+      "text": "Священникъ Александръ Флеров съ пса-",
+      "order": 22,
+      "bbox": [
+        1777,
+        1011,
+        2272,
+        1083
+      ],
+      "confidence": 0.9553156213627921
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000023",
+      "text": "396",
+      "order": 23,
+      "bbox": [
+        39,
+        1078,
+        113,
+        1134
+      ],
+      "confidence": 0.9998731017112732
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000024",
+      "text": "2",
+      "order": 24,
+      "bbox": [
+        221,
+        1084,
+        260,
+        1134
+      ],
+      "confidence": 0.9999867677688599
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000025",
+      "text": "4)",
+      "review_status": "review_required",
+      "order": 25,
+      "bbox": [
+        367,
+        1082,
+        439,
+        1128
+      ],
+      "confidence": 0.7132274508476257
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000026",
+      "text": "Тверской гувернии, Навоторжского уера-",
+      "order": 26,
+      "bbox": [
+        419,
+        1068,
+        1096,
+        1141
+      ],
+      "confidence": 0.9425254150440818
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000027",
+      "text": "лолицикомъ Николаели Ломилином",
+      "order": 27,
+      "bbox": [
+        1780,
+        1062,
+        2284,
+        1135
+      ],
+      "confidence": 0.9455078095197678
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000028",
+      "text": "второго четвертан Бараньегорской волости церевно Береско крестья-",
+      "order": 28,
+      "bbox": [
+        160,
+        1103,
+        1103,
+        1212
+      ],
+      "confidence": 0.8759770003648905
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000029",
+      "text": "на приводеколи Кладбище.",
+      "order": 29,
+      "bbox": [
+        1780,
+        1115,
+        2234,
+        1191
+      ],
+      "confidence": 0.9309192225337029
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000030",
+      "text": "3г.",
+      "review_status": "review_required",
+      "order": 30,
+      "bbox": [
+        1086,
+        1150,
+        1136,
+        1204
+      ],
+      "confidence": 0.795034795999527
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000031",
+      "text": "нина Ивана Иванова-сынъ Василий",
+      "order": 31,
+      "bbox": [
+        443,
+        1171,
+        1066,
+        1245
+      ],
+      "confidence": 0.9742324909856243
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000032",
+      "text": "Коръ",
+      "order": 32,
+      "bbox": [
+        1168,
+        1261,
+        1313,
+        1385
+      ],
+      "confidence": 0.9754742980003357
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000033",
+      "text": "на Митрофаниевскаго клода",
+      "order": 33,
+      "bbox": [
+        1779,
+        1254,
+        2294,
+        1344
+      ],
+      "confidence": 0.9316183519363403
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000034",
+      "text": "4",
+      "review_status": "review_required",
+      "order": 34,
+      "bbox": [
+        343,
+        1335,
+        407,
+        1392
+      ],
+      "confidence": 0.5186197757720947
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000035",
+      "text": "С.Пбургской губернии, Лужскаго уезда-",
+      "order": 35,
+      "bbox": [
+        426,
+        1327,
+        1084,
+        1397
+      ],
+      "confidence": 0.9276903988541784
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000036",
+      "text": "ще очередной Священникъ",
+      "order": 36,
+      "bbox": [
+        1780,
+        1315,
+        2246,
+        1393
+      ],
+      "confidence": 0.9857055985409281
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000037",
+      "text": "397 первого четверра Югосицкой волости, деревни Шамновичъ Ге-",
+      "order": 37,
+      "bbox": [
+        40,
+        1369,
+        1097,
+        1468
+      ],
+      "confidence": 0.9219654207346869
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000038",
+      "text": "4м.",
+      "order": 38,
+      "bbox": [
+        1094,
+        1409,
+        1147,
+        1465
+      ],
+      "confidence": 0.8329487045605978
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000039",
+      "text": "расима Флегонхово сынъ Петръ",
+      "order": 39,
+      "bbox": [
+        441,
+        1436,
+        1050,
+        1504
+      ],
+      "confidence": 0.9529834740928241
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000040",
+      "text": "Священникъ Александръ Рлеровапса-",
+      "order": 40,
+      "bbox": [
+        1789,
+        1520,
+        2281,
+        1587
+      ],
+      "confidence": 0.914953884753314
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000041",
+      "text": "спаление",
+      "order": 41,
+      "bbox": [
+        1175,
+        1547,
+        1341,
+        1627
+      ],
+      "confidence": 0.9302046298980713
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000042",
+      "text": "395",
+      "order": 42,
+      "bbox": [
+        39,
+        1597,
+        144,
+        1664
+      ],
+      "confidence": 0.9685714443524679
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000043",
+      "text": "2",
+      "order": 43,
+      "bbox": [
+        223,
+        1601,
+        264,
+        1650
+      ],
+      "confidence": 0.9999784231185913
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000044",
+      "text": "4",
+      "order": 44,
+      "bbox": [
+        342,
+        1587,
+        388,
+        1641
+      ],
+      "confidence": 0.9998480081558228
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000045",
+      "text": "Смоленской губернии Гматскаго упро-",
+      "order": 45,
+      "bbox": [
+        445,
+        1581,
+        1102,
+        1651
+      ],
+      "confidence": 0.9265052710260664
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000046",
+      "text": "говир обо",
+      "order": 46,
+      "bbox": [
+        1175,
+        1594,
+        1366,
+        1676
+      ],
+      "confidence": 0.8480205734570821
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000047",
+      "text": "ломщикомъ Николаелиъ Ломилином",
+      "order": 47,
+      "bbox": [
+        1783,
+        1569,
+        2288,
+        1637
+      ],
+      "confidence": 0.955305352807045
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000048",
+      "text": "второи четверни Спасской волости, деревни Староя",
+      "order": 48,
+      "bbox": [
+        167,
+        1621,
+        1100,
+        1725
+      ],
+      "confidence": 0.9103715838864446
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000049",
+      "text": "оченъ",
+      "order": 49,
+      "bbox": [
+        1175,
+        1643,
+        1260,
+        1705
+      ],
+      "confidence": 0.8038431823253631
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000050",
+      "text": "на приходскомъ клаубище-",
+      "order": 50,
+      "bbox": [
+        1775,
+        1625,
+        2201,
+        1690
+      ],
+      "confidence": 0.9215863719582558
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000051",
+      "text": "Тронна крестьянинъ Василья Но-",
+      "order": 51,
+      "bbox": [
+        461,
+        1671,
+        1100,
+        1767
+      ],
+      "confidence": 0.9379031067093213
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000052",
+      "text": "19",
+      "review_status": "review_required",
+      "order": 52,
+      "bbox": [
+        1086,
+        1701,
+        1165,
+        1770
+      ],
+      "confidence": 0.4777550846338272
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000053",
+      "text": "кифорови Вавилонова сынъ Николай",
+      "order": 53,
+      "bbox": [
+        448,
+        1722,
+        1091,
+        1820
+      ],
+      "confidence": 0.9702503271400928
+    }
+  ],
+  "provider": "metric-htr",
+  "provider_version": "polyscriptor@7bec26e626130fe0e53d442b028ecc337ce09eb2",
+  "model_id": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
+  "model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e",
+  "status": "partial",
+  "errors": [
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000003"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000004"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000009"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000012"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000013"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000014"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000015"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000018"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000021"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000025"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000030"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000034"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000052"
+    }
+  ],
+  "quality_note": "Pilot HTR transcription. Verify reading order, table cells and omitted areas against the original."
+}

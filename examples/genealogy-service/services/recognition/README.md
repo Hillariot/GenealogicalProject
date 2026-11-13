@@ -202,3 +202,9 @@ Official real CER/WER remains NOT_EVALUATED: no canonical verified real referenc
 Metric books, revision lists and handwritten historical inputs still need real datasets and tests.
 The locally extracted runtime and 3.9 MB Russian weights stay in ignored .verification; none are
 bundled with this package. Large model weights were not downloaded.
+
+## Metric books
+
+Use `profiles/ocr-05-metric.json` with `metric-book-cpu` for historical Russian metrical
+books. See [OCR-05](OCR-05-report.md) for the local CPU setup, pinned model files,
+pilot transcriptions and evaluation workflow.

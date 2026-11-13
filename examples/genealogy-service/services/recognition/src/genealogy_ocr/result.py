@@ -21,15 +21,16 @@ class OCRFragment(Model):
     text: str
     parent_id: EntityId | None = None
     role: Literal["heading", "heading_candidate"] | None = None
+    review_status: Literal["review_required", "unrecognized"] | None = None
     # Order is zero-based within each fragment kind; bbox uses original image pixels.
     order: int = Field(ge=0)
     bbox: Box | None = None
     confidence: Confidence | None = None
 
     @model_serializer(mode="wrap")
-    def omit_unused_layout(self, handler):
+    def omit_unused_details(self, handler):
         data = handler(self)
-        for key in ("parent_id", "role"):
+        for key in ("parent_id", "role", "review_status"):
             if data.get(key) is None:
                 data.pop(key, None)
         return data
@@ -58,6 +59,14 @@ class OCRPageResult(Model):
     model_version: Text | None = None
     status: Status
     errors: list[RunError] = Field(default_factory=list)
+    quality_note: str | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_unused_quality_note(self, handler):
+        data = handler(self)
+        if self.quality_note is None:
+            data.pop("quality_note", None)
+        return data
 
     @model_validator(mode="after")
     def validate_status(self):
@@ -103,9 +112,12 @@ def _layout_id(value):
 def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
     # Match native observations to validated geometry by ID, never by array position.
     regions = {region.region_id: region for region in result.regions}
-    kind: FragmentKind = {"tesseract": "word", "paddleocr": "line", "rapidocr": "line"}.get(
-        result.engine, "fragment"
-    )
+    kind: FragmentKind = {
+        "tesseract": "word",
+        "paddleocr": "line",
+        "rapidocr": "line",
+        "metric-htr": "line",
+    }.get(result.engine, "fragment")
     observations = result.configuration.get("observations")
     scale = result.configuration.get("confidence_scale")
     scales = {
@@ -113,8 +125,19 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
         "easyocr": ("EasyOCR native 0..1", 1),
         "paddleocr": ("PaddleOCR native rec_score 0..1", 1),
         "rapidocr": ("RapidOCR native score 0..1", 1),
+        "metric-htr": ("Polyscriptor native CTC score 0..1", 1),
     }
     prefix, maximum = scales.get(result.engine, ("", 0))
+    metric_review_codes = {
+        "metric_line_review": "review_required",
+        "metric_line_unrecognized": "unrecognized",
+        "invalid_native_geometry": "unrecognized",
+    }
+    reviews = {
+        error.region_id: metric_review_codes[error.code]
+        for error in result.errors
+        if result.engine == "metric-htr" and error.code in metric_review_codes
+    }
     fragments = []
     for observation in observations if isinstance(observations, list) else []:
         if not isinstance(observation, dict):
@@ -134,12 +157,16 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
             and 0 <= score <= maximum
             else None
         )
+        fragment_id = region.region_id if region else None
+        if fragment_id is None and result.engine == "metric-htr":
+            fragment_id = f"fragment-{order:06d}"
         fragments.append(
             OCRFragment(
                 kind=kind,
                 order=order,
                 text=text,
-                fragment_id=region.region_id if region else None,
+                fragment_id=fragment_id,
+                review_status=reviews.get(fragment_id),
                 parent_id=_layout_id(observation.get("parent_id")),
                 bbox=region.bbox if region else None,
                 confidence=confidence,
@@ -220,6 +247,11 @@ def project_page(
         model_id=result.model_id,
         model_version=None if result.model_version == "unavailable" else result.model_version,
         status=outcome.status,
+        quality_note=(
+            "Pilot HTR transcription. Verify reading order, table cells and omitted areas against the original."
+            if result.engine == "metric-htr"
+            else None
+        ),
         errors=[
             *result.errors,
             *([selected.acceptance_error] if selected.acceptance_error else []),
