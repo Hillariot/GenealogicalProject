@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from genealogy_ocr.adapters import MODEL_IDS, EngineConfig
+from genealogy_ocr.adapters import EngineConfig
 from genealogy_ocr.data import (
     Image,
     Result,
@@ -117,7 +117,7 @@ class Attempt(Model):
         adapter = self.profile_configuration.adapter
         if (
             self.result.engine != adapter.engine
-            or self.result.model_id != MODEL_IDS[adapter.engine]
+            or self.result.model_id != adapter.model_id
             or self.result.device.name != adapter.device
             or self.result.device.kind != ("cpu" if adapter.device == "cpu" else "cuda")
         ):

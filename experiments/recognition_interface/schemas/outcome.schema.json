@@ -177,6 +177,17 @@
           "minimum": 4096,
           "title": "Max Pixels",
           "type": "integer"
+        },
+        "newspaper": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NewspaperSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -219,6 +230,34 @@
       "type": "object"
     },
     "JsonValue": {},
+    "NewspaperSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "default": "rus",
+          "enum": [
+            "rus",
+            "orus"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "deskew_degrees": {
+          "default": 0,
+          "maximum": 15,
+          "minimum": -15,
+          "title": "Deskew Degrees",
+          "type": "number"
+        },
+        "enhance_contrast": {
+          "default": false,
+          "title": "Enhance Contrast",
+          "type": "boolean"
+        }
+      },
+      "title": "NewspaperSettings",
+      "type": "object"
+    },
     "Profile": {
       "additionalProperties": false,
       "properties": {

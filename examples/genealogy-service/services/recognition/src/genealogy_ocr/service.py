@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from genealogy_ocr.adapters import MODEL_IDS, run_ocr
+from genealogy_ocr.adapters import run_ocr
 from genealogy_ocr.contracts import (
     Attempt,
     Profile,
@@ -26,7 +26,7 @@ def failed(sample, profile, code, message, seconds) -> Result:
     return Result(
         schema_version="1.0",
         engine=profile.adapter.engine,
-        model_id=MODEL_IDS[profile.adapter.engine],
+        model_id=profile.adapter.model_id,
         model_version="unavailable",
         image_id=sample.image_id,
         image_sha256=sample.image.sha256,
@@ -101,7 +101,7 @@ class RecognitionService:
                 validate_result(raw, sample)
                 if (
                     raw.engine != profile.adapter.engine
-                    or raw.model_id != MODEL_IDS[profile.adapter.engine]
+                    or raw.model_id != profile.adapter.model_id
                     or raw.device.name != profile.adapter.device
                     or raw.device.kind != ("cpu" if profile.adapter.device == "cpu" else "cuda")
                 ):

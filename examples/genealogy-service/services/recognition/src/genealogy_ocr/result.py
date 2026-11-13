@@ -1,9 +1,10 @@
 """Provider-neutral OCR document output and projection from persisted runtime outcomes."""
 
+import re
 from collections import Counter
 from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_serializer, model_validator
 
 from genealogy_ocr.contracts import EntityId, RecognitionOutcome
 from genealogy_ocr.data import Box, Category, Digest, Result, RunError, Text
@@ -18,10 +19,20 @@ class OCRFragment(Model):
     kind: FragmentKind
     fragment_id: EntityId | None = None
     text: str
+    parent_id: EntityId | None = None
+    role: Literal["heading", "heading_candidate"] | None = None
     # Order is zero-based within each fragment kind; bbox uses original image pixels.
     order: int = Field(ge=0)
     bbox: Box | None = None
     confidence: Confidence | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_unused_layout(self, handler):
+        data = handler(self)
+        for key in ("parent_id", "role"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
     @model_validator(mode="after")
     def validate_bbox(self):
@@ -81,6 +92,14 @@ class OCRDocumentResult(Model):
         return self
 
 
+def _layout_id(value):
+    return (
+        value
+        if isinstance(value, str) and re.fullmatch(r"(?:block|line)-[0-9]+(?:-[0-9]+)+", value)
+        else None
+    )
+
+
 def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
     # Match native observations to validated geometry by ID, never by array position.
     regions = {region.region_id: region for region in result.regions}
@@ -121,6 +140,7 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
                 order=order,
                 text=text,
                 fragment_id=region.region_id if region else None,
+                parent_id=_layout_id(observation.get("parent_id")),
                 bbox=region.bbox if region else None,
                 confidence=confidence,
             )
@@ -155,6 +175,11 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
         fragments.append(
             OCRFragment(
                 kind=layout_kind,
+                fragment_id=_layout_id(entry.get("fragment_id")),
+                parent_id=_layout_id(entry.get("parent_id")),
+                role=entry["role"]
+                if entry.get("role") in ("heading", "heading_candidate")
+                else None,
                 order=orders[layout_kind],
                 text=text,
                 bbox=bbox if valid_box else None,

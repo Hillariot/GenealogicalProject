@@ -1,0 +1,21 @@
+{
+  "newspaper-print": {
+    "adapter": {
+      "engine": "tesseract",
+      "weights": "tesseract",
+      "psm": 3,
+      "newspaper": {}
+    }
+  },
+  "newspaper-prereform": {
+    "adapter": {
+      "engine": "tesseract",
+      "weights": "iskra",
+      "psm": 3,
+      "newspaper": {
+        "language": "orus"
+      }
+    },
+    "expected_model_version": "sha256:1f27b4fd54b3f86c7719380d11c6f0c4ffbd4fca40b9d87e1270b67e6fa1409f"
+  }
+}

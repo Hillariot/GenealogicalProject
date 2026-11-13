@@ -133,6 +133,27 @@ python -m pytest tests/unit/test_ocr_providers.py -q
 
 See [OCR-02 report](OCR-02-report.md) for comparison, licenses and verification.
 
+## Historical newspaper profile
+
+Use `profiles/ocr-04-newspaper.json` as the trusted catalog. Select
+`newspaper-print` for the existing `tesseract/rus.traineddata` model or
+`newspaper-prereform` for the [Iskra OCR model](https://github.com/AButon-8/iskra_ocr).
+The latter expects `iskra/orus.traineddata` under the weights root and pins the
+model inventory. The tested [model file](https://raw.githubusercontent.com/AButon-8/iskra_ocr/84abdbf5aca14a5665eaa8627556ef1e77621616/orus.traineddata)
+has SHA-256 `cac59e7e4b8e29de87a1ab8c831c8abff5bfc4492f137adc3bd31ec9e8bf2a13`.
+Retain the author's attribution and Apache-2.0 license if redistributing it.
+
+Set `model` in the page request, or `OCR_PROFILE` in Backend, to the chosen profile.
+The profiles use automatic page segmentation (PSM 3). Use PSM 4 only for a
+known single-column page. A dedicated profile for a degraded scan can set
+`newspaper.enhance_contrast` to true and `newspaper.deskew_degrees` to a measured
+correction angle (positive counterclockwise). Both are opt-in and the reported
+boxes use the original image's pixels.
+
+Run the CLI with `--normalized` to export linked blocks, lines and words with
+native reading order. A fragment role of `heading_candidate` denotes a typography
+hint. See [OCR-04 report](OCR-04-report.md) for the benchmark and test limitations.
+
 ## Engines and source safety
 
 - Tesseract rus: CPU; explicit executable/psm; native TXT/TSV and confidence.
