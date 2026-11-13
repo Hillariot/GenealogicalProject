@@ -13,6 +13,7 @@ dependencies = ["pydantic>=2.7,<3", "Pillow>=13,<14", "PyYAML>=6,<7"]
 [project.optional-dependencies]
 paddle = ["paddleocr>=3.2,<4", "paddlepaddle>=3,<4"]
 easyocr = ["easyocr>=1.7,<2"]
+rapidocr = ["rapidocr==3.10.0", "onnxruntime==1.24.4"]
 generative = ["torch>=2.6,<3", "torchvision>=0.21,<1", "transformers>=4.57,<5", "safetensors>=0.4,<1"]
 test = ["pytest>=8,<10", "build>=1,<2"]
 

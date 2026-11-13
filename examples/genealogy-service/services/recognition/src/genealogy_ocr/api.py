@@ -1,5 +1,6 @@
 """Typed page/document boundary without a test dataset, queue, database or web server."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
@@ -14,6 +15,7 @@ from genealogy_ocr.contracts import (
 )
 from genealogy_ocr.data import Category, Image, Sample, Source
 from genealogy_ocr.local import Identifier, Model
+from genealogy_ocr.result import OCRDocumentResult, OCRPageResult, project_page
 from genealogy_ocr.service import RecognitionService
 
 
@@ -60,6 +62,10 @@ class PageOutcome(RecognitionOutcome):
     schema_version: Literal["1.0"] = "1.0"
     request: PageRequest
 
+    def to_ocr_page_result(self, *, image_ref: str | None = None) -> OCRPageResult:
+        """Project the page using an optional original image reference supplied by its owner."""
+        return project_page(self, self.request.page_number, image_ref)
+
     @model_validator(mode="after")
     def exact_input(self):
         if (
@@ -79,6 +85,21 @@ class DocumentOutcome(Model):
     document_id: EntityId
     status: Literal["completed", "partial", "failed"]
     pages: list[PageOutcome] = Field(min_length=1)
+
+    def to_ocr_result(self, *, image_refs: Mapping[str, str] | None = None) -> OCRDocumentResult:
+        """Project all selected page attempts in page-number order."""
+        refs = image_refs if image_refs is not None else {}
+        pages = [
+            page.to_ocr_page_result(image_ref=refs.get(page.source.ids.page_id))
+            for page in sorted(self.pages, key=lambda item: item.request.page_number)
+        ]
+        types = {page.document_type for page in pages}
+        return OCRDocumentResult(
+            document_id=self.document_id,
+            document_type=next(iter(types)) if len(types) == 1 else "mixed",
+            status=self.status,
+            pages=pages,
+        )
 
     @model_validator(mode="after")
     def coherent(self):

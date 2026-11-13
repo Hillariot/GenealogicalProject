@@ -118,10 +118,12 @@ def test_tesseract_cli_uses_russian_and_keeps_native_values(registered, monkeypa
         LocalStorage(base.parent).write_text(base.name + ".txt", "Тестъ старый\n")
         LocalStorage(base.parent).write_text(
             base.name + ".tsv",
-            "level\tleft\ttop\twidth\theight\tconf\ttext\n"
-            "1\t0\t0\t40\t30\t-1\t\n"
-            "5\t1\t2\t10\t5\t0\tТестъ\n"
-            '5\t15\t2\t12\t5\t-1\t"старый"\n',
+            "level\tpage_num\tblock_num\tpar_num\tline_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+            "1\t1\t0\t0\t0\t0\t0\t40\t30\t-1\t\n"
+            "3\t1\t1\t0\t0\t1\t2\t30\t10\t-1\t\n"
+            "4\t1\t1\t1\t1\t1\t2\t26\t5\t-1\t\n"
+            "5\t1\t1\t1\t1\t1\t2\t10\t5\t0\tТестъ\n"
+            '5\t1\t1\t1\t1\t15\t2\t12\t5\t-1\t"старый"\n',
         )
         return subprocess.CompletedProcess(args, 0, "", "stub diagnostics")
 
@@ -135,6 +137,10 @@ def test_tesseract_cli_uses_russian_and_keeps_native_values(registered, monkeypa
     assert result.regions[1].recognized_text == '"старый"'
     assert [r.reading_order for r in result.regions] == [0, 1]
     assert [o["confidence"] for o in result.configuration["observations"]] == [0.0, None]
+    assert result.configuration["text_layout"] == [
+        {"kind": "block", "text": 'Тестъ "старый"', "bbox": [1, 2, 31, 12]},
+        {"kind": "line", "text": 'Тестъ "старый"', "bbox": [1, 2, 27, 7]},
+    ]
     assert result.model_version.startswith("sha256:") and len(commands) == 2
 
 

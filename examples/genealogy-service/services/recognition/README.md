@@ -15,7 +15,8 @@ python -m venv .verification/ocr-env
 ```
 
 Mandatory dependencies: Pydantic 2, Pillow 13, PyYAML 6. These match the Backend Pillow range.
-Optional extras install only a selected family: `.[paddle]`, `.[easyocr]`, `.[generative]` from this
+Optional extras install only a selected family: `.[paddle]`, `.[easyocr]`, `.[generative]`,
+`.[rapidocr]` from this
 package directory. CPU/CUDA framework selection and locally provisioned weights are explicit
 operator decisions. Real optional model runtimes have not been validated in this environment;
 use separate venvs/processes for incompatible framework/CUDA combinations. No hidden CPU/GPU fallback.
@@ -65,13 +66,21 @@ Source/document/page IDs accept the shared contract's pattern. The processing/im
 the legacy safe Identifier (letter first, letters/digits/_/-, <=64 chars); generated Backend id_ IDs
 fit it. Arbitrary imported IDs may require explicit alias mapping, never silent renaming.
 
+## Provider-neutral output
+
+`document_outcome.to_ocr_result(image_refs={page_id: original_ref})` returns an
+`OCRDocumentResult` with pages sorted by page number, text, layout, provider versions and errors.
+The optional image reference is supplied by the caller from the original storage. Use
+`outcome.to_ocr_page_result(image_ref=original_ref)` for an individual page. Both methods also
+work with saved outcomes. See [OCR-01 audit and contract](OCR-01-report.md) for field semantics.
+
 ## CLI
 
 From repository root, after preparing the selected executable and local weights:
 
 ```powershell
 python -m genealogy_ocr --request examples/genealogy-service/services/recognition/examples/page.request.json --catalog examples/genealogy-service/services/recognition/profiles/pilot_catalog.json --image-root . --weights-root LOCAL_WEIGHTS_ROOT --output NEW_RUN_DIRECTORY
-# Same options plus --document for a DocumentRequest JSON.
+# Add --document for a DocumentRequest JSON and --normalized to also write ocr-result.json.
 ```
 
 Commands also work outside checkout with absolute paths and an installed wheel; the runtime does
@@ -85,9 +94,49 @@ Use LocalRecognitionStore.add_correction(TextCorrection(...)) to add a separate 
 exact attempt ID and based_on_result_sha256. It never rewrites the original result. editor_id is
 attribution only, not authentication. There is no correction HTTP API or Backend integration here.
 
+## Configure RapidOCR on CPU
+
+Install the optional runtime from the repository root:
+
+```powershell
+python -m pip install "./examples/genealogy-service/services/recognition[rapidocr]"
+```
+
+Provision both files under a local weights directory. Keep the publisher's license and
+applicable notices with any redistribution. Downloads are an explicit setup step.
+
+| Local path | Artifact | SHA-256 |
+| --- | --- | --- |
+| `rapidocr/det.onnx` | [RapidOCR conversion of PP-OCRv6 small detector](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx) | `090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f` |
+| `rapidocr/rec.onnx` | [Metrika Labs Cyrillic tiny, pinned revision](https://huggingface.co/metrika-labs/PP-OCRv6_tiny_rec_cyrillic_onnx/resolve/97605e1/inference.onnx) | `d804d23767efd82e188f591d77589d213d102a759785436c89ae6afb88721d05` |
+| `tesseract/rus.traineddata` | [Tesseract Russian model, optional for RapidOCR-only use](https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/rus.traineddata) | `e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225` |
+
+Use `profiles/ocr-02-cpu.json` as the trusted catalog. Set the request's `model` to
+`rapidocr-cyrillic-cpu` and supply the weights root to the CLI. To use it in Backend,
+set `OCR_CATALOG_PATH`, `OCR_WEIGHTS_ROOT` and
+`OCR_PROFILE=rapidocr-cyrillic-cpu` for the Worker and install the extra
+in the interpreter selected by `OCR_PYTHON`. The supplied catalog pins the hashes of the two ONNX files.
+The Tesseract profile resolves its executable from PATH.
+
+For one technical fallback in a Python or CLI page request, set
+`model="print-cpu-pilot"`, `fallback_model="rapidocr-cyrillic-cpu"` and
+`allow_fallback=true`. Inspect `attempts` in the original JSON for the failure and
+the fallback trigger. Backend currently selects the primary profile from configuration.
+
+The opt-in CPU integration test uses the existing newspaper fixture. Set
+`GENEALOGY_OCR_CPU_WEIGHTS` to the prepared weights root and `GENEALOGY_OCR_TESSERACT`
+to the Tesseract executable, then run:
+
+```powershell
+python -m pytest tests/unit/test_ocr_providers.py -q
+```
+
+See [OCR-02 report](OCR-02-report.md) for comparison, licenses and verification.
+
 ## Engines and source safety
 
 - Tesseract rus: CPU; explicit executable/psm; native TXT/TSV and confidence.
+- RapidOCR: local PP-OCRv6 detector and Cyrillic ONNX recognizer on CPU.
 - PaddleOCR: local v5 mobile detector + Cyrillic recognizer; explicit CPU/CUDA.
 - EasyOCR: local CRAFT/cyrillic_g2, downloads disabled.
 - TrOCR RU: experimental; registered single-line input only, no page segmentation implemented.

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import defaultdict
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -28,6 +29,7 @@ from genealogy_ocr.local import LocalStorage, Model, relative_path, safe_path
 LOGGER = logging.getLogger(__name__)
 MODEL_IDS = {
     "tesseract": "tesseract/rus",
+    "rapidocr": "PP-OCRv6_small_det+PP-OCRv6_tiny_rec_cyrillic",
     "paddleocr": "PP-OCRv5_mobile_det+cyrillic_PP-OCRv5_mobile_rec",
     "easyocr": "craft_mlt_25k+cyrillic_g2",
     "trocr-ru": "raxtemur/trocr-base-ru",
@@ -36,7 +38,7 @@ MODEL_IDS = {
 
 
 class EngineConfig(Model):
-    engine: Literal["tesseract", "paddleocr", "easyocr", "trocr-ru", "qwen3-vl-2b"]
+    engine: Literal["tesseract", "rapidocr", "paddleocr", "easyocr", "trocr-ru", "qwen3-vl-2b"]
     weights: str
     device: Annotated[str, Field(pattern=r"^(cpu|cuda:[0-9]+)$")] = "cpu"
     timeout_seconds: Annotated[float, Field(gt=0, le=3600, allow_inf_nan=False)] = 120
@@ -57,8 +59,8 @@ class EngineConfig(Model):
     def cpu_tesseract(self):
         if self.engine == "trocr-ru" and self.input_scope != "line":
             raise ValueError("TrOCR requires an explicitly registered single-line crop")
-        if self.engine == "tesseract" and self.device != "cpu":
-            raise ValueError("Tesseract adapter supports CPU only")
+        if self.engine in {"tesseract", "rapidocr"} and self.device != "cpu":
+            raise ValueError(f"{self.engine} adapter supports CPU only")
         if self.engine == "tesseract" and self.psm == 12:
             raise ValueError("PSM 12 requires an additional OSD model; use PSM 3..11 or 13")
         return self
@@ -70,6 +72,10 @@ def weight_inventory(config: EngineConfig, root: Path) -> tuple[Path, dict]:
         raise FileNotFoundError(f"Local weights directory missing: {directory}")
     if config.engine == "tesseract":
         paths = [directory / "rus.traineddata"]
+    elif config.engine == "rapidocr":
+        from genealogy_ocr.rapid import DETECTOR, RECOGNIZER
+
+        paths = [directory / DETECTOR, directory / RECOGNIZER]
     elif config.engine == "easyocr":
         paths = [directory / "craft_mlt_25k.pth", directory / "cyrillic_g2.pth"]
     elif config.engine in {"trocr-ru", "qwen3-vl-2b"}:
@@ -164,8 +170,25 @@ def tesseract(config: EngineConfig, image: Path, weights: Path, work: Path) -> d
     ):
         raise ValueError("Unexpected Tesseract TSV header")
     fragments = []
+    layout = {}
+    words = defaultdict(list)
+    levels = {3: "block", 4: "line"}
     for row in rows:
-        if int(row["level"]) != 5 or row["text"] == "":
+        level = int(row["level"])
+        # Full TSV headers carry the hierarchy. Older fixtures may contain only word fields.
+        for layout_level, keys in (
+            (3, ("page_num", "block_num")),
+            (4, ("page_num", "block_num", "par_num", "line_num")),
+        ):
+            key = (layout_level, *(row.get(name) for name in keys))
+            if None in key:
+                continue
+            if level == layout_level:
+                x, y, w, h = (int(row[name]) for name in ("left", "top", "width", "height"))
+                layout[key] = [x, y, x + w, y + h]
+            elif level == 5 and row["text"]:
+                words[key].append(row["text"])
+        if level != 5 or row["text"] == "":
             continue
         x, y, w, h = (int(row[key]) for key in ["left", "top", "width", "height"])
         confidence = float(row["conf"])
@@ -180,6 +203,11 @@ def tesseract(config: EngineConfig, image: Path, weights: Path, work: Path) -> d
     return {
         "text": base.with_suffix(".txt").read_text(encoding="utf-8"),
         "fragments": fragments,
+        "text_layout": [
+            {"kind": levels[key[0]], "text": " ".join(words[key]), "bbox": bbox}
+            for key, bbox in layout.items()
+            if key in words
+        ],
         "engine_version": version_text,
         "device": "cpu",
         "confidence_scale": "Tesseract native 0..100; -1 is unavailable",
