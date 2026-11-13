@@ -690,9 +690,7 @@ def test_a015_migration_preserves_existing_rows(empty_store):
             is None
         )
         assert c.scalar(text("SELECT count(*) FROM artifact_payloads")) == 0
-        assert (
-            c.scalar(text("SELECT version_num FROM alembic_version")) == "0006_c025_relationships"
-        )
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0007_ocr03_page_scope"
 
 
 def test_authenticated_correction_author_cannot_be_spoofed_and_history_is_immutable(r):

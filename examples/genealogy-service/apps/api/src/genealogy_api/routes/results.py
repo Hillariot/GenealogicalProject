@@ -5,6 +5,8 @@ from genealogy_api.schemas.jobs import JobRead
 from genealogy_api.schemas.results import (
     ArtifactRead,
     CorrectionRequest,
+    OCRDocumentRead,
+    OCRPageRead,
     ReprocessRequest,
     ResultList,
     StructuredResult,
@@ -24,6 +26,16 @@ router = APIRouter(prefix="/api/v1/documents", tags=["results"])
 
 def service(request):
     return ResultService(request.app.state.database, request.app.state.settings)
+
+
+@router.get("/{document_id}/ocr", response_model=OCRDocumentRead)
+async def document_ocr(document_id: str, request: Request):
+    return await service(request).ocr(document_id)
+
+
+@router.get("/{document_id}/pages/{page_id}/ocr", response_model=OCRPageRead)
+async def page_ocr(document_id: str, page_id: str, request: Request, version_id: str | None = None):
+    return await service(request).ocr(document_id, page_id, version_id)
 
 
 @router.get("/{document_id}/results", response_model=ResultList)

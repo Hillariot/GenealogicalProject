@@ -1,8 +1,10 @@
 from datetime import datetime
 from typing import Literal
 
+from genealogy_ocr.result import OCRDocumentResult, OCRPageResult
 from pydantic import BaseModel, ConfigDict, Field
 
+from genealogy_api.schemas.documents import ArchiveRead, PageRead
 from genealogy_api.schemas.structured import StructuredReview
 
 
@@ -26,6 +28,21 @@ class ResultList(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class OCRPageRead(BaseModel):
+    page: PageRead
+    artifact_version_id: str | None = None
+    coordinate_space: Literal["original_image_pixels"] = "original_image_pixels"
+    result: OCRPageResult | None = None
+
+
+class OCRDocumentRead(BaseModel):
+    document_id: str
+    archive_reference: ArchiveRead | None
+    status: Literal["not_processed", "completed", "partial", "failed"]
+    pages: list[OCRPageRead]
+    result: OCRDocumentResult | None = None
 
 
 class CorrectionRequest(BaseModel):

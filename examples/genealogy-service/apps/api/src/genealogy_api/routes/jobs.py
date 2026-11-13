@@ -26,6 +26,15 @@ async def process(document_id: str, request: Request, body: ProcessRequest | Non
     return await service(request).request(document_id, (body or ProcessRequest()).kind)
 
 
+@router.post(
+    "/documents/{document_id}/pages/{page_id}/ocr/reprocess",
+    response_model=JobRead,
+    status_code=202,
+)
+async def reprocess_page(document_id: str, page_id: str, request: Request):
+    return await service(request).request(document_id, "recognition", ocr_page_id=page_id)
+
+
 @router.get("/jobs/{job_id}", response_model=JobRead)
 async def job_status(job_id: str, request: Request):
     return await service(request).get(job_id)

@@ -245,9 +245,7 @@ def test_migration_from_0003_preserves_existing_users_and_results(empty_store):
         assert c.scalar(select(ArtifactPayload.payload)) == {"retained": "unchanged"}
         assert c.scalar(select(ArtifactVersion.id)) == "legacy-result"
         assert c.scalar(select(func.count()).select_from(AuthSession)) == 0
-        assert (
-            c.scalar(text("SELECT version_num FROM alembic_version")) == "0006_c025_relationships"
-        )
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0007_ocr03_page_scope"
 
 
 def test_database_errors_are_safe_and_unknown_paths_are_not_logged(api, monkeypatch, caplog):
