@@ -1,0 +1,49 @@
+{
+  "id": "OCR-01",
+  "title": "Audit and normalize OCR results",
+  "description": "Audit the integrated OCR runtime and add a backwards-compatible document result projection.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/recognition"
+  ],
+  "required_contracts": [
+    "Document",
+    "DocumentPage",
+    "ProcessingJob"
+  ],
+  "contract_pins": {
+    "Document": {
+      "version": "1.0.0",
+      "sha256": "684500a41d1d48d335313c815cfa2761502e95b98a92ac0b25569f653a052172"
+    },
+    "DocumentPage": {
+      "version": "1.0.0",
+      "sha256": "b5c5f881ad73c62217e1ad564527f9d3960d5726091783ff4e3a0e6b6851cd19"
+    },
+    "ProcessingJob": {
+      "version": "1.0.0",
+      "sha256": "c58ca5e7770cf606d273b4124c9e7e45188a9add181a90b7fc8dc5e3ae74ccc2"
+    }
+  },
+  "completion_criteria": [
+    "Versioned provider-neutral multi-page result, compatibility tests and OCR-01-report.md"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-13T15:44:31.258649+00:00"
+    }
+  ],
+  "updated_at": "2026-11-13T15:44:31.405621+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

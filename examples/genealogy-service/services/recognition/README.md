@@ -65,6 +65,14 @@ Source/document/page IDs accept the shared contract's pattern. The processing/im
 the legacy safe Identifier (letter first, letters/digits/_/-, <=64 chars); generated Backend id_ IDs
 fit it. Arbitrary imported IDs may require explicit alias mapping, never silent renaming.
 
+## Provider-neutral output
+
+`document_outcome.to_ocr_result(image_refs={page_id: original_ref})` returns an
+`OCRDocumentResult` with pages sorted by page number, text, layout, provider versions and errors.
+The optional image reference is supplied by the caller from the original storage. Use
+`outcome.to_ocr_page_result(image_ref=original_ref)` for an individual page. Both methods also
+work with saved outcomes. See [OCR-01 audit and contract](OCR-01-report.md) for field semantics.
+
 ## CLI
 
 From repository root, after preparing the selected executable and local weights:
