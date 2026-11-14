@@ -23,7 +23,7 @@ def main():
                 "/api/v1/jobs/",
                 "/api/v1/relationships",
                 "/api/v1/mentions",
-                "/api/v1/matches/search",
+                "/api/v1/matches",
             )
         )
         and not any(

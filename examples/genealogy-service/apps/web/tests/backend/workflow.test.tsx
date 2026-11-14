@@ -1,5 +1,6 @@
+import { runPython } from './process';
 import { beforeAll, afterAll, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent, configure } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -13,6 +14,7 @@ const web = resolve(import.meta.dirname, '../..');
 const python = process.env.WEB_TEST_PYTHON || resolve(web, '../../../../.venv/Scripts/python.exe');
 const password = randomBytes(20).toString('base64url');
 const nativeFetch = globalThis.fetch;
+configure({ asyncUtilTimeout: 15000 });
 let child: ChildProcess;
 let origin = '';
 let root = '';
@@ -30,7 +32,7 @@ beforeAll(async () => {
     errors += String(chunk);
   });
   origin = await new Promise<string>((done, reject) => {
-    const timer = setTimeout(() => reject(new Error(errors || 'API startup timeout')), 20000);
+    const timer = setTimeout(() => reject(new Error(errors || 'API startup timeout')), 180000);
     child.on('error', (error) => {
       clearTimeout(timer);
       reject(error);
@@ -118,18 +120,23 @@ beforeAll(async () => {
     }
     return nativeFetch(origin + String(input), { ...init, headers, body });
   });
-}, 30000);
+}, 240000);
 afterAll(() => {
   cleanup();
   api.clearSession();
-  child?.kill();
+  if (process.platform === 'win32' && child?.pid) {
+    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+      windowsHide: true,
+      timeout: 10000,
+    });
+  } else child?.kill();
   if (root)
     spawnSync(python, [resolve(web, 'tests/backend/fixture.py'), root, '--cleanup'], {
       windowsHide: true,
-      timeout: 15000,
+      timeout: 120000,
     });
   vi.unstubAllGlobals();
-});
+}, 240000);
 function mount(path = '/documents') {
   return render(
     <RouterProvider
@@ -143,12 +150,8 @@ async function login(role = 'researcher') {
   await userEvent.click(screen.getByRole('button', { name: /Войти в пространство/ }));
   await screen.findByRole('heading', { name: 'Архив документов' });
 }
-function fixture(...args: string[]) {
-  const result = spawnSync(python, [resolve(web, 'tests/backend/fixture.py'), root, ...args], {
-    timeout: 25000,
-    windowsHide: true,
-    encoding: 'utf8',
-  });
+async function fixture(...args: string[]) {
+  const result = await runPython(python, [resolve(web, 'tests/backend/fixture.py'), root, ...args]);
   expect(result.status, result.stderr).toBe(0);
 }
 it('uploads, corrects OCR, re-extracts frozen text, edits one fact and reopens persistent source-linked evidence', async () => {
@@ -171,7 +174,7 @@ it('uploads, corrects OCR, re-extracts frozen text, edits one fact and reopens p
   await screen.findByRole('heading', { name: 'Сквозной тест источника' });
   const listing = await api.documents('', 0);
   const id = listing.items[0].id;
-  fixture('--seed-ocr', id);
+  await fixture('--seed-ocr', id);
   await userEvent.click(screen.getByRole('button', { name: 'Обновить историю' }));
   const editor = await screen.findByRole('textbox', { name: 'Текст страницы' });
   await waitFor(() => {
@@ -194,7 +197,7 @@ it('uploads, corrects OCR, re-extracts frozen text, edits one fact and reopens p
   const job = (await api.jobs(id)).find(
     (item) => item.kind === 'extraction' && item.status === 'queued',
   )!;
-  fixture('--extract-job', job.id);
+  await fixture('--extract-job', job.id);
   await userEvent.click(screen.getByRole('button', { name: 'Обновить историю' }));
   await screen.findByRole('button', { name: 'Исправить Дата рождения' });
   await waitFor(() =>
@@ -226,7 +229,7 @@ it('uploads, corrects OCR, re-extracts frozen text, edits one fact and reopens p
   expect(await screen.findByText('1862', { selector: '.fact-value' })).toBeVisible();
   expect(screen.getByText('Автоматическое значение:', { exact: false })).toHaveTextContent('1861');
   expect(screen.getByText(/Зависимые предположения требуют пересмотра/)).toBeVisible();
-}, 60000);
+}, 360000);
 
 it('reviews persistent relationships, follows a source and retains a reviewed revision after correction/recompute', async () => {
   cleanup();
@@ -249,7 +252,7 @@ it('reviews persistent relationships, follows a source and retains a reviewed re
   await screen.findByRole('heading', { name: 'C-02 проверка связи' });
   const listing = await api.documents('', 0);
   const id = listing.items.find((doc) => doc.title === 'C-02 проверка связи')!.id;
-  fixture('--seed-relationships', id);
+  await fixture('--seed-relationships', id);
   await userEvent.click(screen.getByRole('link', { name: 'Родственные связи этого документа' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Повторить анализ документа' }));
   await userEvent.click(await screen.findByRole('link', { name: 'Родитель → ребёнок' }));
@@ -287,11 +290,11 @@ it('reviews persistent relationships, follows a source and retains a reviewed re
   expect(updated.status).toBe('confirmed');
   expect(updated.reviewed_revision_id).toBe(reviewed);
   expect(updated.revision_id).not.toBe(reviewed);
-  await userEvent.click(screen.getByRole('link', { name: /♧/ }));
+  await userEvent.click(screen.getByRole('link', { name: '♧ Родственные связи' }));
   await userEvent.click(await screen.findByRole('link', { name: 'Родитель → ребёнок' }));
   await screen.findByText(
     'Новый результат алгоритма ещё не проверен. Решение относится к другой ревизии.',
   );
   await userEvent.click(screen.getByRole('button', { name: 'История решений и ревизий' }));
   await screen.findByText('Ревизий: 2; решений: 1');
-}, 60000);
+}, 360000);

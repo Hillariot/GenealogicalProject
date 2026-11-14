@@ -145,3 +145,13 @@ B-03/A-01.5 adds revision `0003_a015`: frozen extraction inputs and append-only 
 A-01.6 adds migration `0004_a016` for hashed session verifiers and login rate windows; users and immutable history remain unchanged. See [operations](auth-operations.md).
 
 C-01 adds head `0005_c015`: stable mention cards, per-page input selection, immutable matching records/keys, canonical proposals, revisions and authenticated decisions. Existing 0001–0004 data/migrations are unchanged. Run explicit projection backfill after upgrade; see [matching](matching.md).
+
+
+## Unicode locale for the person catalogue
+
+The catalogue applies PostgreSQL `lower` before filtering Russian text. Provision
+its database with a Unicode-aware locale (for example ICU `ru-RU`); `C`/`POSIX`
+locales do not fold Cyrillic names. UTF-8 encoding alone is insufficient. Check
+`SELECT lower('ПЕТРОВ')` in the target database: the expected result is `петров`.
+Integration verification uses a disposable ICU database and isolated schemas;
+this does not change any existing database or imply historical identification.

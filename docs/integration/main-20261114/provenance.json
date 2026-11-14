@@ -1,0 +1,564 @@
+{
+  "initial_main": "ac840de155e01acae23be4946ebe554412e7d83a",
+  "sources": {
+    "main": [
+      "ac840de155e01acae23be4946ebe554412e7d83a",
+      "ced4375b1f59b8f95e25ce192c042c39ba9d133f ed240edf7bca4bf8554e115223a20104ff1497f3",
+      "Merge pull request #2 from Hillariot/devbridge/C/C-02"
+    ],
+    "origin/main": [
+      "ac840de155e01acae23be4946ebe554412e7d83a",
+      "ced4375b1f59b8f95e25ce192c042c39ba9d133f ed240edf7bca4bf8554e115223a20104ff1497f3",
+      "Merge pull request #2 from Hillariot/devbridge/C/C-02"
+    ],
+    "devbridge/A/A-03-1-catalogue": [
+      "ac840de155e01acae23be4946ebe554412e7d83a",
+      "ced4375b1f59b8f95e25ce192c042c39ba9d133f ed240edf7bca4bf8554e115223a20104ff1497f3",
+      "Merge pull request #2 from Hillariot/devbridge/C/C-02"
+    ],
+    "devbridge/A/A-03-2": [
+      "ac840de155e01acae23be4946ebe554412e7d83a",
+      "ced4375b1f59b8f95e25ce192c042c39ba9d133f ed240edf7bca4bf8554e115223a20104ff1497f3",
+      "Merge pull request #2 from Hillariot/devbridge/C/C-02"
+    ],
+    "devbridge/A/A-03-3": [
+      "375369d565c9fba96f87d8e561bd776220f93cdf",
+      "ac840de155e01acae23be4946ebe554412e7d83a",
+      "Implement A-03.3 interactive genealogy graph"
+    ],
+    "origin/devbridge/C/C-02": [
+      "ed240edf7bca4bf8554e115223a20104ff1497f3",
+      "0665e91db4f7250f937ed376f42543441d3e1a76",
+      "test(genealogy): make relationship time budget tests deterministic"
+    ],
+    "origin/devbridge/codex/OCR-01": [
+      "d4dd3e17e1dddb2c5eac163bf0d7513988e115f9",
+      "ac840de155e01acae23be4946ebe554412e7d83a",
+      "OCR-01 — Аудит существующего OCR-модуля и унификация контракта"
+    ],
+    "origin/devbridge/codex/OCR-02": [
+      "4491b0209e6586201ead4a1d564f6da797792f4f",
+      "ac840de155e01acae23be4946ebe554412e7d83a",
+      "OCR-02 — Подключение открытых OCR-провайдеров"
+    ],
+    "origin/devbridge/codex/OCR-03": [
+      "e856b6bd73caa3135ddb5503168595da5b29f1ea",
+      "4491b0209e6586201ead4a1d564f6da797792f4f",
+      "OCR-03 — Многостраничная обработка и сохранение результатов"
+    ],
+    "origin/devbridge/codex/OCR-04": [
+      "accad9ff74d99c00f8ee1fba2bca8994541476ff",
+      "e856b6bd73caa3135ddb5503168595da5b29f1ea",
+      "OCR-04 — Улучшение распознавания газетных публикаций"
+    ],
+    "origin/devbridge/codex/OCR-05": [
+      "625d4fa25b360912e6298c52ca9ed1f4725c2206",
+      "accad9ff74d99c00f8ee1fba2bca8994541476ff",
+      "OCR-05 — Поддержка метрических книг"
+    ],
+    "origin/devbridge/codex/OCR-06": [
+      "25600bc43fa68a3d2ea1b8bfdd33dafd26312b9a",
+      "625d4fa25b360912e6298c52ca9ed1f4725c2206",
+      "OCR-06 — Поддержка ревизских сказок"
+    ],
+    "origin/devbridge/codex/OCR-07": [
+      "855214120dfbc06bcb89c5e0bf6fa638b6b1ede1",
+      "25600bc43fa68a3d2ea1b8bfdd33dafd26312b9a",
+      "OCR-07 — Дореформенная орфография и исправление распознанного текста"
+    ],
+    "origin/devbridge/codex/OCR-08": [
+      "1a70b06e972127dd0a89bf8aaa45f04d47834ccc",
+      "855214120dfbc06bcb89c5e0bf6fa638b6b1ede1",
+      "OCR-08 — Эталоны, проверка качества и интеграционное тестирование"
+    ]
+  },
+  "dirty_source_snapshots": [
+    {
+      "root": "C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject",
+      "branch": "devbridge/A/A-03-2",
+      "head": "ac840de155e01acae23be4946ebe554412e7d83a",
+      "files": [
+        {
+          "path": "MAIN-INTEGRATION-report.md",
+          "exists": true,
+          "sha256": "5889ef7972f2ed9ea1d7e8db92c27da9798f340f858ffe62264e57d2980492c6"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/A-03.2-report.md",
+          "exists": true,
+          "sha256": "a0ab3588711021c02ec692c8b96410e6b52e133e9978758ccf4a0132180742a8"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/App.tsx",
+          "exists": true,
+          "sha256": "82d477fffa553cce723f86b10cbd9a29338745c76a8238895e06b1bd260d9b22"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/api/client.ts",
+          "exists": true,
+          "sha256": "997bd5424e5376ff93076990763786dbe46288c55f0f382c0fd5e3583f832342"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/api/matches.ts",
+          "exists": true,
+          "sha256": "57ad24463dde8ae880b79730509e765afdbd46a6e94beafdcccfdef6e3fb5189"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/pages/Match.tsx",
+          "exists": true,
+          "sha256": "674941587e270ab793af059e955379a5fe9e29368c1c6b846e28ebf5fbdaacd5"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/pages/Mention.tsx",
+          "exists": true,
+          "sha256": "185d009c13fcc0df72cd20eb0e716364dde51c4be27ce7c17767f7afca6045b8"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/pages/Relationships.tsx",
+          "exists": true,
+          "sha256": "2007f475833cee795f62100d6a424d1f1f78b24b611f177cb42c7c7132df6a61"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/pages/Tree.tsx",
+          "exists": true,
+          "sha256": "8d38e2e082f04b645a7926d820f89b4f2037168f4995e168a8ac551aa9e8df1b"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/styles.css",
+          "exists": true,
+          "sha256": "f6c0f4094547b95eafaa2bff5b1e2662f82bf9c77890bb71ce678ab0cd18be82"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/tree/TreeCanvas.tsx",
+          "exists": true,
+          "sha256": "0b5b487d74aeac2d4598e560b7fe8c27f2919cdf395681b80953687e442e0ac3"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/tree/graph.ts",
+          "exists": true,
+          "sha256": "602e3d526a82b8c815a1b02dba05c848012f45b5deb21460421ce5b568dea61c"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/tree/load.ts",
+          "exists": true,
+          "sha256": "1fd49df3bb7794ce39c82acbe43740515936a0962506e3c2cd030c5d691563a8"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/tree/renderer.ts",
+          "exists": true,
+          "sha256": "a8b40a0d27458ed521ba404687419087f65a87ca48c62f6cbfb7ac6c9481fdf7"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/match-client.test.ts",
+          "exists": true,
+          "sha256": "60f988baedbc2c3427d0a432cd8187ca4f827bb6b6e034c0ccec26a28e27d1db"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/person-review.test.tsx",
+          "exists": true,
+          "sha256": "304a83d43353fd7f83868eeed0880537dc78c959de6085f6deb92f049044c0a3"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/relationships.test.tsx",
+          "exists": true,
+          "sha256": "6c398e918ec3e1e883856c367c2549cbd333387078c650527d41bf1353addfa5"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/tree-fixtures.ts",
+          "exists": true,
+          "sha256": "e81d352f08d5fe4c34804be10576d3b3749d01f79f08b5d0e0448425ac9b306a"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/tree-graph.test.ts",
+          "exists": true,
+          "sha256": "925c92ce589f05875301b44bf304697a3000d52339b4eb29b4b499531375ef20"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/tree-load.test.ts",
+          "exists": true,
+          "sha256": "ebb9ff2c58ecd02f706cfbd0523fd3ab392b52d58aadc6439ba73c685ed0f819"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/tree.test.tsx",
+          "exists": true,
+          "sha256": "d0719c0eff3fcc92c9bde845ebab740645f75d87056984d31c07107c5dd68387"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tsconfig.a032.json",
+          "exists": true,
+          "sha256": "15930073a96690620e858df68e575c7badec620258a58d4582f288194d4ccbad"
+        },
+        {
+          "path": "examples/genealogy-service/devbridge.yaml",
+          "exists": true,
+          "sha256": "b1a06502c572b04a968ba2bd4b101159a338f43ef572b8a8bed61e17a22e0082"
+        },
+        {
+          "path": "examples/genealogy-service/tasks/A-03-1.json",
+          "exists": true,
+          "sha256": "deacffa3613766121bea6117e8a945037c63b4fad08a9a9940b24bb52b64efe0"
+        },
+        {
+          "path": "examples/genealogy-service/tasks/A-03-2.json",
+          "exists": true,
+          "sha256": "03ec2c3351d2dd771f114fa23a4cae5603c1fbe6ff51b12c2a0910bb5ac69278"
+        },
+        {
+          "path": "examples/genealogy-service/tasks/A-03-3.json",
+          "exists": true,
+          "sha256": "00bf7698c5a88c9599b9a0fbd3f2e1980f02f3812a291277f9d266c641ac3477"
+        }
+      ]
+    },
+    {
+      "root": "C:\\Users\\PC\\.codex\\worktrees\\persons-catalogue-a031\\GenealogicalProject",
+      "branch": "devbridge/A/A-03-1-catalogue",
+      "head": "ac840de155e01acae23be4946ebe554412e7d83a",
+      "files": [
+        {
+          "path": "examples/genealogy-service/apps/api/src/genealogy_api/routes/matches.py",
+          "exists": true,
+          "sha256": "1638b314bded88fd969a08c72922c3e8b12d39799e4606a16f36ad2b2aecadf8"
+        },
+        {
+          "path": "examples/genealogy-service/apps/api/src/genealogy_api/services/matches.py",
+          "exists": true,
+          "sha256": "f0d1224d8d34fe3bc7fd0808a6ffc217bdf757a240b6b0df86cac2a4be64e398"
+        },
+        {
+          "path": "examples/genealogy-service/apps/api/src/genealogy_api/services/person_catalog.py",
+          "exists": true,
+          "sha256": "9447cfb8f7c942818ea7ca1d149f7c0ed36e70b2d52200c1007fc8640841260e"
+        },
+        {
+          "path": "examples/genealogy-service/apps/api/tests/test_person_catalog.py",
+          "exists": true,
+          "sha256": "7c073882d3d51862396eb2ebe0a96066d5388fb81a109d59ac19e54fe54da54d"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/A-03.1-report.md",
+          "exists": true,
+          "sha256": "105bae2f2f1f1678cc22e5bf83e0e828a1383374bb556e2992b05f32b599721c"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/README.md",
+          "exists": true,
+          "sha256": "5f9726f202756fb663db4c3d3ac98a622368ebadda8947d96d86c081d27d04f0"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/scripts/export_openapi.py",
+          "exists": true,
+          "sha256": "8a59d3186bc22d86b9afa1e304bbb29459d9c85065a4d03a05a899cfd631b40e"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/App.tsx",
+          "exists": true,
+          "sha256": "29591123312447890efd3468f92030e3af7962f3be3a27c14db092aed2f80170"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/api/client.ts",
+          "exists": true,
+          "sha256": "d86a359b32c421f5bc3bef8919889267b588afa0291519ee5653ee7b10a7f4b8"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/api/openapi.json",
+          "exists": true,
+          "sha256": "e18abe42fd16646af152f3124dd314f2082d2e76fd8cb03e5e252ba582295406"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/api/persons.ts",
+          "exists": true,
+          "sha256": "ec901a78b92767b848108da27845e170e46064dc6271f1faedb711e341fde7b6"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/api/schema.d.ts",
+          "exists": true,
+          "sha256": "59cc9464528e0df1894fcf45a688168b9e8418cec038da70437e5617d245f6aa"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/pages/PersonMatches.tsx",
+          "exists": true,
+          "sha256": "c61cee2e91a337f766cddbe434dd6b77e5dadda602e2279931aa02453e60305f"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/pages/PersonSearch.tsx",
+          "exists": true,
+          "sha256": "206fb04016818d64589c8df4b25f9605c60c1027a492357536e4b0ea0cf6fc72"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/pages/Persons.tsx",
+          "exists": true,
+          "sha256": "c912013fa6e6e5c4eaa86536b6b47ea99cddfd86a781267a10d3b0f6b6d7cb12"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/pages/Relationships.tsx",
+          "exists": true,
+          "sha256": "5f66f256192ec4d4b6aa4926f0437098e45e7c100f623fa2cca1f267a2e718d0"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/persons/PersonResult.tsx",
+          "exists": true,
+          "sha256": "1b03378190c221dd3d7acb1461bacb7781e1c1ad0c572472202fa54ce764acb5"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/persons/catalogue.ts",
+          "exists": true,
+          "sha256": "5f18e5f8d394427093be2d6592f45b7e47199f5541995f9247bb89a926c9e756"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/persons/useRequest.ts",
+          "exists": true,
+          "sha256": "727821d4d1e110790025ac69715bc8e4acdb33466a3d85ed6bb9f8c60223f796"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/src/styles.css",
+          "exists": true,
+          "sha256": "c71d35c943481da638ae3ae5be9189bc68befb166abdd43a02ae9d8071172df6"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/auth.test.tsx",
+          "exists": true,
+          "sha256": "87f9b5eb3c2091096df3fe55ff7d1b379e051c7fe1120cd367e10a8016fd2e76"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/persons-client.test.ts",
+          "exists": true,
+          "sha256": "99a58a4d8575e7bff6ef412fabc97527770c7686644af5b2e86d32fb4010172a"
+        },
+        {
+          "path": "examples/genealogy-service/apps/web/tests/persons.test.tsx",
+          "exists": true,
+          "sha256": "3ea4ead0bdf8498f0a5163c938028467f88a98f7293daaf1db389addb94b58fd"
+        },
+        {
+          "path": "examples/genealogy-service/tasks/A-03-1.json",
+          "exists": true,
+          "sha256": "0cb3a93743f2c60401d737243f76dc0db4de9730a6f1c499fc2fe360f90dcfc2"
+        }
+      ]
+    },
+    {
+      "root": "C:\\Users\\PC\\Desktop\\WebApplication1\\GenealogicalProject\\.worktrees\\A-03-3",
+      "branch": "devbridge/A/A-03-3",
+      "head": "375369d565c9fba96f87d8e561bd776220f93cdf",
+      "files": []
+    }
+  ],
+  "changed_files_B": [
+    "examples/genealogy-service/apps/api/OCR-03-report.md",
+    "examples/genealogy-service/apps/api/OCR-07-report.md",
+    "examples/genealogy-service/apps/api/migrations/versions/0007_ocr03_page_scope.py",
+    "examples/genealogy-service/apps/api/ocr-07-comparison.json",
+    "examples/genealogy-service/apps/api/pyproject.toml",
+    "examples/genealogy-service/apps/api/src/genealogy_api/models.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/pipeline.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/routes/jobs.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/routes/results.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/schemas/results.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/services/matches.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/services/queue.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/services/results.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/services/structured.py",
+    "examples/genealogy-service/apps/api/tests/test_auth.py",
+    "examples/genealogy-service/apps/api/tests/test_database.py",
+    "examples/genealogy-service/apps/api/tests/test_ocr_documents.py",
+    "examples/genealogy-service/apps/api/tests/test_results.py",
+    "examples/genealogy-service/apps/web/src/components/OcrWorkspace.tsx",
+    "examples/genealogy-service/apps/web/src/ocr/versions.ts",
+    "examples/genealogy-service/apps/web/tests/ocr-workspace.test.tsx",
+    "examples/genealogy-service/services/recognition/OCR-01-report.md",
+    "examples/genealogy-service/services/recognition/OCR-02-report.md",
+    "examples/genealogy-service/services/recognition/OCR-04-report.md",
+    "examples/genealogy-service/services/recognition/OCR-05-report.md",
+    "examples/genealogy-service/services/recognition/OCR-06-report.md",
+    "examples/genealogy-service/services/recognition/README.md",
+    "examples/genealogy-service/services/recognition/pilots/metric_books.py",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05-sources.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/results/ocr05-birth-fragment.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/results/ocr05-birth-table.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/results/ocr05-death-table.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/results/ocr05-marriage.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/review/ocr05-birth-fragment.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/review/ocr05-birth-table.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/review/ocr05-death-table.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/review/ocr05-marriage.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/samples/metric_book/ocr05-birth-fragment.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/samples/metric_book/ocr05-birth-table.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/samples/metric_book/ocr05-death-table.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-05/samples/metric_book/ocr05-marriage.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06-sources.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/layout-diagnostic.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/results/ocr06-te-37-2-193-part12-p01.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/results/ocr06-te-37-2-193-part12-p02.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/results/ocr06-te-37-2-193-part12-p16.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/results/ocr06-te-37-2-193-part12-p19.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/results/ocr06-te-37-2-193-part12-p20.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/results/ocr06-te-37-2-193-part12-p21.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/review.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/samples/revision_list/ocr06-te-37-2-193-part12-p01.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/samples/revision_list/ocr06-te-37-2-193-part12-p02.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/samples/revision_list/ocr06-te-37-2-193-part12-p16.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/samples/revision_list/ocr06-te-37-2-193-part12-p19.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/samples/revision_list/ocr06-te-37-2-193-part12-p20.json",
+    "examples/genealogy-service/services/recognition/pilots/ocr-06/samples/revision_list/ocr06-te-37-2-193-part12-p21.json",
+    "examples/genealogy-service/services/recognition/pilots/revision_layout_probe.py",
+    "examples/genealogy-service/services/recognition/pilots/revision_lists.py",
+    "examples/genealogy-service/services/recognition/profiles/ocr-02-cpu.json",
+    "examples/genealogy-service/services/recognition/profiles/ocr-04-newspaper.json",
+    "examples/genealogy-service/services/recognition/profiles/ocr-05-metric.json",
+    "examples/genealogy-service/services/recognition/profiles/ocr-06-revision.json",
+    "examples/genealogy-service/services/recognition/pyproject.toml",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/adapters.py",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/api.py",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/cli.py",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/contracts.py",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/engine_worker.py",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/metric.py",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/newspaper.py",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/rapid.py",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/result.py",
+    "examples/genealogy-service/services/recognition/src/genealogy_ocr/service.py",
+    "examples/genealogy-service/tasks/OCR-01.json",
+    "examples/genealogy-service/tasks/OCR-02.json",
+    "examples/genealogy-service/tasks/OCR-03.json",
+    "examples/genealogy-service/tasks/OCR-04.json",
+    "examples/genealogy-service/tasks/OCR-05.json",
+    "examples/genealogy-service/tasks/OCR-06.json",
+    "examples/genealogy-service/tasks/OCR-07.json",
+    "examples/genealogy-service/tasks/OCR-08.json",
+    "experiments/ocr_evaluation/OCR-08-report.md",
+    "experiments/ocr_evaluation/README.md",
+    "experiments/ocr_evaluation/cli.py",
+    "experiments/ocr_evaluation/evaluate.py",
+    "experiments/ocr_evaluation/evidence/ocr-08/metric/aggregates.csv",
+    "experiments/ocr_evaluation/evidence/ocr-08/metric/report.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/aggregates.csv",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/report.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-prereform/newspaper_01.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-prereform/newspaper_02.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-prereform/newspaper_03.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-prereform/newspaper_04.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-prereform/newspaper_05.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-print/newspaper_01.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-print/newspaper_02.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-print/newspaper_03.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-print/newspaper_04.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-print/newspaper_05.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/samples/newspaper_01.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/samples/newspaper_02.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/samples/newspaper_03.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/samples/newspaper_04.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/newspaper/samples/newspaper_05.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/revision/aggregates.csv",
+    "experiments/ocr_evaluation/evidence/ocr-08/revision/report.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/summary.csv",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/metric_book/ocr05-birth-fragment.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/metric_book/ocr05-birth-table.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/metric_book/ocr05-death-table.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/metric_book/ocr05-marriage.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/revision_list/ocr06-te-37-2-193-part12-p01.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/revision_list/ocr06-te-37-2-193-part12-p02.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/revision_list/ocr06-te-37-2-193-part12-p16.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/revision_list/ocr06-te-37-2-193-part12-p19.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/revision_list/ocr06-te-37-2-193-part12-p20.json",
+    "experiments/ocr_evaluation/evidence/ocr-08/templates/revision_list/ocr06-te-37-2-193-part12-p21.json",
+    "experiments/ocr_evaluation/stage_control.py",
+    "experiments/recognition_interface/schemas/outcome.schema.json",
+    "tests/unit/test_metric_ocr.py",
+    "tests/unit/test_newspaper_ocr.py",
+    "tests/unit/test_ocr_adapters.py",
+    "tests/unit/test_ocr_evaluation.py",
+    "tests/unit/test_ocr_providers.py",
+    "tests/unit/test_ocr_result.py",
+    "tests/unit/test_revision_ocr.py"
+  ],
+  "changed_files_C": [
+    "C-02.1-C-02.2-report.md",
+    "C-02.3-C-02.4-report.md",
+    "C-02.5-C-02.6-report.md",
+    "C-02.7-C-02.8-report.md",
+    "CI-WIN-01-report.md",
+    "CI-WIN-02-report.md",
+    "examples/genealogy-service/apps/api/docs/relationships.md",
+    "examples/genealogy-service/apps/api/migrations/versions/0006_c025_relationships.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/config.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/main.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/models.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/pipeline.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/relationship_pipeline.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/routes/matches.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/routes/relationships.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/schemas/relationships.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/schemas/results.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/services/matches.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/services/queue.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/services/relationships.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/services/results.py",
+    "examples/genealogy-service/apps/api/src/genealogy_api/worker.py",
+    "examples/genealogy-service/apps/api/tests/relationship_process.py",
+    "examples/genealogy-service/apps/api/tests/test_auth.py",
+    "examples/genealogy-service/apps/api/tests/test_database.py",
+    "examples/genealogy-service/apps/api/tests/test_matches.py",
+    "examples/genealogy-service/apps/api/tests/test_relationship_acceptance.py",
+    "examples/genealogy-service/apps/api/tests/test_relationships.py",
+    "examples/genealogy-service/apps/api/tests/test_results.py",
+    "examples/genealogy-service/apps/web/README.md",
+    "examples/genealogy-service/apps/web/scripts/export_openapi.py",
+    "examples/genealogy-service/apps/web/src/App.tsx",
+    "examples/genealogy-service/apps/web/src/api/client.ts",
+    "examples/genealogy-service/apps/web/src/api/openapi.json",
+    "examples/genealogy-service/apps/web/src/api/schema.d.ts",
+    "examples/genealogy-service/apps/web/src/api/types.ts",
+    "examples/genealogy-service/apps/web/src/components/ManualRelationshipForm.tsx",
+    "examples/genealogy-service/apps/web/src/components/RelationshipSources.tsx",
+    "examples/genealogy-service/apps/web/src/pages/Document.tsx",
+    "examples/genealogy-service/apps/web/src/pages/Relationships.tsx",
+    "examples/genealogy-service/apps/web/src/styles.css",
+    "examples/genealogy-service/apps/web/tests/backend/client.test.ts",
+    "examples/genealogy-service/apps/web/tests/backend/fixture.py",
+    "examples/genealogy-service/apps/web/tests/backend/workflow.test.tsx",
+    "examples/genealogy-service/apps/web/tests/browser/relationships.mjs",
+    "examples/genealogy-service/apps/web/tests/ocr-fixtures.ts",
+    "examples/genealogy-service/apps/web/tests/relationship-client.test.ts",
+    "examples/genealogy-service/apps/web/tests/relationships.test.tsx",
+    "examples/genealogy-service/services/genealogy/README.md",
+    "examples/genealogy-service/services/genealogy/benchmarks/relationship_acceptance.py",
+    "examples/genealogy-service/services/genealogy/benchmarks/relationship_inference.py",
+    "examples/genealogy-service/services/genealogy/docs/relationship-evaluation.md",
+    "examples/genealogy-service/services/genealogy/src/genealogy_matching/relationship_evaluation.py",
+    "examples/genealogy-service/services/genealogy/src/genealogy_matching/relationships/__init__.py",
+    "examples/genealogy-service/services/genealogy/src/genealogy_matching/relationships/context.py",
+    "examples/genealogy-service/services/genealogy/src/genealogy_matching/relationships/engine.py",
+    "examples/genealogy-service/services/genealogy/src/genealogy_matching/relationships/family.py",
+    "examples/genealogy-service/services/genealogy/src/genealogy_matching/relationships/inference.py",
+    "examples/genealogy-service/services/genealogy/src/genealogy_matching/relationships/inference_models.py",
+    "examples/genealogy-service/services/genealogy/src/genealogy_matching/relationships/models.py",
+    "examples/genealogy-service/services/genealogy/src/genealogy_matching/relationships/rules.py",
+    "examples/genealogy-service/services/genealogy/tests/test_relationship_evaluation.py",
+    "examples/genealogy-service/services/genealogy/tests/test_relationship_inference.py",
+    "examples/genealogy-service/services/genealogy/tests/test_relationships.py",
+    "examples/genealogy-service/tasks/C-02.json"
+  ],
+  "changed_files_A033": [
+    "examples/genealogy-service/apps/web/A-03.3-report.md",
+    "examples/genealogy-service/apps/web/README.md",
+    "examples/genealogy-service/apps/web/package-lock.json",
+    "examples/genealogy-service/apps/web/package.json",
+    "examples/genealogy-service/apps/web/src/App.tsx",
+    "examples/genealogy-service/apps/web/src/pages/Tree.tsx",
+    "examples/genealogy-service/apps/web/src/styles.css",
+    "examples/genealogy-service/apps/web/src/tree/TreeCanvas.tsx",
+    "examples/genealogy-service/apps/web/src/tree/graph.ts",
+    "examples/genealogy-service/apps/web/src/tree/load.ts",
+    "examples/genealogy-service/apps/web/src/tree/renderer.ts",
+    "examples/genealogy-service/apps/web/tests/browser/tree.mjs",
+    "examples/genealogy-service/apps/web/tests/tree-fixtures.ts",
+    "examples/genealogy-service/apps/web/tests/tree-graph.test.ts",
+    "examples/genealogy-service/apps/web/tests/tree-load.test.ts",
+    "examples/genealogy-service/apps/web/tests/tree.test.tsx",
+    "examples/genealogy-service/tasks/A-03-3.json"
+  ],
+  "originals_preserved": ".verification/main-integration-20261114/originals",
+  "configuration_proposal": "devbridge-checks.proposed.yaml",
+  "source_branches_unchanged": true
+}

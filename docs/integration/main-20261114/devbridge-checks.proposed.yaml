@@ -1,0 +1,123 @@
+schema_version: 1
+name: Genealogy Service
+description: Будущий сервис обработки российских исторических документов, извлечения
+  сведений и построения генеалогических деревьев.
+requirements:
+- Газеты, метрические книги и ревизские сказки
+- Исходный текст и архивное описание сохраняются
+- Факты имеют ссылки на первоисточники
+- Неизвестные, приблизительные и противоречащие значения не теряются
+- Упоминания отделены от установленных персон
+- Объединение персон подтверждает только исследователь
+- Связи имеют статус, уверенность, основание и зависимости для пересчёта
+- Несколько браков, дети разных супругов, усыновление
+- На этом этапе только схемы, примеры и заглушки
+architecture_rules:
+- Обмен модулей только через версионируемые контракты
+- Идентификаторы сущностей не зависят от ФИО
+- Общие ресурсы согласовывают все участники
+- Не изменять чужие директории
+- Нет сети, секретов, реального OCR или анализа родства
+members:
+- id: A
+  role: Platform
+  direction: platform
+  modules:
+  - api
+  - web
+  - infra
+  allowed_paths:
+  - apps/api
+  - apps/web
+  - infra
+- id: B
+  role: Recognition
+  direction: recognition
+  modules:
+  - recognition
+  - extraction
+  - openlist
+  allowed_paths:
+  - services/recognition
+  - services/extraction
+  - integrations/openlist
+- id: C
+  role: Genealogy
+  direction: genealogy
+  modules:
+  - genealogy
+  - search
+  allowed_paths:
+  - services/genealogy
+  - services/search
+modules:
+- id: api
+  path: apps/api
+  owner: A
+  dependencies:
+  - recognition
+  - genealogy
+- id: web
+  path: apps/web
+  owner: A
+  dependencies: []
+- id: infra
+  path: infra
+  owner: A
+  dependencies: []
+- id: recognition
+  path: services/recognition
+  owner: B
+  dependencies: []
+- id: extraction
+  path: services/extraction
+  owner: B
+  dependencies:
+  - recognition
+- id: openlist
+  path: integrations/openlist
+  owner: B
+  dependencies: []
+- id: genealogy
+  path: services/genealogy
+  owner: C
+  dependencies: []
+- id: search
+  path: services/search
+  owner: C
+  dependencies:
+  - genealogy
+shared_paths:
+- contracts
+- packages/models
+- docs/architecture
+documentation:
+- docs/requirements.md
+- docs/architecture/overview.md
+required_files:
+- AGENTS.md
+- demo.py
+- apps/api/stub.py
+- services/recognition/stub.py
+- services/genealogy/stub.py
+checks:
+  stub-demo:
+    argv:
+    - '{python}'
+    - demo.py
+    timeout_seconds: 120
+  web-test:
+    argv: [node, apps/web/node_modules/vitest/vitest.mjs, run, --root, apps/web]
+    timeout_seconds: 240
+  web-typecheck:
+    argv: [node, apps/web/node_modules/typescript/bin/tsc, -p, apps/web/tsconfig.json]
+    timeout_seconds: 120
+  web-build:
+    argv: [node, apps/web/node_modules/vite/bin/vite.js, build, apps/web]
+    timeout_seconds: 120
+  web-a032-test:
+    argv: [node, apps/web/node_modules/vitest/vitest.mjs, run, --root, apps/web, tests/person-review.test.tsx, tests/match-client.test.ts, tests/relationship-client.test.ts, tests/relationships.test.tsx, --testTimeout=15000, --maxWorkers=1]
+    timeout_seconds: 360
+  web-a032-typecheck:
+    argv: [node, apps/web/node_modules/typescript/bin/tsc, -p, apps/web/tsconfig.a032.json]
+    timeout_seconds: 180

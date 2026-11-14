@@ -37,6 +37,10 @@ function MentionDetails({ id }: { id: string }) {
       <Link className="back-link" to="/relationships">
         ← Родственные связи
       </Link>
+      <p>
+        <Link to="/persons">Каталог персон</Link> ·{' '}
+        <Link to={'/persons/' + encodeURIComponent(id) + '/matches'}>Совпадения упоминания</Link>
+      </p>
       <h1>Упоминание в документе</h1>
       {error && <ErrorBox message={error} retry={() => setReload(reload + 1)} />}
       {!data && !error && <p role="status">Загружаем карточку…</p>}
@@ -102,7 +106,12 @@ function MentionDetails({ id }: { id: string }) {
           <Related id={id} />
           <section className="panel relation-card">
             <h2>Генеалогическое дерево</h2>
-            <Link to={'/tree?document_id=' + encodeURIComponent(data.document_id)}>
+            <Link
+              to={
+                '/tree?' +
+                new URLSearchParams({ document_id: data.document_id, participant_id: id })
+              }
+            >
               Открыть дерево документа
             </Link>
           </section>

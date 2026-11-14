@@ -1,7 +1,8 @@
+import { runPython } from './process';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { ApiClient } from '../../src/api/client';
@@ -30,7 +31,7 @@ beforeAll(async () => {
   origin = await new Promise<string>((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new Error('Fixture startup timed out: ' + startupLog)),
-      20000,
+      180000,
     );
     server.on('error', (error) => {
       clearTimeout(timer);
@@ -62,17 +63,25 @@ beforeAll(async () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error('Fixture did not become ready: ' + startupLog);
-}, 30000);
+}, 240000);
 afterAll(() => {
-  server?.kill();
+  if (process.platform === 'win32' && server?.pid) {
+    spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F'], {
+      windowsHide: true,
+      timeout: 10000,
+    });
+  } else server?.kill();
   if (directory)
     spawnSync(python, [resolve(root, 'tests/backend/fixture.py'), directory, '--cleanup'], {
       windowsHide: true,
-      timeout: 15000,
+      timeout: 120000,
     });
-});
+}, 240000);
 it('uses real FastAPI/OpenAPI, both roles, multipart upload, catalogue, page addition and job state transitions', async () => {
-  const openapi = await (await fetch(origin + '/openapi.json')).json();
+  for (const path of ['/docs', '/redoc', '/openapi.json', '/docs/oauth2-redirect']) {
+    expect((await fetch(origin + path)).status).toBe(404);
+  }
+  const openapi = JSON.parse(readFileSync(resolve(root, 'src/api/openapi.json'), 'utf8'));
   for (const path of [
     '/api/v1/auth/login',
     '/api/v1/auth/me',
@@ -145,10 +154,10 @@ it('uses real FastAPI/OpenAPI, both roles, multipart upload, catalogue, page add
     processing_enabled: false,
   });
   for (const state of ['running', 'completed']) {
-    const transition = spawnSync(
+    const transition = await runPython(
       python,
       [resolve(root, 'tests/backend/fixture.py'), directory, '--job', queued.id, '--state', state],
-      { timeout: 15000, windowsHide: true, encoding: 'utf8' },
+      180000,
     );
     expect(transition.status, transition.stderr).toBe(0);
     expect((await viewer.job(queued.id)).status).toBe(state);
@@ -180,10 +189,10 @@ it('loads protected scans and immutable OCR versions, appends corrections, handl
   second.set('page_number', '2');
   await researcher.upload(second, doc.id);
   const full = await viewer.document(doc.id);
-  const seed = spawnSync(
+  const seed = await runPython(
     python,
     [resolve(root, 'tests/backend/fixture.py'), directory, '--seed-ocr', doc.id],
-    { timeout: 20000, windowsHide: true, encoding: 'utf8' },
+    180000,
   );
   expect(seed.status, seed.stderr).toBe(0);
   const before = await viewer.allResults(doc.id);

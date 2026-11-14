@@ -122,3 +122,43 @@ def test_catalogue_large_list_returns_bounded_page(matching):
     assert result["total"] == 1201 and len(result["items"]) == 20
     assert len({r["mention_id"] for r in result["items"]}) == 20
     assert result["items"][0]["current"]
+
+
+def test_integrated_catalogue_cards_matching_and_relationship_decisions(matching):
+    """A catalogue/card queries over B extraction and real persisted C decisions (synthetic text)."""
+    from test_relationships import decide, detail, parent
+
+    m = matching
+    page, relationship_id, relationship = parent(m)
+    response, _ = decide(m, relationship)
+    assert response.status_code == 200, response.text
+    rows = catalogue(m, document_id=page["document_id"], confirmed=True)["items"]
+    assert len(rows) == 2
+    for row in rows:
+        assert row["person_id"] is None and row["current"]
+        assert row["text_version_id"] == page["text_id"]
+        assert row["extraction_version_id"] == page["extraction_id"]
+        card = m.client.get("/api/v1/mentions/" + row["mention_id"])
+        assert card.status_code == 200 and card.json()["record"] == row["record"]
+        assert m.client.get(row["text_url"]).status_code == 200
+        assert m.client.get(row["image_url"]).status_code == 200
+
+    seed_page(m, "Петров Иван Петрович родился 1860 года")
+    refreshed = m.client.post(
+        f"/api/v1/mentions/{page['mention_id']}/matches", json={"min_score": 0}
+    )
+    assert refreshed.status_code == 200, refreshed.text
+    assert refreshed.json()["match_ids"]
+    saved = m.client.get(f"/api/v1/mentions/{page['mention_id']}/matches").json()
+    match_id = saved["items"][0]["id"]
+    comparison = m.client.get("/api/v1/matches/" + match_id).json()
+    response = m.client.post(
+        f"/api/v1/matches/{match_id}/decision",
+        json={"action": "confirm", "revision_id": comparison["revision_id"]},
+    )
+    assert response.status_code == 200, response.text
+    authoritative = m.client.get("/api/v1/matches/" + match_id).json()
+    assert authoritative["status"] == "confirmed" and not authoritative["merge_performed"]
+    assert detail(m, relationship_id)["status"] == "confirmed"
+    assert catalogue(m, document_id=page["document_id"])["total"] == 2
+    assert all(row["person_id"] is None for row in catalogue(m)["items"])

@@ -105,7 +105,7 @@ it('preserves alternative facts, precision, sources, and navigation without conf
   expect(query.get('include_rejected')).toBe('true');
   expect(screen.getByRole('link', { name: 'Открыть дерево документа' })).toHaveAttribute(
     'href',
-    '/tree?document_id=doc',
+    '/tree?document_id=doc&participant_id=m1',
   );
   expect(api.decideMatch).not.toHaveBeenCalled();
 });

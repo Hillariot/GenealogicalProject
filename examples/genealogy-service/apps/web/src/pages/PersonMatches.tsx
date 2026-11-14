@@ -89,6 +89,9 @@ export function PersonMatches() {
               )}
               <PersonResult row={item.candidate} />
               <Comparison value={item.comparison} />
+              <Link to={'/matches/' + encodeURIComponent(item.id)}>
+                Сравнить и проверить совпадение
+              </Link>
             </article>
           ))}
           <Pagination

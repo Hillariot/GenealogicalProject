@@ -185,6 +185,10 @@ it('shows saved matches including stale, rejected and explained candidates', asy
   expect(await screen.findByText('Совпадение отклонено')).toBeVisible();
   expect(screen.getByText(/Результат устарел/)).toBeVisible();
   expect(screen.getByText(/68 из 100/)).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Сравнить и проверить совпадение' })).toHaveAttribute(
+    'href',
+    '/matches/m1',
+  );
   fireEvent.click(screen.getByText('Основания и противоречия'));
   expect(screen.getByText('Разные даты')).toBeVisible();
 });

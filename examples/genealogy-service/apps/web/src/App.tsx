@@ -32,7 +32,9 @@ function Layout() {
           <NavLink to="/documents" end>
             ▤ <span>Документы</span>
           </NavLink>
-          <NavLink to="/persons">♙ <span>Каталог персон</span></NavLink>
+          <NavLink to="/persons">
+            ♙ <span>Каталог персон</span>
+          </NavLink>
           <NavLink to="/relationships">
             ♧ <span>Родственные связи</span>
           </NavLink>

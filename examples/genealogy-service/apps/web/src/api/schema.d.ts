@@ -107,6 +107,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/documents/{document_id}/ocr': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Document Ocr */
+    get: operations['document_ocr_api_v1_documents__document_id__ocr_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/documents/{document_id}/pages': {
     parameters: {
       query?: never;
@@ -136,6 +153,40 @@ export interface paths {
     get: operations['get_image_api_v1_documents__document_id__pages__page_id__image_get'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/documents/{document_id}/pages/{page_id}/ocr': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Page Ocr */
+    get: operations['page_ocr_api_v1_documents__document_id__pages__page_id__ocr_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/documents/{document_id}/pages/{page_id}/ocr/reprocess': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reprocess Page */
+    post: operations['reprocess_page_api_v1_documents__document_id__pages__page_id__ocr_reprocess_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -262,6 +313,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/matches/index': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Index */
+    post: operations['index_api_v1_matches_index_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/matches/search': {
     parameters: {
       query?: never;
@@ -273,6 +341,57 @@ export interface paths {
     put?: never;
     /** Search */
     post: operations['search_api_v1_matches_search_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/matches/{match_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail */
+    get: operations['detail_api_v1_matches__match_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/matches/{match_id}/decision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Decision */
+    post: operations['decision_api_v1_matches__match_id__decision_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/matches/{match_id}/revisions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Revisions */
+    get: operations['revisions_api_v1_matches__match_id__revisions_get'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -539,6 +658,18 @@ export interface components {
        */
       status: 'confirmed' | 'rejected';
     };
+    /** DecisionRequest */
+    DecisionRequest: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: 'confirm' | 'reject';
+      /** Reason */
+      reason?: string | null;
+      /** Revision Id */
+      revision_id: string;
+    };
     /** DocumentList */
     DocumentList: {
       /** Items */
@@ -784,6 +915,116 @@ export interface components {
       patronymic?: string | null;
       /** Surname */
       surname?: string | null;
+    };
+    /** OCRDocumentRead */
+    OCRDocumentRead: {
+      archive_reference: components['schemas']['ArchiveRead'] | null;
+      /** Document Id */
+      document_id: string;
+      /** Pages */
+      pages: components['schemas']['OCRPageRead'][];
+      result?: components['schemas']['OCRDocumentResult'] | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'not_processed' | 'completed' | 'partial' | 'failed';
+    };
+    /** OCRDocumentResult */
+    OCRDocumentResult: {
+      /** Document Id */
+      document_id: string;
+      /** Document Type */
+      document_type: ('newspaper' | 'metric_book' | 'revision_list') | 'mixed';
+      /** Pages */
+      pages: components['schemas']['OCRPageResult'][];
+      /**
+       * Schema Version
+       * @default 1.0
+       * @constant
+       */
+      schema_version: '1.0';
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'completed' | 'partial' | 'failed';
+    };
+    /** OCRFragment */
+    OCRFragment: {
+      /** Bbox */
+      bbox?: [number, number, number, number] | null;
+      /** Confidence */
+      confidence?: number | null;
+      /** Fragment Id */
+      fragment_id?: string | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'block' | 'line' | 'word' | 'fragment';
+      /** Order */
+      order: number;
+      /** Parent Id */
+      parent_id?: string | null;
+      /** Review Status */
+      review_status?: ('review_required' | 'unrecognized') | null;
+      /** Role */
+      role?: ('heading' | 'heading_candidate') | null;
+      /** Text */
+      text: string;
+    };
+    /** OCRPageRead */
+    OCRPageRead: {
+      /** Artifact Version Id */
+      artifact_version_id?: string | null;
+      /**
+       * Coordinate Space
+       * @default original_image_pixels
+       * @constant
+       */
+      coordinate_space: 'original_image_pixels';
+      page: components['schemas']['PageRead'];
+      result?: components['schemas']['OCRPageResult'] | null;
+    };
+    /** OCRPageResult */
+    OCRPageResult: {
+      /**
+       * Document Type
+       * @enum {string}
+       */
+      document_type: 'newspaper' | 'metric_book' | 'revision_list';
+      /** Errors */
+      errors?: components['schemas']['RunError'][];
+      /** Fragments */
+      fragments?: components['schemas']['OCRFragment'][];
+      /** Image Id */
+      image_id: string;
+      /** Image Ref */
+      image_ref?: string | null;
+      /** Image Sha256 */
+      image_sha256: string;
+      /** Model Id */
+      model_id?: string | null;
+      /** Model Version */
+      model_version?: string | null;
+      /** Page Id */
+      page_id: string;
+      /** Page Number */
+      page_number: number;
+      /** Provider */
+      provider: string;
+      /** Provider Version */
+      provider_version?: string | null;
+      /** Quality Note */
+      quality_note?: string | null;
+      /** Recognized Text */
+      recognized_text?: string | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'completed' | 'partial' | 'failed';
     };
     /** PageRead */
     PageRead: {
@@ -1052,6 +1293,15 @@ export interface components {
       precision: 'exact' | 'approximate' | 'range' | 'unknown';
       /** Value */
       value: string | null;
+    };
+    /** RunError */
+    RunError: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+      /** Region Id */
+      region_id?: string | null;
     };
     /** StructuredCorrectionList */
     StructuredCorrectionList: {
@@ -1812,6 +2062,46 @@ export interface operations {
       };
     };
   };
+  document_ocr_api_v1_documents__document_id__ocr_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OCRDocumentRead'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   list_pages_api_v1_documents__document_id__pages_get: {
     parameters: {
       query?: never;
@@ -2101,6 +2391,117 @@ export interface operations {
       };
       /** @description Unsupported Media Type */
       415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  page_ocr_api_v1_documents__document_id__pages__page_id__ocr_get: {
+    parameters: {
+      query?: {
+        version_id?: string | null;
+      };
+      header?: never;
+      path: {
+        document_id: string;
+        page_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OCRPageRead'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  reprocess_page_api_v1_documents__document_id__pages__page_id__ocr_reprocess_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+        page_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JobRead'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -2505,6 +2906,47 @@ export interface operations {
       };
     };
   };
+  index_api_v1_matches_index_post: {
+    parameters: {
+      query?: {
+        after_page_id?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   search_api_v1_matches_search_post: {
     parameters: {
       query?: never;
@@ -2517,6 +2959,136 @@ export interface operations {
         'application/json': components['schemas']['MatchSearch'];
       };
     };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  detail_api_v1_matches__match_id__get: {
+    parameters: {
+      query?: {
+        history_limit?: number;
+        history_offset?: number;
+      };
+      header?: never;
+      path: {
+        match_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  decision_api_v1_matches__match_id__decision_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        match_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DecisionRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  revisions_api_v1_matches__match_id__revisions_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path: {
+        match_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       /** @description Successful Response */
       200: {
