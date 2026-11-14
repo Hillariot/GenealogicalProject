@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
-import type { Relation, RelationList, RelationHistory, MentionCard } from '../api/types';
+import type { Relation, RelationList, RelationHistory } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { ErrorBox } from '../components/common';
 import { RelationshipSources } from '../components/RelationshipSources';
@@ -416,12 +416,14 @@ export function RelationshipDetail() {
     const content = JSON.stringify([id, body]);
     if (pending.current?.content !== content)
       pending.current = { content, id: crypto.randomUUID() };
+    let saved = false;
     try {
       await api.decideRelation(
         id,
         { ...body, request_id: pending.current.id },
         request.current.signal,
       );
+      saved = true;
       // Receipt success is followed by authoritative detail/history, never a local status guess.
       const fresh = await api.relationship(id, request.current.signal);
       setRow(fresh);
@@ -430,7 +432,10 @@ export function RelationshipDetail() {
       pending.current = null;
     } catch (error) {
       if (!isAbort(error)) {
-        if (error instanceof ApiError && error.status === 409) {
+        if (saved) {
+          setConflict(true);
+          setError('Решение сохранено, но повторное получение связи не удалось. Обновите данные.');
+        } else if (error instanceof ApiError && error.status === 409) {
           setConflict(true);
           setError(
             'Связь или доказательства изменились. Обновите данные и проверьте актуальную ревизию перед новым решением.',
@@ -608,57 +613,4 @@ export function RelationshipDetail() {
     </>
   );
 }
-export function MentionPage() {
-  const { id = '' } = useParams();
-  const [data, setData] = useState<MentionCard | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    setData(null);
-    setError('');
-    void api
-      .mention(id, controller.signal)
-      .then((value) => {
-        if (!controller.signal.aborted) setData(value);
-      })
-      .catch((error) => {
-        if (!isAbort(error)) setError(errorText(error));
-      });
-    return () => controller.abort();
-  }, [id]);
-  return (
-    <>
-      <Link className="back-link" to="/relationships">
-        ← Родственные связи
-      </Link>
-      <h1>Упоминание в документе</h1>
-      {error && <ErrorBox message={error} />}
-      {data && (
-        <section className="panel relation-card">
-          <h2>{data.record.record.mention.name.value || 'Имя неизвестно'}</h2>
-          <p>
-            {id} · {data.current ? 'Индекс актуален' : 'Индекс требует обновления'}
-          </p>
-          <blockquote>{data.record.record.mention.original_text}</blockquote>
-          <Link
-            className="text-button"
-            to={'/relationships?participant_id=' + encodeURIComponent(id)}
-          >
-            Связи этого упоминания
-          </Link>
-          <p>Это упоминание, а не объединённая карточка Person.</p>
-          <RelationshipSources
-            refs={[
-              {
-                document_id: data.document_id,
-                page_id: data.page_id,
-                input_version_id: data.text_version_id,
-                extraction_version_id: data.extraction_version_id,
-              },
-            ]}
-          />
-        </section>
-      )}
-    </>
-  );
-}
+export { MentionPage } from './Mention';

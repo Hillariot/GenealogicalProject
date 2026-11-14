@@ -9,6 +9,9 @@ import { DraftGuardProvider } from '../src/navigation/DraftGuard';
 import { researcher, viewer } from './fixtures';
 import { multipage, ocr1 } from './ocr-fixtures';
 
+// Relationship route tests do not exercise the independently developed tree renderer.
+vi.mock('../src/pages/Tree', () => ({ TreePage: () => null }));
+
 let user: User | null = researcher;
 vi.mock('../src/auth/AuthProvider', () => ({
   useAuth: () => ({ user, notice: '', login: vi.fn(), logout: vi.fn() }),
@@ -349,4 +352,18 @@ it('opens the exact source through authenticated methods and revokes the scan Bl
   expect(screen.getByText(/Въ селѣ Ивановскомъ/)).toBeVisible();
   view.unmount();
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:protected-scan');
+});
+
+it('reports a saved relationship decision separately when its authoritative refresh fails', async () => {
+  vi.mocked(api.relationship).mockResolvedValueOnce(row).mockRejectedValueOnce(new ApiError(503));
+  mount('/relationships/r1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Подтвердить связь' }));
+  expect(
+    await screen.findByText(
+      'Решение сохранено, но повторное получение связи не удалось. Обновите данные.',
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Подтвердить связь' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Отклонить связь' })).toBeDisabled();
+  expect(screen.getByText('Предположение — требует проверки')).toBeInTheDocument();
 });

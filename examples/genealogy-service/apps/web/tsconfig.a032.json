@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/pages/Mention.tsx",
+    "src/pages/Match.tsx",
+    "src/api/matches.ts",
+    "tests/person-review.test.tsx",
+    "tests/match-client.test.ts",
+    "tests/relationship-client.test.ts"
+  ]
+}

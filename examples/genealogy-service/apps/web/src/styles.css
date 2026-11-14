@@ -1610,3 +1610,35 @@ body {
 .relation-card select {
   max-width: 100%;
 }
+
+
+.tree-controls, .tree-controls form, .tree-toolbar, .tree-legend {
+  display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+}
+.tree-controls { margin-bottom: 18px; }
+.tree-controls label, .tree-selection label { display: grid; gap: 5px; }
+.tree-controls label.checkbox-row { display: flex; }
+.tree-controls input:not([type=checkbox]), .tree-selection input, .tree-selection select {
+  width: 100%; border: 1px solid #c3cbbd; border-radius: 5px; background: #fffef9; padding: 8px;
+}
+.tree-controls button, .tree-toolbar button, .tree-selection button:not(.text-button) {
+  border: 1px solid #8f9f8c; border-radius: 5px; padding: 7px 11px; background: #fffef9; color: #263a33;
+}
+.tree-legend { font-size: 12px; margin: 12px 0; }
+.tree-key::before { content: ''; display: inline-block; width: 26px; margin: 0 6px 3px 0; border-top: 2px solid #466e58; }
+.tree-key.proposed::before { border-top-style: dashed; border-color: #96752e; }
+.tree-key.rejected::before { border-top-style: dotted; border-color: #ad4d4d; }
+.tree-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; }
+.tree-stage { min-width: 0; }
+.tree-toolbar { margin-bottom: 10px; }
+.tree-canvas { height: min(68vh, 760px); min-height: 380px; border: 1px solid #c3cbbd; border-radius: 8px;
+  background-color: #efefe5; background-image: radial-gradient(#c6cebe 1px, transparent 1px); background-size: 20px 20px; }
+.tree-selection { min-width: 0; max-height: 850px; overflow: auto; }
+.tree-selection h3 { margin-top: 18px; overflow-wrap: anywhere; }
+.tree-selection label { margin-bottom: 14px; }
+.tree-selection select { min-width: 0; }
+.tree-selection .muted { overflow-wrap: anywhere; }
+.tree-relations { padding-left: 18px; max-height: 300px; overflow: auto; }
+.tree-relations li { margin-bottom: 14px; }
+.tree-relations button { display: block; text-align: left; }
+@media (max-width: 1100px) { .tree-layout { grid-template-columns: minmax(0, 1fr); } }

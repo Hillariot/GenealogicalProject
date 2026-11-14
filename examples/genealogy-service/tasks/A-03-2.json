@@ -1,0 +1,27 @@
+{
+  "id": "A-03-2",
+  "title": "Person occurrence cards and hypothesis review",
+  "description": "A-03.2 existing API frontend",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "backlog",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Source-linked occurrence details",
+    "Existing relationship and match decisions with authoritative refresh",
+    "Tests and documented Backend gaps"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-13T14:03:09.301487+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

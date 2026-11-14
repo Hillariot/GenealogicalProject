@@ -1,3 +1,4 @@
+import type { MatchList, MatchDetail, MatchDecision } from './matches';
 import type {
   Relation,
   RelationList,
@@ -201,6 +202,23 @@ export class ApiClient {
       '/matches/index?' + new URLSearchParams({ after_page_id: after, limit: '50' }),
       { method: 'POST', signal },
     );
+  }
+  matches(id: string, offset = 0, signal?: AbortSignal) {
+    return this.request<MatchList>(
+      '/mentions/' + encodeURIComponent(id) + '/matches?limit=20&offset=' + offset,
+      { signal },
+    );
+  }
+  match(id: string, signal?: AbortSignal) {
+    return this.request<MatchDetail>('/matches/' + encodeURIComponent(id), { signal });
+  }
+  decideMatch(id: string, body: MatchDecision, signal?: AbortSignal) {
+    return this.request('/matches/' + encodeURIComponent(id) + '/decision', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
   }
   documents(kind: Kind | '', offset: number, signal?: AbortSignal) {
     const query = new URLSearchParams({ limit: '10', offset: String(offset) });
