@@ -11,10 +11,13 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import defaultdict
 from pathlib import Path
+from statistics import median
 from typing import Annotated, Literal
+from xml.etree import ElementTree
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_serializer, model_validator
 
 from genealogy_ocr.data import (
     Result,
@@ -24,10 +27,13 @@ from genealogy_ocr.data import (
     validate_result,
 )
 from genealogy_ocr.local import LocalStorage, Model, relative_path, safe_path
+from genealogy_ocr.newspaper import NewspaperSettings, prepare_raster, restore_geometry
 
 LOGGER = logging.getLogger(__name__)
 MODEL_IDS = {
     "tesseract": "tesseract/rus",
+    "rapidocr": "PP-OCRv6_small_det+PP-OCRv6_tiny_rec_cyrillic",
+    "metric-htr": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
     "paddleocr": "PP-OCRv5_mobile_det+cyrillic_PP-OCRv5_mobile_rec",
     "easyocr": "craft_mlt_25k+cyrillic_g2",
     "trocr-ru": "raxtemur/trocr-base-ru",
@@ -36,7 +42,9 @@ MODEL_IDS = {
 
 
 class EngineConfig(Model):
-    engine: Literal["tesseract", "paddleocr", "easyocr", "trocr-ru", "qwen3-vl-2b"]
+    engine: Literal[
+        "tesseract", "rapidocr", "paddleocr", "easyocr", "trocr-ru", "qwen3-vl-2b", "metric-htr"
+    ]
     weights: str
     device: Annotated[str, Field(pattern=r"^(cpu|cuda:[0-9]+)$")] = "cpu"
     timeout_seconds: Annotated[float, Field(gt=0, le=3600, allow_inf_nan=False)] = 120
@@ -47,6 +55,20 @@ class EngineConfig(Model):
     input_scope: Literal["page", "line", "region"] = "page"
     max_new_tokens: Annotated[int, Field(strict=True, ge=16, le=2048)] = 512
     max_pixels: Annotated[int, Field(strict=True, ge=4096, le=1048576)] = 262144
+    newspaper: NewspaperSettings | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_unused_newspaper(self, handler):
+        data = handler(self)
+        if self.newspaper is None:
+            data.pop("newspaper", None)
+        return data
+
+    @property
+    def model_id(self) -> str:
+        if self.newspaper and self.newspaper.language == "orus":
+            return "tesseract/orus"
+        return MODEL_IDS[self.engine]
 
     @field_validator("weights")
     @classmethod
@@ -55,10 +77,16 @@ class EngineConfig(Model):
 
     @model_validator(mode="after")
     def cpu_tesseract(self):
+        if self.newspaper is not None and (
+            self.engine != "tesseract" or self.psm not in {3, 4} or self.input_scope != "page"
+        ):
+            raise ValueError("Newspaper mode requires page-level Tesseract PSM 3 or 4")
         if self.engine == "trocr-ru" and self.input_scope != "line":
             raise ValueError("TrOCR requires an explicitly registered single-line crop")
-        if self.engine == "tesseract" and self.device != "cpu":
-            raise ValueError("Tesseract adapter supports CPU only")
+        if self.engine == "metric-htr" and self.input_scope != "page":
+            raise ValueError("Metric HTR requires page input")
+        if self.engine in {"tesseract", "rapidocr", "metric-htr"} and self.device != "cpu":
+            raise ValueError(f"{self.engine} adapter supports CPU only")
         if self.engine == "tesseract" and self.psm == 12:
             raise ValueError("PSM 12 requires an additional OSD model; use PSM 3..11 or 13")
         return self
@@ -69,7 +97,16 @@ def weight_inventory(config: EngineConfig, root: Path) -> tuple[Path, dict]:
     if not directory.is_dir():
         raise FileNotFoundError(f"Local weights directory missing: {directory}")
     if config.engine == "tesseract":
-        paths = [directory / "rus.traineddata"]
+        language = config.newspaper.language if config.newspaper else "rus"
+        paths = [directory / f"{language}.traineddata"]
+    elif config.engine == "rapidocr":
+        from genealogy_ocr.rapid import DETECTOR, RECOGNIZER
+
+        paths = [directory / DETECTOR, directory / RECOGNIZER]
+    elif config.engine == "metric-htr":
+        from genealogy_ocr.metric import WEIGHT_FILES
+
+        paths = [directory / filename for filename in WEIGHT_FILES]
     elif config.engine == "easyocr":
         paths = [directory / "craft_mlt_25k.pth", directory / "cyrillic_g2.pth"]
     elif config.engine in {"trocr-ru", "qwen3-vl-2b"}:
@@ -138,7 +175,7 @@ def tesseract(config: EngineConfig, image: Path, weights: Path, work: Path) -> d
             "--tessdata-dir",
             str(weights),
             "-l",
-            "rus",
+            config.newspaper.language if config.newspaper else "rus",
             "--oem",
             "1",
             "--psm",
@@ -147,6 +184,7 @@ def tesseract(config: EngineConfig, image: Path, weights: Path, work: Path) -> d
             "tessedit_create_txt=1",
             "-c",
             "tessedit_create_tsv=1",
+            *(["-c", "tessedit_create_hocr=1"] if config.newspaper else []),
         ],
         capture_output=True,
         encoding="utf-8",
@@ -164,8 +202,25 @@ def tesseract(config: EngineConfig, image: Path, weights: Path, work: Path) -> d
     ):
         raise ValueError("Unexpected Tesseract TSV header")
     fragments = []
+    layout = {}
+    words = defaultdict(list)
+    levels = {3: "block", 4: "line"}
     for row in rows:
-        if int(row["level"]) != 5 or row["text"] == "":
+        level = int(row["level"])
+        # Full TSV headers carry the hierarchy. Older fixtures may contain only word fields.
+        for layout_level, keys in (
+            (3, ("page_num", "block_num")),
+            (4, ("page_num", "block_num", "par_num", "line_num")),
+        ):
+            key = (layout_level, *(row.get(name) for name in keys))
+            if None in key:
+                continue
+            if level == layout_level:
+                x, y, w, h = (int(row[name]) for name in ("left", "top", "width", "height"))
+                layout[key] = [x, y, x + w, y + h]
+            elif level == 5 and row["text"]:
+                words[key].append(row["text"])
+        if level != 5 or row["text"] == "":
             continue
         x, y, w, h = (int(row[key]) for key in ["left", "top", "width", "height"])
         confidence = float(row["conf"])
@@ -175,17 +230,97 @@ def tesseract(config: EngineConfig, image: Path, weights: Path, work: Path) -> d
                 "bbox": [x, y, x + w, y + h],
                 "polygon": None,
                 "confidence": None if confidence == -1 else confidence,
+                **(
+                    {
+                        "_layout": (
+                            4,
+                            *(row[key] for key in ("page_num", "block_num", "par_num", "line_num")),
+                        )
+                    }
+                    if config.newspaper
+                    else {}
+                ),
             }
         )
-    return {
+    payload = {
         "text": base.with_suffix(".txt").read_text(encoding="utf-8"),
         "fragments": fragments,
+        "text_layout": [
+            {"kind": levels[key[0]], "text": " ".join(words[key]), "bbox": bbox}
+            for key, bbox in layout.items()
+            if key in words
+        ],
         "engine_version": version_text,
         "device": "cpu",
         "confidence_scale": "Tesseract native 0..100; -1 is unavailable",
         "executable_sha256": digest_file(Path(executable)),
         "diagnostics": process.stderr[-4000:],
     }
+    if config.newspaper:
+        block_lines = defaultdict(list)
+        for key in layout:
+            if key[0] == 4 and key in words:
+                block_lines[key[1:3]].append(" ".join(words[key]))
+        # hOCR and TSV use the same native block and line traversal.
+        try:
+            labels = hocr_labels(base.with_suffix(".hocr"), layout)
+        except (OSError, ValueError, ElementTree.ParseError):
+            labels = {}
+            payload["errors"] = [
+                {"code": "newspaper_hocr_unavailable", "message": "Heading metadata unavailable"}
+            ]
+        for entry, key in zip(
+            payload["text_layout"], (key for key in layout if key in words), strict=True
+        ):
+            entry["fragment_id"] = layout_id(key)
+            if key[0] == 3:
+                entry["text"] = "\n".join(block_lines[key[1:3]]) or entry["text"]
+            else:
+                entry["parent_id"] = layout_id((3, *key[1:3]))
+                entry["role"] = labels.get(tuple(entry["bbox"]))
+        for fragment in fragments:
+            row = fragment.pop("_layout")
+            fragment["parent_id"] = layout_id(row)
+        payload["order_policy"] = "Tesseract native block and line traversal"
+    return payload
+
+
+def layout_id(key):
+    return ("block-" if key[0] == 3 else "line-") + "-".join(key[1:])
+
+
+def hocr_labels(path: Path, layout: dict) -> dict:
+    root = ElementTree.parse(path).getroot()
+    labels, sizes = {}, {}
+    for element in root.iter():
+        classes = element.attrib.get("class", "").split()
+        if not {"ocr_header", "ocr_line"}.intersection(classes):
+            continue
+        fields = [field.split() for field in element.attrib.get("title", "").split(";")]
+        values = {field[0]: field[1:] for field in fields if field}
+        if len(values.get("bbox", [])) != 4:
+            continue
+        bbox = tuple(map(int, values["bbox"]))
+        if "ocr_header" in classes:
+            labels[bbox] = "heading"
+        if len(values.get("x_size", [])) == 1:
+            size = float(values["x_size"][0])
+            if math.isfinite(size) and size > 0:
+                sizes[bbox] = size
+
+    # Tesseract commonly marks a typographic title as an ordinary line. Annotate
+    # short, already segmented blocks with distinctly larger native line sizes.
+    if len(sizes) >= 5:
+        typical = median(sizes.values())
+        blocks = defaultdict(list)
+        for key, bbox in layout.items():
+            if key[0] == 4:
+                blocks[key[1:3]].append(tuple(bbox))
+        for lines in blocks.values():
+            if 1 <= len(lines) <= 3 and all(sizes.get(box, 0) >= 1.25 * typical for box in lines):
+                for box in lines:
+                    labels.setdefault(box, "heading_candidate")
+    return labels
 
 
 def python_backend(config: EngineConfig, image: Path, weights: Path, work: Path) -> dict:
@@ -200,6 +335,7 @@ def python_backend(config: EngineConfig, image: Path, weights: Path, work: Path)
         HF_HUB_OFFLINE="1",
         TRANSFORMERS_OFFLINE="1",
         PYTHONIOENCODING="utf-8",
+        PYTHONDONTWRITEBYTECODE="1",
     )
     process = subprocess.run(
         [sys.executable, "-m", "genealogy_ocr.engine_worker", str(work)],
@@ -238,6 +374,8 @@ def fragments_to_regions(payload: dict, width: int, height: int) -> tuple[list, 
             "polygon": polygon,
             "region_id": None,
         }
+        if fragment.get("parent_id"):
+            observation["parent_id"] = fragment["parent_id"]
         if box is not None:
             x0, y0, x1, y1 = box
             bbox = [math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1)]
@@ -292,6 +430,11 @@ def run_ocr(
         raw = image_path.read_bytes()
         if hashlib.sha256(raw).hexdigest() != sample.image.sha256:
             raise ValueError("Input image SHA-256 does not match registered sample")
+        if config.engine == "metric-htr" and sample.document_type not in {
+            "metric_book",
+            "revision_list",
+        }:
+            raise ValueError("Historical HTR profile requires a metrical book or revision list")
         weights, inventory = weight_inventory(config, weights_root)
         configuration["weights_sha256"] = inventory
         version = "sha256:" + digest_json(inventory)
@@ -309,12 +452,21 @@ def run_ocr(
                 if image.mode not in {"RGB", "L", "1"}:
                     raise ValueError("Prepare an RGB8/grayscale raster before OCR")
                 buffer = io.BytesIO()
-                image.convert("RGB").save(buffer, format="PNG")
+                raster = image.convert("RGB")
+                inverse = None
+                if config.newspaper:
+                    raster, inverse = prepare_raster(raster, config.newspaper)
+                raster.save(buffer, format="PNG")
             LocalStorage(work).write_bytes("input.png", buffer.getvalue())
             configuration["effective_input_sha256"] = digest_file(work / "input.png")
             configuration["input_conversion"] = "Pillow RGB8 PNG; EXIF orientation not applied"
+            if config.newspaper and sample.document_type != "newspaper":
+                raise ValueError("Newspaper profile requires a newspaper document")
             backend = tesseract if config.engine == "tesseract" else python_backend
             payload = backend(config, work / "input.png", weights, work)
+            if inverse is not None:
+                restore_geometry(payload, inverse, sample.image.width, sample.image.height)
+                configuration["effective_to_original_affine"] = list(inverse)
             if not isinstance(payload.get("text"), str) or not isinstance(
                 payload.get("fragments"), list
             ):
@@ -329,6 +481,10 @@ def run_ocr(
                 payload, sample.image.width, sample.image.height
             )
             errors.extend(payload.get("errors", []))
+            if config.newspaper and not payload["text"].strip():
+                errors.append(
+                    {"code": "empty_newspaper_ocr", "message": "No newspaper text detected"}
+                )
             configuration["observations"] = observations
             text = payload["text"]
         status = "partial" if errors else "success"
@@ -350,7 +506,7 @@ def run_ocr(
     result = Result(
         schema_version="1.0",
         engine=config.engine,
-        model_id=MODEL_IDS[config.engine],
+        model_id=config.model_id,
         model_version=version,
         image_id=sample.image_id,
         image_sha256=sample.image.sha256,

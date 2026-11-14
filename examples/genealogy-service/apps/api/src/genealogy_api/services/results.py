@@ -3,7 +3,9 @@
 import hashlib
 import json
 
-from sqlalchemy import func, select
+from genealogy_ocr.api import PageOutcome
+from genealogy_ocr.result import OCRDocumentResult
+from sqlalchemy import case, func, select
 from starlette.concurrency import run_in_threadpool
 
 from genealogy_api.json_storage import JsonStorage
@@ -17,8 +19,21 @@ from genealogy_api.models import (
 )
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.repositories.queue import QueueRepository, aware
-from genealogy_api.schemas.results import ArtifactRead, ResultList
+from genealogy_api.schemas.documents import ArchiveRead
+from genealogy_api.schemas.results import ArtifactRead, OCRDocumentRead, OCRPageRead, ResultList
 from genealogy_api.service_errors import ServiceError
+from genealogy_api.services.documents import page_read
+
+PUBLIC_OCR_ERRORS = {
+    "timeout",
+    "FileNotFoundError",
+    "MODEL_VERSION_MISMATCH",
+    "invalid_native_geometry",
+    "generation_limit",
+    "invalid_transcription_protocol",
+    "OCR_PROCESS_FAILED",
+    "OCR_INVALID_OUTPUT",
+}
 
 
 def stable_id(*parts):
@@ -36,8 +51,46 @@ def text_of(payload):
     if payload["stage"] == "recognition":
         data = payload["data"]
         chosen = data["attempts"][-1]["result"]
-        return chosen["recognized_text"]
+        return None if data["status"] == "failed" else chosen["recognized_text"]
     raise ServiceError(409, "Version is not an OCR text or correction")
+
+
+def text_versions():
+    """Usable text versions in priority order, with researcher corrections first."""
+    return (
+        select(ArtifactVersion)
+        .join(ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id)
+        .where(
+            (ArtifactVersion.artifact_kind == "correction")
+            | (
+                (ArtifactVersion.artifact_kind == "recognition")
+                & (ArtifactPayload.payload["data"]["status"].as_string() != "failed")
+            )
+        )
+        .order_by(
+            case((ArtifactVersion.artifact_kind == "correction", 0), else_=1),
+            ArtifactVersion.created_at.desc(),
+            ArtifactVersion.id,
+        )
+    )
+
+
+async def current_text_version(session, page_id):
+    return await session.scalar(text_versions().where(ArtifactVersion.page_id == page_id).limit(1))
+
+
+async def current_extraction(session, page_id, text_id):
+    return await session.scalar(
+        select(ArtifactVersion)
+        .join(ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id)
+        .where(ArtifactVersion.page_id == page_id, ArtifactVersion.artifact_kind == "extraction")
+        .order_by(
+            case((ArtifactVersion.parent_version_id == text_id, 0), else_=1),
+            ArtifactVersion.created_at.desc(),
+            ArtifactVersion.id,
+        )
+        .limit(1)
+    )
 
 
 def public_payload(payload):
@@ -136,6 +189,90 @@ class ResultService:
                 offset=offset,
             )
 
+    async def ocr(self, document_id, page_id=None, version_id=None):
+        """Project immutable automatic results with the original page metadata."""
+        async with self.database.transaction() as session:
+            document = await DocumentRepository(session).get(document_id)
+            if document is None:
+                raise ServiceError(404, "Document not found")
+            pages = [page for page in document.pages if page_id is None or page.id == page_id]
+            if page_id is not None and not pages:
+                raise ServiceError(404, "Document page not found")
+            latest = (
+                select(
+                    ArtifactVersion.id,
+                    ArtifactVersion.page_id,
+                    func.row_number()
+                    .over(
+                        partition_by=ArtifactVersion.page_id,
+                        order_by=(ArtifactVersion.created_at.desc(), ArtifactVersion.id.desc()),
+                    )
+                    .label("rank"),
+                )
+                .join(ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id)
+                .where(
+                    ArtifactVersion.document_id == document_id,
+                    ArtifactVersion.page_id.in_([page.id for page in pages]),
+                    ArtifactVersion.artifact_kind == "recognition",
+                    ArtifactVersion.origin == "automatic",
+                )
+            )
+            if version_id is not None:
+                latest = latest.where(ArtifactVersion.id == version_id)
+            latest = latest.subquery()
+            versions = {
+                row.page_id: row.id
+                for row in (
+                    await session.execute(
+                        select(latest.c.page_id, latest.c.id).where(latest.c.rank == 1)
+                    )
+                )
+            }
+            if version_id is not None and page_id not in versions:
+                raise ServiceError(404, "OCR version not found for this page")
+            views = []
+            for page in pages:
+                info = page_read(page, page.original_file)
+                version = versions.get(page.id)
+                result = None
+                if version is not None:
+                    _, _, payload = await self._load(session, version, document_id)
+                    outcome = PageOutcome.model_validate(payload["data"])
+                    result = outcome.to_ocr_page_result(image_ref=info.image_url)
+                    # Page order is owned by the document, including older artifacts.
+                    result.page_number = info.page_number
+                    for error in result.errors:
+                        error.message = "OCR page processing failed"
+                        if error.code not in PUBLIC_OCR_ERRORS:
+                            error.code = "OCR_ERROR"
+                views.append(OCRPageRead(page=info, artifact_version_id=version, result=result))
+            if page_id is not None:
+                return views[0]
+            results = [view.result for view in views if view.result is not None]
+            aggregate = None
+            if results:
+                statuses = {result.status for result in results}
+                types = {result.document_type for result in results}
+                aggregate = OCRDocumentResult(
+                    document_id=document_id,
+                    document_type=next(iter(types)) if len(types) == 1 else "mixed",
+                    status=next(iter(statuses)) if len(statuses) == 1 else "partial",
+                    pages=results,
+                )
+            return OCRDocumentRead(
+                document_id=document_id,
+                archive_reference=ArchiveRead.model_validate(document.archive_reference)
+                if document.archive_reference
+                else None,
+                status="not_processed"
+                if aggregate is None
+                else "partial"
+                if len(results) != len(views)
+                else aggregate.status,
+                pages=views,
+                result=aggregate,
+            )
+
     async def _record(
         self,
         session,
@@ -218,8 +355,6 @@ class ResultService:
         if stage not in {"recognition", "extraction"} or page_id not in context.page_ids:
             raise ServiceError(409, "Unsupported page or result stage")
         if stage == "recognition":
-            from genealogy_ocr.api import PageOutcome
-
             parsed = PageOutcome.model_validate(data)
             if (
                 parsed.source.ids.document_id != context.document_id
@@ -242,7 +377,11 @@ class ResultService:
             job, attempt, _ = await self.queue._owned(
                 session, context.job_id, context.execution_token
             )
-            if attempt.id != context.attempt_id or job.document_id != context.document_id:
+            if (
+                attempt.id != context.attempt_id
+                or job.document_id != context.document_id
+                or (job.ocr_page_id is not None and job.ocr_page_id != page_id)
+            ):
                 raise ServiceError(409, "Processing identity mismatch")
             page = await session.get(DocumentPage, page_id)
             if page is None or page.document_id != context.document_id:
@@ -257,13 +396,8 @@ class ResultService:
                     raise ServiceError(409, "OCR payload original/processing identity differs")
                 if parent_id is not None:
                     raise ServiceError(409, "OCR cannot replace a text correction")
-            elif (
-                parent_id is None
-                or (job.kind == "extraction" and parent_id not in (job.input_version_ids or []))
-                or (
-                    job.kind == "integration"
-                    and parent_id != stable_id(context.attempt_id, page_id, "recognition")
-                )
+            elif parent_id is None or (
+                job.kind == "extraction" and parent_id not in (job.input_version_ids or [])
             ):
                 raise ServiceError(409, "Extraction input is not authorized by this job")
             version_id = stable_id(context.attempt_id, page_id, stage)
@@ -286,6 +420,13 @@ class ResultService:
                     raise ServiceError(409, "Extraction text differs from immutable input")
                 if parent.page_id != page_id:
                     raise ServiceError(409, "Input belongs to another page")
+                if (
+                    stage == "extraction"
+                    and job.kind == "integration"
+                    and parent_id != stable_id(context.attempt_id, page_id, "recognition")
+                    and parent.artifact_kind != "correction"
+                ):
+                    raise ServiceError(409, "Extraction input is not authorized by this job")
             document = await DocumentRepository(session).get(context.document_id)
             if (
                 data["source"]["ids"]["source_id"]
@@ -342,15 +483,9 @@ class ResultService:
         else:
             ids = list(
                 await session.scalars(
-                    select(ArtifactVersion.id)
-                    .join(
-                        ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id
-                    )
-                    .where(
-                        ArtifactVersion.document_id == document_id,
-                        ArtifactVersion.artifact_kind.in_(["recognition", "correction"]),
-                    )
-                    .order_by(ArtifactVersion.created_at.desc(), ArtifactVersion.id)
+                    text_versions()
+                    .where(ArtifactVersion.document_id == document_id)
+                    .with_only_columns(ArtifactVersion.id)
                 )
             )
         for id in ids:
@@ -413,32 +548,14 @@ class ResultService:
             document = await DocumentRepository(session).get(document_id)
             if document is None:
                 raise ServiceError(404, "Document not found")
-            rows = list(
-                await session.scalars(
-                    select(ArtifactVersion)
-                    .join(
-                        ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id
-                    )
-                    .where(ArtifactVersion.document_id == document_id)
-                    .order_by(ArtifactVersion.created_at.desc(), ArtifactVersion.id)
-                )
-            )
             from genealogy_api.services.structured import StructuredReviewService
 
             reviews = StructuredReviewService(self)
-            extraction = {}
-            latest_text = {}
-            for row in rows:
-                if row.artifact_kind == "extraction" and row.page_id not in extraction:
-                    extraction[row.page_id] = row
-                if (
-                    row.artifact_kind in {"recognition", "correction"}
-                    and row.page_id not in latest_text
-                ):
-                    latest_text[row.page_id] = row.id
             items = []
             for page in document.pages:
-                row = extraction.get(page.id)
+                text = await current_text_version(session, page.id)
+                text_id = text.id if text else None
+                row = await current_extraction(session, page.id, text_id)
                 if row is None:
                     items.append({"page_id": page.id, "status": "not_extracted"})
                     continue
@@ -448,9 +565,7 @@ class ResultService:
                 items.append(
                     {
                         "page_id": page.id,
-                        "status": "stale"
-                        if latest_text.get(page.id) != row.parent_version_id
-                        else "available",
+                        "status": "stale" if text_id != row.parent_version_id else "available",
                         "artifact_version_id": row.id,
                         "review": review,
                         "input_version_id": row.parent_version_id,

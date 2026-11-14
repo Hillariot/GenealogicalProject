@@ -1,0 +1,995 @@
+{
+  "schema_version": "1.0",
+  "engine": "metric-htr",
+  "model_id": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
+  "model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e",
+  "image_id": "ocr05-birth-fragment",
+  "image_sha256": "90f1cbab10a0df9e446d3ef5af15d1afa32f2fed76ab9649867831e9fec6fbed",
+  "synthetic": false,
+  "recognized_text": "вар\nризания\nна 1\n80 од 2охой\n1 7\nПритд\nАрн\nИюня\nАнна.\nо\n117.\nвад\nсв\n87.\n11.\nвасм нотв\nпрот 19\n\n",
+  "regions": [
+    {
+      "region_id": "fragment-000000",
+      "bbox": [
+        17,
+        0,
+        76,
+        35
+      ],
+      "reading_order": 0,
+      "recognized_text": "вар"
+    },
+    {
+      "region_id": "fragment-000001",
+      "bbox": [
+        229,
+        0,
+        327,
+        47
+      ],
+      "reading_order": 1,
+      "recognized_text": "ризания"
+    },
+    {
+      "region_id": "fragment-000002",
+      "bbox": [
+        239,
+        0,
+        379,
+        64
+      ],
+      "reading_order": 2,
+      "recognized_text": "на 1"
+    },
+    {
+      "region_id": "fragment-000003",
+      "bbox": [
+        0,
+        32,
+        111,
+        80
+      ],
+      "reading_order": 3,
+      "recognized_text": "80 од 2охой"
+    },
+    {
+      "region_id": "fragment-000004",
+      "bbox": [
+        0,
+        49,
+        89,
+        104
+      ],
+      "reading_order": 4,
+      "recognized_text": "1 7"
+    },
+    {
+      "region_id": "fragment-000005",
+      "bbox": [
+        234,
+        0,
+        457,
+        111
+      ],
+      "reading_order": 5,
+      "recognized_text": "Притд"
+    },
+    {
+      "region_id": "fragment-000006",
+      "bbox": [
+        557,
+        83,
+        649,
+        163
+      ],
+      "reading_order": 6,
+      "recognized_text": "Арн"
+    },
+    {
+      "region_id": "fragment-000007",
+      "bbox": [
+        40,
+        131,
+        114,
+        190
+      ],
+      "reading_order": 7,
+      "recognized_text": "Июня"
+    },
+    {
+      "region_id": "fragment-000008",
+      "bbox": [
+        143,
+        102,
+        286,
+        188
+      ],
+      "reading_order": 8,
+      "recognized_text": "Анна."
+    },
+    {
+      "region_id": "fragment-000009",
+      "bbox": [
+        275,
+        1,
+        639,
+        178
+      ],
+      "reading_order": 9,
+      "recognized_text": "о"
+    },
+    {
+      "region_id": "fragment-000010",
+      "bbox": [
+        96,
+        145,
+        165,
+        209
+      ],
+      "reading_order": 10,
+      "recognized_text": "117."
+    },
+    {
+      "region_id": "fragment-000011",
+      "bbox": [
+        290,
+        35,
+        629,
+        203
+      ],
+      "reading_order": 11,
+      "recognized_text": "вад"
+    },
+    {
+      "region_id": "fragment-000012",
+      "bbox": [
+        453,
+        115,
+        591,
+        204
+      ],
+      "reading_order": 12,
+      "recognized_text": "св"
+    },
+    {
+      "region_id": "fragment-000013",
+      "bbox": [
+        5,
+        172,
+        65,
+        237
+      ],
+      "reading_order": 13,
+      "recognized_text": "87."
+    },
+    {
+      "region_id": "fragment-000014",
+      "bbox": [
+        59,
+        163,
+        117,
+        213
+      ],
+      "reading_order": 14,
+      "recognized_text": "11."
+    },
+    {
+      "region_id": "fragment-000015",
+      "bbox": [
+        296,
+        71,
+        609,
+        238
+      ],
+      "reading_order": 15,
+      "recognized_text": "васм нотв"
+    },
+    {
+      "region_id": "fragment-000016",
+      "bbox": [
+        294,
+        179,
+        463,
+        273
+      ],
+      "reading_order": 16,
+      "recognized_text": "прот 19"
+    },
+    {
+      "region_id": "fragment-000017",
+      "bbox": [
+        472,
+        174,
+        649,
+        273
+      ],
+      "reading_order": 17,
+      "recognized_text": ""
+    },
+    {
+      "region_id": "fragment-000018",
+      "bbox": [
+        539,
+        203,
+        649,
+        273
+      ],
+      "reading_order": 18,
+      "recognized_text": ""
+    }
+  ],
+  "runtime": {
+    "seconds": 3.8823857000097632,
+    "includes_model_loading": true
+  },
+  "device": {
+    "kind": "cpu",
+    "name": "cpu"
+  },
+  "configuration": {
+    "adapter": {
+      "engine": "metric-htr",
+      "weights": "metric",
+      "device": "cpu",
+      "timeout_seconds": 120.0,
+      "executable": "tesseract",
+      "psm": 3,
+      "batch_size": 1,
+      "decoder": "greedy",
+      "input_scope": "page",
+      "max_new_tokens": 512,
+      "max_pixels": 262144
+    },
+    "engine_version": "polyscriptor@7bec26e626130fe0e53d442b028ecc337ce09eb2",
+    "frame_index": 0,
+    "order_policy": "detector order; verify reading order and table cells against original",
+    "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+    "observations": [
+      {
+        "fragment_id": "fragment-000000",
+        "reading_order": 0,
+        "recognized_text": "вар",
+        "confidence": 0.6776911516984304,
+        "native_bbox": [
+          17,
+          0,
+          76,
+          35
+        ],
+        "polygon": [
+          [
+            17.0,
+            9.0
+          ],
+          [
+            70.0,
+            0.0
+          ],
+          [
+            76.0,
+            22.0
+          ],
+          [
+            24.0,
+            35.0
+          ]
+        ],
+        "region_id": "fragment-000000"
+      },
+      {
+        "fragment_id": "fragment-000001",
+        "reading_order": 1,
+        "recognized_text": "ризания",
+        "confidence": 0.786497990999903,
+        "native_bbox": [
+          229,
+          0,
+          327,
+          47
+        ],
+        "polygon": [
+          [
+            229.0,
+            20.0
+          ],
+          [
+            316.0,
+            0.0
+          ],
+          [
+            327.0,
+            12.0
+          ],
+          [
+            240.0,
+            47.0
+          ]
+        ],
+        "region_id": "fragment-000001"
+      },
+      {
+        "fragment_id": "fragment-000002",
+        "reading_order": 2,
+        "recognized_text": "на 1",
+        "confidence": 0.810354009270668,
+        "native_bbox": [
+          239,
+          0,
+          379,
+          64
+        ],
+        "polygon": [
+          [
+            239.0,
+            38.0
+          ],
+          [
+            370.0,
+            0.0
+          ],
+          [
+            379.0,
+            16.0
+          ],
+          [
+            249.0,
+            64.0
+          ]
+        ],
+        "region_id": "fragment-000002"
+      },
+      {
+        "fragment_id": "fragment-000003",
+        "reading_order": 3,
+        "recognized_text": "80 од 2охой",
+        "confidence": 0.617655336856842,
+        "native_bbox": [
+          0,
+          32,
+          111,
+          80
+        ],
+        "polygon": [
+          [
+            0.0,
+            60.0
+          ],
+          [
+            106.0,
+            32.0
+          ],
+          [
+            111.0,
+            52.0
+          ],
+          [
+            5.0,
+            80.0
+          ]
+        ],
+        "region_id": "fragment-000003"
+      },
+      {
+        "fragment_id": "fragment-000004",
+        "reading_order": 4,
+        "recognized_text": "1 7",
+        "confidence": 0.8237837155659994,
+        "native_bbox": [
+          0,
+          49,
+          89,
+          104
+        ],
+        "polygon": [
+          [
+            0.0,
+            78.0
+          ],
+          [
+            81.0,
+            49.0
+          ],
+          [
+            89.0,
+            75.0
+          ],
+          [
+            4.0,
+            104.0
+          ]
+        ],
+        "region_id": "fragment-000004"
+      },
+      {
+        "fragment_id": "fragment-000005",
+        "reading_order": 5,
+        "recognized_text": "Притд",
+        "confidence": 0.4205572485923767,
+        "native_bbox": [
+          234,
+          0,
+          457,
+          111
+        ],
+        "polygon": [
+          [
+            234.0,
+            75.0
+          ],
+          [
+            440.0,
+            0.0
+          ],
+          [
+            457.0,
+            16.0
+          ],
+          [
+            250.0,
+            111.0
+          ]
+        ],
+        "region_id": "fragment-000005"
+      },
+      {
+        "fragment_id": "fragment-000006",
+        "reading_order": 6,
+        "recognized_text": "Арн",
+        "confidence": 0.7515087326367696,
+        "native_bbox": [
+          557,
+          83,
+          649,
+          163
+        ],
+        "polygon": [
+          [
+            557.0,
+            118.0
+          ],
+          [
+            643.0,
+            83.0
+          ],
+          [
+            649.0,
+            128.0
+          ],
+          [
+            574.0,
+            163.0
+          ]
+        ],
+        "region_id": "fragment-000006"
+      },
+      {
+        "fragment_id": "fragment-000007",
+        "reading_order": 7,
+        "recognized_text": "Июня",
+        "confidence": 0.7770586609840393,
+        "native_bbox": [
+          40,
+          131,
+          114,
+          190
+        ],
+        "polygon": [
+          [
+            40.0,
+            152.0
+          ],
+          [
+            102.0,
+            131.0
+          ],
+          [
+            114.0,
+            169.0
+          ],
+          [
+            53.0,
+            190.0
+          ]
+        ],
+        "region_id": "fragment-000007"
+      },
+      {
+        "fragment_id": "fragment-000008",
+        "reading_order": 8,
+        "recognized_text": "Анна.",
+        "confidence": 0.9631941318511963,
+        "native_bbox": [
+          143,
+          102,
+          286,
+          188
+        ],
+        "polygon": [
+          [
+            143.0,
+            144.0
+          ],
+          [
+            271.0,
+            102.0
+          ],
+          [
+            286.0,
+            147.0
+          ],
+          [
+            157.0,
+            188.0
+          ]
+        ],
+        "region_id": "fragment-000008"
+      },
+      {
+        "fragment_id": "fragment-000009",
+        "reading_order": 9,
+        "recognized_text": "о",
+        "confidence": 0.3964678943157196,
+        "native_bbox": [
+          275,
+          1,
+          639,
+          178
+        ],
+        "polygon": [
+          [
+            275.0,
+            142.0
+          ],
+          [
+            625.0,
+            1.0
+          ],
+          [
+            639.0,
+            37.0
+          ],
+          [
+            290.0,
+            178.0
+          ]
+        ],
+        "region_id": "fragment-000009"
+      },
+      {
+        "fragment_id": "fragment-000010",
+        "reading_order": 10,
+        "recognized_text": "117.",
+        "confidence": 0.8539593368768692,
+        "native_bbox": [
+          96,
+          145,
+          165,
+          209
+        ],
+        "polygon": [
+          [
+            96.0,
+            169.0
+          ],
+          [
+            147.0,
+            145.0
+          ],
+          [
+            165.0,
+            185.0
+          ],
+          [
+            115.0,
+            209.0
+          ]
+        ],
+        "region_id": "fragment-000010"
+      },
+      {
+        "fragment_id": "fragment-000011",
+        "reading_order": 11,
+        "recognized_text": "вад",
+        "confidence": 0.3051651269197464,
+        "native_bbox": [
+          290,
+          35,
+          629,
+          203
+        ],
+        "polygon": [
+          [
+            290.0,
+            167.0
+          ],
+          [
+            615.0,
+            35.0
+          ],
+          [
+            629.0,
+            71.0
+          ],
+          [
+            304.0,
+            203.0
+          ]
+        ],
+        "region_id": "fragment-000011"
+      },
+      {
+        "fragment_id": "fragment-000012",
+        "reading_order": 12,
+        "recognized_text": "св",
+        "confidence": 0.3192709684371948,
+        "native_bbox": [
+          453,
+          115,
+          591,
+          204
+        ],
+        "polygon": [
+          [
+            453.0,
+            168.0
+          ],
+          [
+            576.0,
+            115.0
+          ],
+          [
+            591.0,
+            151.0
+          ],
+          [
+            468.0,
+            204.0
+          ]
+        ],
+        "region_id": "fragment-000012"
+      },
+      {
+        "fragment_id": "fragment-000013",
+        "reading_order": 13,
+        "recognized_text": "87.",
+        "confidence": 0.9668770432472229,
+        "native_bbox": [
+          5,
+          172,
+          65,
+          237
+        ],
+        "polygon": [
+          [
+            5.0,
+            185.0
+          ],
+          [
+            50.0,
+            172.0
+          ],
+          [
+            65.0,
+            224.0
+          ],
+          [
+            19.0,
+            237.0
+          ]
+        ],
+        "region_id": "fragment-000013"
+      },
+      {
+        "fragment_id": "fragment-000014",
+        "reading_order": 14,
+        "recognized_text": "11.",
+        "confidence": 0.9216378529866537,
+        "native_bbox": [
+          59,
+          163,
+          117,
+          213
+        ],
+        "polygon": [
+          [
+            59.0,
+            181.0
+          ],
+          [
+            104.0,
+            163.0
+          ],
+          [
+            117.0,
+            195.0
+          ],
+          [
+            71.0,
+            213.0
+          ]
+        ],
+        "region_id": "fragment-000014"
+      },
+      {
+        "fragment_id": "fragment-000015",
+        "reading_order": 15,
+        "recognized_text": "васм нотв",
+        "confidence": 0.3372367040978538,
+        "native_bbox": [
+          296,
+          71,
+          609,
+          238
+        ],
+        "polygon": [
+          [
+            296.0,
+            192.0
+          ],
+          [
+            591.0,
+            71.0
+          ],
+          [
+            609.0,
+            116.0
+          ],
+          [
+            315.0,
+            238.0
+          ]
+        ],
+        "region_id": "fragment-000015"
+      },
+      {
+        "fragment_id": "fragment-000016",
+        "reading_order": 16,
+        "recognized_text": "прот 19",
+        "confidence": 0.7216487356594631,
+        "native_bbox": [
+          294,
+          179,
+          463,
+          273
+        ],
+        "polygon": [
+          [
+            294.0,
+            237.0
+          ],
+          [
+            449.0,
+            179.0
+          ],
+          [
+            463.0,
+            218.0
+          ],
+          [
+            308.0,
+            273.0
+          ]
+        ],
+        "region_id": "fragment-000016"
+      },
+      {
+        "fragment_id": "fragment-000017",
+        "reading_order": 17,
+        "recognized_text": "",
+        "confidence": 0.0,
+        "native_bbox": [
+          472,
+          174,
+          649,
+          273
+        ],
+        "polygon": [
+          [
+            472.0,
+            254.0
+          ],
+          [
+            645.0,
+            174.0
+          ],
+          [
+            649.0,
+            204.0
+          ],
+          [
+            486.0,
+            273.0
+          ]
+        ],
+        "region_id": "fragment-000017"
+      },
+      {
+        "fragment_id": "fragment-000018",
+        "reading_order": 18,
+        "recognized_text": "",
+        "confidence": 0.0,
+        "native_bbox": [
+          539,
+          203,
+          649,
+          273
+        ],
+        "polygon": [
+          [
+            539.0,
+            253.0
+          ],
+          [
+            646.0,
+            203.0
+          ],
+          [
+            649.0,
+            244.0
+          ],
+          [
+            558.0,
+            273.0
+          ]
+        ],
+        "region_id": "fragment-000018"
+      }
+    ],
+    "network": "local weights only",
+    "implementation_sha256": "8a256f76974b1e5df0785d3917c5a2ed8374afba572a7c51bb79309834a9f527",
+    "weights_sha256": {
+      "det.onnx": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+      "best_model.pt": "74482bd0eb8e33b25a197d0452559b888809dd0ae4e014274301a513f553dd32",
+      "symbols.txt": "2d205bc2214670245eb624112022a153a34fc1c851c0ef45d9c82c7191046716",
+      "inference_pylaia_native.py": "7741242bffe248145f57c58533da706812caaf7b86be8455f61348efd283c5a1",
+      "htr_engine_base.py": "53400c6e6dd3f065f549384ad3a31df6e31932a2ed272582e10f8b504e40d56e"
+    },
+    "effective_input_sha256": "4922b0d33244793109103a1aa5d1bb359d5f39997e733d065175ebd79cc99617",
+    "input_conversion": "Pillow RGB8 PNG; EXIF orientation not applied",
+    "errors": [
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000000"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000001"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000003"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000005"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000006"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000007"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000009"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000011"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000012"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000015"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000016"
+      },
+      {
+        "code": "metric_line_unrecognized",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000017"
+      },
+      {
+        "code": "metric_line_unrecognized",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000018"
+      }
+    ],
+    "runtime_versions": {
+      "rapidocr": "3.10.0",
+      "onnxruntime": "1.24.4",
+      "torch": "2.10.0+cpu",
+      "torchvision": "0.25.0+cpu"
+    },
+    "device": "cpu",
+    "confidence_scale": "Polyscriptor native CTC score 0..1; not calibrated",
+    "review_threshold": 0.8,
+    "quality_note": "Pilot transcription; verify against the original, including undetected areas."
+  },
+  "status": "partial",
+  "errors": [
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000000"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000001"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000003"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000005"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000006"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000007"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000009"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000011"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000012"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000015"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000016"
+    },
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000017"
+    },
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000018"
+    }
+  ]
+}

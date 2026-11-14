@@ -32,6 +32,13 @@ export function pageVersions(versions: Artifact[], pageId: string) {
     .map(textVersion)
     .filter((value): value is TextVersion => value !== null);
 }
+export function currentTextVersion(versions: Artifact[], pageId: string) {
+  const available = pageVersions(versions, pageId);
+  return (
+    available.find((value) => value.artifact.kind === 'correction' && value.text !== null) ??
+    available.find((value) => value.status !== 'failed' && value.text !== null)
+  );
+}
 export function versionLabel(version: Artifact) {
   const timestamp = new Intl.DateTimeFormat('ru-RU', {
     dateStyle: 'short',

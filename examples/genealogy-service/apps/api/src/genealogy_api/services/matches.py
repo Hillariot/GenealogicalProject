@@ -39,7 +39,12 @@ from genealogy_api.models import (
 )
 from genealogy_api.schemas.matches import MatchSearch
 from genealogy_api.service_errors import ServiceError
-from genealogy_api.services.results import ResultService, stable_id
+from genealogy_api.services.results import (
+    ResultService,
+    current_extraction,
+    current_text_version,
+    stable_id,
+)
 
 MAX_CANDIDATES = 200
 
@@ -128,28 +133,8 @@ async def sync_page(session, page_id, results):
         state = MatchingPage(page_id=page_id)
         session.add(state)
 
-    async def head(kinds):
-        return await session.scalar(
-            select(ArtifactVersion)
-            .where(ArtifactVersion.page_id == page_id, ArtifactVersion.artifact_kind.in_(kinds))
-            .order_by(ArtifactVersion.created_at.desc(), ArtifactVersion.id)
-            .limit(1)
-        )
-
-    text = await head(["recognition", "correction"])
-    extraction = await head(["extraction"])
-    if text is not None:
-        compatible = await session.scalar(
-            select(ArtifactVersion)
-            .where(
-                ArtifactVersion.page_id == page_id,
-                ArtifactVersion.artifact_kind == "extraction",
-                ArtifactVersion.parent_version_id == text.id,
-            )
-            .order_by(ArtifactVersion.created_at.desc(), ArtifactVersion.id)
-            .limit(1)
-        )
-        extraction = compatible or extraction
+    text = await current_text_version(session, page_id)
+    extraction = await current_extraction(session, page_id, text.id if text else None)
     previous = state.extraction_id
     state.text_id = text.id if text else None
     if extraction is None:

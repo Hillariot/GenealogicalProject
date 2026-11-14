@@ -14,7 +14,7 @@ from genealogy_api.schemas.structured import (
     StructuredReview,
 )
 from genealogy_api.service_errors import ServiceError
-from genealogy_api.services.results import stable_id
+from genealogy_api.services.results import current_extraction, current_text_version, stable_id
 
 KIND = "structured_correction"
 
@@ -30,13 +30,9 @@ class StructuredReviewService:
         self.results = results
         self.database = results.database
 
-    async def head(self, session, page_id, kinds):
-        return await session.scalar(
-            select(ArtifactVersion)
-            .where(ArtifactVersion.page_id == page_id, ArtifactVersion.artifact_kind.in_(kinds))
-            .order_by(ArtifactVersion.created_at.desc(), ArtifactVersion.id)
-            .limit(1)
-        )
+    async def head(self, session, page_id):
+        text = await current_text_version(session, page_id)
+        return await current_extraction(session, page_id, text.id if text else None)
 
     async def rows(self, session, page_id):
         return list(
@@ -49,7 +45,7 @@ class StructuredReviewService:
 
     async def project(self, session, base, file, payload):
         rows = await self.rows(session, base.page_id)
-        text = await self.head(session, base.page_id, ["recognition", "correction"])
+        text = await current_text_version(session, base.page_id)
         mentions = copy.deepcopy(payload["data"]["mentions"])
         facts = copy.deepcopy(payload["data"]["facts"])
         mids = {item["id"]: item for item in mentions}
@@ -133,7 +129,7 @@ class StructuredReviewService:
             items = []
             for row in rows:
                 if row.page_id not in heads:
-                    head = await self.head(session, row.page_id, ["extraction"])
+                    head = await self.head(session, row.page_id)
                     heads[row.page_id] = head.id if head else None
                 items.append(await self.dto(session, row, heads[row.page_id]))
             return StructuredCorrectionList(items=items, total=total, limit=limit, offset=offset)
@@ -154,14 +150,14 @@ class StructuredReviewService:
                     or existing.author_id != author_id
                 ):
                     raise ServiceError(409, "Correction id already has different content or author")
-                head = await self.head(session, existing.page_id, ["extraction"])
+                head = await self.head(session, existing.page_id)
                 return await self.dto(session, existing, head.id if head else None)
             base, file, payload = await self.results._load(
                 session, body.artifact_version_id, document_id
             )
             if base.artifact_kind != "extraction" or base.page_id is None:
                 raise ServiceError(409, "Base is not a page extraction")
-            head = await self.head(session, base.page_id, ["extraction"])
+            head = await self.head(session, base.page_id)
             review = await self.project(session, base, file, payload)
             if (
                 head.id != base.id

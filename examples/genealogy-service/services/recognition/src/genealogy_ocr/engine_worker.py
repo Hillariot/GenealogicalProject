@@ -142,8 +142,17 @@ def main() -> int:
     try:
         config = request["config"]
         from genealogy_ocr.generative import recognize
+        from genealogy_ocr.metric import recognize as metric_htr
+        from genealogy_ocr.rapid import recognize as rapidocr
 
-        function = {"easyocr": easyocr, "paddleocr": paddleocr}.get(config["engine"], recognize)
+        function = {
+            "easyocr": easyocr,
+            "paddleocr": paddleocr,
+            "rapidocr": rapidocr,
+            "metric-htr": metric_htr,
+            "trocr-ru": recognize,
+            "qwen3-vl-2b": recognize,
+        }[config["engine"]]
         response = function(config, request["image"], Path(request["weights"]), store.root)
     except Exception as exc:
         response = {"error": f"{type(exc).__name__}: {exc}"}

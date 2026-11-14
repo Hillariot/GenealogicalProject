@@ -1,0 +1,54 @@
+[
+  {
+    "id": "ocr05-birth-fragment",
+    "path": "scans/birth-fragment.jpg",
+    "sha256": "90f1cbab10a0df9e446d3ef5af15d1afa32f2fed76ab9649867831e9fec6fbed",
+    "script": "handwritten",
+    "source": {
+      "description": "Фрагмент рукописной записи о рождении и крещении.",
+      "uri": "https://commons.wikimedia.org/wiki/File:Metrika.jpg",
+      "archive": null,
+      "rights": "Олег Константинов, public domain"
+    },
+    "original_uri": "https://upload.wikimedia.org/wikipedia/commons/e/ea/Metrika.jpg"
+  },
+  {
+    "id": "ocr05-birth-table",
+    "path": "scans/birth-table.jpg",
+    "sha256": "178c7d9dd8d0d6a8a6bccf89ea7c366d6da1ce4568b42fd5c9bc28005491583a",
+    "script": "mixed",
+    "source": {
+      "description": "Табличная часть о родившихся, Санкт-Петербург, 1903.",
+      "uri": "https://commons.wikimedia.org/wiki/File:Метрическая_книга_церкви_Покрова_Пресвятой_Богородицы_СПб,_1903.jpg",
+      "archive": "ЦГИА СПб, ф. 19, оп. 127, д. 1462",
+      "rights": "Vvk121, CC BY-SA 4.0"
+    },
+    "original_uri": "https://upload.wikimedia.org/wikipedia/commons/d/d9/%D0%9C%D0%B5%D1%82%D1%80%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B0%D1%8F_%D0%BA%D0%BD%D0%B8%D0%B3%D0%B0_%D1%86%D0%B5%D1%80%D0%BA%D0%B2%D0%B8_%D0%9F%D0%BE%D0%BA%D1%80%D0%BE%D0%B2%D0%B0_%D0%9F%D1%80%D0%B5%D1%81%D0%B2%D1%8F%D1%82%D0%BE%D0%B9_%D0%91%D0%BE%D0%B3%D0%BE%D1%80%D0%BE%D0%B4%D0%B8%D1%86%D1%8B_%D0%A1%D0%9F%D0%B1%2C_1903.jpg"
+  },
+  {
+    "id": "ocr05-marriage",
+    "path": "scans/marriage.jpg",
+    "sha256": "f20e158e1dd39a3017d016f9f7c857a41cc003b892487a084b9f4995f9db37af",
+    "script": "mixed",
+    "source": {
+      "description": "Разворот с записями о браке, Скирки, 1903.",
+      "uri": "https://commons.wikimedia.org/wiki/File:ReversalMetricBook1903.jpg",
+      "archive": null,
+      "rights": "Akimych, CC BY-SA 3.0"
+    },
+    "original_uri": "https://upload.wikimedia.org/wikipedia/commons/7/75/ReversalMetricBook1903.jpg"
+  },
+  {
+    "id": "ocr05-death-table",
+    "path": "scans/death-table.jpg",
+    "sha256": "b9bdc6f2801464b6224950ac4f9631a339e15edce9cb7409871fd8c896a9453f",
+    "script": "mixed",
+    "source": {
+      "description": "Табличная часть об умерших, Санкт-Петербург, 1901.",
+      "uri": "https://commons.wikimedia.org/wiki/File:Метрическая_книга_церкви_Петра_Митрополита,_СПб,_1901.jpg",
+      "archive": null,
+      "rights": "Wikimedia Commons; оригинал хранится отдельно, права на копию не проверены"
+    },
+    "original_uri": "https://upload.wikimedia.org/wikipedia/commons/6/6d/%D0%9C%D0%B5%D1%82%D1%80%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B0%D1%8F_%D0%BA%D0%BD%D0%B8%D0%B3%D0%B0_%D1%86%D0%B5%D1%80%D0%BA%D0%B2%D0%B8_%D0%9F%D0%B5%D1%82%D1%80%D0%B0_%D0%9C%D0%B8%D1%82%D1%80%D0%BE%D0%BF%D0%BE%D0%BB%D0%B8%D1%82%D0%B0%2C_%D0%A1%D0%9F%D0%B1%2C_1901.jpg"
+  }
+]

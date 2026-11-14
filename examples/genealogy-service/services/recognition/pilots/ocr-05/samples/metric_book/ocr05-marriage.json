@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "ocr05-marriage",
+  "document_id": "ocr05-marriage",
+  "document_type": "metric_book",
+  "synthetic": false,
+  "page_number": 1,
+  "image": {
+    "path": "scans/marriage.jpg",
+    "sha256": "f20e158e1dd39a3017d016f9f7c857a41cc003b892487a084b9f4995f9db37af",
+    "width": 2048,
+    "height": 1536
+  },
+  "source": {
+    "description": "Разворот с записями о браке, Скирки, 1903.",
+    "uri": "https://commons.wikimedia.org/wiki/File:ReversalMetricBook1903.jpg",
+    "archive": null,
+    "region": null,
+    "rights": "Akimych, CC BY-SA 3.0"
+  },
+  "language": "ru",
+  "script": "mixed",
+  "orthography": "prereform",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "missing_reference",
+    "original_text": null,
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}

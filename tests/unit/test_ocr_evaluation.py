@@ -384,6 +384,76 @@ def test_missing_page_is_counted_in_coverage(sample_factory, tmp_path):
     assert summary["approved_units"] == 2 and summary["units_evaluated"] == 1
     assert summary["not_evaluated_reasons"] == {"MISSING_RESULT": 1}
     assert not summary["comparison_complete"]
+    coverage = summary["operational"]
+    assert coverage["pages_saved"] == coverage["pages_with_valid_image_link"] == 1
+    assert coverage["pages_expected"] == 2
+    assert coverage["page_success_rate"] == coverage["page_retention_rate"] == 0.5
+
+
+def test_operational_totals_count_partial_and_failed_pages_and_group_page_specific_errors(
+    sample_factory, tmp_path
+):
+    draft = sample_factory(image_id="synthetic-draft", category="metric_book", status="draft")
+    failed = sample_factory(image_id="synthetic-failed", category="metric_book", status="draft")
+    region = {
+        "region_id": "one",
+        "bbox": [0, 0, 64, 48],
+        "reading_order": 0,
+        "recognized_text": "a",
+    }
+    first = result_for(draft, status="partial", regions=[region])
+    second = result_for(failed, status="failed")
+    first.configuration["errors"] = [{"region_id": "one"}]
+    second.configuration["errors"] = [{"region_id": None}]
+    directory = write_result(tmp_path, first, name="partial")
+    write_result(tmp_path, second, name="failed")
+    report = evaluate_dataset(
+        tmp_path,
+        [directory],
+        EvaluationConfig(include_synthetic=True, document_type="metric_book"),
+    )
+    assert report["status"] == "NOT_EVALUATED" and not report["paired_comparisons"]
+    (summary,) = report["models"]
+    counts = summary["by_document_type"]["metric_book"]["operational"]
+    assert counts["pages_saved"] == 2 and counts["pages_with_regions"] == 1
+    assert counts["pages_partial"] == counts["pages_failed"] == 1
+    assert counts["page_success_rate"] == 0 and counts["page_retention_rate"] == 1
+    assert counts["processing_errors"] == 2
+    assert counts["processing_errors_by_code"] == {"SYNTHETIC_FAILURE": 2}
+
+
+def test_paired_comparison_uses_shared_approved_units(sample_factory, tmp_path):
+    common = sample_factory("a", "synthetic-common")
+    one_sided = sample_factory("b", "synthetic-one-sided")
+    draft = sample_factory("draft", "synthetic-draft", status="draft")
+    first = write_result(tmp_path, result_for(common, "a"), name="common", run="first")
+    write_result(tmp_path, result_for(one_sided, "b"), name="only-first", run="first")
+    write_result(tmp_path, result_for(draft, "a"), name="draft", run="first")
+    second = write_result(tmp_path, result_for(common, "x"), name="common", run="second")
+    write_result(tmp_path, result_for(draft, "b"), name="draft", run="second")
+    report = evaluate_dataset(tmp_path, [first, second], EvaluationConfig(include_synthetic=True))
+    (pair,) = report["paired_comparisons"]
+    assert [row["image_id"] for row in pair["shared_units"]] == [common.image_id]
+    assert sorted(score["metrics"]["diplomatic"]["cer"]["rate"] for score in pair["scores"]) == [
+        0,
+        1,
+    ]
+
+
+def test_raster_size_mismatch_fails_closed(sample_factory, tmp_path):
+    from PIL import Image
+
+    sample = sample_factory(status="draft")
+    scan = tmp_path / "images/scan.png"
+    Image.new("RGB", (8, 8)).save(scan)
+    sample.image.path = "images/scan.png"
+    sample.image.sha256 = digest_file(scan)
+    LocalStorage(tmp_path).write(
+        f"samples/newspaper/{sample.image_id}.json", sample.model_dump(mode="json")
+    )
+    directory = write_result(tmp_path, result_for(sample))
+    with pytest.raises(ValueError, match="image dimensions mismatch"):
+        evaluate_dataset(tmp_path, [directory], EvaluationConfig(include_synthetic=True))
 
 
 def test_nonfinite_measurement_is_an_input_error_not_json_nan(sample_factory, tmp_path):

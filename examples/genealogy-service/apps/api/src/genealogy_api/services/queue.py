@@ -40,18 +40,21 @@ class JobQueueService:
     def __init__(self, database, storage, settings):
         self.database, self.storage, self.settings = database, storage, settings
 
-    async def ready_sources(self, session, document_id):
+    async def ready_sources(self, session, document_id, page_id=None):
         document = await DocumentRepository(session).get(document_id)
         if document is None:
             raise ServiceError(404, "Document not found")
-        if not document.pages:
+        pages = [page for page in document.pages if page_id is None or page.id == page_id]
+        if page_id is not None and not pages:
+            raise ServiceError(404, "Document page not found")
+        if not pages:
             raise ServiceError(409, "Document has no original pages")
-        for page in document.pages:
+        for page in pages:
             f = page.original_file
             meta = FileMetadata(f.storage_key, f.size_bytes, f.mime_type, f.sha256)
             if not await run_in_threadpool(self.storage.is_finalized, meta):
                 raise ServiceError(409, "Original images are not finalized")
-        return tuple(p.id for p in document.pages)
+        return tuple(page.id for page in pages)
 
     async def _outbox(self, session, attempt, available):
         row = JobOutbox(attempt_id=attempt.id, available_at=available, next_publish_at=available)
@@ -60,7 +63,14 @@ class JobQueueService:
         return row
 
     async def create_in_session(
-        self, session, document_id, kind=None, *, automatic=False, input_version_ids=None
+        self,
+        session,
+        document_id,
+        kind=None,
+        *,
+        automatic=False,
+        input_version_ids=None,
+        ocr_page_id=None,
     ):
         kind = kind or (
             "integration"
@@ -77,7 +87,7 @@ class JobQueueService:
         if active:
             if not automatic:
                 raise ServiceError(409, "Document already has an active processing job")
-            if active.status == "running":
+            if active.status == "running" or active.ocr_page_id is not None:
                 active.rerun_requested = True
             else:
                 if self.settings.auto_relationship_inference and kind == "extraction":
@@ -99,6 +109,7 @@ class JobQueueService:
                     await self._outbox(session, attempt, await repository.now())
             return active
         job = await ProcessingJobService(session).create(document_id, kind)
+        job.ocr_page_id = ocr_page_id
         if kind == "extraction":
             from genealogy_api.services.results import ResultService
 
@@ -158,14 +169,20 @@ class JobQueueService:
             ],
         )
 
-    async def request(self, document_id, kind, input_version_ids=None):
+    async def request(self, document_id, kind, input_version_ids=None, *, ocr_page_id=None):
+        if ocr_page_id is not None and kind != "recognition":
+            raise ServiceError(409, "Page scope requires an OCR job")
         async with self.database.transaction() as session:
             repo = QueueRepository(session)
             if await repo.lock_document(document_id) is None:
                 raise ServiceError(404, "Document not found")
-            await self.ready_sources(session, document_id)
+            await self.ready_sources(session, document_id, ocr_page_id)
             job = await self.create_in_session(
-                session, document_id, kind, input_version_ids=input_version_ids
+                session,
+                document_id,
+                kind,
+                input_version_ids=input_version_ids,
+                ocr_page_id=ocr_page_id,
             )
             job = await repo.job(job.id)
             return self._dto(job)
@@ -200,7 +217,8 @@ class JobQueueService:
         await ProcessingJobService(session).retry(job.id)
         job, attempt = await ProcessingJobService(session)._locked(job.id)
         attempt.created_at = now
-        job.rerun_requested = False
+        if job.ocr_page_id is None:
+            job.rerun_requested = False
         job.stage = attempt.stage = (
             "pending" if self.settings.processing_enabled else "awaiting_handler"
         )
@@ -234,7 +252,7 @@ class JobQueueService:
             active = await repo.active(job.document_id)
             if active is not None and active.id != job.id:
                 raise ServiceError(409, "Document already has an active processing job")
-            await self.ready_sources(session, job.document_id)
+            await self.ready_sources(session, job.document_id, job.ocr_page_id)
             job = await self._retry(session, job, await repo.now(), delayed=False)
             return self._dto(await repo.job(job.id))
 
@@ -260,7 +278,7 @@ class JobQueueService:
             ):
                 return None
             try:
-                pages = await self.ready_sources(session, job.document_id)
+                pages = await self.ready_sources(session, job.document_id, job.ocr_page_id)
             except ServiceError:
                 outbox.error_code = "SOURCE_NOT_FINALIZED"
                 return None
@@ -330,7 +348,7 @@ class JobQueueService:
             if failure_code and transient and attempt.attempt_number < job.max_attempts:
                 await self._retry(session, job, now)
             elif (
-                not failure_code
+                (not failure_code or job.ocr_page_id is not None)
                 and job.rerun_requested
                 and (
                     self.settings.auto_process_uploads or self.settings.auto_relationship_inference
@@ -341,7 +359,9 @@ class JobQueueService:
                     session.flush()
                 )  # Retire the active unique-index entry before follow-up creation.
                 followup = job.kind
-                if self.settings.auto_relationship_inference:
+                if job.ocr_page_id is not None and self.settings.auto_process_uploads:
+                    followup = None  # Resolve the normal automatic-upload job kind.
+                elif self.settings.auto_relationship_inference:
                     from genealogy_api.models import ArtifactVersion, DocumentPage, MatchingPage
 
                     stale = await session.scalar(
@@ -441,7 +461,7 @@ class JobQueueService:
                     seconds=self.settings.outbox_redelivery_seconds
                 )
                 try:
-                    await self.ready_sources(session, job.document_id)
+                    await self.ready_sources(session, job.document_id, job.ocr_page_id)
                 except ServiceError:
                     outbox.error_code = "SOURCE_NOT_FINALIZED"
                     continue

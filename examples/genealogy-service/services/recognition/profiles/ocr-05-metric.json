@@ -1,0 +1,10 @@
+{
+  "metric-book-cpu": {
+    "adapter": {
+      "engine": "metric-htr",
+      "weights": "metric",
+      "timeout_seconds": 120
+    },
+    "expected_model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e"
+  }
+}

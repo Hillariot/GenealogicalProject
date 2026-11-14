@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "ocr05-birth-fragment",
+  "document_id": "ocr05-birth-fragment",
+  "document_type": "metric_book",
+  "synthetic": false,
+  "page_number": 1,
+  "image": {
+    "path": "scans/birth-fragment.jpg",
+    "sha256": "90f1cbab10a0df9e446d3ef5af15d1afa32f2fed76ab9649867831e9fec6fbed",
+    "width": 650,
+    "height": 274
+  },
+  "source": {
+    "description": "Фрагмент рукописной записи о рождении и крещении.",
+    "uri": "https://commons.wikimedia.org/wiki/File:Metrika.jpg",
+    "archive": null,
+    "region": null,
+    "rights": "Олег Константинов, public domain"
+  },
+  "language": "ru",
+  "script": "handwritten",
+  "orthography": "prereform",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "draft",
+    "original_text": "",
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}

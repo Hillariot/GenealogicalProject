@@ -1,0 +1,1170 @@
+{
+  "schema_version": "1.0",
+  "status": "NOT_EVALUATED",
+  "created_at": "2026-11-14T04:43:10.093506+00:00",
+  "configuration": {
+    "schema_version": "1.0",
+    "track": "page",
+    "document_type": "metric_book",
+    "include_synthetic": false,
+    "soft_enabled": true,
+    "normalization": {
+      "unicode_nfc": true,
+      "line_endings": true,
+      "collapse_whitespace": true,
+      "strip_edges": true
+    },
+    "region_matches": []
+  },
+  "config_sha256": "6bb43d625731a7839f65603ef40899d6271f4f9aed5ef18101eef03cd0618d75",
+  "versions": {
+    "jiwer": "4.0.0",
+    "rapidfuzz": "3.14.6"
+  },
+  "implementation_sha256": "ddd1478567a0b73d624c60c8bce77e459100843effaf1a77d8c169fd54fc13fd",
+  "samples_sha256": {
+    "ocr05-birth-fragment": "c065eb283622ad91154cd91c644754d9ba13eeb08725ab850dc69a3b6fbc7720",
+    "ocr05-birth-table": "29b8c5ab58b748da724e76c07d63aeaed165faf1f269ceddb788669bd020ce7e",
+    "ocr05-death-table": "f7cef4a0022550447fae793e0d5202209fb67aa3ebaf83dcf980d8f53289bb77",
+    "ocr05-marriage": "f144a4bcc931ef5557a2341bc8b88a2766d03c12eae76461cd6c862eadde2431"
+  },
+  "results_provenance": [
+    {
+      "path": "runs/ocr-05/ocr05-birth-fragment.json",
+      "sha256": "094fe5d9dfdafb80cb7d397df22349217f1a26ee72672ad2ac03c681fc61c313"
+    },
+    {
+      "path": "runs/ocr-05/ocr05-birth-table.json",
+      "sha256": "fe77702fc5ab00b9cd588f77969d9c23e45a05c8b6279b2f999dace3f0b5b1c7"
+    },
+    {
+      "path": "runs/ocr-05/ocr05-death-table.json",
+      "sha256": "aefcd3d62fb4a9947ebdc75eb6c4b61eb749d04c585cf512d41b1900da12c0d8"
+    },
+    {
+      "path": "runs/ocr-05/ocr05-marriage.json",
+      "sha256": "15378a807cb0d4771f5fa0ae0a39c48e8ee651076f050f17d1e59e91c675fcda"
+    }
+  ],
+  "input_errors": [],
+  "models": [
+    {
+      "group_id": "8089f4e11f26a956020b66b8bcf18a8f17a3e23ed2e49683c621f72e099da46d",
+      "run_id": "000:ocr-05",
+      "engine": "metric-htr",
+      "model_id": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
+      "model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e",
+      "engine_version": "polyscriptor@7bec26e626130fe0e53d442b028ecc337ce09eb2",
+      "runtime_versions": {
+        "rapidocr": "3.10.0",
+        "onnxruntime": "1.24.4",
+        "torch": "2.10.0+cpu",
+        "torchvision": "0.25.0+cpu"
+      },
+      "executable_sha256": null,
+      "device": {
+        "kind": "cpu",
+        "name": "cpu"
+      },
+      "configuration": {
+        "adapter": {
+          "engine": "metric-htr",
+          "weights": "metric",
+          "device": "cpu",
+          "timeout_seconds": 120.0,
+          "executable": "tesseract",
+          "psm": 3,
+          "batch_size": 1,
+          "decoder": "greedy",
+          "input_scope": "page",
+          "max_new_tokens": 512,
+          "max_pixels": 262144
+        },
+        "frame_index": 0,
+        "order_policy": "detector order; verify reading order and table cells against original",
+        "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+        "network": "local weights only",
+        "implementation_sha256": "8a256f76974b1e5df0785d3917c5a2ed8374afba572a7c51bb79309834a9f527",
+        "weights_sha256": {
+          "det.onnx": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+          "best_model.pt": "74482bd0eb8e33b25a197d0452559b888809dd0ae4e014274301a513f553dd32",
+          "symbols.txt": "2d205bc2214670245eb624112022a153a34fc1c851c0ef45d9c82c7191046716",
+          "inference_pylaia_native.py": "7741242bffe248145f57c58533da706812caaf7b86be8455f61348efd283c5a1",
+          "htr_engine_base.py": "53400c6e6dd3f065f549384ad3a31df6e31932a2ed272582e10f8b504e40d56e"
+        },
+        "input_conversion": "Pillow RGB8 PNG; EXIF orientation not applied",
+        "device": "cpu",
+        "review_threshold": 0.8,
+        "quality_note": "Pilot transcription; verify against the original, including undetected areas."
+      },
+      "configuration_sha256": "beceac1783e4f0a51aee05b4be6fa03b67b0f626b6c623a6bccce0dd3e918a5d",
+      "cohort": "real",
+      "summary": {
+        "status": "NOT_EVALUATED",
+        "units_total": 4,
+        "approved_units": 0,
+        "units_evaluated": 0,
+        "approved_units_not_evaluated": 0,
+        "comparison_complete": false,
+        "not_evaluated_reasons": {
+          "EXECUTION_PARTIAL": 4,
+          "REFERENCE_NOT_APPROVED": 4
+        },
+        "metrics": null,
+        "operational": {
+          "pages_expected": 4,
+          "pages_saved": 4,
+          "page_retention_rate": 1.0,
+          "pages_success": 0,
+          "page_success_rate": 0.0,
+          "pages_partial": 4,
+          "pages_failed": 0,
+          "pages_duplicate": 0,
+          "pages_missing": 0,
+          "pages_with_valid_image_link": 4,
+          "pages_with_regions": 4,
+          "regions": 258,
+          "pages_with_exact_reference_geometry": 0,
+          "processing_errors": 68,
+          "processing_errors_by_code": {
+            "metric_line_review": 58,
+            "metric_line_unrecognized": 10
+          },
+          "documents_registered": 4,
+          "documents_with_all_registered_pages_saved": 4
+        }
+      },
+      "by_document_type": {
+        "newspaper": {
+          "status": "NOT_EVALUATED",
+          "units_total": 0,
+          "approved_units": 0,
+          "units_evaluated": 0,
+          "approved_units_not_evaluated": 0,
+          "comparison_complete": false,
+          "not_evaluated_reasons": {},
+          "metrics": null,
+          "operational": {
+            "pages_expected": 0,
+            "pages_saved": 0,
+            "page_retention_rate": null,
+            "pages_success": 0,
+            "page_success_rate": null,
+            "pages_partial": 0,
+            "pages_failed": 0,
+            "pages_duplicate": 0,
+            "pages_missing": 0,
+            "pages_with_valid_image_link": 0,
+            "pages_with_regions": 0,
+            "regions": 0,
+            "pages_with_exact_reference_geometry": 0,
+            "processing_errors": 0,
+            "processing_errors_by_code": {},
+            "documents_registered": 0,
+            "documents_with_all_registered_pages_saved": 0
+          }
+        },
+        "metric_book": {
+          "status": "NOT_EVALUATED",
+          "units_total": 4,
+          "approved_units": 0,
+          "units_evaluated": 0,
+          "approved_units_not_evaluated": 0,
+          "comparison_complete": false,
+          "not_evaluated_reasons": {
+            "EXECUTION_PARTIAL": 4,
+            "REFERENCE_NOT_APPROVED": 4
+          },
+          "metrics": null,
+          "operational": {
+            "pages_expected": 4,
+            "pages_saved": 4,
+            "page_retention_rate": 1.0,
+            "pages_success": 0,
+            "page_success_rate": 0.0,
+            "pages_partial": 4,
+            "pages_failed": 0,
+            "pages_duplicate": 0,
+            "pages_missing": 0,
+            "pages_with_valid_image_link": 4,
+            "pages_with_regions": 4,
+            "regions": 258,
+            "pages_with_exact_reference_geometry": 0,
+            "processing_errors": 68,
+            "processing_errors_by_code": {
+              "metric_line_review": 58,
+              "metric_line_unrecognized": 10
+            },
+            "documents_registered": 4,
+            "documents_with_all_registered_pages_saved": 4
+          }
+        },
+        "revision_list": {
+          "status": "NOT_EVALUATED",
+          "units_total": 0,
+          "approved_units": 0,
+          "units_evaluated": 0,
+          "approved_units_not_evaluated": 0,
+          "comparison_complete": false,
+          "not_evaluated_reasons": {},
+          "metrics": null,
+          "operational": {
+            "pages_expected": 0,
+            "pages_saved": 0,
+            "page_retention_rate": null,
+            "pages_success": 0,
+            "page_success_rate": null,
+            "pages_partial": 0,
+            "pages_failed": 0,
+            "pages_duplicate": 0,
+            "pages_missing": 0,
+            "pages_with_valid_image_link": 0,
+            "pages_with_regions": 0,
+            "regions": 0,
+            "pages_with_exact_reference_geometry": 0,
+            "processing_errors": 0,
+            "processing_errors_by_code": {},
+            "documents_registered": 0,
+            "documents_with_all_registered_pages_saved": 0
+          }
+        }
+      },
+      "pages": [
+        {
+          "image_id": "ocr05-birth-fragment",
+          "document_id": "ocr05-birth-fragment",
+          "page_number": 1,
+          "document_type": "metric_book",
+          "sample_sha256": "c065eb283622ad91154cd91c644754d9ba13eeb08725ab850dc69a3b6fbc7720",
+          "source_uri": "https://commons.wikimedia.org/wiki/File:Metrika.jpg",
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "partial",
+          "regions": 19,
+          "processing_errors": {
+            "metric_line_review": 11,
+            "metric_line_unrecognized": 2
+          },
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "EXECUTION_PARTIAL": 1,
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "ocr05-birth-table",
+          "document_id": "ocr05-birth-table",
+          "page_number": 1,
+          "document_type": "metric_book",
+          "sample_sha256": "29b8c5ab58b748da724e76c07d63aeaed165faf1f269ceddb788669bd020ce7e",
+          "source_uri": "https://commons.wikimedia.org/wiki/File:Метрическая_книга_церкви_Покрова_Пресвятой_Богородицы_СПб,_1903.jpg",
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "partial",
+          "regions": 92,
+          "processing_errors": {
+            "metric_line_review": 12,
+            "metric_line_unrecognized": 7
+          },
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031",
+              "fragment-000032",
+              "fragment-000033",
+              "fragment-000034",
+              "fragment-000035",
+              "fragment-000036",
+              "fragment-000037",
+              "fragment-000038",
+              "fragment-000039",
+              "fragment-000040",
+              "fragment-000041",
+              "fragment-000042",
+              "fragment-000043",
+              "fragment-000044",
+              "fragment-000045",
+              "fragment-000046",
+              "fragment-000047",
+              "fragment-000048",
+              "fragment-000049",
+              "fragment-000050",
+              "fragment-000051",
+              "fragment-000052",
+              "fragment-000053",
+              "fragment-000054",
+              "fragment-000055",
+              "fragment-000056",
+              "fragment-000057",
+              "fragment-000058",
+              "fragment-000059",
+              "fragment-000060",
+              "fragment-000061",
+              "fragment-000062",
+              "fragment-000063",
+              "fragment-000064",
+              "fragment-000065",
+              "fragment-000066",
+              "fragment-000067",
+              "fragment-000068",
+              "fragment-000069",
+              "fragment-000070",
+              "fragment-000071",
+              "fragment-000072",
+              "fragment-000073",
+              "fragment-000074",
+              "fragment-000075",
+              "fragment-000076",
+              "fragment-000077",
+              "fragment-000078",
+              "fragment-000079",
+              "fragment-000080",
+              "fragment-000081",
+              "fragment-000082",
+              "fragment-000083",
+              "fragment-000084",
+              "fragment-000085",
+              "fragment-000086",
+              "fragment-000087",
+              "fragment-000088",
+              "fragment-000089",
+              "fragment-000090",
+              "fragment-000091"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "EXECUTION_PARTIAL": 1,
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "ocr05-death-table",
+          "document_id": "ocr05-death-table",
+          "page_number": 1,
+          "document_type": "metric_book",
+          "sample_sha256": "f7cef4a0022550447fae793e0d5202209fb67aa3ebaf83dcf980d8f53289bb77",
+          "source_uri": "https://commons.wikimedia.org/wiki/File:Метрическая_книга_церкви_Петра_Митрополита,_СПб,_1901.jpg",
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "partial",
+          "regions": 54,
+          "processing_errors": {
+            "metric_line_review": 13
+          },
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031",
+              "fragment-000032",
+              "fragment-000033",
+              "fragment-000034",
+              "fragment-000035",
+              "fragment-000036",
+              "fragment-000037",
+              "fragment-000038",
+              "fragment-000039",
+              "fragment-000040",
+              "fragment-000041",
+              "fragment-000042",
+              "fragment-000043",
+              "fragment-000044",
+              "fragment-000045",
+              "fragment-000046",
+              "fragment-000047",
+              "fragment-000048",
+              "fragment-000049",
+              "fragment-000050",
+              "fragment-000051",
+              "fragment-000052",
+              "fragment-000053"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "EXECUTION_PARTIAL": 1,
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "ocr05-marriage",
+          "document_id": "ocr05-marriage",
+          "page_number": 1,
+          "document_type": "metric_book",
+          "sample_sha256": "f144a4bcc931ef5557a2341bc8b88a2766d03c12eae76461cd6c862eadde2431",
+          "source_uri": "https://commons.wikimedia.org/wiki/File:ReversalMetricBook1903.jpg",
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "partial",
+          "regions": 93,
+          "processing_errors": {
+            "metric_line_review": 22,
+            "metric_line_unrecognized": 1
+          },
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031",
+              "fragment-000032",
+              "fragment-000033",
+              "fragment-000034",
+              "fragment-000035",
+              "fragment-000036",
+              "fragment-000037",
+              "fragment-000038",
+              "fragment-000039",
+              "fragment-000040",
+              "fragment-000041",
+              "fragment-000042",
+              "fragment-000043",
+              "fragment-000044",
+              "fragment-000045",
+              "fragment-000046",
+              "fragment-000047",
+              "fragment-000048",
+              "fragment-000049",
+              "fragment-000050",
+              "fragment-000051",
+              "fragment-000052",
+              "fragment-000053",
+              "fragment-000054",
+              "fragment-000055",
+              "fragment-000056",
+              "fragment-000057",
+              "fragment-000058",
+              "fragment-000059",
+              "fragment-000060",
+              "fragment-000061",
+              "fragment-000062",
+              "fragment-000063",
+              "fragment-000064",
+              "fragment-000065",
+              "fragment-000066",
+              "fragment-000067",
+              "fragment-000068",
+              "fragment-000069",
+              "fragment-000070",
+              "fragment-000071",
+              "fragment-000072",
+              "fragment-000073",
+              "fragment-000074",
+              "fragment-000075",
+              "fragment-000076",
+              "fragment-000077",
+              "fragment-000078",
+              "fragment-000079",
+              "fragment-000080",
+              "fragment-000081",
+              "fragment-000082",
+              "fragment-000083",
+              "fragment-000084",
+              "fragment-000085",
+              "fragment-000086",
+              "fragment-000087",
+              "fragment-000088",
+              "fragment-000089",
+              "fragment-000090",
+              "fragment-000091",
+              "fragment-000092"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "EXECUTION_PARTIAL": 1,
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        }
+      ],
+      "executions": [
+        {
+          "image_id": "ocr05-birth-fragment",
+          "result_path": "runs/ocr-05/ocr05-birth-fragment.json",
+          "result_sha256": "094fe5d9dfdafb80cb7d397df22349217f1a26ee72672ad2ac03c681fc61c313",
+          "status": "partial",
+          "runtime": {
+            "seconds": 3.8823857000097632,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000000"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000001"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000003"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000005"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000006"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000007"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000009"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000011"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000012"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000015"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000016"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000017"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000018"
+            }
+          ],
+          "engine_version": "polyscriptor@7bec26e626130fe0e53d442b028ecc337ce09eb2",
+          "runtime_versions": {
+            "rapidocr": "3.10.0",
+            "onnxruntime": "1.24.4",
+            "torch": "2.10.0+cpu",
+            "torchvision": "0.25.0+cpu"
+          }
+        },
+        {
+          "image_id": "ocr05-birth-table",
+          "result_path": "runs/ocr-05/ocr05-birth-table.json",
+          "result_sha256": "fe77702fc5ab00b9cd588f77969d9c23e45a05c8b6279b2f999dace3f0b5b1c7",
+          "status": "partial",
+          "runtime": {
+            "seconds": 6.469238200021209,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000002"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000003"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000004"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000005"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000008"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000009"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000010"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000011"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000012"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000013"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000014"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000015"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000016"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000019"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000034"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000049"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000054"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000071"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000086"
+            }
+          ],
+          "engine_version": "polyscriptor@7bec26e626130fe0e53d442b028ecc337ce09eb2",
+          "runtime_versions": {
+            "rapidocr": "3.10.0",
+            "onnxruntime": "1.24.4",
+            "torch": "2.10.0+cpu",
+            "torchvision": "0.25.0+cpu"
+          }
+        },
+        {
+          "image_id": "ocr05-death-table",
+          "result_path": "runs/ocr-05/ocr05-death-table.json",
+          "result_sha256": "aefcd3d62fb4a9947ebdc75eb6c4b61eb749d04c585cf512d41b1900da12c0d8",
+          "status": "partial",
+          "runtime": {
+            "seconds": 5.441890599991893,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000003"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000004"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000009"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000012"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000013"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000014"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000015"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000018"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000021"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000025"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000030"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000034"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000052"
+            }
+          ],
+          "engine_version": "polyscriptor@7bec26e626130fe0e53d442b028ecc337ce09eb2",
+          "runtime_versions": {
+            "rapidocr": "3.10.0",
+            "onnxruntime": "1.24.4",
+            "torch": "2.10.0+cpu",
+            "torchvision": "0.25.0+cpu"
+          }
+        },
+        {
+          "image_id": "ocr05-marriage",
+          "result_path": "runs/ocr-05/ocr05-marriage.json",
+          "result_sha256": "15378a807cb0d4771f5fa0ae0a39c48e8ee651076f050f17d1e59e91c675fcda",
+          "status": "partial",
+          "runtime": {
+            "seconds": 5.8520510000234935,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000000"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000006"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000008"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000009"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000010"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000012"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000015"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000016"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000020"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000021"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000022"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000023"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000024"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000026"
+            },
+            {
+              "code": "metric_line_unrecognized",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000027"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000029"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000030"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000031"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000033"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000037"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000060"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000078"
+            },
+            {
+              "code": "metric_line_review",
+              "message": "Review the detected area against the original",
+              "region_id": "fragment-000089"
+            }
+          ],
+          "engine_version": "polyscriptor@7bec26e626130fe0e53d442b028ecc337ce09eb2",
+          "runtime_versions": {
+            "rapidocr": "3.10.0",
+            "onnxruntime": "1.24.4",
+            "torch": "2.10.0+cpu",
+            "torchvision": "0.25.0+cpu"
+          }
+        }
+      ],
+      "runtime_seconds_total": 21.64556550004636,
+      "resources": {
+        "peak_rss_bytes": {
+          "value": null,
+          "measured_results": 0
+        },
+        "peak_vram_bytes": {
+          "value": null,
+          "measured_results": 0
+        },
+        "cpu_seconds": {
+          "value": null,
+          "measured_results": 0
+        }
+      }
+    }
+  ],
+  "units": [
+    {
+      "image_id": "ocr05-birth-fragment",
+      "document_type": "metric_book",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "EXECUTION_PARTIAL",
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "4932fb6e115df654a6334fb14d0c8133f33450d74a7578b87fbfd8038288e379",
+      "model_group_id": "8089f4e11f26a956020b66b8bcf18a8f17a3e23ed2e49683c621f72e099da46d",
+      "run_id": "000:ocr-05",
+      "engine": "metric-htr",
+      "model_id": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
+      "model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e"
+    },
+    {
+      "image_id": "ocr05-birth-table",
+      "document_type": "metric_book",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "EXECUTION_PARTIAL",
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "643a1f87ecdfc5dd51ac9ac72ebd682982540a5cd715ced4c489a4fd9013bac2",
+      "model_group_id": "8089f4e11f26a956020b66b8bcf18a8f17a3e23ed2e49683c621f72e099da46d",
+      "run_id": "000:ocr-05",
+      "engine": "metric-htr",
+      "model_id": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
+      "model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e"
+    },
+    {
+      "image_id": "ocr05-death-table",
+      "document_type": "metric_book",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "EXECUTION_PARTIAL",
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "155f93b3237e4ee383cb5e968f9f69444ac1a122b7272e7d56e7854cc3e6da25",
+      "model_group_id": "8089f4e11f26a956020b66b8bcf18a8f17a3e23ed2e49683c621f72e099da46d",
+      "run_id": "000:ocr-05",
+      "engine": "metric-htr",
+      "model_id": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
+      "model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e"
+    },
+    {
+      "image_id": "ocr05-marriage",
+      "document_type": "metric_book",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "EXECUTION_PARTIAL",
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "4fe044bcc9a8a9e5045715eb91de8f8a7723a2d4c2694cc4648c3c3c0d98060e",
+      "model_group_id": "8089f4e11f26a956020b66b8bcf18a8f17a3e23ed2e49683c621f72e099da46d",
+      "run_id": "000:ocr-05",
+      "engine": "metric-htr",
+      "model_id": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
+      "model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e"
+    }
+  ],
+  "paired_comparisons": [],
+  "not_evaluated_explanation": "No comparable approved units in the selected cohort/track"
+}

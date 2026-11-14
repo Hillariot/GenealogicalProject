@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "newspaper_02",
+  "document_id": null,
+  "document_type": "newspaper",
+  "synthetic": false,
+  "page_number": 1,
+  "image": {
+    "path": "images/newspaper_02.jpg",
+    "sha256": "8afb7c775ee14c0dde37ea1afcc763d1734356788f24fb2fbaa453e7e167c577",
+    "width": 700,
+    "height": 684
+  },
+  "source": {
+    "description": "Legacy newspaper control set",
+    "uri": null,
+    "archive": null,
+    "region": null,
+    "rights": null
+  },
+  "language": "ru",
+  "script": "printed",
+  "orthography": "unknown",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "draft",
+    "original_text": "По Мордовско-Паевско-\nму сельскому совету\nЕрочкина Анна Мироновна\nПантелейкин Михаил Алексеевич\nТряпкин Герасим Назарович\nВельмяйкина Татьяна Федоровна\nПантелейкин Петр Барисович\nСамоварнов Степан Ильич\nСамоварнов Дмитрий Иванович\n",
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}

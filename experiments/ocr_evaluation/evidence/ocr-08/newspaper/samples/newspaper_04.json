@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "newspaper_04",
+  "document_id": null,
+  "document_type": "newspaper",
+  "synthetic": false,
+  "page_number": 1,
+  "image": {
+    "path": "images/newspaper_04.jpg",
+    "sha256": "5fc2d854aefc7e30887a718e5fee87a11b9ff2a39b8385d429255f7f71201db6",
+    "width": 581,
+    "height": 435
+  },
+  "source": {
+    "description": "Legacy newspaper control set",
+    "uri": null,
+    "archive": null,
+    "region": null,
+    "rights": null
+  },
+  "language": "ru",
+  "script": "printed",
+  "orthography": "unknown",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "draft",
+    "original_text": "По Кульмеженскому\nсельскому совету\n\nПанюшкина Анна Константиновна\nМикишина Нина Павловна\nАбрашкин Михаил Викторович\nПузаков Федор Максимович\nЮшин Василий Иванович\nМикшин Матвей Трофимович\nЮткин Лукьян Николаевич\nАлеканкина Анна Фоминична\nМикишин Максим Трофимович.\n",
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}

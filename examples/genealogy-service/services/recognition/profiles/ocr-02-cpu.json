@@ -1,0 +1,17 @@
+{
+  "print-cpu-pilot": {
+    "adapter": {
+      "engine": "tesseract",
+      "device": "cpu",
+      "weights": "tesseract"
+    }
+  },
+  "rapidocr-cyrillic-cpu": {
+    "adapter": {
+      "engine": "rapidocr",
+      "device": "cpu",
+      "weights": "rapidocr"
+    },
+    "expected_model_version": "sha256:e5c7bb8d2afe6c53c0b96c051007bfc22ed414c52f4fd36c72ed1036a17afbdb"
+  }
+}

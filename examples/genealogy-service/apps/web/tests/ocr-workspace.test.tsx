@@ -54,6 +54,14 @@ it('pairs the correct scan/text on multiple pages, retains Unicode and shows par
   expect(screen.getByText('Оригинал страницы 2')).toBeVisible();
   expect(screen.getByText(/Распознавание завершено частично/)).toBeVisible();
 });
+it('defaults to a correction when a newer machine version is present', async () => {
+  vi.mocked(api.allResults).mockResolvedValue([ocr1, correction, ocr2]);
+  show();
+  expect(await ready()).toHaveValue((correction.payload.data as { text: string }).text);
+  expect(screen.getByRole('combobox', { name: 'История версий' })).toHaveValue(correction.id);
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'История версий' }), ocr1.id);
+  expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);
+});
 it('viewer can read history but cannot edit, save or reprocess', async () => {
   user = viewer;
   vi.mocked(api.allResults).mockResolvedValue([correction, ocr1, ocr2]);

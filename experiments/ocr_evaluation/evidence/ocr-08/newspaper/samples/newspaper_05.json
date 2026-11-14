@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "newspaper_05",
+  "document_id": null,
+  "document_type": "newspaper",
+  "synthetic": false,
+  "page_number": 1,
+  "image": {
+    "path": "images/newspaper_05.jpg",
+    "sha256": "23499720013ff71bf9b949329aa91af55e5d6dedb45670f561c00d3cc1ff337f",
+    "width": 554,
+    "height": 483
+  },
+  "source": {
+    "description": "Legacy newspaper control set",
+    "uri": null,
+    "archive": null,
+    "region": null,
+    "rights": null
+  },
+  "language": "ru",
+  "script": "printed",
+  "orthography": "unknown",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "draft",
+    "original_text": "По Кириклеевско-Май-\nданскому сельскому\nсовету\nБуйнов Дмитрий Алексеевич\nШулюкина Пелагея Никифоровна\nСеливанов Максим Семенович\nБудин Максим Васильевич\nМухортова Вера Захаровна\nКолодникова Мария Ивановна\nВласкин Илья Николаевич\nКлочков Максим Евдокимович\nАгейкин Тимофей Максимович\nБудин Михаил Михайлович.\n",
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}

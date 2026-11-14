@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from genealogy_ocr.api import DocumentRequest, OCRService, PageRequest
+from genealogy_ocr.api import DocumentOutcome, DocumentRequest, OCRService, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.local import LocalStorage
 from genealogy_ocr.storage import LocalRecognitionStore
@@ -18,6 +18,11 @@ def main():
     parser.add_argument("--weights-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True, help="New immutable run directory")
     parser.add_argument("--document", action="store_true")
+    parser.add_argument(
+        "--normalized",
+        action="store_true",
+        help="Also write OCR-01 document output to ocr-result.json",
+    )
     args = parser.parse_args()
     try:
         catalog = {
@@ -37,7 +42,17 @@ def main():
         else:
             result = service.recognize_page(request)
             LocalRecognitionStore(output / "pages").save(result)
-        LocalStorage(output).write("result.json", result.model_dump(mode="json"))
+        output_store = LocalStorage(output)
+        output_store.write("result.json", result.model_dump(mode="json"))
+        if args.normalized:
+            document = (
+                result
+                if isinstance(result, DocumentOutcome)
+                else DocumentOutcome(
+                    document_id=result.source.ids.document_id, status=result.status, pages=[result]
+                )
+            )
+            output_store.write("ocr-result.json", document.to_ocr_result().model_dump(mode="json"))
         print(json.dumps({"status": result.status, "output": str(output)}, ensure_ascii=False))
         return 0 if result.status == "completed" else 2
     except (OSError, ValueError, KeyError, TypeError) as exc:

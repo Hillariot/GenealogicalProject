@@ -182,6 +182,7 @@ class ProcessingJob(Identity, Created, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
     input_version_ids: Mapped[list[str] | None] = mapped_column(JSON)
+    ocr_page_id: Mapped[str | None] = mapped_column(ForeignKey("document_pages.id"))
     max_attempts: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     lease_token: Mapped[str | None] = mapped_column(String(32))
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)

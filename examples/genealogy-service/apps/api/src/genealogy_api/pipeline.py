@@ -3,11 +3,13 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 from genealogy_extraction import BaselineExtractor, ExtractionRequest
-from genealogy_ocr.api import PageOutcome, PageRequest
+from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.local import LocalStorage
+from genealogy_ocr.service import failed as failed_ocr
 from PIL import Image
 from starlette.concurrency import run_in_threadpool
 
@@ -15,7 +17,43 @@ from genealogy_api.models import ProcessingJob
 from genealogy_api.ocr_process import run_process
 from genealogy_api.processing import HandlerResult, PermanentProcessingError
 from genealogy_api.repositories.documents import DocumentRepository
-from genealogy_api.services.results import stable_id, text_of
+from genealogy_api.services.results import current_text_version, stable_id, text_of
+
+
+async def recognize_page(args, work, settings, page, catalog):
+    started = monotonic()
+    try:
+        exit_code = await run_process(args, work, settings.ocr_page_timeout_seconds)
+    except TimeoutError:
+        code = "timeout"
+    except OSError:
+        code = "OCR_PROCESS_FAILED"
+    else:
+        if exit_code not in {0, 2}:
+            code = "OCR_PROCESS_FAILED"
+        else:
+            output = work / "out/result.json"
+            try:
+                if output.stat().st_size <= settings.max_result_bytes:
+                    outcome = PageOutcome.model_validate_json(output.read_bytes())
+                    if outcome.request == page and exit_code == (
+                        0 if outcome.status == "completed" else 2
+                    ):
+                        return outcome
+            except (OSError, ValueError):
+                pass
+            code = "OCR_INVALID_OUTPUT"
+
+    profile = Profile.model_validate(catalog[page.model])
+
+    def record_failure(sample, root, config, weights):
+        return failed_ocr(
+            sample, profile, code, "OCR process did not return a usable page", monotonic() - started
+        )
+
+    return OCRService(
+        work, settings.ocr_weights_root, {page.model: profile}, executor=record_failure
+    ).recognize_page(page)
 
 
 async def process(context):
@@ -115,8 +153,9 @@ async def process(context):
                             )
                             store.write("request.json", request.model_dump(mode="json"))
                             store.write("catalog.json", catalog)
+                            return request
 
-                        await run_in_threadpool(prepare)
+                        page = await run_in_threadpool(prepare)
                         args = [
                             settings.ocr_python,
                             "-I",
@@ -133,19 +172,7 @@ async def process(context):
                             "--output",
                             str(work / "out"),
                         ]
-                        exit_code = await run_process(args, work, settings.ocr_page_timeout_seconds)
-                        if exit_code not in {0, 2}:
-                            raise PermanentProcessingError("OCR process configuration failure")
-                        output = work / "out/result.json"
-                        if output.stat().st_size > settings.max_result_bytes:
-                            raise PermanentProcessingError("OCR output exceeds limit")
-                        outcome = PageOutcome.model_validate_json(output.read_bytes())
-                        if (
-                            outcome.source.ids.document_id != context.document_id
-                            or outcome.source.ids.page_id != page_id
-                            or outcome.source.image.sha256 != opened.metadata.sha256
-                        ):
-                            raise PermanentProcessingError("OCR source identity mismatch")
+                        outcome = await recognize_page(args, work, settings, page, catalog)
                         payload = await results.publish(
                             context, page_id, "recognition", outcome.model_dump(mode="json")
                         )
@@ -157,6 +184,15 @@ async def process(context):
             text = text_of(payload)
             if text is not None:
                 texts[page_id] = (payload["artifact_version_id"], text)
+        if context.kind == "integration":
+            async with results.database.transaction() as session:
+                for page_id in context.page_ids:
+                    current = await current_text_version(session, page_id)
+                    if current is not None and current.artifact_kind == "correction":
+                        _, _, payload = await results._load(
+                            session, current.id, context.document_id
+                        )
+                        texts[page_id] = (current.id, text_of(payload))
         # Preserve successful/partial page outputs and extract available text even if other pages fail.
     if context.kind in {"integration", "extraction"}:
         for page_id, (version, text) in texts.items():
