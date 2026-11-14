@@ -21,6 +21,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True, help="New report directory")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--track", choices=["page", "regions"])
+    parser.add_argument("--document-type", choices=["newspaper", "metric_book", "revision_list"])
     parser.add_argument("--include-synthetic", action="store_true")
     parser.add_argument("--no-soft", action="store_true")
     args = parser.parse_args()
@@ -32,6 +33,8 @@ def main() -> int:
         )
         if args.track:
             config.track = args.track
+        if args.document_type:
+            config.document_type = args.document_type
         if args.include_synthetic:
             config.include_synthetic = True
         if args.no_soft:

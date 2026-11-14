@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from genealogy_api import pipeline
 from genealogy_api.main import create_app
-from genealogy_api.models import Document, DocumentPage
+from genealogy_api.models import Document, DocumentPage, User
 from genealogy_api.worker import run_delivery
 from genealogy_ocr.api import OCRService, PageRequest
 from genealogy_ocr.contracts import Profile
@@ -37,7 +37,7 @@ def ocr(r, tmp_path, monkeypatch):
             "ocr_profile": "fixture",
         }
     )
-    r.settings = r.app.state.settings = r.service.settings = settings
+    r.settings = r.app.state.settings = r.service.settings = r.results.settings = settings
     calls, failures = [], {}
 
     async def recognize(args, cwd, timeout):
@@ -187,6 +187,70 @@ def test_ordered_document_partial_and_page_retry(ocr, failure, error):
         assert page["image_sha256"] == hashlib.sha256(scans[number]).hexdigest()
         assert api.client.get(page["image_ref"]).content == scans[number]
         assert page["fragments"][0]["bbox"] == [1, 1, 4, 3]
+
+
+@pytest.mark.parametrize("category", ["newspaper", "metric_book", "revision_list"])
+def test_ocr_quality_api_round_trip(ocr, category):
+    api, calls, _ = ocr
+    scans = [image_bytes(size=(width, 8)) for width in (9, 11)]
+    response = upload(api, fields={"kind": category, "title": "Test OCR"}, content=scans[0])
+    assert response.status_code == 201, response.text
+    document = response.json()
+    path = f"/api/v1/documents/{document['id']}"
+    second = upload(api, url=f"{path}/pages", fields={"page_number": "2"}, content=scans[1])
+    assert second.status_code == 201, second.text
+
+    submit(api, path, "integration")
+    assert run(run_delivery(deliveries(api)[-1], api.service))
+    assert calls == [1, 2]
+    response = api.client.get(f"{path}/ocr")
+    assert response.status_code == 200, response.text
+    pages = response.json()["pages"]
+    assert [view["result"]["page_number"] for view in pages] == [1, 2]
+    for view, original in zip(pages, scans, strict=True):
+        result = view["result"]
+        assert result["document_type"] == category
+        assert result["image_sha256"] == hashlib.sha256(original).hexdigest()
+        assert api.client.get(result["image_ref"]).content == original
+        assert result["fragments"][0]["bbox"] == [1, 1, 4, 3]
+        assert view["artifact_version_id"]
+
+    structured = api.client.get(f"{path}/structured").json()["pages"]
+    for view, record in zip(pages, structured, strict=True):
+        assert record["status"] == "available"
+        assert record["input_version_id"] == view["artifact_version_id"]
+        assert record["page"]["original_text"] == view["result"]["recognized_text"]
+
+    with api.engine.begin() as connection:
+        connection.execute(
+            User.__table__.insert().values(
+                id="researcher", login="local-test", role="researcher", is_active=True
+            )
+        )
+    original_path = f"{path}/results/{pages[0]['artifact_version_id']}"
+    original = api.client.get(original_path).json()
+    corrected_text = "Петров Иван Петрович родился около 1861 года. Въ селѣ."
+    response = api.client.post(
+        f"{original_path}/corrections",
+        json={
+            "correction_id": "ocr08-correction",
+            "based_on_sha256": original["sha256"],
+            "text": corrected_text,
+        },
+    )
+    assert response.status_code == 201, response.text
+    corrected = response.json()
+    assert api.client.get(f"{path}/results/{corrected['id']}").json() == corrected
+    assert api.client.get(original_path).json() == original
+    assert api.client.get(f"{path}/structured").json()["pages"][0]["status"] == "stale"
+
+    submit(api, path, "extraction")
+    assert run(run_delivery(deliveries(api)[-1], api.service))
+    assert calls == [1, 2]
+    actual = api.client.get(f"{path}/structured").json()["pages"]
+    assert actual[0]["status"] == "available" and actual[0]["input_version_id"] == corrected["id"]
+    assert actual[0]["page"]["original_text"] == corrected_text
+    assert actual[1]["input_version_id"] == pages[1]["artifact_version_id"]
 
 
 def test_one_page_result_and_new_unprocessed_page(ocr):

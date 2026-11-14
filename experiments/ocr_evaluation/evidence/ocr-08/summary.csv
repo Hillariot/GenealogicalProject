@@ -1,0 +1,5 @@
+document_type,model_id,text_evaluation_status,approved_units,diplomatic_cer,diplomatic_wer,pages_expected,pages_saved,page_retention_rate,pages_success,page_success_rate,pages_partial,pages_failed,pages_duplicate,pages_missing,pages_with_valid_image_link,pages_with_regions,regions,pages_with_exact_reference_geometry,processing_errors,processing_errors_by_code,documents_registered,documents_with_all_registered_pages_saved
+newspaper,tesseract/orus,NOT_EVALUATED,0,,,5,5,1.0,5,1.0,0,0,0,0,5,5,166,0,0,{},0,0
+newspaper,tesseract/rus,NOT_EVALUATED,0,,,5,5,1.0,5,1.0,0,0,0,0,5,5,168,0,0,{},0,0
+metric_book,PP-OCRv6_small_det+achimrabus/crnn-ctc-russian,NOT_EVALUATED,0,,,4,4,1.0,0,0.0,4,0,0,0,4,4,258,0,68,"{""metric_line_review"": 58, ""metric_line_unrecognized"": 10}",4,4
+revision_list,PP-OCRv6_small_det+achimrabus/crnn-ctc-russian,NOT_EVALUATED,0,,,6,6,1.0,0,0.0,6,0,0,0,6,6,686,0,100,"{""metric_line_review"": 93, ""metric_line_unrecognized"": 7}",1,1

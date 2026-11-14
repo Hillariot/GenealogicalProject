@@ -1,0 +1,1467 @@
+{
+  "schema_version": "1.0",
+  "status": "NOT_EVALUATED",
+  "created_at": "2026-11-14T04:43:10.029465+00:00",
+  "configuration": {
+    "schema_version": "1.0",
+    "track": "page",
+    "document_type": "newspaper",
+    "include_synthetic": false,
+    "soft_enabled": true,
+    "normalization": {
+      "unicode_nfc": true,
+      "line_endings": true,
+      "collapse_whitespace": true,
+      "strip_edges": true
+    },
+    "region_matches": []
+  },
+  "config_sha256": "ac5b11577ff3ed10c6c536a4765959336a1bafc59f510b138edb731a178983ec",
+  "versions": {
+    "jiwer": "4.0.0",
+    "rapidfuzz": "3.14.6"
+  },
+  "implementation_sha256": "ddd1478567a0b73d624c60c8bce77e459100843effaf1a77d8c169fd54fc13fd",
+  "samples_sha256": {
+    "newspaper_01": "7b0cd69e5712fe9a535acfa8028d29672f24c40b519c0e4554b86df58207d865",
+    "newspaper_02": "a52f6c07630fb36edd697463560145a8f0bd40f2ac75bacee24303aff5ee9183",
+    "newspaper_03": "3d82e9e83c31a39996a675ca66a5b66b7b18530ae608f9ac546dc6644630a361",
+    "newspaper_04": "354f186176dcda4f4cfe6e0d1b1e17442c807f49954ef5704bbdf945d9d5d08b",
+    "newspaper_05": "2f45f393e978998a12c60cf2c9b36eb83c658903c925769582001e1c3ed5f893"
+  },
+  "results_provenance": [
+    {
+      "path": "runs/newspaper-print/newspaper_01.json",
+      "sha256": "394f4452c9a60c55e2103d3104e056831097443e422b7ae4fd65f4cb0d9349ca"
+    },
+    {
+      "path": "runs/newspaper-print/newspaper_02.json",
+      "sha256": "af70097cd0a11ea5af17cbfd09bec5f19022aea27e7075da7e9f8e59e88d38b1"
+    },
+    {
+      "path": "runs/newspaper-print/newspaper_03.json",
+      "sha256": "0547337999f0b4d720cf9c09a06cdb9ccbf0d15638117453823dfc2f49665818"
+    },
+    {
+      "path": "runs/newspaper-print/newspaper_04.json",
+      "sha256": "14d61250470416949d1abdf53d3257a0eae70d47c4d3a199d5fd74a747ac2d25"
+    },
+    {
+      "path": "runs/newspaper-print/newspaper_05.json",
+      "sha256": "2c26ce14289fddc617319f303116c53459d19f8c3d2762369c933f454c91bbeb"
+    },
+    {
+      "path": "runs/newspaper-prereform/newspaper_01.json",
+      "sha256": "683cb92856556f93248913005b41fdf4aec1bbed15ad7a08c6f51dc51921050c"
+    },
+    {
+      "path": "runs/newspaper-prereform/newspaper_02.json",
+      "sha256": "b6e0c08b0b14cc3950f184172ae263b4ed3e3c850ae7d4768a31087c7a445de7"
+    },
+    {
+      "path": "runs/newspaper-prereform/newspaper_03.json",
+      "sha256": "2ef7fc5e98e8b19da7ae197272a9100cd99a545770584373e4cdbd30d1d569c5"
+    },
+    {
+      "path": "runs/newspaper-prereform/newspaper_04.json",
+      "sha256": "097ad9bf5fcbf60a73f5b10bb70d6511ba8a683f548e8d233e9023d2b194dd95"
+    },
+    {
+      "path": "runs/newspaper-prereform/newspaper_05.json",
+      "sha256": "c8fc4ca27153fa5700dfabbc2e2396540d316950157770c85a9a23ac3363115e"
+    }
+  ],
+  "input_errors": [],
+  "models": [
+    {
+      "group_id": "4f649f53c486a405ee5b16f54e72c0a7802c8c94b2e4c29bc50bc078e845886f",
+      "run_id": "001:newspaper-prereform",
+      "engine": "tesseract",
+      "model_id": "tesseract/orus",
+      "model_version": "sha256:1f27b4fd54b3f86c7719380d11c6f0c4ffbd4fca40b9d87e1270b67e6fa1409f",
+      "engine_version": "tesseract v5.5.3.20260724",
+      "runtime_versions": null,
+      "executable_sha256": "c66f0f12ed76f6aa455dac97684bbc86756d6a732380bee09122454cfda3f420",
+      "device": {
+        "kind": "cpu",
+        "name": "cpu"
+      },
+      "configuration": {
+        "adapter": {
+          "engine": "tesseract",
+          "weights": "iskra",
+          "device": "cpu",
+          "timeout_seconds": 120.0,
+          "psm": 3,
+          "batch_size": 1,
+          "decoder": "greedy",
+          "input_scope": "page",
+          "max_new_tokens": 512,
+          "max_pixels": 262144,
+          "newspaper": {
+            "language": "orus",
+            "deskew_degrees": 0.0,
+            "enhance_contrast": false
+          }
+        },
+        "frame_index": 0,
+        "order_policy": "Tesseract native block and line traversal",
+        "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+        "network": "local weights only",
+        "implementation_sha256": "eeab6aa8ba8a82f8810d48f89fa8e257a1950094fcc4c1cd10ca00eceeb0d920",
+        "weights_sha256": {
+          "orus.traineddata": "cac59e7e4b8e29de87a1ab8c831c8abff5bfc4492f137adc3bd31ec9e8bf2a13"
+        },
+        "input_conversion": "Pillow RGB8 PNG; EXIF orientation not applied",
+        "device": "cpu"
+      },
+      "configuration_sha256": "a20497b479022757d8feef8844ec60a19277048fb812e11c73b0ddc295b79581",
+      "cohort": "real",
+      "summary": {
+        "status": "NOT_EVALUATED",
+        "units_total": 5,
+        "approved_units": 0,
+        "units_evaluated": 0,
+        "approved_units_not_evaluated": 0,
+        "comparison_complete": false,
+        "not_evaluated_reasons": {
+          "REFERENCE_NOT_APPROVED": 5
+        },
+        "metrics": null,
+        "operational": {
+          "pages_expected": 5,
+          "pages_saved": 5,
+          "page_retention_rate": 1.0,
+          "pages_success": 5,
+          "page_success_rate": 1.0,
+          "pages_partial": 0,
+          "pages_failed": 0,
+          "pages_duplicate": 0,
+          "pages_missing": 0,
+          "pages_with_valid_image_link": 5,
+          "pages_with_regions": 5,
+          "regions": 166,
+          "pages_with_exact_reference_geometry": 0,
+          "processing_errors": 0,
+          "processing_errors_by_code": {},
+          "documents_registered": 0,
+          "documents_with_all_registered_pages_saved": 0
+        }
+      },
+      "by_document_type": {
+        "newspaper": {
+          "status": "NOT_EVALUATED",
+          "units_total": 5,
+          "approved_units": 0,
+          "units_evaluated": 0,
+          "approved_units_not_evaluated": 0,
+          "comparison_complete": false,
+          "not_evaluated_reasons": {
+            "REFERENCE_NOT_APPROVED": 5
+          },
+          "metrics": null,
+          "operational": {
+            "pages_expected": 5,
+            "pages_saved": 5,
+            "page_retention_rate": 1.0,
+            "pages_success": 5,
+            "page_success_rate": 1.0,
+            "pages_partial": 0,
+            "pages_failed": 0,
+            "pages_duplicate": 0,
+            "pages_missing": 0,
+            "pages_with_valid_image_link": 5,
+            "pages_with_regions": 5,
+            "regions": 166,
+            "pages_with_exact_reference_geometry": 0,
+            "processing_errors": 0,
+            "processing_errors_by_code": {},
+            "documents_registered": 0,
+            "documents_with_all_registered_pages_saved": 0
+          }
+        },
+        "metric_book": {
+          "status": "NOT_EVALUATED",
+          "units_total": 0,
+          "approved_units": 0,
+          "units_evaluated": 0,
+          "approved_units_not_evaluated": 0,
+          "comparison_complete": false,
+          "not_evaluated_reasons": {},
+          "metrics": null,
+          "operational": {
+            "pages_expected": 0,
+            "pages_saved": 0,
+            "page_retention_rate": null,
+            "pages_success": 0,
+            "page_success_rate": null,
+            "pages_partial": 0,
+            "pages_failed": 0,
+            "pages_duplicate": 0,
+            "pages_missing": 0,
+            "pages_with_valid_image_link": 0,
+            "pages_with_regions": 0,
+            "regions": 0,
+            "pages_with_exact_reference_geometry": 0,
+            "processing_errors": 0,
+            "processing_errors_by_code": {},
+            "documents_registered": 0,
+            "documents_with_all_registered_pages_saved": 0
+          }
+        },
+        "revision_list": {
+          "status": "NOT_EVALUATED",
+          "units_total": 0,
+          "approved_units": 0,
+          "units_evaluated": 0,
+          "approved_units_not_evaluated": 0,
+          "comparison_complete": false,
+          "not_evaluated_reasons": {},
+          "metrics": null,
+          "operational": {
+            "pages_expected": 0,
+            "pages_saved": 0,
+            "page_retention_rate": null,
+            "pages_success": 0,
+            "page_success_rate": null,
+            "pages_partial": 0,
+            "pages_failed": 0,
+            "pages_duplicate": 0,
+            "pages_missing": 0,
+            "pages_with_valid_image_link": 0,
+            "pages_with_regions": 0,
+            "regions": 0,
+            "pages_with_exact_reference_geometry": 0,
+            "processing_errors": 0,
+            "processing_errors_by_code": {},
+            "documents_registered": 0,
+            "documents_with_all_registered_pages_saved": 0
+          }
+        }
+      },
+      "pages": [
+        {
+          "image_id": "newspaper_01",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "7b0cd69e5712fe9a535acfa8028d29672f24c40b519c0e4554b86df58207d865",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 31,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "newspaper_02",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "a52f6c07630fb36edd697463560145a8f0bd40f2ac75bacee24303aff5ee9183",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 26,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "newspaper_03",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "3d82e9e83c31a39996a675ca66a5b66b7b18530ae608f9ac546dc6644630a361",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 41,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031",
+              "fragment-000032",
+              "fragment-000033",
+              "fragment-000034",
+              "fragment-000035",
+              "fragment-000036",
+              "fragment-000037",
+              "fragment-000038",
+              "fragment-000039",
+              "fragment-000040"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "newspaper_04",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "354f186176dcda4f4cfe6e0d1b1e17442c807f49954ef5704bbdf945d9d5d08b",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 33,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031",
+              "fragment-000032"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "newspaper_05",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "2f45f393e978998a12c60cf2c9b36eb83c658903c925769582001e1c3ed5f893",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 35,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031",
+              "fragment-000032",
+              "fragment-000033",
+              "fragment-000034"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        }
+      ],
+      "executions": [
+        {
+          "image_id": "newspaper_01",
+          "result_path": "runs/newspaper-prereform/newspaper_01.json",
+          "result_sha256": "683cb92856556f93248913005b41fdf4aec1bbed15ad7a08c6f51dc51921050c",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.40841350000118837,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        },
+        {
+          "image_id": "newspaper_02",
+          "result_path": "runs/newspaper-prereform/newspaper_02.json",
+          "result_sha256": "b6e0c08b0b14cc3950f184172ae263b4ed3e3c850ae7d4768a31087c7a445de7",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.41964579999330454,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        },
+        {
+          "image_id": "newspaper_03",
+          "result_path": "runs/newspaper-prereform/newspaper_03.json",
+          "result_sha256": "2ef7fc5e98e8b19da7ae197272a9100cd99a545770584373e4cdbd30d1d569c5",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.4561098999984097,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        },
+        {
+          "image_id": "newspaper_04",
+          "result_path": "runs/newspaper-prereform/newspaper_04.json",
+          "result_sha256": "097ad9bf5fcbf60a73f5b10bb70d6511ba8a683f548e8d233e9023d2b194dd95",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.4140751000086311,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        },
+        {
+          "image_id": "newspaper_05",
+          "result_path": "runs/newspaper-prereform/newspaper_05.json",
+          "result_sha256": "c8fc4ca27153fa5700dfabbc2e2396540d316950157770c85a9a23ac3363115e",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.45262320002075285,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        }
+      ],
+      "runtime_seconds_total": 2.1508675000222865,
+      "resources": {
+        "peak_rss_bytes": {
+          "value": null,
+          "measured_results": 0
+        },
+        "peak_vram_bytes": {
+          "value": null,
+          "measured_results": 0
+        },
+        "cpu_seconds": {
+          "value": null,
+          "measured_results": 0
+        }
+      }
+    },
+    {
+      "group_id": "761e4bf8375cfd8eae4afc05d78efcb7886e48e15b40b28b342d8e426ff7ff80",
+      "run_id": "000:newspaper-print",
+      "engine": "tesseract",
+      "model_id": "tesseract/rus",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "engine_version": "tesseract v5.5.3.20260724",
+      "runtime_versions": null,
+      "executable_sha256": "c66f0f12ed76f6aa455dac97684bbc86756d6a732380bee09122454cfda3f420",
+      "device": {
+        "kind": "cpu",
+        "name": "cpu"
+      },
+      "configuration": {
+        "adapter": {
+          "engine": "tesseract",
+          "weights": "tesseract",
+          "device": "cpu",
+          "timeout_seconds": 120.0,
+          "psm": 3,
+          "batch_size": 1,
+          "decoder": "greedy",
+          "input_scope": "page",
+          "max_new_tokens": 512,
+          "max_pixels": 262144,
+          "newspaper": {
+            "language": "rus",
+            "deskew_degrees": 0.0,
+            "enhance_contrast": false
+          }
+        },
+        "frame_index": 0,
+        "order_policy": "Tesseract native block and line traversal",
+        "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+        "network": "local weights only",
+        "implementation_sha256": "eeab6aa8ba8a82f8810d48f89fa8e257a1950094fcc4c1cd10ca00eceeb0d920",
+        "weights_sha256": {
+          "rus.traineddata": "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225"
+        },
+        "input_conversion": "Pillow RGB8 PNG; EXIF orientation not applied",
+        "device": "cpu"
+      },
+      "configuration_sha256": "5409e52593ae13a969a62dc4cdabb66d3d7fd85df0a639bc577508ba065ed449",
+      "cohort": "real",
+      "summary": {
+        "status": "NOT_EVALUATED",
+        "units_total": 5,
+        "approved_units": 0,
+        "units_evaluated": 0,
+        "approved_units_not_evaluated": 0,
+        "comparison_complete": false,
+        "not_evaluated_reasons": {
+          "REFERENCE_NOT_APPROVED": 5
+        },
+        "metrics": null,
+        "operational": {
+          "pages_expected": 5,
+          "pages_saved": 5,
+          "page_retention_rate": 1.0,
+          "pages_success": 5,
+          "page_success_rate": 1.0,
+          "pages_partial": 0,
+          "pages_failed": 0,
+          "pages_duplicate": 0,
+          "pages_missing": 0,
+          "pages_with_valid_image_link": 5,
+          "pages_with_regions": 5,
+          "regions": 168,
+          "pages_with_exact_reference_geometry": 0,
+          "processing_errors": 0,
+          "processing_errors_by_code": {},
+          "documents_registered": 0,
+          "documents_with_all_registered_pages_saved": 0
+        }
+      },
+      "by_document_type": {
+        "newspaper": {
+          "status": "NOT_EVALUATED",
+          "units_total": 5,
+          "approved_units": 0,
+          "units_evaluated": 0,
+          "approved_units_not_evaluated": 0,
+          "comparison_complete": false,
+          "not_evaluated_reasons": {
+            "REFERENCE_NOT_APPROVED": 5
+          },
+          "metrics": null,
+          "operational": {
+            "pages_expected": 5,
+            "pages_saved": 5,
+            "page_retention_rate": 1.0,
+            "pages_success": 5,
+            "page_success_rate": 1.0,
+            "pages_partial": 0,
+            "pages_failed": 0,
+            "pages_duplicate": 0,
+            "pages_missing": 0,
+            "pages_with_valid_image_link": 5,
+            "pages_with_regions": 5,
+            "regions": 168,
+            "pages_with_exact_reference_geometry": 0,
+            "processing_errors": 0,
+            "processing_errors_by_code": {},
+            "documents_registered": 0,
+            "documents_with_all_registered_pages_saved": 0
+          }
+        },
+        "metric_book": {
+          "status": "NOT_EVALUATED",
+          "units_total": 0,
+          "approved_units": 0,
+          "units_evaluated": 0,
+          "approved_units_not_evaluated": 0,
+          "comparison_complete": false,
+          "not_evaluated_reasons": {},
+          "metrics": null,
+          "operational": {
+            "pages_expected": 0,
+            "pages_saved": 0,
+            "page_retention_rate": null,
+            "pages_success": 0,
+            "page_success_rate": null,
+            "pages_partial": 0,
+            "pages_failed": 0,
+            "pages_duplicate": 0,
+            "pages_missing": 0,
+            "pages_with_valid_image_link": 0,
+            "pages_with_regions": 0,
+            "regions": 0,
+            "pages_with_exact_reference_geometry": 0,
+            "processing_errors": 0,
+            "processing_errors_by_code": {},
+            "documents_registered": 0,
+            "documents_with_all_registered_pages_saved": 0
+          }
+        },
+        "revision_list": {
+          "status": "NOT_EVALUATED",
+          "units_total": 0,
+          "approved_units": 0,
+          "units_evaluated": 0,
+          "approved_units_not_evaluated": 0,
+          "comparison_complete": false,
+          "not_evaluated_reasons": {},
+          "metrics": null,
+          "operational": {
+            "pages_expected": 0,
+            "pages_saved": 0,
+            "page_retention_rate": null,
+            "pages_success": 0,
+            "page_success_rate": null,
+            "pages_partial": 0,
+            "pages_failed": 0,
+            "pages_duplicate": 0,
+            "pages_missing": 0,
+            "pages_with_valid_image_link": 0,
+            "pages_with_regions": 0,
+            "regions": 0,
+            "pages_with_exact_reference_geometry": 0,
+            "processing_errors": 0,
+            "processing_errors_by_code": {},
+            "documents_registered": 0,
+            "documents_with_all_registered_pages_saved": 0
+          }
+        }
+      },
+      "pages": [
+        {
+          "image_id": "newspaper_01",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "7b0cd69e5712fe9a535acfa8028d29672f24c40b519c0e4554b86df58207d865",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 32,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "newspaper_02",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "a52f6c07630fb36edd697463560145a8f0bd40f2ac75bacee24303aff5ee9183",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 26,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "newspaper_03",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "3d82e9e83c31a39996a675ca66a5b66b7b18530ae608f9ac546dc6644630a361",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 42,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031",
+              "fragment-000032",
+              "fragment-000033",
+              "fragment-000034",
+              "fragment-000035",
+              "fragment-000036",
+              "fragment-000037",
+              "fragment-000038",
+              "fragment-000039",
+              "fragment-000040",
+              "fragment-000041"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "newspaper_04",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "354f186176dcda4f4cfe6e0d1b1e17442c807f49954ef5704bbdf945d9d5d08b",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 33,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031",
+              "fragment-000032"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        },
+        {
+          "image_id": "newspaper_05",
+          "document_id": null,
+          "page_number": 1,
+          "document_type": "newspaper",
+          "sample_sha256": "2f45f393e978998a12c60cf2c9b36eb83c658903c925769582001e1c3ed5f893",
+          "source_uri": null,
+          "image_check": "HASH_AND_RASTER_DIMENSIONS",
+          "result_status": "success",
+          "regions": 35,
+          "processing_errors": {},
+          "region_validation": "VALID_PREDICTED_GEOMETRY",
+          "alignment": {
+            "problems": {},
+            "unmatched_predictions": [
+              "fragment-000000",
+              "fragment-000001",
+              "fragment-000002",
+              "fragment-000003",
+              "fragment-000004",
+              "fragment-000005",
+              "fragment-000006",
+              "fragment-000007",
+              "fragment-000008",
+              "fragment-000009",
+              "fragment-000010",
+              "fragment-000011",
+              "fragment-000012",
+              "fragment-000013",
+              "fragment-000014",
+              "fragment-000015",
+              "fragment-000016",
+              "fragment-000017",
+              "fragment-000018",
+              "fragment-000019",
+              "fragment-000020",
+              "fragment-000021",
+              "fragment-000022",
+              "fragment-000023",
+              "fragment-000024",
+              "fragment-000025",
+              "fragment-000026",
+              "fragment-000027",
+              "fragment-000028",
+              "fragment-000029",
+              "fragment-000030",
+              "fragment-000031",
+              "fragment-000032",
+              "fragment-000033",
+              "fragment-000034"
+            ],
+            "unknown_reference_mappings": []
+          },
+          "summary": {
+            "status": "NOT_EVALUATED",
+            "units_total": 1,
+            "approved_units": 0,
+            "units_evaluated": 0,
+            "approved_units_not_evaluated": 0,
+            "comparison_complete": false,
+            "not_evaluated_reasons": {
+              "REFERENCE_NOT_APPROVED": 1
+            },
+            "metrics": null
+          }
+        }
+      ],
+      "executions": [
+        {
+          "image_id": "newspaper_01",
+          "result_path": "runs/newspaper-print/newspaper_01.json",
+          "result_sha256": "394f4452c9a60c55e2103d3104e056831097443e422b7ae4fd65f4cb0d9349ca",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.289248300017789,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        },
+        {
+          "image_id": "newspaper_02",
+          "result_path": "runs/newspaper-print/newspaper_02.json",
+          "result_sha256": "af70097cd0a11ea5af17cbfd09bec5f19022aea27e7075da7e9f8e59e88d38b1",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.28378900000825524,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        },
+        {
+          "image_id": "newspaper_03",
+          "result_path": "runs/newspaper-print/newspaper_03.json",
+          "result_sha256": "0547337999f0b4d720cf9c09a06cdb9ccbf0d15638117453823dfc2f49665818",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.28292399999918416,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        },
+        {
+          "image_id": "newspaper_04",
+          "result_path": "runs/newspaper-print/newspaper_04.json",
+          "result_sha256": "14d61250470416949d1abdf53d3257a0eae70d47c4d3a199d5fd74a747ac2d25",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.255213399999775,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        },
+        {
+          "image_id": "newspaper_05",
+          "result_path": "runs/newspaper-print/newspaper_05.json",
+          "result_sha256": "2c26ce14289fddc617319f303116c53459d19f8c3d2762369c933f454c91bbeb",
+          "status": "success",
+          "runtime": {
+            "seconds": 0.27168320000055246,
+            "includes_model_loading": true
+          },
+          "resources": null,
+          "errors": [],
+          "engine_version": "tesseract v5.5.3.20260724",
+          "runtime_versions": null
+        }
+      ],
+      "runtime_seconds_total": 1.3828579000255559,
+      "resources": {
+        "peak_rss_bytes": {
+          "value": null,
+          "measured_results": 0
+        },
+        "peak_vram_bytes": {
+          "value": null,
+          "measured_results": 0
+        },
+        "cpu_seconds": {
+          "value": null,
+          "measured_results": 0
+        }
+      }
+    }
+  ],
+  "units": [
+    {
+      "image_id": "newspaper_01",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "26180ec6260a5eb5d4511925d0547c37af7e4849629240b90f79e27d445e8845",
+      "model_group_id": "4f649f53c486a405ee5b16f54e72c0a7802c8c94b2e4c29bc50bc078e845886f",
+      "run_id": "001:newspaper-prereform",
+      "engine": "tesseract",
+      "model_id": "tesseract/orus",
+      "model_version": "sha256:1f27b4fd54b3f86c7719380d11c6f0c4ffbd4fca40b9d87e1270b67e6fa1409f"
+    },
+    {
+      "image_id": "newspaper_02",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "721b7a4cfe48b6f45d203d7ec8450964e045cd560cac53b1b4c513b0b1f5aef2",
+      "model_group_id": "4f649f53c486a405ee5b16f54e72c0a7802c8c94b2e4c29bc50bc078e845886f",
+      "run_id": "001:newspaper-prereform",
+      "engine": "tesseract",
+      "model_id": "tesseract/orus",
+      "model_version": "sha256:1f27b4fd54b3f86c7719380d11c6f0c4ffbd4fca40b9d87e1270b67e6fa1409f"
+    },
+    {
+      "image_id": "newspaper_03",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "32696143f1bbc97031f05818d09b58460a24d0e803dc3e3a25570de60f9fbd1f",
+      "model_group_id": "4f649f53c486a405ee5b16f54e72c0a7802c8c94b2e4c29bc50bc078e845886f",
+      "run_id": "001:newspaper-prereform",
+      "engine": "tesseract",
+      "model_id": "tesseract/orus",
+      "model_version": "sha256:1f27b4fd54b3f86c7719380d11c6f0c4ffbd4fca40b9d87e1270b67e6fa1409f"
+    },
+    {
+      "image_id": "newspaper_04",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "2d51c7a235f9d50be0d077bbc7ec68d4f62ef1b73a5c0aa89b76ac4da4fb92dd",
+      "model_group_id": "4f649f53c486a405ee5b16f54e72c0a7802c8c94b2e4c29bc50bc078e845886f",
+      "run_id": "001:newspaper-prereform",
+      "engine": "tesseract",
+      "model_id": "tesseract/orus",
+      "model_version": "sha256:1f27b4fd54b3f86c7719380d11c6f0c4ffbd4fca40b9d87e1270b67e6fa1409f"
+    },
+    {
+      "image_id": "newspaper_05",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "1b571552e2d59368c6f034719de79fd5fa75386619a9211fc2ba6eb7dafbb494",
+      "model_group_id": "4f649f53c486a405ee5b16f54e72c0a7802c8c94b2e4c29bc50bc078e845886f",
+      "run_id": "001:newspaper-prereform",
+      "engine": "tesseract",
+      "model_id": "tesseract/orus",
+      "model_version": "sha256:1f27b4fd54b3f86c7719380d11c6f0c4ffbd4fca40b9d87e1270b67e6fa1409f"
+    },
+    {
+      "image_id": "newspaper_01",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "f859147541527047bc9502b12aa9dd05e88060f80b9177b08abcdcaa5faab2dc",
+      "model_group_id": "761e4bf8375cfd8eae4afc05d78efcb7886e48e15b40b28b342d8e426ff7ff80",
+      "run_id": "000:newspaper-print",
+      "engine": "tesseract",
+      "model_id": "tesseract/rus",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199"
+    },
+    {
+      "image_id": "newspaper_02",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "42849106ae624f44c9256fa88955804977bbb3877466f53f28f64cf98dc3ba70",
+      "model_group_id": "761e4bf8375cfd8eae4afc05d78efcb7886e48e15b40b28b342d8e426ff7ff80",
+      "run_id": "000:newspaper-print",
+      "engine": "tesseract",
+      "model_id": "tesseract/rus",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199"
+    },
+    {
+      "image_id": "newspaper_03",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "3e08cea37c308cc640afb28b7318ae2242f7cb6c3cc7912e427b0f57b72a982b",
+      "model_group_id": "761e4bf8375cfd8eae4afc05d78efcb7886e48e15b40b28b342d8e426ff7ff80",
+      "run_id": "000:newspaper-print",
+      "engine": "tesseract",
+      "model_id": "tesseract/rus",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199"
+    },
+    {
+      "image_id": "newspaper_04",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "0a9f72ce12a26d00e95e1dde96797f27d03bdd088b229c3ed4005188d20d702b",
+      "model_group_id": "761e4bf8375cfd8eae4afc05d78efcb7886e48e15b40b28b342d8e426ff7ff80",
+      "run_id": "000:newspaper-print",
+      "engine": "tesseract",
+      "model_id": "tesseract/rus",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199"
+    },
+    {
+      "image_id": "newspaper_05",
+      "document_type": "newspaper",
+      "synthetic": false,
+      "track": "page",
+      "unit_id": "page",
+      "reference_status": "draft",
+      "status": "NOT_EVALUATED",
+      "reasons": [
+        "REFERENCE_NOT_APPROVED"
+      ],
+      "limitations": [
+        "UNMATCHED_PREDICTION_REGIONS"
+      ],
+      "metrics": null,
+      "reference_sha256": null,
+      "hypothesis_sha256": "74b44b3cbd9c10e5afe766e1d967634390a8f86f2385d27920f9d063af3d4206",
+      "model_group_id": "761e4bf8375cfd8eae4afc05d78efcb7886e48e15b40b28b342d8e426ff7ff80",
+      "run_id": "000:newspaper-print",
+      "engine": "tesseract",
+      "model_id": "tesseract/rus",
+      "model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199"
+    }
+  ],
+  "paired_comparisons": [],
+  "not_evaluated_explanation": "No comparable approved units in the selected cohort/track"
+}

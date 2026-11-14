@@ -10,15 +10,19 @@ import re
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
+from itertools import combinations
 from pathlib import Path
 from typing import Literal
 
 import jiwer
+from genealogy_ocr.local import safe_path
+from PIL import Image
 from pydantic import Field, model_validator
 
 from devbridge.config import Identifier, Model
 from devbridge.storage import LocalStorage
 from tests.ocr_benchmark.benchmark import (
+    Category,
     Result,
     Sample,
     digest_file,
@@ -54,6 +58,7 @@ class RegionMatch(Model):
 class EvaluationConfig(Model):
     schema_version: Literal["1.0"] = "1.0"
     track: Literal["page", "regions"] = "page"
+    document_type: Category | None = None
     include_synthetic: bool = False
     soft_enabled: bool = True
     normalization: SoftNormalization = Field(default_factory=SoftNormalization)
@@ -269,6 +274,9 @@ OUTPUT_CONFIG_KEYS = {
     "runtime_versions",
     "confidence_scale",
     "executable_sha256",
+    "text_layout",
+    "errors",
+    "effective_to_original_affine",
 }
 
 
@@ -280,6 +288,8 @@ def model_identity(result: Result, run_id: str) -> dict:
         "model_id": result.model_id,
         "model_version": result.model_version,
         "engine_version": result.configuration.get("engine_version", "unavailable"),
+        "runtime_versions": result.configuration.get("runtime_versions"),
+        "executable_sha256": result.configuration.get("executable_sha256"),
         "device": result.device.model_dump(mode="json"),
         "configuration": config,
         "configuration_sha256": digest_json(config),
@@ -307,6 +317,117 @@ def resource_summary(records: list[dict]) -> dict:
     return summary
 
 
+def check_image_dimensions(root: Path, sample: Sample):
+    path = safe_path(root, sample.image.path)
+    if sample.synthetic and path.suffix.lower() == ".svg":
+        return "HASH_ONLY_SYNTHETIC_SVG"
+    with Image.open(path) as raster:
+        if raster.size != (sample.image.width, sample.image.height):
+            raise ValueError(f"image dimensions mismatch: {sample.image_id}")
+        raster.verify()
+    return "HASH_AND_RASTER_DIMENSIONS"
+
+
+def page_record(sample, result, candidates, layout, image_check, sample_sha256):
+    reference_geometry = bool(sample.regions)
+    return {
+        "image_id": sample.image_id,
+        "document_id": sample.document_id,
+        "page_number": sample.page_number,
+        "document_type": sample.document_type,
+        "sample_sha256": sample_sha256,
+        "source_uri": sample.source.uri,
+        "image_check": image_check,
+        "result_status": (
+            result.status if result is not None else "duplicate" if candidates else "missing"
+        ),
+        "regions": len(result.regions) if result else 0,
+        "processing_errors": dict(
+            Counter(error.code for candidate, _ in candidates for error in candidate.errors)
+        ),
+        "region_validation": (
+            "EXACT_REFERENCE_GEOMETRY"
+            if result and reference_geometry and not any(layout.values())
+            else "REFERENCE_GEOMETRY_DIFFERS"
+            if result and reference_geometry
+            else "VALID_PREDICTED_GEOMETRY"
+            if result and result.regions
+            else "NO_REGIONS"
+        ),
+        "alignment": layout,
+    }
+
+
+def operational(pages):
+    states = Counter(page["result_status"] for page in pages)
+    errors = Counter()
+    for page in pages:
+        errors.update(page["processing_errors"])
+    documents = defaultdict(list)
+    for page in pages:
+        if page["document_id"] is not None:
+            documents[page["document_id"]].append(page)
+    saved = sum(states[status] for status in ("success", "partial", "failed"))
+    total = len(pages)
+    return {
+        "pages_expected": total,
+        "pages_saved": saved,
+        "page_retention_rate": saved / total if total else None,
+        "pages_success": states["success"],
+        "page_success_rate": states["success"] / total if total else None,
+        "pages_partial": states["partial"],
+        "pages_failed": states["failed"],
+        "pages_duplicate": states["duplicate"],
+        "pages_missing": states["missing"],
+        "pages_with_valid_image_link": saved,
+        "pages_with_regions": sum(page["regions"] > 0 for page in pages),
+        "regions": sum(page["regions"] for page in pages),
+        "pages_with_exact_reference_geometry": sum(
+            page["region_validation"] == "EXACT_REFERENCE_GEOMETRY" for page in pages
+        ),
+        "processing_errors": errors.total(),
+        "processing_errors_by_code": dict(errors),
+        "documents_registered": len(documents),
+        "documents_with_all_registered_pages_saved": sum(
+            all(page["result_status"] in {"success", "partial", "failed"} for page in items)
+            for items in documents.values()
+        ),
+    }
+
+
+def paired_comparisons(models, rows):
+    by_model = defaultdict(dict)
+    for row in rows:
+        if row["status"] == "EVALUATED":
+            key = (row["image_id"], row["unit_id"], row["reference_sha256"])
+            by_model[row["model_group_id"]][key] = row
+    comparisons = []
+    for left, right in combinations(models, 2):
+        if left["cohort"] != right["cohort"]:
+            continue
+        ids = (left["group_id"], right["group_id"])
+        first, second = (by_model[group_id] for group_id in ids)
+        shared = sorted(first.keys() & second.keys())
+        if not shared:
+            continue
+        for category in sorted({first[key]["document_type"] for key in shared}):
+            keys = [key for key in shared if first[key]["document_type"] == category]
+            comparisons.append(
+                {
+                    "document_type": category,
+                    "groups": ids,
+                    "shared_units": [
+                        {"image_id": image_id, "unit_id": unit_id, "reference_sha256": digest}
+                        for image_id, unit_id, digest in keys
+                    ],
+                    "scores": [
+                        aggregate([group[key] for key in keys]) for group in (first, second)
+                    ],
+                }
+            )
+    return comparisons
+
+
 def reject_nonfinite(value: str):
     raise ValueError(f"Non-finite JSON number is not a valid measurement: {value}")
 
@@ -315,10 +436,12 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
     root = root.resolve()
     if not (root / "samples").is_dir():
         raise ValueError("Canonical benchmark samples directory is missing")
-    samples, sample_hashes = {}, {}
+    samples, sample_hashes, image_checks = {}, {}, {}
     for path in sorted((root / "samples").glob("*/*.json")):
         if not path.resolve().is_relative_to(root):
             raise ValueError("Sample path escapes benchmark root")
+        if config.document_type and path.parent.name != config.document_type:
+            continue
         sample = load_sample(path, root)
         if path.stem != sample.image_id or path.parent.name != sample.document_type:
             raise ValueError("Sample path/category/image_id mismatch")
@@ -326,6 +449,7 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
             raise ValueError("Duplicate registered image_id")
         samples[sample.image_id] = sample
         sample_hashes[sample.image_id] = digest_file(path)
+        image_checks[sample.image_id] = check_image_dimensions(root, sample)
     groups, input_errors, provenance = {}, [], []
     for index, run in enumerate(runs):
         run = run.resolve()
@@ -383,10 +507,14 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
             rows.extend(compared)
             pages.append(
                 {
-                    "image_id": sample.image_id,
-                    "document_type": sample.document_type,
-                    "sample_sha256": sample_hashes[sample.image_id],
-                    "alignment": layout,
+                    **page_record(
+                        sample,
+                        result,
+                        candidates,
+                        layout,
+                        image_checks[sample.image_id],
+                        sample_hashes[sample.image_id],
+                    ),
                     "summary": aggregate(compared),
                 }
             )
@@ -407,14 +535,17 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
                     }
                 )
         by_type = {
-            category: aggregate([r for r in rows if r["document_type"] == category])
+            category: {
+                **aggregate([r for r in rows if r["document_type"] == category]),
+                "operational": operational([p for p in pages if p["document_type"] == category]),
+            }
             for category in ["newspaper", "metric_book", "revision_list"]
         }
         models.append(
             {
                 "group_id": group_id,
                 **identity,
-                "summary": aggregate(rows),
+                "summary": {**aggregate(rows), "operational": operational(pages)},
                 "by_document_type": by_type,
                 "pages": pages,
                 "executions": execution_records,
@@ -438,6 +569,7 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
         "input_errors": input_errors,
         "models": models,
         "units": all_rows,
+        "paired_comparisons": paired_comparisons(models, all_rows),
         "not_evaluated_explanation": "No comparable approved units in the selected cohort/track"
         if not any(r["status"] == "EVALUATED" for r in all_rows)
         else None,
@@ -528,6 +660,7 @@ def export_report(report: dict, output: Path):
                     **identity,
                     "document_type": category,
                     **summary,
+                    **summary.get("operational", {}),
                     **metric_columns(summary["metrics"]),
                 }
             )
@@ -563,6 +696,7 @@ def export_report(report: dict, output: Path):
                 "approved_units_not_evaluated",
                 "comparison_complete",
                 "not_evaluated_reasons",
+                *operational([]),
                 *metrics,
             ],
         ),

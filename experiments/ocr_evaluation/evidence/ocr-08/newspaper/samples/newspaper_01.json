@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "newspaper_01",
+  "document_id": null,
+  "document_type": "newspaper",
+  "synthetic": false,
+  "page_number": 1,
+  "image": {
+    "path": "images/newspaper_01.jpg",
+    "sha256": "4a0502ca6fb5de7b4ec83cbc2fcb4cecf9a33f3213734c604af7af9bd9048903",
+    "width": 691,
+    "height": 558
+  },
+  "source": {
+    "description": "Legacy newspaper control set",
+    "uri": null,
+    "archive": null,
+    "region": null,
+    "rights": null
+  },
+  "language": "ru",
+  "script": "printed",
+  "orthography": "unknown",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "draft",
+    "original_text": "По Кашаевскому\nсельскому совету\nХромова Екатерина Андреевна\nСемин Винедикт Дмитриевич\nМосевцев Иван Павлович\nКострюмина Варвара Степановна\nБрюханов Михаил Иванович\nМосевцев Василий Павлович\nМеркушкин Федор Петрович\nПатапкин Федор Степанович\nМеркушкин Сергей Григорьевич.\n",
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}

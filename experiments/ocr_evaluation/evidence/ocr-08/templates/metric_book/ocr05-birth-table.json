@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "ocr05-birth-table",
+  "document_id": "ocr05-birth-table",
+  "document_type": "metric_book",
+  "synthetic": false,
+  "page_number": 1,
+  "image": {
+    "path": "scans/birth-table.jpg",
+    "sha256": "178c7d9dd8d0d6a8a6bccf89ea7c366d6da1ce4568b42fd5c9bc28005491583a",
+    "width": 2364,
+    "height": 2010
+  },
+  "source": {
+    "description": "Табличная часть о родившихся, Санкт-Петербург, 1903.",
+    "uri": "https://commons.wikimedia.org/wiki/File:Метрическая_книга_церкви_Покрова_Пресвятой_Богородицы_СПб,_1903.jpg",
+    "archive": "ЦГИА СПб, ф. 19, оп. 127, д. 1462",
+    "region": null,
+    "rights": "Vvk121, CC BY-SA 4.0"
+  },
+  "language": "ru",
+  "script": "mixed",
+  "orthography": "prereform",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "draft",
+    "original_text": "",
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}

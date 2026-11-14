@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "ocr05-death-table",
+  "document_id": "ocr05-death-table",
+  "document_type": "metric_book",
+  "synthetic": false,
+  "page_number": 1,
+  "image": {
+    "path": "scans/death-table.jpg",
+    "sha256": "b9bdc6f2801464b6224950ac4f9631a339e15edce9cb7409871fd8c896a9453f",
+    "width": 2310,
+    "height": 2000
+  },
+  "source": {
+    "description": "Табличная часть об умерших, Санкт-Петербург, 1901.",
+    "uri": "https://commons.wikimedia.org/wiki/File:Метрическая_книга_церкви_Петра_Митрополита,_СПб,_1901.jpg",
+    "archive": null,
+    "region": null,
+    "rights": "Wikimedia Commons; оригинал хранится отдельно, права на копию не проверены"
+  },
+  "language": "ru",
+  "script": "mixed",
+  "orthography": "prereform",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "draft",
+    "original_text": "",
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}

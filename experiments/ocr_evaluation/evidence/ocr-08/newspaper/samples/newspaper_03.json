@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "newspaper_03",
+  "document_id": null,
+  "document_type": "newspaper",
+  "synthetic": false,
+  "page_number": 1,
+  "image": {
+    "path": "images/newspaper_03.jpg",
+    "sha256": "6dca85449fac65f0c8bf0b6bbc14e3a75e6e44c23ccbbdea725421688f0856f5",
+    "width": 691,
+    "height": 462
+  },
+  "source": {
+    "description": "Legacy newspaper control set",
+    "uri": null,
+    "archive": null,
+    "region": null,
+    "rights": null
+  },
+  "language": "ru",
+  "script": "printed",
+  "orthography": "unknown",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "draft",
+    "original_text": "По Нижне-Вязерскому\nсельскому совету\nАникин Иван Иванович\nЧернышев Игнат Яковлевич\nТришкина Татьяна Александровна\nКиткин Михаил Иванович\nМитрошин Василий Павлович\nМасеев Кузьма Федорович\nДьяконова Прасковья Ивановна\nАвдеев Иван Иванович\nМухин Василий Степанович\nПоползухина Анна Афанасьевна\nДонин Андрей Лаврентьевич.\n",
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}
