@@ -59,13 +59,14 @@ async def slow():
     await asyncio.sleep(10)
 
 
-def test_live_docs_and_version(settings):
+def test_live_internal_schema_and_version(settings):
     app = create_app(settings, {"postgres": unavailable, "redis": unavailable})
     with TestClient(app) as client:
         assert client.get("/health/live").json() == {"status": "ok", "checks": {}}
-        assert client.get("/docs").status_code == 200
+        for path in ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"):
+            assert client.get(path).status_code == 404
         assert client.get("/api/v1").json() == {"name": "Genealogy API", "version": "0.1.0"}
-        schema = client.get("/openapi.json").json()
+        schema = app.openapi()
         assert {"/api/v1", "/health/live", "/health/ready"} <= schema["paths"].keys()
 
 
@@ -175,3 +176,52 @@ def test_real_probe_commands(settings):
             assert connect.call_args.kwargs["password"] == "test-secret"
 
     asyncio.run(run())
+
+
+def test_deployment_factory_has_no_public_documentation(monkeypatch, tmp_path):
+    """Exercise the exact Docker/Uvicorn factory with environment-loaded settings."""
+    import importlib
+    import json
+    from pathlib import Path
+
+    dockerfile = Path(__file__).resolve().parents[1] / "Dockerfile"
+    command = next(
+        line[4:]
+        for line in dockerfile.read_text(encoding="utf-8").splitlines()
+        if line.startswith("CMD ")
+    )
+    argv = json.loads(command)
+    assert argv[0] == "uvicorn" and "--factory" in argv
+    module, name = argv[1].split(":")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "test-only-docs-factory")
+    monkeypatch.setenv("FILE_STORAGE_ROOT", str(tmp_path / "originals"))
+    monkeypatch.setenv("RESULT_STORAGE_ROOT", str(tmp_path / "results"))
+    app = getattr(importlib.import_module(module), name)()
+    assert app.docs_url is app.redoc_url is app.openapi_url is None
+    assert app.swagger_ui_oauth2_redirect_url is None
+    assert not {"openapi", "swagger_ui_html", "swagger_ui_redirect", "redoc_html"} & {
+        getattr(route, "name", None) for route in app.routes
+    }
+    paths = (
+        "/docs",
+        "/docs/",
+        "/redoc",
+        "/openapi.json",
+        "/docs/oauth2-redirect",
+        "/api/docs",
+        "/api/redoc",
+        "/api/openapi.json",
+        "/api/v1/docs",
+        "/api/v1/redoc",
+        "/api/v1/openapi.json",
+    )
+    with TestClient(app) as client:
+        for path in paths:
+            assert client.get(path, follow_redirects=False).status_code == 404
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/api/v1").status_code == 200
+        assert client.get("/api/v1/documents").status_code == 401
+    schema = app.openapi()
+    assert "/api/v1/documents" in schema["paths"]
+    assert "/api/v1/relationships" in schema["paths"]
+    assert "/api/v1/auth/login" in schema["paths"]

@@ -16,7 +16,7 @@ curl.exe -H "Authorization: Bearer $token" -X POST http://localhost:8000/api/v1/
 For direct Python launch from apps/api, set FILE_STORAGE_ROOT to a dedicated directory such as
 $PWD/.files (ignored by this module's .gitignore), configure POSTGRES_*, install requirements.lock,
 install the package with --no-deps --no-build-isolation, apply Alembic, then launch the existing
-uvicorn factory. Swagger at /docs includes typed multipart inputs and response schemas.
+uvicorn factory. Internal `app.openapi()` includes typed multipart inputs and response schemas; public documentation URLs return 404.
 
 | Route | Behavior |
 |---|---|

@@ -353,7 +353,7 @@ def test_image_stream_is_closed_and_openapi_is_typed(api, monkeypatch):
     monkeypatch.setattr(api.storage, "open", capture)
     assert api.client.get(doc["pages"][0]["image_url"]).status_code == 200
     assert handles and all(h.closed for h in handles)
-    schema = api.client.get("/openapi.json").json()
+    schema = api.app.openapi()
     multipart = schema["paths"]["/api/v1/documents"]["post"]["requestBody"]["content"][
         "multipart/form-data"
     ]["schema"]

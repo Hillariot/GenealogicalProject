@@ -22,9 +22,9 @@ Invoke-RestMethod http://localhost:8000/health/live
 Invoke-RestMethod http://localhost:8000/health/ready
 ```
 
-Swagger: http://localhost:8000/docs. OpenAPI: http://localhost:8000/openapi.json.
+Public documentation is disabled: `/docs`, `/redoc`, `/openapi.json` and the OAuth redirect return 404.
 GET http://localhost:8000/api/v1 returns the actual service name and version.
-Swagger UI loads its JS/CSS from a CDN, so viewing the interactive UI needs internet access.
+Internal contract generation remains available through `create_app(...).openapi()` and the existing `apps/web/scripts/export_openapi.py`; no schema is served over HTTP.
 
 `/health/live` returns 200 when the API can serve requests, independent of dependencies.
 `/health/ready` executes PostgreSQL SELECT 1 and Redis PING concurrently, with per-dependency

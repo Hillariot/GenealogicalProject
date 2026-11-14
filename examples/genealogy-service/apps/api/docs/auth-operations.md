@@ -34,7 +34,7 @@ There are no ambient cookie credentials, so a cross-site form cannot authenticat
 CORS allows configured origins, Authorization and Content-Type, never credentials. A future cookie
 frontend must introduce HttpOnly/Secure/SameSite cookies and CSRF validation as a separate reviewed
 change. The current frontend should hold the token in memory, not persistent browser storage.
-Swagger exposes HTTPBearer authorization: sign in through the JSON login endpoint, then Authorize.
+Sign in through the JSON login endpoint and send the returned HTTPBearer token in the Authorization header. Swagger UI, ReDoc and the HTTP OpenAPI schema are disabled; internal `app.openapi()` remains available for contract checks.
 
 All API replies, including errors, carry private/no-store and nosniff. Application request logs
 contain the matched route template, status and elapsed time, never headers/body/query or raw unknown
@@ -58,7 +58,8 @@ deploy an additional edge rate policy if needed. This is not a distributed anti-
 
 | Route group | Anonymous | viewer | researcher |
 |---|---|---|---|
-| /health/live, /health/ready, /api/v1, /docs, /openapi.json | Public | Public | Public |
+| /health/live, /health/ready, /api/v1 | Public | Public | Public |
+| /docs, /redoc, /openapi.json, /docs/oauth2-redirect | 404 | 404 | 404 |
 | GET documents/pages/original image | 401 | Read | Read |
 | GET results/version history/structured | 401 | Read | Read |
 | GET jobs/status/document jobs | 401 | Read | Read |
@@ -140,7 +141,7 @@ docker compose -p genealogy-a016-test up -d api dispatcher worker
 docker compose -p genealogy-a016-test ps
 ```
 
-Sign in interactively via /docs, Authorize, upload two real pages, poll returned /jobs/{id}, read
+Sign in through the existing Frontend or JSON login API, upload two real pages, poll returned /jobs/{id}, read
 results and structured. Record document/page/source/job/attempt/version IDs, original and JSON SHA,
 model/version/runtime. Before restart download originals/results with authenticated requests;
 after `docker compose -p genealogy-a016-test restart` sign in if needed and compare exact bytes,

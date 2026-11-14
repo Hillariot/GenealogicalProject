@@ -76,6 +76,10 @@ def create_app(
         title=settings.app_name,
         version=__version__,
         lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        swagger_ui_oauth2_redirect_url=None,
         responses={422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}},
     )
     install_handlers(app)
