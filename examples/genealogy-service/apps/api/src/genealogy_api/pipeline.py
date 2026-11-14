@@ -17,7 +17,7 @@ from genealogy_api.models import ProcessingJob
 from genealogy_api.ocr_process import run_process
 from genealogy_api.processing import HandlerResult, PermanentProcessingError
 from genealogy_api.repositories.documents import DocumentRepository
-from genealogy_api.services.results import stable_id, text_of
+from genealogy_api.services.results import current_text_version, stable_id, text_of
 
 
 async def recognize_page(args, work, settings, page, catalog):
@@ -184,6 +184,15 @@ async def process(context):
             text = text_of(payload)
             if text is not None:
                 texts[page_id] = (payload["artifact_version_id"], text)
+        if context.kind == "integration":
+            async with results.database.transaction() as session:
+                for page_id in context.page_ids:
+                    current = await current_text_version(session, page_id)
+                    if current is not None and current.artifact_kind == "correction":
+                        _, _, payload = await results._load(
+                            session, current.id, context.document_id
+                        )
+                        texts[page_id] = (current.id, text_of(payload))
         # Preserve successful/partial page outputs and extract available text even if other pages fail.
     if context.kind in {"integration", "extraction"}:
         for page_id, (version, text) in texts.items():

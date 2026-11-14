@@ -3,7 +3,7 @@ import { api, ApiError, errorText, isAbort } from '../api/client';
 import type { Artifact, Document, Job, StructuredResult } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { useDraftGuard } from '../navigation/DraftGuard';
-import { pageVersions, reprocessInputs, versionLabel } from '../ocr/versions';
+import { currentTextVersion, pageVersions, reprocessInputs, versionLabel } from '../ocr/versions';
 import { useJobs } from '../hooks/useJobs';
 import { ErrorBox } from './common';
 import { JobBadge } from './Jobs';
@@ -53,7 +53,11 @@ export function OcrWorkspace({ document }: { document: Document }) {
         setSelected((previous) => {
           const next = { ...previous };
           for (const page of document.pages)
-            if (!next[page.id]) next[page.id] = pageVersions(result, page.id)[0]?.artifact.id || '';
+            if (!next[page.id])
+              next[page.id] =
+                currentTextVersion(result, page.id)?.artifact.id ||
+                pageVersions(result, page.id)[0]?.artifact.id ||
+                '';
           return next;
         });
       })

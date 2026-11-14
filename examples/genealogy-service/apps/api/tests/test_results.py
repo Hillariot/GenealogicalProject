@@ -154,11 +154,11 @@ def start(r, pages=1):
     return doc, context(r, run(r.service.claim(deliveries(r)[0])))
 
 
-def test_publish_read_correction_and_frozen_reextraction(r):
+def test_publish_read_correction_and_frozen_reextraction(r, tmp_path, monkeypatch):
     doc, ctx = start(r, 2)
     versions = []
     for page in ctx.page_ids:
-        payload = make_payload(r, ctx, page)
+        payload = make_payload(r, ctx, page, text="Въ селѣ: і, ѳ, ѵ, ѧ, ѫ.  ")
         version = run(r.results.publish(ctx, page, "recognition", payload))
         versions.append(version["artifact_version_id"])
         assert run(r.results.publish(ctx, page, "recognition", payload)) == version
@@ -175,6 +175,7 @@ def test_publish_read_correction_and_frozen_reextraction(r):
     assert listing["pipeline_status"] == "incomplete_module_c" and listing["total"] == 2
     assert "secret-internal-path" not in json.dumps(listing)
     original = next(x for x in listing["artifacts"] if x["id"] == versions[0])
+    assert original["payload"]["data"]["text"] == "Въ селѣ: і, ѳ, ѵ, ѧ, ѫ.  "
     with r.engine.begin() as c:
         c.execute(
             User.__table__.insert().values(
@@ -185,7 +186,7 @@ def test_publish_read_correction_and_frozen_reextraction(r):
         "correction_id": "correction-one",
         "editor_id": "api-researcher",
         "based_on_sha256": original["sha256"],
-        "text": "Петров Иван Петрович родился около 1861 года; место рождения: Тула",
+        "text": "Петров Иван Петрович родился около 1861 года; место рождения: Тула\n  Въ селѣ: і, ѳ, ѵ, ѧ, ѫ.  ",
     }
     response = r.client.post(
         f"/api/v1/documents/{doc['id']}/results/{versions[0]}/corrections", json=body
@@ -193,6 +194,11 @@ def test_publish_read_correction_and_frozen_reextraction(r):
     assert response.status_code == 201, response.text
     corrected = response.json()
     assert corrected["parent_version_id"] == versions[0]
+    assert corrected["page_id"] == ctx.page_ids[0]
+    assert corrected["document_id"] == doc["id"]
+    assert corrected["created_at"]
+    assert corrected["payload"]["data"]["editor_id"] == "api-researcher"
+    assert corrected["payload"]["data"]["text"] == body["text"]
     assert (
         r.client.post(
             f"/api/v1/documents/{doc['id']}/results/{versions[0]}/corrections", json=body
@@ -207,15 +213,84 @@ def test_publish_read_correction_and_frozen_reextraction(r):
         == 409
     )
     assert r.client.get(f"/api/v1/documents/{doc['id']}/results/{versions[0]}").json() == original
-    response = r.client.post(
-        f"/api/v1/documents/{doc['id']}/reprocess",
-        json={"input_version_ids": [corrected["id"], versions[1]]},
+    page_id = ctx.page_ids[0]
+    response = r.client.post(f"/api/v1/documents/{doc['id']}/pages/{page_id}/ocr/reprocess")
+    assert response.status_code == 202, response.text
+    retry = context(r, run(r.service.claim(deliveries(r)[-1])))
+    machine = run(
+        r.results.publish(
+            retry, page_id, "recognition", make_payload(r, retry, page_id, text="Новый OCR")
+        )
     )
+    from genealogy_api.processing import HandlerResult
+
+    assert run(
+        r.service.finish(
+            retry.job_id,
+            retry.execution_token,
+            result=HandlerResult(completed=True, stage="recognition"),
+        )
+    )
+    path = f"/api/v1/documents/{doc['id']}"
+    assert r.client.get(f"{path}/results/{corrected['id']}").json() == corrected
+    assert r.client.get(f"{path}/results/{versions[0]}").json() == original
+    assert (
+        r.client.get(f"{path}/pages/{page_id}/ocr").json()["result"]["recognized_text"]
+        == "Новый OCR"
+    )
+    assert machine["artifact_version_id"] != versions[0]
+    response = r.client.post(f"{path}/process", json={"kind": "extraction"})
     assert response.status_code == 202, response.text
     assert run(run_delivery(deliveries(r)[-1], r.service, process))
     result = r.client.get(f"/api/v1/documents/{doc['id']}/results?limit=100").json()
     extracted = [v for v in result["artifacts"] if v["kind"] == "extraction"]
     assert len(extracted) == 2
+    selected = next(x for x in extracted if x["page_id"] == page_id)
+    assert selected["parent_version_id"] == corrected["id"]
+    assert selected["payload"]["data"]["request"]["text"] == body["text"]
+    assert next(x for x in extracted if x["page_id"] != page_id)["parent_version_id"] == versions[1]
+    structured = r.client.get(f"{path}/structured").json()
+    assert structured["pages"][0]["status"] == "available"
+    assert structured["pages"][0]["input_version_id"] == corrected["id"]
+
+    # A historical version is still a legal explicit input, even after a correction.
+    response = r.client.post(f"{path}/reprocess", json={"input_version_ids": versions})
+    assert response.status_code == 202, response.text
+    assert run(run_delivery(deliveries(r)[-1], r.service, process))
+    history = r.client.get(f"{path}/results?limit=100").json()["artifacts"]
+    assert any(x["kind"] == "extraction" and x["parent_version_id"] == versions[0] for x in history)
+    current = r.client.get(f"{path}/structured").json()["pages"][0]
+    assert current["input_version_id"] == corrected["id"] and current["status"] == "available"
+
+    # A full integration job also uses the correction after publishing fresh OCR.
+    import genealogy_api.pipeline as pipeline
+
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(
+        '{"test":{"adapter":{"engine":"tesseract","weights":"test"}}}', encoding="utf-8"
+    )
+    settings = r.settings.model_copy(
+        update={"ocr_catalog_path": catalog, "ocr_weights_root": tmp_path, "ocr_profile": "test"}
+    )
+    r.service.settings = r.app.state.settings = r.results.settings = settings
+    queued = r.client.post(f"{path}/process", json={"kind": "integration"})
+    assert queued.status_code == 202, queued.text
+    claimed = run(r.service.claim(deliveries(r)[-1]))
+    integration = context(r, claimed)
+    fixtures = {
+        pid: make_payload(r, integration, pid, text="Ещё один автоматический текст")
+        for pid in integration.page_ids
+    }
+    from genealogy_ocr.api import PageOutcome
+
+    async def recognize_page(args, work, settings, page, catalog):
+        return PageOutcome.model_validate(fixtures[page.source_ids.page_id])
+
+    monkeypatch.setattr(pipeline, "recognize_page", recognize_page)
+    run(pipeline.process(integration))
+    integrated = run(r.results.published(integration, page_id, "extraction"))
+    assert integrated["input_version_id"] == corrected["id"]
+    assert integrated["data"]["request"]["text"] == body["text"]
     facts = [f for v in extracted for f in v["payload"]["data"]["facts"]]
     assert any(
         f["value"]["precision"] == "approximate" and f["value"]["value"] == "1861" for f in facts
