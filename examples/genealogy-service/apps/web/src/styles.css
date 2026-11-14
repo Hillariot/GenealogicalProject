@@ -1723,3 +1723,17 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A-03.1 catalogue, using the archive's existing panels and controls. */
+.person-group {
+  margin: 28px 0 14px;
+  overflow-wrap: anywhere;
+}
+[aria-label='Результаты каталога'] h3 {
+  margin-top: 0;
+  font-family: Georgia, serif;
+  font-size: 23px;
+}
+[aria-label='Результаты каталога'] .relation-card {
+  overflow-wrap: anywhere;
+}

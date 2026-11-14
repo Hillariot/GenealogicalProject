@@ -837,6 +837,129 @@
         "title": "ManualRelationRequest",
         "type": "object"
       },
+      "MatchSearch": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/QueryFact"
+            },
+            "maxItems": 20,
+            "title": "Facts",
+            "type": "array"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "min_score": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Min Score",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "maximum": 199.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/NameParts"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "variants": {
+            "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": ["name"],
+        "title": "MatchSearch",
+        "type": "object"
+      },
+      "NameParts": {
+        "additionalProperties": false,
+        "properties": {
+          "given_name": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given Name"
+          },
+          "patronymic": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patronymic"
+          },
+          "surname": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surname"
+          }
+        },
+        "title": "NameParts",
+        "type": "object"
+      },
       "PageRead": {
         "properties": {
           "archive_sheet": {
@@ -891,6 +1014,56 @@
           "image_url"
         ],
         "title": "PageRead",
+        "type": "object"
+      },
+      "QueryFact": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "enum": [
+              "birth_date",
+              "death_date",
+              "document_date",
+              "birth_place",
+              "residence",
+              "residence_place",
+              "death_place",
+              "location",
+              "father",
+              "mother",
+              "parent",
+              "spouse",
+              "child",
+              "sibling",
+              "relative",
+              "estate",
+              "occupation",
+              "social_status",
+              "age"
+            ],
+            "title": "Predicate",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/UncertainValue"
+          }
+        },
+        "required": ["predicate", "value"],
+        "title": "QueryFact",
+        "type": "object"
+      },
+      "RefreshMatches": {
+        "additionalProperties": false,
+        "properties": {
+          "min_score": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Min Score",
+            "type": "number"
+          }
+        },
+        "title": "RefreshMatches",
         "type": "object"
       },
       "RelationDecisionRequest": {
@@ -1848,6 +2021,66 @@
         },
         "required": ["access_token", "expires_at", "user"],
         "title": "TokenRead",
+        "type": "object"
+      },
+      "UncertainValue": {
+        "additionalProperties": false,
+        "properties": {
+          "earliest": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original"
+          },
+          "precision": {
+            "default": "unknown",
+            "enum": ["exact", "approximate", "range", "unknown"],
+            "title": "Precision",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "UncertainValue",
         "type": "object"
       },
       "UserRead": {
@@ -3663,6 +3896,58 @@
         "tags": ["processing"]
       }
     },
+    "/api/v1/matches/search": {
+      "post": {
+        "operationId": "search_api_v1_matches_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchSearch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search",
+        "tags": ["matching"]
+      }
+    },
     "/api/v1/mentions": {
       "get": {
         "operationId": "mentions_api_v1_mentions_get",
@@ -3713,10 +3998,95 @@
             "required": false,
             "schema": {
               "default": 0,
-              "maximum": 10000,
+              "maximum": 10000000,
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "surname",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Surname",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "place",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Place",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirmed",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Confirmed"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "default": "none",
+              "enum": ["none", "surname", "place", "period", "confirmed"],
+              "title": "Group By",
+              "type": "string"
             }
           }
         ],
@@ -3809,6 +4179,144 @@
           }
         ],
         "summary": "Mention",
+        "tags": ["matching"]
+      }
+    },
+    "/api/v1/mentions/{mention_id}/matches": {
+      "get": {
+        "operationId": "matches_api_v1_mentions__mention_id__matches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mention_id",
+            "required": true,
+            "schema": {
+              "title": "Mention Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Matches",
+        "tags": ["matching"]
+      },
+      "post": {
+        "operationId": "refresh_api_v1_mentions__mention_id__matches_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mention_id",
+            "required": true,
+            "schema": {
+              "title": "Mention Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshMatches"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Refresh",
         "tags": ["matching"]
       }
     },

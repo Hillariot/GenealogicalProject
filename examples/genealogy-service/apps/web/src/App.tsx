@@ -1,4 +1,4 @@
-import { Link, NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { Relationships, RelationshipDetail, MentionPage } from './pages/Relationships';
 import { MatchPage } from './pages/Match';
@@ -6,6 +6,9 @@ import { lazy, Suspense } from 'react';
 const TreePage = lazy(() =>
   import('./pages/Tree').then((module) => ({ default: module.TreePage })),
 );
+import { Persons } from './pages/Persons';
+import { PersonMatches } from './pages/PersonMatches';
+import { PersonSearch } from './pages/PersonSearch';
 import { Catalog } from './pages/Catalog';
 import { DocumentPage, NewDocument } from './pages/Document';
 import { Login } from './pages/Login';
@@ -29,6 +32,7 @@ function Layout() {
           <NavLink to="/documents" end>
             ▤ <span>Документы</span>
           </NavLink>
+          <NavLink to="/persons">♙ <span>Каталог персон</span></NavLink>
           <NavLink to="/relationships">
             ♧ <span>Родственные связи</span>
           </NavLink>
@@ -90,11 +94,19 @@ function ResearcherRoute() {
     </section>
   );
 }
+function PersonEntry() {
+  const { id = '' } = useParams();
+  return <Navigate to={'/mentions/' + encodeURIComponent(id)} replace />;
+}
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Layout />}>
+        <Route path="/persons" element={<Persons />} />
+        <Route path="/persons/search" element={<PersonSearch />} />
+        <Route path="/persons/:id/matches" element={<PersonMatches />} />
+        <Route path="/persons/:id" element={<PersonEntry />} />
         <Route
           path="/tree"
           element={

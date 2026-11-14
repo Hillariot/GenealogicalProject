@@ -1,0 +1,37 @@
+{
+  "id": "A-03-1",
+  "title": "Person catalogue and genealogy search interface",
+  "description": "User-authorized A-03.1: catalogue over existing indexed occurrences, server filtering and matching results; no identity merging or tree renderer.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [
+    "A-02-3"
+  ],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Search, filters, grouping and bounded pagination",
+    "Existing matching results and navigation boundaries",
+    "User scenario and error tests"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-13T15:09:54.607861+00:00"
+    }
+  ],
+  "updated_at": "2026-11-13T15:09:55.696239+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

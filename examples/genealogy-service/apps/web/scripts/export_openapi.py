@@ -23,12 +23,12 @@ def main():
                 "/api/v1/jobs/",
                 "/api/v1/relationships",
                 "/api/v1/mentions",
+                "/api/v1/matches/search",
             )
         )
         and not any(
             part in path
             for part in (
-                "/matches",
                 "/process",
                 "/retry",
             )

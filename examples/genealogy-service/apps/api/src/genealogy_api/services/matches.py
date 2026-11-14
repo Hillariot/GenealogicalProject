@@ -393,34 +393,26 @@ class MatchingService:
             "record": record,
         }
 
-    async def mentions(self, q="", document_id=None, limit=20, offset=0):
+    async def mentions(self, q="", document_id=None, limit=20, offset=0, **filters):
+        from genealogy_api.services.person_catalog import catalogue_query
+
         async with self.database.transaction() as session:
-            query = select(MatchingRecord).join(
-                MatchingPage,
-                (MatchingPage.page_id == MatchingRecord.page_id)
-                & (MatchingPage.extraction_id == MatchingRecord.extraction_id)
-                & (MatchingPage.text_id == MatchingRecord.text_id),
-            )
-            if document_id:
-                query = query.where(MatchingRecord.document_id == document_id)
-            if q.strip():
-                # Literal contains, including Cyrillic, handled by the DB JSON accessor.
-                name = MatchingRecord.prepared["record"]["mention"]["name"]["value"].as_string()
-                query = query.where(
-                    or_(
-                        name.icontains(q.strip(), autoescape=True),
-                        MatchingRecord.mention_id == q.strip(),
-                    )
-                )
+            query, order = await catalogue_query(session, q, document_id, **filters)
             total = await session.scalar(select(func.count()).select_from(query.subquery()))
-            rows = list(
-                await session.scalars(
-                    query.order_by(MatchingRecord.mention_id).limit(limit).offset(offset)
-                )
-            )
-            fresh = await self.freshness(session, rows)
+            rows = (await session.execute(query.order_by(*order).limit(limit).offset(offset))).all()
+            fresh = await self.freshness(session, [row for row, *_ in rows])
             return {
-                "items": [self.card(row, fresh[row.id]) for row in rows],
+                "items": [
+                    {
+                        **self.card(row, fresh[row.id]),
+                        "catalogue": {
+                            "surname": surname,
+                            "group": group,
+                            "has_confirmed_relations": confirmed,
+                        },
+                    }
+                    for row, surname, confirmed, group in rows
+                ],
                 "total": total,
                 "limit": limit,
                 "offset": offset,

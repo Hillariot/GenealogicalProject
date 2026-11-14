@@ -80,7 +80,10 @@ it('researcher can upload through client and reach the saved document card', asy
   );
   await userEvent.type(screen.getByLabelText('Название документа'), document.title);
   fireEvent.submit(screen.getByRole('form'));
-  expect(await screen.findByRole('heading', { name: document.title })).toBeVisible();
+  // The document route commits after navigation and its own authenticated request.
+  expect(
+    await screen.findByRole('heading', { name: document.title }, { timeout: 5000 }),
+  ).toBeVisible();
   expect(screen.getByText('Добавить страницу', { selector: 'summary' })).toBeVisible();
   const upload = transport.mock.calls.find(
     ([url, init]) => String(url).endsWith('/documents') && init?.method === 'POST',

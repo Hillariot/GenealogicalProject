@@ -23,6 +23,13 @@ import type {
   StructuredCorrection,
 } from './types';
 
+import type {
+  PersonCatalogue,
+  PersonMatchList,
+  PersonSearchRequest,
+  PersonSearchResult,
+} from './persons';
+
 const messages: Record<number, string> = {
   400: 'Не удалось прочитать запрос.',
   401: 'Сессия завершена. Войдите снова.',
@@ -196,6 +203,26 @@ export class ApiClient {
       '/mentions?' + new URLSearchParams({ q, offset: String(offset), limit: '20' }),
       { signal },
     );
+  }
+  personCatalogue(params: URLSearchParams, signal?: AbortSignal) {
+    return this.request<PersonCatalogue>('/mentions?' + params, { signal });
+  }
+  personMatches(id: string, offset = 0, signal?: AbortSignal) {
+    return this.request<PersonMatchList>(
+      '/mentions/' +
+        encodeURIComponent(id) +
+        '/matches?' +
+        new URLSearchParams({ limit: '20', offset: String(offset) }),
+      { signal },
+    );
+  }
+  searchPersons(body: PersonSearchRequest, signal?: AbortSignal) {
+    return this.request<PersonSearchResult>('/matches/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
   }
   indexMentions(after = '', signal?: AbortSignal) {
     return this.request<{ complete: boolean; next_after_page_id: string | null }>(

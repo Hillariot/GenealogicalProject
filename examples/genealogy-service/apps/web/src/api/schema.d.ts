@@ -262,6 +262,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/matches/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Search */
+    post: operations['search_api_v1_matches_search_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/mentions': {
     parameters: {
       query?: never;
@@ -290,6 +307,24 @@ export interface paths {
     get: operations['mention_api_v1_mentions__mention_id__get'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/mentions/{mention_id}/matches': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Matches */
+    get: operations['matches_api_v1_mentions__mention_id__matches_get'];
+    put?: never;
+    /** Refresh */
+    post: operations['refresh_api_v1_mentions__mention_id__matches_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -712,6 +747,44 @@ export interface components {
       /** Subject Mention Id */
       subject_mention_id: string;
     };
+    /** MatchSearch */
+    MatchSearch: {
+      /** Document Id */
+      document_id?: string | null;
+      /** Facts */
+      facts?: components['schemas']['QueryFact'][];
+      /**
+       * Limit
+       * @default 20
+       */
+      limit: number;
+      /**
+       * Min Score
+       * @default 0
+       */
+      min_score: number;
+      /** Name */
+      name: string;
+      /**
+       * Offset
+       * @default 0
+       */
+      offset: number;
+      parts?: components['schemas']['NameParts'];
+      /** Source Id */
+      source_id?: string | null;
+      /** Variants */
+      variants?: string[];
+    };
+    /** NameParts */
+    NameParts: {
+      /** Given Name */
+      given_name?: string | null;
+      /** Patronymic */
+      patronymic?: string | null;
+      /** Surname */
+      surname?: string | null;
+    };
     /** PageRead */
     PageRead: {
       /** Archive Sheet */
@@ -727,6 +800,42 @@ export interface components {
       page_number: number;
       /** Scan Number */
       scan_number: string | null;
+    };
+    /** QueryFact */
+    QueryFact: {
+      /**
+       * Predicate
+       * @enum {string}
+       */
+      predicate:
+        | 'birth_date'
+        | 'death_date'
+        | 'document_date'
+        | 'birth_place'
+        | 'residence'
+        | 'residence_place'
+        | 'death_place'
+        | 'location'
+        | 'father'
+        | 'mother'
+        | 'parent'
+        | 'spouse'
+        | 'child'
+        | 'sibling'
+        | 'relative'
+        | 'estate'
+        | 'occupation'
+        | 'social_status'
+        | 'age';
+      value: components['schemas']['UncertainValue'];
+    };
+    /** RefreshMatches */
+    RefreshMatches: {
+      /**
+       * Min Score
+       * @default 0
+       */
+      min_score: number;
     };
     /** RelationDecisionRequest */
     RelationDecisionRequest: {
@@ -1137,6 +1246,23 @@ export interface components {
        */
       token_type: 'bearer';
       user: components['schemas']['UserRead'];
+    };
+    /** UncertainValue */
+    UncertainValue: {
+      /** Earliest */
+      earliest?: string | null;
+      /** Latest */
+      latest?: string | null;
+      /** Original */
+      original?: string | null;
+      /**
+       * Precision
+       * @default unknown
+       * @enum {string}
+       */
+      precision: 'exact' | 'approximate' | 'range' | 'unknown';
+      /** Value */
+      value?: string | null;
     };
     /** UserRead */
     UserRead: {
@@ -2379,6 +2505,48 @@ export interface operations {
       };
     };
   };
+  search_api_v1_matches_search_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MatchSearch'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   mentions_api_v1_mentions_get: {
     parameters: {
       query?: {
@@ -2386,6 +2554,12 @@ export interface operations {
         document_id?: string | null;
         limit?: number;
         offset?: number;
+        surname?: string;
+        place?: string;
+        period_from?: number | null;
+        period_to?: number | null;
+        confirmed?: boolean | null;
+        group_by?: 'none' | 'surname' | 'place' | 'period' | 'confirmed';
       };
       header?: never;
       path?: never;
@@ -2432,6 +2606,93 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  matches_api_v1_mentions__mention_id__matches_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path: {
+        mention_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  refresh_api_v1_mentions__mention_id__matches_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        mention_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RefreshMatches'];
+      };
+    };
     responses: {
       /** @description Successful Response */
       200: {

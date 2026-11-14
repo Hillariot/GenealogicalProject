@@ -1,5 +1,7 @@
 """Authenticated mention matching; all writes require the existing researcher principal."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, Request
 
 from genealogy_api.auth import researcher
@@ -35,9 +37,26 @@ async def mentions(
     q: str = Query("", max_length=200),
     document_id: str | None = Query(None, max_length=200),
     limit: int = Query(20, ge=1, le=100),
-    offset: int = Query(0, ge=0, le=10000),
+    offset: int = Query(0, ge=0, le=10000000),
+    surname: str = Query("", max_length=200),
+    place: str = Query("", max_length=200),
+    period_from: int | None = Query(None, ge=1, le=9999),
+    period_to: int | None = Query(None, ge=1, le=9999),
+    confirmed: bool | None = Query(None),
+    group_by: Literal["none", "surname", "place", "period", "confirmed"] = Query("none"),
 ):
-    return await service(request).mentions(q, document_id, limit, offset)
+    return await service(request).mentions(
+        q,
+        document_id,
+        limit,
+        offset,
+        surname=surname,
+        place=place,
+        period_from=period_from,
+        period_to=period_to,
+        confirmed=confirmed,
+        group_by=group_by,
+    )
 
 
 @router.get("/mentions/{mention_id}")
