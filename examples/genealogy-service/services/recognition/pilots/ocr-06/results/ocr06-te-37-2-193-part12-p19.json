@@ -1,0 +1,6421 @@
+{
+  "schema_version": "1.0",
+  "engine": "metric-htr",
+  "model_id": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
+  "model_version": "sha256:de86049bfaa5de1cefc94bba22a48d1bdd9d9730cab6052482bfec2dd615bc8e",
+  "image_id": "ocr06-te-37-2-193-part12-p19",
+  "image_sha256": "f34c4843d86181ee42d8a259c26c450290c531bd3dd033d6e60445fede416bed",
+  "synthetic": false,
+  "recognized_text": "\nвенизская сказиа\nРевизская сказка\n1858 года мая 29го дня вальднской Губернии Креше\n1858, года мая 29г дня вольшской Губернии Кре-\nнецкаго уезда С. обычи\nменецкаго уезда С. обычи\nя чос.\nСемьи\nМужескій полъ.\nревизии состо-\nоной прибыло.\nПо послѣдней\nило и после\nчиста вы-\nusъ того\nбыло.\nНынѣ на\nлицо.\nСемьн\nЖенскій полъ.\nВо аремен¬\nной отлуч¬\nк.\nНынѣ из\nянно\n9 реви-\nЗ1и.\nN\n10 реви-\nзии.\n50\nлета\nКога, имон¬\nно.\nлета.\nУ реви-\nзии\nNо\n10 реви-\nзии.\nNо\nСъ котораго\nвремени.\nЛета.\n2.\n1.\nВашлий Сильвестровъ Вегдра\nЕго родственникъ Иванъ Ивановъ Коваль\n64.\n14.\nноября 1858го\nУмеръ 19.\n11\n22\n\"\n2.\nИвина Иванова жена Евдокия Павлова\nПетри Иванова жена Пелагея Галахтионова\n\"1\n30.\n33\nИвана Иванова Сыновья: 1 Петръ\n34.\nгода\n11\n44\nЕго же Дочь Серифина\n4\n2й Иваня\n24.\nвъ 1857 году\nдежалъ\n\"\n3.\n2\nТрофимъ Галалтиеновъ Шлихти\n31.\nУмеря 12\nМарта\n3\n2\nТрофима Галохтионова Дочь Мотрона.\n10\nТрофима Галахтионова сынъ Иванъ\nТрарима Галахтионова братъ Семенъ\n26\n3\n1856 года\n2\n11\nСемела Галалтионова жена Агафия Павлова\nЕго же Дочери 1г Анна\n2 Феодосия\n36.\n13\n3.\nСемена Залахтионова Сыновья. 1 Тимофий\n9\n3 Прасковья\nг Иванъ\n3\n3 Яковъ Неворорденны\nКаленика Александрова жена Федора Петрова\n33.\n4 Валилий Новорсженны\nЕго же Дочери: 1 Аксенья\n16\nТрофима Гахахтионова Шурилъ Федоръ\n2 Анна\n5\nПивловъ\n45.\n55\nФедора Александрова жена Екатарина Киуилова\n28.\nТрофима Гиматиеновъ двоюродный\nбратъ Александръ Ивановъ\n5-\n56.\n64.\nЕго же Дочь Доминикия\n8.\nАлексендра Иванова сынъ Каленинъ\n28.\n34.\nКалника Александрева Сыновья\n1г Федоръ\n114.\n22\n2 Семенъ\n6\nУмеръ Д6.\n10\n14\n3 Михкилъ\nИюля 1855 года\nАлександра Иванова 2 сынъ Федоръ26.\nУмеръ 15\nИюня 1855\nгода\nФедира Александрова сынъ ММарко новорождены\n6.\nЕмаго нужескаго пада и лжда\n14.\nИтого женскаго чаля на лено\n153.",
+  "regions": [
+    {
+      "region_id": "fragment-000000",
+      "bbox": [
+        1222,
+        153,
+        1452,
+        280
+      ],
+      "reading_order": 0,
+      "recognized_text": ""
+    },
+    {
+      "region_id": "fragment-000001",
+      "bbox": [
+        522,
+        431,
+        849,
+        470
+      ],
+      "reading_order": 1,
+      "recognized_text": "венизская сказиа"
+    },
+    {
+      "region_id": "fragment-000002",
+      "bbox": [
+        1629,
+        435,
+        1952,
+        465
+      ],
+      "reading_order": 2,
+      "recognized_text": "Ревизская сказка"
+    },
+    {
+      "region_id": "fragment-000003",
+      "bbox": [
+        273,
+        451,
+        1137,
+        520
+      ],
+      "reading_order": 3,
+      "recognized_text": "1858 года мая 29го дня вальднской Губернии Креше"
+    },
+    {
+      "region_id": "fragment-000004",
+      "bbox": [
+        1383,
+        463,
+        2146,
+        510
+      ],
+      "reading_order": 4,
+      "recognized_text": "1858, года мая 29г дня вольшской Губернии Кре-"
+    },
+    {
+      "region_id": "fragment-000005",
+      "bbox": [
+        280,
+        510,
+        704,
+        569
+      ],
+      "reading_order": 5,
+      "recognized_text": "нецкаго уезда С. обычи"
+    },
+    {
+      "region_id": "fragment-000006",
+      "bbox": [
+        1392,
+        509,
+        1839,
+        554
+      ],
+      "reading_order": 6,
+      "recognized_text": "менецкаго уезда С. обычи"
+    },
+    {
+      "region_id": "fragment-000007",
+      "bbox": [
+        2162,
+        535,
+        2207,
+        555
+      ],
+      "reading_order": 7,
+      "recognized_text": "я чос."
+    },
+    {
+      "region_id": "fragment-000008",
+      "bbox": [
+        270,
+        636,
+        358,
+        671
+      ],
+      "reading_order": 8,
+      "recognized_text": "Семьи"
+    },
+    {
+      "region_id": "fragment-000009",
+      "bbox": [
+        471,
+        629,
+        759,
+        664
+      ],
+      "reading_order": 9,
+      "recognized_text": "Мужескій полъ."
+    },
+    {
+      "region_id": "fragment-000010",
+      "bbox": [
+        846,
+        622,
+        967,
+        653
+      ],
+      "reading_order": 10,
+      "recognized_text": "ревизии состо-"
+    },
+    {
+      "region_id": "fragment-000011",
+      "bbox": [
+        846,
+        656,
+        970,
+        687
+      ],
+      "reading_order": 11,
+      "recognized_text": "оной прибыло."
+    },
+    {
+      "region_id": "fragment-000012",
+      "bbox": [
+        850,
+        607,
+        964,
+        632
+      ],
+      "reading_order": 12,
+      "recognized_text": "По послѣдней"
+    },
+    {
+      "region_id": "fragment-000013",
+      "bbox": [
+        855,
+        641,
+        962,
+        667
+      ],
+      "reading_order": 13,
+      "recognized_text": "ило и после"
+    },
+    {
+      "region_id": "fragment-000014",
+      "bbox": [
+        969,
+        627,
+        1061,
+        656
+      ],
+      "reading_order": 14,
+      "recognized_text": "чиста вы-"
+    },
+    {
+      "region_id": "fragment-000015",
+      "bbox": [
+        970,
+        613,
+        1059,
+        635
+      ],
+      "reading_order": 15,
+      "recognized_text": "usъ того"
+    },
+    {
+      "region_id": "fragment-000016",
+      "bbox": [
+        987,
+        646,
+        1045,
+        673
+      ],
+      "reading_order": 16,
+      "recognized_text": "было."
+    },
+    {
+      "region_id": "fragment-000017",
+      "bbox": [
+        1067,
+        614,
+        1141,
+        638
+      ],
+      "reading_order": 17,
+      "recognized_text": "Нынѣ на"
+    },
+    {
+      "region_id": "fragment-000018",
+      "bbox": [
+        1074,
+        642,
+        1130,
+        669
+      ],
+      "reading_order": 18,
+      "recognized_text": "лицо."
+    },
+    {
+      "region_id": "fragment-000019",
+      "bbox": [
+        1369,
+        628,
+        1452,
+        663
+      ],
+      "reading_order": 19,
+      "recognized_text": "Семьн"
+    },
+    {
+      "region_id": "fragment-000020",
+      "bbox": [
+        1635,
+        628,
+        1923,
+        666
+      ],
+      "reading_order": 20,
+      "recognized_text": "Женскій полъ."
+    },
+    {
+      "region_id": "fragment-000021",
+      "bbox": [
+        2069,
+        618,
+        2165,
+        644
+      ],
+      "reading_order": 21,
+      "recognized_text": "Во аремен¬"
+    },
+    {
+      "region_id": "fragment-000022",
+      "bbox": [
+        2069,
+        634,
+        2165,
+        663
+      ],
+      "reading_order": 22,
+      "recognized_text": "ной отлуч¬"
+    },
+    {
+      "region_id": "fragment-000023",
+      "bbox": [
+        2099,
+        653,
+        2136,
+        679
+      ],
+      "reading_order": 23,
+      "recognized_text": "к."
+    },
+    {
+      "region_id": "fragment-000024",
+      "bbox": [
+        2166,
+        621,
+        2242,
+        648
+      ],
+      "reading_order": 24,
+      "recognized_text": "Нынѣ из"
+    },
+    {
+      "region_id": "fragment-000025",
+      "bbox": [
+        2174,
+        649,
+        2223,
+        674
+      ],
+      "reading_order": 25,
+      "recognized_text": "янно"
+    },
+    {
+      "region_id": "fragment-000026",
+      "bbox": [
+        246,
+        706,
+        319,
+        733
+      ],
+      "reading_order": 26,
+      "recognized_text": "9 реви-"
+    },
+    {
+      "region_id": "fragment-000027",
+      "bbox": [
+        260,
+        726,
+        299,
+        750
+      ],
+      "reading_order": 27,
+      "recognized_text": "З1и."
+    },
+    {
+      "region_id": "fragment-000028",
+      "bbox": [
+        263,
+        688,
+        297,
+        714
+      ],
+      "reading_order": 28,
+      "recognized_text": "N"
+    },
+    {
+      "region_id": "fragment-000029",
+      "bbox": [
+        304,
+        706,
+        387,
+        736
+      ],
+      "reading_order": 29,
+      "recognized_text": "10 реви-"
+    },
+    {
+      "region_id": "fragment-000030",
+      "bbox": [
+        330,
+        726,
+        367,
+        750
+      ],
+      "reading_order": 30,
+      "recognized_text": "зии."
+    },
+    {
+      "region_id": "fragment-000031",
+      "bbox": [
+        335,
+        691,
+        363,
+        713
+      ],
+      "reading_order": 31,
+      "recognized_text": "50"
+    },
+    {
+      "region_id": "fragment-000032",
+      "bbox": [
+        877,
+        697,
+        944,
+        726
+      ],
+      "reading_order": 32,
+      "recognized_text": "лета"
+    },
+    {
+      "region_id": "fragment-000033",
+      "bbox": [
+        969,
+        690,
+        1068,
+        712
+      ],
+      "reading_order": 33,
+      "recognized_text": "Кога, имон¬"
+    },
+    {
+      "region_id": "fragment-000034",
+      "bbox": [
+        1003,
+        710,
+        1035,
+        730
+      ],
+      "reading_order": 34,
+      "recognized_text": "но."
+    },
+    {
+      "region_id": "fragment-000035",
+      "bbox": [
+        1072,
+        693,
+        1126,
+        722
+      ],
+      "reading_order": 35,
+      "recognized_text": "лета."
+    },
+    {
+      "region_id": "fragment-000036",
+      "bbox": [
+        1343,
+        700,
+        1411,
+        730
+      ],
+      "reading_order": 36,
+      "recognized_text": "У реви-"
+    },
+    {
+      "region_id": "fragment-000037",
+      "bbox": [
+        1357,
+        720,
+        1397,
+        745
+      ],
+      "reading_order": 37,
+      "recognized_text": "зии"
+    },
+    {
+      "region_id": "fragment-000038",
+      "bbox": [
+        1359,
+        683,
+        1392,
+        709
+      ],
+      "reading_order": 38,
+      "recognized_text": "Nо"
+    },
+    {
+      "region_id": "fragment-000039",
+      "bbox": [
+        1406,
+        700,
+        1484,
+        730
+      ],
+      "reading_order": 39,
+      "recognized_text": "10 реви-"
+    },
+    {
+      "region_id": "fragment-000040",
+      "bbox": [
+        1423,
+        721,
+        1463,
+        746
+      ],
+      "reading_order": 40,
+      "recognized_text": "зии."
+    },
+    {
+      "region_id": "fragment-000041",
+      "bbox": [
+        1428,
+        683,
+        1463,
+        709
+      ],
+      "reading_order": 41,
+      "recognized_text": "Nо"
+    },
+    {
+      "region_id": "fragment-000042",
+      "bbox": [
+        2064,
+        691,
+        2169,
+        720
+      ],
+      "reading_order": 42,
+      "recognized_text": "Съ котораго"
+    },
+    {
+      "region_id": "fragment-000043",
+      "bbox": [
+        2076,
+        713,
+        2155,
+        736
+      ],
+      "reading_order": 43,
+      "recognized_text": "времени."
+    },
+    {
+      "region_id": "fragment-000044",
+      "bbox": [
+        2177,
+        697,
+        2231,
+        730
+      ],
+      "reading_order": 44,
+      "recognized_text": "Лета."
+    },
+    {
+      "region_id": "fragment-000045",
+      "bbox": [
+        268,
+        766,
+        303,
+        804
+      ],
+      "reading_order": 45,
+      "recognized_text": "2."
+    },
+    {
+      "region_id": "fragment-000046",
+      "bbox": [
+        356,
+        772,
+        380,
+        796
+      ],
+      "reading_order": 46,
+      "recognized_text": "1."
+    },
+    {
+      "region_id": "fragment-000047",
+      "bbox": [
+        391,
+        752,
+        753,
+        805
+      ],
+      "reading_order": 47,
+      "recognized_text": "Вашлий Сильвестровъ Вегдра"
+    },
+    {
+      "region_id": "fragment-000048",
+      "bbox": [
+        404,
+        803,
+        861,
+        844
+      ],
+      "reading_order": 48,
+      "recognized_text": "Его родственникъ Иванъ Ивановъ Коваль"
+    },
+    {
+      "region_id": "fragment-000049",
+      "bbox": [
+        894,
+        796,
+        952,
+        845
+      ],
+      "reading_order": 49,
+      "recognized_text": "64."
+    },
+    {
+      "region_id": "fragment-000050",
+      "bbox": [
+        907,
+        752,
+        956,
+        790
+      ],
+      "reading_order": 50,
+      "recognized_text": "14."
+    },
+    {
+      "region_id": "fragment-000051",
+      "bbox": [
+        967,
+        809,
+        1079,
+        842
+      ],
+      "reading_order": 51,
+      "recognized_text": "ноября 1858го"
+    },
+    {
+      "region_id": "fragment-000052",
+      "bbox": [
+        970,
+        786,
+        1068,
+        821
+      ],
+      "reading_order": 52,
+      "recognized_text": "Умеръ 19."
+    },
+    {
+      "region_id": "fragment-000053",
+      "bbox": [
+        1011,
+        760,
+        1034,
+        782
+      ],
+      "reading_order": 53,
+      "recognized_text": "11"
+    },
+    {
+      "region_id": "fragment-000054",
+      "bbox": [
+        1079,
+        750,
+        1131,
+        786
+      ],
+      "reading_order": 54,
+      "recognized_text": "22"
+    },
+    {
+      "region_id": "fragment-000055",
+      "bbox": [
+        1092,
+        808,
+        1121,
+        835
+      ],
+      "reading_order": 55,
+      "recognized_text": "\""
+    },
+    {
+      "region_id": "fragment-000056",
+      "bbox": [
+        1365,
+        769,
+        1399,
+        805
+      ],
+      "reading_order": 56,
+      "recognized_text": "2."
+    },
+    {
+      "region_id": "fragment-000057",
+      "bbox": [
+        1499,
+        794,
+        1979,
+        839
+      ],
+      "reading_order": 57,
+      "recognized_text": "Ивина Иванова жена Евдокия Павлова"
+    },
+    {
+      "region_id": "fragment-000058",
+      "bbox": [
+        1500,
+        747,
+        2061,
+        806
+      ],
+      "reading_order": 58,
+      "recognized_text": "Петри Иванова жена Пелагея Галахтионова"
+    },
+    {
+      "region_id": "fragment-000059",
+      "bbox": [
+        2109,
+        779,
+        2125,
+        796
+      ],
+      "reading_order": 59,
+      "recognized_text": "\"1"
+    },
+    {
+      "region_id": "fragment-000060",
+      "bbox": [
+        2174,
+        798,
+        2222,
+        834
+      ],
+      "reading_order": 60,
+      "recognized_text": "30."
+    },
+    {
+      "region_id": "fragment-000061",
+      "bbox": [
+        2176,
+        760,
+        2230,
+        800
+      ],
+      "reading_order": 61,
+      "recognized_text": "33"
+    },
+    {
+      "region_id": "fragment-000062",
+      "bbox": [
+        410,
+        841,
+        835,
+        879
+      ],
+      "reading_order": 62,
+      "recognized_text": "Ивана Иванова Сыновья: 1 Петръ"
+    },
+    {
+      "region_id": "fragment-000063",
+      "bbox": [
+        899,
+        836,
+        954,
+        876
+      ],
+      "reading_order": 63,
+      "recognized_text": "34."
+    },
+    {
+      "region_id": "fragment-000064",
+      "bbox": [
+        969,
+        830,
+        1035,
+        854
+      ],
+      "reading_order": 64,
+      "recognized_text": "года"
+    },
+    {
+      "region_id": "fragment-000065",
+      "bbox": [
+        1015,
+        849,
+        1031,
+        861
+      ],
+      "reading_order": 65,
+      "recognized_text": "11"
+    },
+    {
+      "region_id": "fragment-000066",
+      "bbox": [
+        1084,
+        831,
+        1135,
+        866
+      ],
+      "reading_order": 66,
+      "recognized_text": "44"
+    },
+    {
+      "region_id": "fragment-000067",
+      "bbox": [
+        1527,
+        834,
+        1787,
+        869
+      ],
+      "reading_order": 67,
+      "recognized_text": "Его же Дочь Серифина"
+    },
+    {
+      "region_id": "fragment-000068",
+      "bbox": [
+        2186,
+        830,
+        2231,
+        869
+      ],
+      "reading_order": 68,
+      "recognized_text": "4"
+    },
+    {
+      "region_id": "fragment-000069",
+      "bbox": [
+        659,
+        873,
+        799,
+        911
+      ],
+      "reading_order": 69,
+      "recognized_text": "2й Иваня"
+    },
+    {
+      "region_id": "fragment-000070",
+      "bbox": [
+        900,
+        877,
+        951,
+        913
+      ],
+      "reading_order": 70,
+      "recognized_text": "24."
+    },
+    {
+      "region_id": "fragment-000071",
+      "bbox": [
+        966,
+        885,
+        1070,
+        920
+      ],
+      "reading_order": 71,
+      "recognized_text": "въ 1857 году"
+    },
+    {
+      "region_id": "fragment-000072",
+      "bbox": [
+        974,
+        869,
+        1059,
+        896
+      ],
+      "reading_order": 72,
+      "recognized_text": "дежалъ"
+    },
+    {
+      "region_id": "fragment-000073",
+      "bbox": [
+        1096,
+        880,
+        1118,
+        904
+      ],
+      "reading_order": 73,
+      "recognized_text": "\""
+    },
+    {
+      "region_id": "fragment-000074",
+      "bbox": [
+        273,
+        932,
+        314,
+        969
+      ],
+      "reading_order": 74,
+      "recognized_text": "3."
+    },
+    {
+      "region_id": "fragment-000075",
+      "bbox": [
+        362,
+        932,
+        391,
+        963
+      ],
+      "reading_order": 75,
+      "recognized_text": "2"
+    },
+    {
+      "region_id": "fragment-000076",
+      "bbox": [
+        391,
+        924,
+        823,
+        977
+      ],
+      "reading_order": 76,
+      "recognized_text": "Трофимъ Галалтиеновъ Шлихти"
+    },
+    {
+      "region_id": "fragment-000077",
+      "bbox": [
+        908,
+        934,
+        953,
+        973
+      ],
+      "reading_order": 77,
+      "recognized_text": "31."
+    },
+    {
+      "region_id": "fragment-000078",
+      "bbox": [
+        969,
+        924,
+        1072,
+        963
+      ],
+      "reading_order": 78,
+      "recognized_text": "Умеря 12"
+    },
+    {
+      "region_id": "fragment-000079",
+      "bbox": [
+        971,
+        953,
+        1069,
+        979
+      ],
+      "reading_order": 79,
+      "recognized_text": "Марта"
+    },
+    {
+      "region_id": "fragment-000080",
+      "bbox": [
+        1370,
+        942,
+        1399,
+        974
+      ],
+      "reading_order": 80,
+      "recognized_text": "3"
+    },
+    {
+      "region_id": "fragment-000081",
+      "bbox": [
+        1457,
+        947,
+        1487,
+        975
+      ],
+      "reading_order": 81,
+      "recognized_text": "2"
+    },
+    {
+      "region_id": "fragment-000082",
+      "bbox": [
+        1485,
+        937,
+        2034,
+        982
+      ],
+      "reading_order": 82,
+      "recognized_text": "Трофима Галохтионова Дочь Мотрона."
+    },
+    {
+      "region_id": "fragment-000083",
+      "bbox": [
+        2188,
+        936,
+        2235,
+        973
+      ],
+      "reading_order": 83,
+      "recognized_text": "10"
+    },
+    {
+      "region_id": "fragment-000084",
+      "bbox": [
+        399,
+        992,
+        842,
+        1032
+      ],
+      "reading_order": 84,
+      "recognized_text": "Трофима Галахтионова сынъ Иванъ"
+    },
+    {
+      "region_id": "fragment-000085",
+      "bbox": [
+        407,
+        1032,
+        842,
+        1068
+      ],
+      "reading_order": 85,
+      "recognized_text": "Трарима Галахтионова братъ Семенъ"
+    },
+    {
+      "region_id": "fragment-000086",
+      "bbox": [
+        909,
+        1032,
+        956,
+        1067
+      ],
+      "reading_order": 86,
+      "recognized_text": "26"
+    },
+    {
+      "region_id": "fragment-000087",
+      "bbox": [
+        928,
+        995,
+        962,
+        1029
+      ],
+      "reading_order": 87,
+      "recognized_text": "3"
+    },
+    {
+      "region_id": "fragment-000088",
+      "bbox": [
+        972,
+        971,
+        1077,
+        1002
+      ],
+      "reading_order": 88,
+      "recognized_text": "1856 года"
+    },
+    {
+      "region_id": "fragment-000089",
+      "bbox": [
+        1081,
+        1018,
+        1148,
+        1214
+      ],
+      "reading_order": 89,
+      "recognized_text": "2"
+    },
+    {
+      "region_id": "fragment-000090",
+      "bbox": [
+        1089,
+        990,
+        1128,
+        1023
+      ],
+      "reading_order": 90,
+      "recognized_text": "11"
+    },
+    {
+      "region_id": "fragment-000091",
+      "bbox": [
+        1504,
+        976,
+        2066,
+        1018
+      ],
+      "reading_order": 91,
+      "recognized_text": "Семела Галалтионова жена Агафия Павлова"
+    },
+    {
+      "region_id": "fragment-000092",
+      "bbox": [
+        1514,
+        1005,
+        1859,
+        1061
+      ],
+      "reading_order": 92,
+      "recognized_text": "Его же Дочери 1г Анна"
+    },
+    {
+      "region_id": "fragment-000093",
+      "bbox": [
+        1716,
+        1042,
+        1981,
+        1085
+      ],
+      "reading_order": 93,
+      "recognized_text": "2 Феодосия"
+    },
+    {
+      "region_id": "fragment-000094",
+      "bbox": [
+        2183,
+        974,
+        2232,
+        1012
+      ],
+      "reading_order": 94,
+      "recognized_text": "36."
+    },
+    {
+      "region_id": "fragment-000095",
+      "bbox": [
+        2187,
+        1005,
+        2231,
+        1043
+      ],
+      "reading_order": 95,
+      "recognized_text": "13"
+    },
+    {
+      "region_id": "fragment-000096",
+      "bbox": [
+        2192,
+        1031,
+        2233,
+        1117
+      ],
+      "reading_order": 96,
+      "recognized_text": "3."
+    },
+    {
+      "region_id": "fragment-000097",
+      "bbox": [
+        410,
+        1065,
+        890,
+        1107
+      ],
+      "reading_order": 97,
+      "recognized_text": "Семена Залахтионова Сыновья. 1 Тимофий"
+    },
+    {
+      "region_id": "fragment-000098",
+      "bbox": [
+        929,
+        1072,
+        966,
+        1105
+      ],
+      "reading_order": 98,
+      "recognized_text": "9"
+    },
+    {
+      "region_id": "fragment-000099",
+      "bbox": [
+        1714,
+        1076,
+        1906,
+        1119
+      ],
+      "reading_order": 99,
+      "recognized_text": "3 Прасковья"
+    },
+    {
+      "region_id": "fragment-000100",
+      "bbox": [
+        748,
+        1109,
+        864,
+        1144
+      ],
+      "reading_order": 100,
+      "recognized_text": "г Иванъ"
+    },
+    {
+      "region_id": "fragment-000101",
+      "bbox": [
+        934,
+        1104,
+        967,
+        1139
+      ],
+      "reading_order": 101,
+      "recognized_text": "3"
+    },
+    {
+      "region_id": "fragment-000102",
+      "bbox": [
+        740,
+        1135,
+        1001,
+        1186
+      ],
+      "reading_order": 102,
+      "recognized_text": "3 Яковъ Неворорденны"
+    },
+    {
+      "region_id": "fragment-000103",
+      "bbox": [
+        1507,
+        1124,
+        2075,
+        1176
+      ],
+      "reading_order": 103,
+      "recognized_text": "Каленика Александрова жена Федора Петрова"
+    },
+    {
+      "region_id": "fragment-000104",
+      "bbox": [
+        2182,
+        1123,
+        2235,
+        1164
+      ],
+      "reading_order": 104,
+      "recognized_text": "33."
+    },
+    {
+      "region_id": "fragment-000105",
+      "bbox": [
+        735,
+        1169,
+        997,
+        1215
+      ],
+      "reading_order": 105,
+      "recognized_text": "4 Валилий Новорсженны"
+    },
+    {
+      "region_id": "fragment-000106",
+      "bbox": [
+        1522,
+        1165,
+        1891,
+        1218
+      ],
+      "reading_order": 106,
+      "recognized_text": "Его же Дочери: 1 Аксенья"
+    },
+    {
+      "region_id": "fragment-000107",
+      "bbox": [
+        2191,
+        1174,
+        2235,
+        1213
+      ],
+      "reading_order": 107,
+      "recognized_text": "16"
+    },
+    {
+      "region_id": "fragment-000108",
+      "bbox": [
+        409,
+        1218,
+        880,
+        1263
+      ],
+      "reading_order": 108,
+      "recognized_text": "Трофима Гахахтионова Шурилъ Федоръ"
+    },
+    {
+      "region_id": "fragment-000109",
+      "bbox": [
+        1735,
+        1212,
+        1883,
+        1249
+      ],
+      "reading_order": 109,
+      "recognized_text": "2 Анна"
+    },
+    {
+      "region_id": "fragment-000110",
+      "bbox": [
+        2202,
+        1214,
+        2237,
+        1252
+      ],
+      "reading_order": 110,
+      "recognized_text": "5"
+    },
+    {
+      "region_id": "fragment-000111",
+      "bbox": [
+        417,
+        1261,
+        532,
+        1295
+      ],
+      "reading_order": 111,
+      "recognized_text": "Пивловъ"
+    },
+    {
+      "region_id": "fragment-000112",
+      "bbox": [
+        927,
+        1263,
+        981,
+        1299
+      ],
+      "reading_order": 112,
+      "recognized_text": "45."
+    },
+    {
+      "region_id": "fragment-000113",
+      "bbox": [
+        1098,
+        1253,
+        1152,
+        1294
+      ],
+      "reading_order": 113,
+      "recognized_text": "55"
+    },
+    {
+      "region_id": "fragment-000114",
+      "bbox": [
+        1519,
+        1257,
+        2109,
+        1311
+      ],
+      "reading_order": 114,
+      "recognized_text": "Федора Александрова жена Екатарина Киуилова"
+    },
+    {
+      "region_id": "fragment-000115",
+      "bbox": [
+        2192,
+        1262,
+        2243,
+        1300
+      ],
+      "reading_order": 115,
+      "recognized_text": "28."
+    },
+    {
+      "region_id": "fragment-000116",
+      "bbox": [
+        418,
+        1292,
+        862,
+        1334
+      ],
+      "reading_order": 116,
+      "recognized_text": "Трофима Гиматиеновъ двоюродный"
+    },
+    {
+      "region_id": "fragment-000117",
+      "bbox": [
+        427,
+        1332,
+        764,
+        1369
+      ],
+      "reading_order": 117,
+      "recognized_text": "братъ Александръ Ивановъ"
+    },
+    {
+      "region_id": "fragment-000118",
+      "bbox": [
+        749,
+        1341,
+        804,
+        1364
+      ],
+      "reading_order": 118,
+      "recognized_text": "5-"
+    },
+    {
+      "region_id": "fragment-000119",
+      "bbox": [
+        924,
+        1328,
+        977,
+        1369
+      ],
+      "reading_order": 119,
+      "recognized_text": "56."
+    },
+    {
+      "region_id": "fragment-000120",
+      "bbox": [
+        1096,
+        1323,
+        1147,
+        1366
+      ],
+      "reading_order": 120,
+      "recognized_text": "64."
+    },
+    {
+      "region_id": "fragment-000121",
+      "bbox": [
+        1534,
+        1312,
+        1848,
+        1347
+      ],
+      "reading_order": 121,
+      "recognized_text": "Его же Дочь Доминикия"
+    },
+    {
+      "region_id": "fragment-000122",
+      "bbox": [
+        2205,
+        1305,
+        2238,
+        1341
+      ],
+      "reading_order": 122,
+      "recognized_text": "8."
+    },
+    {
+      "region_id": "fragment-000123",
+      "bbox": [
+        423,
+        1370,
+        872,
+        1413
+      ],
+      "reading_order": 123,
+      "recognized_text": "Алексендра Иванова сынъ Каленинъ"
+    },
+    {
+      "region_id": "fragment-000124",
+      "bbox": [
+        928,
+        1371,
+        981,
+        1407
+      ],
+      "reading_order": 124,
+      "recognized_text": "28."
+    },
+    {
+      "region_id": "fragment-000125",
+      "bbox": [
+        1091,
+        1368,
+        1141,
+        1405
+      ],
+      "reading_order": 125,
+      "recognized_text": "34."
+    },
+    {
+      "region_id": "fragment-000126",
+      "bbox": [
+        442,
+        1409,
+        847,
+        1445
+      ],
+      "reading_order": 126,
+      "recognized_text": "Калника Александрева Сыновья"
+    },
+    {
+      "region_id": "fragment-000127",
+      "bbox": [
+        671,
+        1439,
+        823,
+        1477
+      ],
+      "reading_order": 127,
+      "recognized_text": "1г Федоръ"
+    },
+    {
+      "region_id": "fragment-000128",
+      "bbox": [
+        934,
+        1446,
+        983,
+        1481
+      ],
+      "reading_order": 128,
+      "recognized_text": "114."
+    },
+    {
+      "region_id": "fragment-000129",
+      "bbox": [
+        1095,
+        1440,
+        1145,
+        1475
+      ],
+      "reading_order": 129,
+      "recognized_text": "22"
+    },
+    {
+      "region_id": "fragment-000130",
+      "bbox": [
+        671,
+        1468,
+        821,
+        1510
+      ],
+      "reading_order": 130,
+      "recognized_text": "2 Семенъ"
+    },
+    {
+      "region_id": "fragment-000131",
+      "bbox": [
+        946,
+        1479,
+        977,
+        1505
+      ],
+      "reading_order": 131,
+      "recognized_text": "6"
+    },
+    {
+      "region_id": "fragment-000132",
+      "bbox": [
+        987,
+        1486,
+        1093,
+        1528
+      ],
+      "reading_order": 132,
+      "recognized_text": "Умеръ Д6."
+    },
+    {
+      "region_id": "fragment-000133",
+      "bbox": [
+        1033,
+        1463,
+        1053,
+        1480
+      ],
+      "reading_order": 133,
+      "recognized_text": "10"
+    },
+    {
+      "region_id": "fragment-000134",
+      "bbox": [
+        1100,
+        1473,
+        1146,
+        1508
+      ],
+      "reading_order": 134,
+      "recognized_text": "14"
+    },
+    {
+      "region_id": "fragment-000135",
+      "bbox": [
+        674,
+        1503,
+        850,
+        1538
+      ],
+      "reading_order": 135,
+      "recognized_text": "3 Михкилъ"
+    },
+    {
+      "region_id": "fragment-000136",
+      "bbox": [
+        986,
+        1513,
+        1113,
+        1548
+      ],
+      "reading_order": 136,
+      "recognized_text": "Июля 1855 года"
+    },
+    {
+      "region_id": "fragment-000137",
+      "bbox": [
+        420,
+        1533,
+        996,
+        1588
+      ],
+      "reading_order": 137,
+      "recognized_text": "Александра Иванова 2 сынъ Федоръ26."
+    },
+    {
+      "region_id": "fragment-000138",
+      "bbox": [
+        992,
+        1535,
+        1093,
+        1566
+      ],
+      "reading_order": 138,
+      "recognized_text": "Умеръ 15"
+    },
+    {
+      "region_id": "fragment-000139",
+      "bbox": [
+        986,
+        1554,
+        1090,
+        1584
+      ],
+      "reading_order": 139,
+      "recognized_text": "Июня 1855"
+    },
+    {
+      "region_id": "fragment-000140",
+      "bbox": [
+        992,
+        1572,
+        1050,
+        1603
+      ],
+      "reading_order": 140,
+      "recognized_text": "года"
+    },
+    {
+      "region_id": "fragment-000141",
+      "bbox": [
+        427,
+        1587,
+        1012,
+        1636
+      ],
+      "reading_order": 141,
+      "recognized_text": "Федира Александрова сынъ ММарко новорождены"
+    },
+    {
+      "region_id": "fragment-000142",
+      "bbox": [
+        1126,
+        1593,
+        1150,
+        1618
+      ],
+      "reading_order": 142,
+      "recognized_text": "6."
+    },
+    {
+      "region_id": "fragment-000143",
+      "bbox": [
+        664,
+        1731,
+        1088,
+        1767
+      ],
+      "reading_order": 143,
+      "recognized_text": "Емаго нужескаго пада и лжда"
+    },
+    {
+      "region_id": "fragment-000144",
+      "bbox": [
+        1108,
+        1731,
+        1157,
+        1766
+      ],
+      "reading_order": 144,
+      "recognized_text": "14."
+    },
+    {
+      "region_id": "fragment-000145",
+      "bbox": [
+        1776,
+        1729,
+        2185,
+        1765
+      ],
+      "reading_order": 145,
+      "recognized_text": "Итого женскаго чаля на лено"
+    },
+    {
+      "region_id": "fragment-000146",
+      "bbox": [
+        2195,
+        1729,
+        2247,
+        1762
+      ],
+      "reading_order": 146,
+      "recognized_text": "153."
+    }
+  ],
+  "runtime": {
+    "seconds": 6.462302199972328,
+    "includes_model_loading": true
+  },
+  "device": {
+    "kind": "cpu",
+    "name": "cpu"
+  },
+  "configuration": {
+    "adapter": {
+      "engine": "metric-htr",
+      "weights": "metric",
+      "device": "cpu",
+      "timeout_seconds": 120.0,
+      "executable": "tesseract",
+      "psm": 3,
+      "batch_size": 1,
+      "decoder": "greedy",
+      "input_scope": "page",
+      "max_new_tokens": 512,
+      "max_pixels": 262144
+    },
+    "engine_version": "polyscriptor@7bec26e626130fe0e53d442b028ecc337ce09eb2",
+    "frame_index": 0,
+    "order_policy": "detector order; verify reading order and table cells against original",
+    "geometry_policy": "native bbox or floor/ceil polygon envelope; no invented boxes",
+    "observations": [
+      {
+        "fragment_id": "fragment-000000",
+        "reading_order": 0,
+        "recognized_text": "",
+        "confidence": 0.0,
+        "native_bbox": [
+          1222,
+          153,
+          1452,
+          280
+        ],
+        "polygon": [
+          [
+            1223.538330078125,
+            153.0865478515625
+          ],
+          [
+            1451.6129150390625,
+            155.59616088867188
+          ],
+          [
+            1450.3529052734375,
+            279.8221130371094
+          ],
+          [
+            1222.2783203125,
+            277.3125
+          ]
+        ],
+        "region_id": "fragment-000000"
+      },
+      {
+        "fragment_id": "fragment-000001",
+        "reading_order": 1,
+        "recognized_text": "венизская сказиа",
+        "confidence": 0.7532496824860573,
+        "native_bbox": [
+          522,
+          431,
+          849,
+          470
+        ],
+        "polygon": [
+          [
+            522.9334716796875,
+            436.673095703125
+          ],
+          [
+            848.0343017578125,
+            431.6538391113281
+          ],
+          [
+            848.0343017578125,
+            464.2788391113281
+          ],
+          [
+            522.9334716796875,
+            469.298095703125
+          ]
+        ],
+        "region_id": "fragment-000001"
+      },
+      {
+        "fragment_id": "fragment-000002",
+        "reading_order": 2,
+        "recognized_text": "Ревизская сказка",
+        "confidence": 0.9443692527711391,
+        "native_bbox": [
+          1629,
+          435,
+          1952,
+          465
+        ],
+        "polygon": [
+          [
+            1629.2843017578125,
+            435.41827392578125
+          ],
+          [
+            1951.864990234375,
+            435.41827392578125
+          ],
+          [
+            1951.864990234375,
+            464.2788391113281
+          ],
+          [
+            1629.2843017578125,
+            464.2788391113281
+          ]
+        ],
+        "region_id": "fragment-000002"
+      },
+      {
+        "fragment_id": "fragment-000003",
+        "reading_order": 3,
+        "recognized_text": "1858 года мая 29го дня вальднской Губернии Креше",
+        "confidence": 0.94063124495248,
+        "native_bbox": [
+          273,
+          451,
+          1137,
+          520
+        ],
+        "polygon": [
+          [
+            273.4375,
+            470.5528869628906
+          ],
+          [
+            1135.332763671875,
+            451.73077392578125
+          ],
+          [
+            1136.5927734375,
+            500.66827392578125
+          ],
+          [
+            274.6976013183594,
+            519.4904174804688
+          ]
+        ],
+        "region_id": "fragment-000003"
+      },
+      {
+        "fragment_id": "fragment-000004",
+        "reading_order": 4,
+        "recognized_text": "1858, года мая 29г дня вольшской Губернии Кре-",
+        "confidence": 0.9461566643870395,
+        "native_bbox": [
+          1383,
+          463,
+          2146,
+          510
+        ],
+        "polygon": [
+          [
+            1383.568603515625,
+            464.2788391113281
+          ],
+          [
+            2145.91748046875,
+            463.0240478515625
+          ],
+          [
+            2145.91748046875,
+            508.1971130371094
+          ],
+          [
+            1383.568603515625,
+            509.4519348144531
+          ]
+        ],
+        "region_id": "fragment-000004"
+      },
+      {
+        "fragment_id": "fragment-000005",
+        "reading_order": 5,
+        "recognized_text": "нецкаго уезда С. обычи",
+        "confidence": 0.9632366272536191,
+        "native_bbox": [
+          280,
+          510,
+          704,
+          569
+        ],
+        "polygon": [
+          [
+            280.99798583984375,
+            522.0
+          ],
+          [
+            701.8649291992188,
+            510.70672607421875
+          ],
+          [
+            703.125,
+            557.1346435546875
+          ],
+          [
+            282.2580871582031,
+            568.4279174804688
+          ]
+        ],
+        "region_id": "fragment-000005"
+      },
+      {
+        "fragment_id": "fragment-000006",
+        "reading_order": 6,
+        "recognized_text": "менецкаго уезда С. обычи",
+        "confidence": 0.9643899152676264,
+        "native_bbox": [
+          1392,
+          509,
+          1839,
+          554
+        ],
+        "polygon": [
+          [
+            1392.38916015625,
+            515.7259521484375
+          ],
+          [
+            1838.457763671875,
+            509.4519348144531
+          ],
+          [
+            1838.457763671875,
+            547.09619140625
+          ],
+          [
+            1392.38916015625,
+            553.3701782226562
+          ]
+        ],
+        "region_id": "fragment-000006"
+      },
+      {
+        "fragment_id": "fragment-000007",
+        "reading_order": 7,
+        "recognized_text": "я чос.",
+        "confidence": 0.6761226306358973,
+        "native_bbox": [
+          2162,
+          535,
+          2207,
+          555
+        ],
+        "polygon": [
+          [
+            2162.298583984375,
+            535.8029174804688
+          ],
+          [
+            2206.4013671875,
+            535.8029174804688
+          ],
+          [
+            2206.4013671875,
+            554.625
+          ],
+          [
+            2162.298583984375,
+            554.625
+          ]
+        ],
+        "region_id": "fragment-000007"
+      },
+      {
+        "fragment_id": "fragment-000008",
+        "reading_order": 8,
+        "recognized_text": "Семьи",
+        "confidence": 0.9242753863334656,
+        "native_bbox": [
+          270,
+          636,
+          358,
+          671
+        ],
+        "polygon": [
+          [
+            272.17742919921875,
+            636.1875
+          ],
+          [
+            357.8629150390625,
+            638.6971435546875
+          ],
+          [
+            356.60284423828125,
+            670.0673217773438
+          ],
+          [
+            270.9173583984375,
+            667.5576782226562
+          ]
+        ],
+        "region_id": "fragment-000008"
+      },
+      {
+        "fragment_id": "fragment-000009",
+        "reading_order": 9,
+        "recognized_text": "Мужескій полъ.",
+        "confidence": 0.8720922278506416,
+        "native_bbox": [
+          471,
+          629,
+          759,
+          664
+        ],
+        "polygon": [
+          [
+            471.2701721191406,
+            629.9134521484375
+          ],
+          [
+            758.568603515625,
+            629.9134521484375
+          ],
+          [
+            758.568603515625,
+            663.7932739257812
+          ],
+          [
+            471.2701721191406,
+            663.7932739257812
+          ]
+        ],
+        "region_id": "fragment-000009"
+      },
+      {
+        "fragment_id": "fragment-000010",
+        "reading_order": 10,
+        "recognized_text": "ревизии состо-",
+        "confidence": 0.9379760367529733,
+        "native_bbox": [
+          846,
+          622,
+          967,
+          653
+        ],
+        "polygon": [
+          [
+            846.7742309570312,
+            627.4038696289062
+          ],
+          [
+            965.2218017578125,
+            622.3846435546875
+          ],
+          [
+            966.4818725585938,
+            647.4807739257812
+          ],
+          [
+            848.0343017578125,
+            652.5
+          ]
+        ],
+        "region_id": "fragment-000010"
+      },
+      {
+        "fragment_id": "fragment-000011",
+        "reading_order": 11,
+        "recognized_text": "оной прибыло.",
+        "confidence": 0.9771449153239911,
+        "native_bbox": [
+          846,
+          656,
+          970,
+          687
+        ],
+        "polygon": [
+          [
+            846.7742309570312,
+            660.0288696289062
+          ],
+          [
+            967.741943359375,
+            656.264404296875
+          ],
+          [
+            969.0020751953125,
+            682.6154174804688
+          ],
+          [
+            848.0343017578125,
+            686.3798217773438
+          ]
+        ],
+        "region_id": "fragment-000011"
+      },
+      {
+        "fragment_id": "fragment-000012",
+        "reading_order": 12,
+        "recognized_text": "По послѣдней",
+        "confidence": 0.946197122335434,
+        "native_bbox": [
+          850,
+          607,
+          964,
+          632
+        ],
+        "polygon": [
+          [
+            850.554443359375,
+            608.5817260742188
+          ],
+          [
+            963.9617309570312,
+            607.326904296875
+          ],
+          [
+            963.9617309570312,
+            629.9134521484375
+          ],
+          [
+            850.554443359375,
+            631.1682739257812
+          ]
+        ],
+        "region_id": "fragment-000012"
+      },
+      {
+        "fragment_id": "fragment-000013",
+        "reading_order": 13,
+        "recognized_text": "ило и после",
+        "confidence": 0.9794204289262946,
+        "native_bbox": [
+          855,
+          641,
+          962,
+          667
+        ],
+        "polygon": [
+          [
+            855.5947875976562,
+            643.7163696289062
+          ],
+          [
+            961.4415893554688,
+            641.2067260742188
+          ],
+          [
+            961.4415893554688,
+            663.7932739257812
+          ],
+          [
+            855.5947875976562,
+            666.3029174804688
+          ]
+        ],
+        "region_id": "fragment-000013"
+      },
+      {
+        "fragment_id": "fragment-000014",
+        "reading_order": 14,
+        "recognized_text": "чиста вы-",
+        "confidence": 0.8845303157965342,
+        "native_bbox": [
+          969,
+          627,
+          1061,
+          656
+        ],
+        "polygon": [
+          [
+            969.0020751953125,
+            629.9134521484375
+          ],
+          [
+            1060.9879150390625,
+            627.4038696289062
+          ],
+          [
+            1060.9879150390625,
+            652.5
+          ],
+          [
+            969.0020751953125,
+            655.0096435546875
+          ]
+        ],
+        "region_id": "fragment-000014"
+      },
+      {
+        "fragment_id": "fragment-000015",
+        "reading_order": 15,
+        "recognized_text": "usъ того",
+        "confidence": 0.769975473638624,
+        "native_bbox": [
+          970,
+          613,
+          1059,
+          635
+        ],
+        "polygon": [
+          [
+            970.2621459960938,
+            613.6009521484375
+          ],
+          [
+            1058.4677734375,
+            613.6009521484375
+          ],
+          [
+            1058.4677734375,
+            634.9326782226562
+          ],
+          [
+            970.2621459960938,
+            634.9326782226562
+          ]
+        ],
+        "region_id": "fragment-000015"
+      },
+      {
+        "fragment_id": "fragment-000016",
+        "reading_order": 16,
+        "recognized_text": "было.",
+        "confidence": 0.997029161453247,
+        "native_bbox": [
+          987,
+          646,
+          1045,
+          673
+        ],
+        "polygon": [
+          [
+            987.9032592773438,
+            646.2259521484375
+          ],
+          [
+            1044.60693359375,
+            646.2259521484375
+          ],
+          [
+            1044.60693359375,
+            672.576904296875
+          ],
+          [
+            987.9032592773438,
+            672.576904296875
+          ]
+        ],
+        "region_id": "fragment-000016"
+      },
+      {
+        "fragment_id": "fragment-000017",
+        "reading_order": 17,
+        "recognized_text": "Нынѣ на",
+        "confidence": 0.9596706799098423,
+        "native_bbox": [
+          1067,
+          614,
+          1141,
+          638
+        ],
+        "polygon": [
+          [
+            1067.288330078125,
+            614.8557739257812
+          ],
+          [
+            1140.373046875,
+            614.8557739257812
+          ],
+          [
+            1140.373046875,
+            637.4423217773438
+          ],
+          [
+            1067.288330078125,
+            637.4423217773438
+          ]
+        ],
+        "region_id": "fragment-000017"
+      },
+      {
+        "fragment_id": "fragment-000018",
+        "reading_order": 18,
+        "recognized_text": "лицо.",
+        "confidence": 0.9970901608467102,
+        "native_bbox": [
+          1074,
+          642,
+          1130,
+          669
+        ],
+        "polygon": [
+          [
+            1074.848876953125,
+            642.4615478515625
+          ],
+          [
+            1129.0323486328125,
+            642.4615478515625
+          ],
+          [
+            1129.0323486328125,
+            668.8125
+          ],
+          [
+            1074.848876953125,
+            668.8125
+          ]
+        ],
+        "region_id": "fragment-000018"
+      },
+      {
+        "fragment_id": "fragment-000019",
+        "reading_order": 19,
+        "recognized_text": "Семьн",
+        "confidence": 0.8659328103065491,
+        "native_bbox": [
+          1369,
+          628,
+          1452,
+          663
+        ],
+        "polygon": [
+          [
+            1370.9677734375,
+            628.65869140625
+          ],
+          [
+            1451.6129150390625,
+            631.1682739257812
+          ],
+          [
+            1450.3529052734375,
+            662.5384521484375
+          ],
+          [
+            1369.707763671875,
+            660.0288696289062
+          ]
+        ],
+        "region_id": "fragment-000019"
+      },
+      {
+        "fragment_id": "fragment-000020",
+        "reading_order": 20,
+        "recognized_text": "Женскій полъ.",
+        "confidence": 0.948324020092304,
+        "native_bbox": [
+          1635,
+          628,
+          1923,
+          666
+        ],
+        "polygon": [
+          [
+            1635.584716796875,
+            628.65869140625
+          ],
+          [
+            1922.8831787109375,
+            631.1682739257812
+          ],
+          [
+            1922.8831787109375,
+            665.048095703125
+          ],
+          [
+            1635.584716796875,
+            662.5384521484375
+          ]
+        ],
+        "region_id": "fragment-000020"
+      },
+      {
+        "fragment_id": "fragment-000021",
+        "reading_order": 21,
+        "recognized_text": "Во аремен¬",
+        "confidence": 0.9313197195529938,
+        "native_bbox": [
+          2069,
+          618,
+          2165,
+          644
+        ],
+        "polygon": [
+          [
+            2069.052490234375,
+            618.6201782226562
+          ],
+          [
+            2164.818603515625,
+            618.6201782226562
+          ],
+          [
+            2164.818603515625,
+            643.7163696289062
+          ],
+          [
+            2069.052490234375,
+            643.7163696289062
+          ]
+        ],
+        "region_id": "fragment-000021"
+      },
+      {
+        "fragment_id": "fragment-000022",
+        "reading_order": 22,
+        "recognized_text": "ной отлуч¬",
+        "confidence": 0.9752488374710083,
+        "native_bbox": [
+          2069,
+          634,
+          2165,
+          663
+        ],
+        "polygon": [
+          [
+            2069.052490234375,
+            634.9326782226562
+          ],
+          [
+            2164.818603515625,
+            637.4423217773438
+          ],
+          [
+            2164.818603515625,
+            662.5384521484375
+          ],
+          [
+            2069.052490234375,
+            660.0288696289062
+          ]
+        ],
+        "region_id": "fragment-000022"
+      },
+      {
+        "fragment_id": "fragment-000023",
+        "reading_order": 23,
+        "recognized_text": "к.",
+        "confidence": 0.9984137713909149,
+        "native_bbox": [
+          2099,
+          653,
+          2136,
+          679
+        ],
+        "polygon": [
+          [
+            2099.29443359375,
+            653.7548217773438
+          ],
+          [
+            2135.836669921875,
+            653.7548217773438
+          ],
+          [
+            2135.836669921875,
+            678.8509521484375
+          ],
+          [
+            2099.29443359375,
+            678.8509521484375
+          ]
+        ],
+        "region_id": "fragment-000023"
+      },
+      {
+        "fragment_id": "fragment-000024",
+        "reading_order": 24,
+        "recognized_text": "Нынѣ из",
+        "confidence": 0.946269154548645,
+        "native_bbox": [
+          2166,
+          621,
+          2242,
+          648
+        ],
+        "polygon": [
+          [
+            2166.07861328125,
+            621.1298217773438
+          ],
+          [
+            2241.68359375,
+            621.1298217773438
+          ],
+          [
+            2241.68359375,
+            647.4807739257812
+          ],
+          [
+            2166.07861328125,
+            647.4807739257812
+          ]
+        ],
+        "region_id": "fragment-000024"
+      },
+      {
+        "fragment_id": "fragment-000025",
+        "reading_order": 25,
+        "recognized_text": "янно",
+        "confidence": 0.9877093136310577,
+        "native_bbox": [
+          2174,
+          649,
+          2223,
+          674
+        ],
+        "polygon": [
+          [
+            2174.899169921875,
+            649.9904174804688
+          ],
+          [
+            2222.7822265625,
+            649.9904174804688
+          ],
+          [
+            2222.7822265625,
+            673.8317260742188
+          ],
+          [
+            2174.899169921875,
+            673.8317260742188
+          ]
+        ],
+        "region_id": "fragment-000025"
+      },
+      {
+        "fragment_id": "fragment-000026",
+        "reading_order": 26,
+        "recognized_text": "9 реви-",
+        "confidence": 0.8591617728982653,
+        "native_bbox": [
+          246,
+          706,
+          319,
+          733
+        ],
+        "polygon": [
+          [
+            246.97581481933594,
+            706.4567260742188
+          ],
+          [
+            318.8004150390625,
+            706.4567260742188
+          ],
+          [
+            318.8004150390625,
+            732.8076782226562
+          ],
+          [
+            246.97581481933594,
+            732.8076782226562
+          ]
+        ],
+        "region_id": "fragment-000026"
+      },
+      {
+        "fragment_id": "fragment-000027",
+        "reading_order": 27,
+        "recognized_text": "З1и.",
+        "confidence": 0.7310393005609512,
+        "native_bbox": [
+          260,
+          726,
+          299,
+          750
+        ],
+        "polygon": [
+          [
+            260.8367004394531,
+            726.53369140625
+          ],
+          [
+            298.6391296386719,
+            726.53369140625
+          ],
+          [
+            298.6391296386719,
+            749.1201782226562
+          ],
+          [
+            260.8367004394531,
+            749.1201782226562
+          ]
+        ],
+        "region_id": "fragment-000027"
+      },
+      {
+        "fragment_id": "fragment-000028",
+        "reading_order": 28,
+        "recognized_text": "N",
+        "confidence": 0.39800024032592773,
+        "native_bbox": [
+          263,
+          688,
+          297,
+          714
+        ],
+        "polygon": [
+          [
+            263.35687255859375,
+            688.889404296875
+          ],
+          [
+            296.11895751953125,
+            688.889404296875
+          ],
+          [
+            296.11895751953125,
+            713.985595703125
+          ],
+          [
+            263.35687255859375,
+            713.985595703125
+          ]
+        ],
+        "region_id": "fragment-000028"
+      },
+      {
+        "fragment_id": "fragment-000029",
+        "reading_order": 29,
+        "recognized_text": "10 реви-",
+        "confidence": 0.9584693908691406,
+        "native_bbox": [
+          304,
+          706,
+          387,
+          736
+        ],
+        "polygon": [
+          [
+            306.1996154785156,
+            706.4567260742188
+          ],
+          [
+            386.84478759765625,
+            708.9663696289062
+          ],
+          [
+            385.5846862792969,
+            735.3173217773438
+          ],
+          [
+            304.93951416015625,
+            732.8076782226562
+          ]
+        ],
+        "region_id": "fragment-000029"
+      },
+      {
+        "fragment_id": "fragment-000030",
+        "reading_order": 30,
+        "recognized_text": "зии.",
+        "confidence": 0.8675879538059235,
+        "native_bbox": [
+          330,
+          726,
+          367,
+          750
+        ],
+        "polygon": [
+          [
+            330.1411437988281,
+            726.53369140625
+          ],
+          [
+            366.6834716796875,
+            726.53369140625
+          ],
+          [
+            366.6834716796875,
+            749.1201782226562
+          ],
+          [
+            330.1411437988281,
+            749.1201782226562
+          ]
+        ],
+        "region_id": "fragment-000030"
+      },
+      {
+        "fragment_id": "fragment-000031",
+        "reading_order": 31,
+        "recognized_text": "50",
+        "confidence": 0.61581951379776,
+        "native_bbox": [
+          335,
+          691,
+          363,
+          713
+        ],
+        "polygon": [
+          [
+            335.18145751953125,
+            691.3990478515625
+          ],
+          [
+            362.9032287597656,
+            691.3990478515625
+          ],
+          [
+            362.9032287597656,
+            712.7307739257812
+          ],
+          [
+            335.18145751953125,
+            712.7307739257812
+          ]
+        ],
+        "region_id": "fragment-000031"
+      },
+      {
+        "fragment_id": "fragment-000032",
+        "reading_order": 32,
+        "recognized_text": "лета",
+        "confidence": 0.918633759021759,
+        "native_bbox": [
+          877,
+          697,
+          944,
+          726
+        ],
+        "polygon": [
+          [
+            877.0161743164062,
+            697.673095703125
+          ],
+          [
+            943.8004150390625,
+            697.673095703125
+          ],
+          [
+            943.8004150390625,
+            725.2788696289062
+          ],
+          [
+            877.0161743164062,
+            725.2788696289062
+          ]
+        ],
+        "region_id": "fragment-000032"
+      },
+      {
+        "fragment_id": "fragment-000033",
+        "reading_order": 33,
+        "recognized_text": "Кога, имон¬",
+        "confidence": 0.95649639042941,
+        "native_bbox": [
+          969,
+          690,
+          1068,
+          712
+        ],
+        "polygon": [
+          [
+            969.0020751953125,
+            690.1442260742188
+          ],
+          [
+            1067.288330078125,
+            690.1442260742188
+          ],
+          [
+            1067.288330078125,
+            711.4759521484375
+          ],
+          [
+            969.0020751953125,
+            711.4759521484375
+          ]
+        ],
+        "region_id": "fragment-000033"
+      },
+      {
+        "fragment_id": "fragment-000034",
+        "reading_order": 34,
+        "recognized_text": "но.",
+        "confidence": 0.8801714777946472,
+        "native_bbox": [
+          1003,
+          710,
+          1035,
+          730
+        ],
+        "polygon": [
+          [
+            1003.0242309570312,
+            710.22119140625
+          ],
+          [
+            1034.5262451171875,
+            710.22119140625
+          ],
+          [
+            1034.5262451171875,
+            729.0432739257812
+          ],
+          [
+            1003.0242309570312,
+            729.0432739257812
+          ]
+        ],
+        "region_id": "fragment-000034"
+      },
+      {
+        "fragment_id": "fragment-000035",
+        "reading_order": 35,
+        "recognized_text": "лета.",
+        "confidence": 0.8794894695281983,
+        "native_bbox": [
+          1072,
+          693,
+          1126,
+          722
+        ],
+        "polygon": [
+          [
+            1072.32861328125,
+            693.90869140625
+          ],
+          [
+            1125.2520751953125,
+            693.90869140625
+          ],
+          [
+            1125.2520751953125,
+            721.514404296875
+          ],
+          [
+            1072.32861328125,
+            721.514404296875
+          ]
+        ],
+        "region_id": "fragment-000035"
+      },
+      {
+        "fragment_id": "fragment-000036",
+        "reading_order": 36,
+        "recognized_text": "У реви-",
+        "confidence": 0.8627202808856964,
+        "native_bbox": [
+          1343,
+          700,
+          1411,
+          730
+        ],
+        "polygon": [
+          [
+            1344.506103515625,
+            700.1826782226562
+          ],
+          [
+            1410.0302734375,
+            702.6923217773438
+          ],
+          [
+            1408.770263671875,
+            729.0432739257812
+          ],
+          [
+            1343.2459716796875,
+            726.53369140625
+          ]
+        ],
+        "region_id": "fragment-000036"
+      },
+      {
+        "fragment_id": "fragment-000037",
+        "reading_order": 37,
+        "recognized_text": "зии",
+        "confidence": 0.9186896284421285,
+        "native_bbox": [
+          1357,
+          720,
+          1397,
+          745
+        ],
+        "polygon": [
+          [
+            1357.10693359375,
+            720.2596435546875
+          ],
+          [
+            1396.16943359375,
+            720.2596435546875
+          ],
+          [
+            1396.16943359375,
+            744.1009521484375
+          ],
+          [
+            1357.10693359375,
+            744.1009521484375
+          ]
+        ],
+        "region_id": "fragment-000037"
+      },
+      {
+        "fragment_id": "fragment-000038",
+        "reading_order": 38,
+        "recognized_text": "Nо",
+        "confidence": 0.7397338151931763,
+        "native_bbox": [
+          1359,
+          683,
+          1392,
+          709
+        ],
+        "polygon": [
+          [
+            1359.6270751953125,
+            683.8701782226562
+          ],
+          [
+            1391.1290283203125,
+            683.8701782226562
+          ],
+          [
+            1391.1290283203125,
+            708.9663696289062
+          ],
+          [
+            1359.6270751953125,
+            708.9663696289062
+          ]
+        ],
+        "region_id": "fragment-000038"
+      },
+      {
+        "fragment_id": "fragment-000039",
+        "reading_order": 39,
+        "recognized_text": "10 реви-",
+        "confidence": 0.9652016386389732,
+        "native_bbox": [
+          1406,
+          700,
+          1484,
+          730
+        ],
+        "polygon": [
+          [
+            1407.5101318359375,
+            700.1826782226562
+          ],
+          [
+            1483.114990234375,
+            702.6923217773438
+          ],
+          [
+            1481.8548583984375,
+            729.0432739257812
+          ],
+          [
+            1406.25,
+            726.53369140625
+          ]
+        ],
+        "region_id": "fragment-000039"
+      },
+      {
+        "fragment_id": "fragment-000040",
+        "reading_order": 40,
+        "recognized_text": "зии.",
+        "confidence": 0.8512220904231071,
+        "native_bbox": [
+          1423,
+          721,
+          1463,
+          746
+        ],
+        "polygon": [
+          [
+            1423.8912353515625,
+            721.514404296875
+          ],
+          [
+            1462.9537353515625,
+            721.514404296875
+          ],
+          [
+            1462.9537353515625,
+            745.3557739257812
+          ],
+          [
+            1423.8912353515625,
+            745.3557739257812
+          ]
+        ],
+        "region_id": "fragment-000040"
+      },
+      {
+        "fragment_id": "fragment-000041",
+        "reading_order": 41,
+        "recognized_text": "Nо",
+        "confidence": 0.5038229376077652,
+        "native_bbox": [
+          1428,
+          683,
+          1463,
+          709
+        ],
+        "polygon": [
+          [
+            1428.9315185546875,
+            683.8701782226562
+          ],
+          [
+            1462.9537353515625,
+            683.8701782226562
+          ],
+          [
+            1462.9537353515625,
+            708.9663696289062
+          ],
+          [
+            1428.9315185546875,
+            708.9663696289062
+          ]
+        ],
+        "region_id": "fragment-000041"
+      },
+      {
+        "fragment_id": "fragment-000042",
+        "reading_order": 42,
+        "recognized_text": "Съ котораго",
+        "confidence": 0.995291065086018,
+        "native_bbox": [
+          2064,
+          691,
+          2169,
+          720
+        ],
+        "polygon": [
+          [
+            2064.01220703125,
+            691.3990478515625
+          ],
+          [
+            2168.598876953125,
+            693.90869140625
+          ],
+          [
+            2168.598876953125,
+            719.0048217773438
+          ],
+          [
+            2064.01220703125,
+            716.4951782226562
+          ]
+        ],
+        "region_id": "fragment-000042"
+      },
+      {
+        "fragment_id": "fragment-000043",
+        "reading_order": 43,
+        "recognized_text": "времени.",
+        "confidence": 0.9997458979487419,
+        "native_bbox": [
+          2076,
+          713,
+          2155,
+          736
+        ],
+        "polygon": [
+          [
+            2076.613037109375,
+            713.985595703125
+          ],
+          [
+            2154.738037109375,
+            713.985595703125
+          ],
+          [
+            2154.738037109375,
+            735.3173217773438
+          ],
+          [
+            2076.613037109375,
+            735.3173217773438
+          ]
+        ],
+        "region_id": "fragment-000043"
+      },
+      {
+        "fragment_id": "fragment-000044",
+        "reading_order": 44,
+        "recognized_text": "Лета.",
+        "confidence": 0.8853387236595154,
+        "native_bbox": [
+          2177,
+          697,
+          2231,
+          730
+        ],
+        "polygon": [
+          [
+            2178.679443359375,
+            697.673095703125
+          ],
+          [
+            2230.3427734375,
+            700.1826782226562
+          ],
+          [
+            2229.082763671875,
+            729.0432739257812
+          ],
+          [
+            2177.41943359375,
+            726.53369140625
+          ]
+        ],
+        "region_id": "fragment-000044"
+      },
+      {
+        "fragment_id": "fragment-000045",
+        "reading_order": 45,
+        "recognized_text": "2.",
+        "confidence": 0.9837564527988434,
+        "native_bbox": [
+          268,
+          766,
+          303,
+          804
+        ],
+        "polygon": [
+          [
+            268.3971862792969,
+            766.6875
+          ],
+          [
+            302.41937255859375,
+            766.6875
+          ],
+          [
+            302.41937255859375,
+            803.076904296875
+          ],
+          [
+            268.3971862792969,
+            803.076904296875
+          ]
+        ],
+        "region_id": "fragment-000045"
+      },
+      {
+        "fragment_id": "fragment-000046",
+        "reading_order": 46,
+        "recognized_text": "1.",
+        "confidence": 0.9990690350532532,
+        "native_bbox": [
+          356,
+          772,
+          380,
+          796
+        ],
+        "polygon": [
+          [
+            356.60284423828125,
+            772.9615478515625
+          ],
+          [
+            379.2843017578125,
+            772.9615478515625
+          ],
+          [
+            379.2843017578125,
+            795.548095703125
+          ],
+          [
+            356.60284423828125,
+            795.548095703125
+          ]
+        ],
+        "region_id": "fragment-000046"
+      },
+      {
+        "fragment_id": "fragment-000047",
+        "reading_order": 47,
+        "recognized_text": "Вашлий Сильвестровъ Вегдра",
+        "confidence": 0.9105081409215927,
+        "native_bbox": [
+          391,
+          752,
+          753,
+          805
+        ],
+        "polygon": [
+          [
+            391.8851013183594,
+            752.8846435546875
+          ],
+          [
+            752.2681884765625,
+            757.9038696289062
+          ],
+          [
+            752.2681884765625,
+            804.3317260742188
+          ],
+          [
+            391.8851013183594,
+            799.3125
+          ]
+        ],
+        "region_id": "fragment-000047"
+      },
+      {
+        "fragment_id": "fragment-000048",
+        "reading_order": 48,
+        "recognized_text": "Его родственникъ Иванъ Ивановъ Коваль",
+        "confidence": 0.9817252465196558,
+        "native_bbox": [
+          404,
+          803,
+          861,
+          844
+        ],
+        "polygon": [
+          [
+            404.48590087890625,
+            803.076904296875
+          ],
+          [
+            860.6351318359375,
+            805.5865478515625
+          ],
+          [
+            860.6351318359375,
+            843.2307739257812
+          ],
+          [
+            404.48590087890625,
+            840.72119140625
+          ]
+        ],
+        "region_id": "fragment-000048"
+      },
+      {
+        "fragment_id": "fragment-000049",
+        "reading_order": 49,
+        "recognized_text": "64.",
+        "confidence": 0.8142050902048746,
+        "native_bbox": [
+          894,
+          796,
+          952,
+          845
+        ],
+        "polygon": [
+          [
+            894.6572875976562,
+            796.8029174804688
+          ],
+          [
+            951.3609008789062,
+            796.8029174804688
+          ],
+          [
+            951.3609008789062,
+            844.485595703125
+          ],
+          [
+            894.6572875976562,
+            844.485595703125
+          ]
+        ],
+        "region_id": "fragment-000049"
+      },
+      {
+        "fragment_id": "fragment-000050",
+        "reading_order": 50,
+        "recognized_text": "14.",
+        "confidence": 0.9066895246505737,
+        "native_bbox": [
+          907,
+          752,
+          956,
+          790
+        ],
+        "polygon": [
+          [
+            907.2581176757812,
+            752.8846435546875
+          ],
+          [
+            955.1411743164062,
+            752.8846435546875
+          ],
+          [
+            955.1411743164062,
+            789.2740478515625
+          ],
+          [
+            907.2581176757812,
+            789.2740478515625
+          ]
+        ],
+        "region_id": "fragment-000050"
+      },
+      {
+        "fragment_id": "fragment-000051",
+        "reading_order": 51,
+        "recognized_text": "ноября 1858го",
+        "confidence": 0.9181293340829703,
+        "native_bbox": [
+          967,
+          809,
+          1079,
+          842
+        ],
+        "polygon": [
+          [
+            967.741943359375,
+            809.3509521484375
+          ],
+          [
+            1078.6290283203125,
+            811.860595703125
+          ],
+          [
+            1078.6290283203125,
+            841.9759521484375
+          ],
+          [
+            967.741943359375,
+            839.4663696289062
+          ]
+        ],
+        "region_id": "fragment-000051"
+      },
+      {
+        "fragment_id": "fragment-000052",
+        "reading_order": 52,
+        "recognized_text": "Умеръ 19.",
+        "confidence": 0.9745786653624641,
+        "native_bbox": [
+          970,
+          786,
+          1068,
+          821
+        ],
+        "polygon": [
+          [
+            971.522216796875,
+            786.764404296875
+          ],
+          [
+            1067.288330078125,
+            789.2740478515625
+          ],
+          [
+            1066.0283203125,
+            820.6442260742188
+          ],
+          [
+            970.2621459960938,
+            818.1346435546875
+          ]
+        ],
+        "region_id": "fragment-000052"
+      },
+      {
+        "fragment_id": "fragment-000053",
+        "reading_order": 53,
+        "recognized_text": "11",
+        "confidence": 0.9646944403648376,
+        "native_bbox": [
+          1011,
+          760,
+          1034,
+          782
+        ],
+        "polygon": [
+          [
+            1011.8447875976562,
+            760.4134521484375
+          ],
+          [
+            1033.26611328125,
+            760.4134521484375
+          ],
+          [
+            1033.26611328125,
+            781.7451782226562
+          ],
+          [
+            1011.8447875976562,
+            781.7451782226562
+          ]
+        ],
+        "region_id": "fragment-000053"
+      },
+      {
+        "fragment_id": "fragment-000054",
+        "reading_order": 54,
+        "recognized_text": "22",
+        "confidence": 0.9999902248382568,
+        "native_bbox": [
+          1079,
+          750,
+          1131,
+          786
+        ],
+        "polygon": [
+          [
+            1079.88916015625,
+            750.375
+          ],
+          [
+            1130.2923583984375,
+            750.375
+          ],
+          [
+            1130.2923583984375,
+            785.5096435546875
+          ],
+          [
+            1079.88916015625,
+            785.5096435546875
+          ]
+        ],
+        "region_id": "fragment-000054"
+      },
+      {
+        "fragment_id": "fragment-000055",
+        "reading_order": 55,
+        "recognized_text": "\"",
+        "confidence": 0.9252603054046631,
+        "native_bbox": [
+          1092,
+          808,
+          1121,
+          835
+        ],
+        "polygon": [
+          [
+            1092.489990234375,
+            808.09619140625
+          ],
+          [
+            1120.2117919921875,
+            808.09619140625
+          ],
+          [
+            1120.2117919921875,
+            834.4471435546875
+          ],
+          [
+            1092.489990234375,
+            834.4471435546875
+          ]
+        ],
+        "region_id": "fragment-000055"
+      },
+      {
+        "fragment_id": "fragment-000056",
+        "reading_order": 56,
+        "recognized_text": "2.",
+        "confidence": 0.9990317821502686,
+        "native_bbox": [
+          1365,
+          769,
+          1399,
+          805
+        ],
+        "polygon": [
+          [
+            1365.927490234375,
+            769.1971435546875
+          ],
+          [
+            1398.6895751953125,
+            769.1971435546875
+          ],
+          [
+            1398.6895751953125,
+            804.3317260742188
+          ],
+          [
+            1365.927490234375,
+            804.3317260742188
+          ]
+        ],
+        "region_id": "fragment-000056"
+      },
+      {
+        "fragment_id": "fragment-000057",
+        "reading_order": 57,
+        "recognized_text": "Ивина Иванова жена Евдокия Павлова",
+        "confidence": 0.9850592297666213,
+        "native_bbox": [
+          1499,
+          794,
+          1979,
+          839
+        ],
+        "polygon": [
+          [
+            1499.4959716796875,
+            794.2932739257812
+          ],
+          [
+            1978.32666015625,
+            800.5673217773438
+          ],
+          [
+            1978.32666015625,
+            838.2115478515625
+          ],
+          [
+            1499.4959716796875,
+            831.9375
+          ]
+        ],
+        "region_id": "fragment-000057"
+      },
+      {
+        "fragment_id": "fragment-000058",
+        "reading_order": 58,
+        "recognized_text": "Петри Иванова жена Пелагея Галахтионова",
+        "confidence": 0.9759447712164658,
+        "native_bbox": [
+          1500,
+          747,
+          2061,
+          806
+        ],
+        "polygon": [
+          [
+            1500.756103515625,
+            747.8654174804688
+          ],
+          [
+            2060.23193359375,
+            756.6490478515625
+          ],
+          [
+            2060.23193359375,
+            805.5865478515625
+          ],
+          [
+            1500.756103515625,
+            796.8029174804688
+          ]
+        ],
+        "region_id": "fragment-000058"
+      },
+      {
+        "fragment_id": "fragment-000059",
+        "reading_order": 59,
+        "recognized_text": "\"1",
+        "confidence": 0.764930009841919,
+        "native_bbox": [
+          2109,
+          779,
+          2125,
+          796
+        ],
+        "polygon": [
+          [
+            2109.375,
+            779.235595703125
+          ],
+          [
+            2124.49609375,
+            779.235595703125
+          ],
+          [
+            2124.49609375,
+            795.548095703125
+          ],
+          [
+            2109.375,
+            795.548095703125
+          ]
+        ],
+        "region_id": "fragment-000059"
+      },
+      {
+        "fragment_id": "fragment-000060",
+        "reading_order": 60,
+        "recognized_text": "30.",
+        "confidence": 0.935166617234548,
+        "native_bbox": [
+          2174,
+          798,
+          2222,
+          834
+        ],
+        "polygon": [
+          [
+            2174.899169921875,
+            798.0576782226562
+          ],
+          [
+            2221.522216796875,
+            798.0576782226562
+          ],
+          [
+            2221.522216796875,
+            833.1923217773438
+          ],
+          [
+            2174.899169921875,
+            833.1923217773438
+          ]
+        ],
+        "region_id": "fragment-000060"
+      },
+      {
+        "fragment_id": "fragment-000061",
+        "reading_order": 61,
+        "recognized_text": "33",
+        "confidence": 0.9998687505722046,
+        "native_bbox": [
+          2176,
+          760,
+          2230,
+          800
+        ],
+        "polygon": [
+          [
+            2176.159423828125,
+            760.4134521484375
+          ],
+          [
+            2229.082763671875,
+            760.4134521484375
+          ],
+          [
+            2229.082763671875,
+            799.3125
+          ],
+          [
+            2176.159423828125,
+            799.3125
+          ]
+        ],
+        "region_id": "fragment-000061"
+      },
+      {
+        "fragment_id": "fragment-000062",
+        "reading_order": 62,
+        "recognized_text": "Ивана Иванова Сыновья: 1 Петръ",
+        "confidence": 0.9655516843001047,
+        "native_bbox": [
+          410,
+          841,
+          835,
+          879
+        ],
+        "polygon": [
+          [
+            410.78631591796875,
+            841.9759521484375
+          ],
+          [
+            834.1734008789062,
+            841.9759521484375
+          ],
+          [
+            834.1734008789062,
+            878.3654174804688
+          ],
+          [
+            410.78631591796875,
+            878.3654174804688
+          ]
+        ],
+        "region_id": "fragment-000062"
+      },
+      {
+        "fragment_id": "fragment-000063",
+        "reading_order": 63,
+        "recognized_text": "34.",
+        "confidence": 0.9772776961326599,
+        "native_bbox": [
+          899,
+          836,
+          954,
+          876
+        ],
+        "polygon": [
+          [
+            899.6976318359375,
+            836.9567260742188
+          ],
+          [
+            953.881103515625,
+            836.9567260742188
+          ],
+          [
+            953.881103515625,
+            875.8557739257812
+          ],
+          [
+            899.6976318359375,
+            875.8557739257812
+          ]
+        ],
+        "region_id": "fragment-000063"
+      },
+      {
+        "fragment_id": "fragment-000064",
+        "reading_order": 64,
+        "recognized_text": "года",
+        "confidence": 0.946774959564209,
+        "native_bbox": [
+          969,
+          830,
+          1035,
+          854
+        ],
+        "polygon": [
+          [
+            969.0020751953125,
+            830.6826782226562
+          ],
+          [
+            1034.5262451171875,
+            830.6826782226562
+          ],
+          [
+            1034.5262451171875,
+            853.2692260742188
+          ],
+          [
+            969.0020751953125,
+            853.2692260742188
+          ]
+        ],
+        "region_id": "fragment-000064"
+      },
+      {
+        "fragment_id": "fragment-000065",
+        "reading_order": 65,
+        "recognized_text": "11",
+        "confidence": 0.889674037694931,
+        "native_bbox": [
+          1015,
+          849,
+          1031,
+          861
+        ],
+        "polygon": [
+          [
+            1015.6250610351562,
+            849.5048217773438
+          ],
+          [
+            1030.7459716796875,
+            849.5048217773438
+          ],
+          [
+            1030.7459716796875,
+            860.798095703125
+          ],
+          [
+            1015.6250610351562,
+            860.798095703125
+          ]
+        ],
+        "region_id": "fragment-000065"
+      },
+      {
+        "fragment_id": "fragment-000066",
+        "reading_order": 66,
+        "recognized_text": "44",
+        "confidence": 0.8887370824813843,
+        "native_bbox": [
+          1084,
+          831,
+          1135,
+          866
+        ],
+        "polygon": [
+          [
+            1084.929443359375,
+            831.9375
+          ],
+          [
+            1134.0726318359375,
+            831.9375
+          ],
+          [
+            1134.0726318359375,
+            865.8173217773438
+          ],
+          [
+            1084.929443359375,
+            865.8173217773438
+          ]
+        ],
+        "region_id": "fragment-000066"
+      },
+      {
+        "fragment_id": "fragment-000067",
+        "reading_order": 67,
+        "recognized_text": "Его же Дочь Серифина",
+        "confidence": 0.9649207651615143,
+        "native_bbox": [
+          1527,
+          834,
+          1787,
+          869
+        ],
+        "polygon": [
+          [
+            1527.2177734375,
+            834.4471435546875
+          ],
+          [
+            1786.79443359375,
+            834.4471435546875
+          ],
+          [
+            1786.79443359375,
+            868.3269653320312
+          ],
+          [
+            1527.2177734375,
+            868.3269653320312
+          ]
+        ],
+        "region_id": "fragment-000067"
+      },
+      {
+        "fragment_id": "fragment-000068",
+        "reading_order": 68,
+        "recognized_text": "4",
+        "confidence": 0.9997557997703552,
+        "native_bbox": [
+          2186,
+          830,
+          2231,
+          869
+        ],
+        "polygon": [
+          [
+            2186.239990234375,
+            830.6826782226562
+          ],
+          [
+            2230.3427734375,
+            830.6826782226562
+          ],
+          [
+            2230.3427734375,
+            868.3269653320312
+          ],
+          [
+            2186.239990234375,
+            868.3269653320312
+          ]
+        ],
+        "region_id": "fragment-000068"
+      },
+      {
+        "fragment_id": "fragment-000069",
+        "reading_order": 69,
+        "recognized_text": "2й Иваня",
+        "confidence": 0.9014871492981911,
+        "native_bbox": [
+          659,
+          873,
+          799,
+          911
+        ],
+        "polygon": [
+          [
+            659.022216796875,
+            873.34619140625
+          ],
+          [
+            798.8911743164062,
+            873.34619140625
+          ],
+          [
+            798.8911743164062,
+            910.9904174804688
+          ],
+          [
+            659.022216796875,
+            910.9904174804688
+          ]
+        ],
+        "region_id": "fragment-000069"
+      },
+      {
+        "fragment_id": "fragment-000070",
+        "reading_order": 70,
+        "recognized_text": "24.",
+        "confidence": 0.9262196024258932,
+        "native_bbox": [
+          900,
+          877,
+          951,
+          913
+        ],
+        "polygon": [
+          [
+            900.9577026367188,
+            877.110595703125
+          ],
+          [
+            950.100830078125,
+            877.110595703125
+          ],
+          [
+            950.100830078125,
+            912.2451782226562
+          ],
+          [
+            900.9577026367188,
+            912.2451782226562
+          ]
+        ],
+        "region_id": "fragment-000070"
+      },
+      {
+        "fragment_id": "fragment-000071",
+        "reading_order": 71,
+        "recognized_text": "въ 1857 году",
+        "confidence": 0.959270790219307,
+        "native_bbox": [
+          966,
+          885,
+          1070,
+          920
+        ],
+        "polygon": [
+          [
+            967.741943359375,
+            885.8942260742188
+          ],
+          [
+            1069.8084716796875,
+            888.4038696289062
+          ],
+          [
+            1068.5484619140625,
+            919.7740478515625
+          ],
+          [
+            966.4818725585938,
+            917.2644653320312
+          ]
+        ],
+        "region_id": "fragment-000071"
+      },
+      {
+        "fragment_id": "fragment-000072",
+        "reading_order": 72,
+        "recognized_text": "дежалъ",
+        "confidence": 0.8255262027184168,
+        "native_bbox": [
+          974,
+          869,
+          1059,
+          896
+        ],
+        "polygon": [
+          [
+            974.0423583984375,
+            869.5817260742188
+          ],
+          [
+            1058.4677734375,
+            869.5817260742188
+          ],
+          [
+            1058.4677734375,
+            895.9326782226562
+          ],
+          [
+            974.0423583984375,
+            895.9326782226562
+          ]
+        ],
+        "region_id": "fragment-000072"
+      },
+      {
+        "fragment_id": "fragment-000073",
+        "reading_order": 73,
+        "recognized_text": "\"",
+        "confidence": 0.7687270045280457,
+        "native_bbox": [
+          1096,
+          880,
+          1118,
+          904
+        ],
+        "polygon": [
+          [
+            1096.270263671875,
+            880.875
+          ],
+          [
+            1117.6915283203125,
+            880.875
+          ],
+          [
+            1117.6915283203125,
+            903.4615478515625
+          ],
+          [
+            1096.270263671875,
+            903.4615478515625
+          ]
+        ],
+        "region_id": "fragment-000073"
+      },
+      {
+        "fragment_id": "fragment-000074",
+        "reading_order": 74,
+        "recognized_text": "3.",
+        "confidence": 0.996176689863205,
+        "native_bbox": [
+          273,
+          932,
+          314,
+          969
+        ],
+        "polygon": [
+          [
+            273.4375,
+            932.3221435546875
+          ],
+          [
+            313.7601013183594,
+            932.3221435546875
+          ],
+          [
+            313.7601013183594,
+            968.7115478515625
+          ],
+          [
+            273.4375,
+            968.7115478515625
+          ]
+        ],
+        "region_id": "fragment-000074"
+      },
+      {
+        "fragment_id": "fragment-000075",
+        "reading_order": 75,
+        "recognized_text": "2",
+        "confidence": 0.9999598264694214,
+        "native_bbox": [
+          362,
+          932,
+          391,
+          963
+        ],
+        "polygon": [
+          [
+            362.9032287597656,
+            932.3221435546875
+          ],
+          [
+            390.6250305175781,
+            932.3221435546875
+          ],
+          [
+            390.6250305175781,
+            962.4375
+          ],
+          [
+            362.9032287597656,
+            962.4375
+          ]
+        ],
+        "region_id": "fragment-000075"
+      },
+      {
+        "fragment_id": "fragment-000076",
+        "reading_order": 76,
+        "recognized_text": "Трофимъ Галалтиеновъ Шлихти",
+        "confidence": 0.9140039185682932,
+        "native_bbox": [
+          391,
+          924,
+          823,
+          977
+        ],
+        "polygon": [
+          [
+            391.8851013183594,
+            924.7932739257812
+          ],
+          [
+            822.8327026367188,
+            929.8125
+          ],
+          [
+            822.8327026367188,
+            976.2404174804688
+          ],
+          [
+            391.8851013183594,
+            971.22119140625
+          ]
+        ],
+        "region_id": "fragment-000076"
+      },
+      {
+        "fragment_id": "fragment-000077",
+        "reading_order": 77,
+        "recognized_text": "31.",
+        "confidence": 0.9958897431691488,
+        "native_bbox": [
+          908,
+          934,
+          953,
+          973
+        ],
+        "polygon": [
+          [
+            908.5181884765625,
+            934.8317260742188
+          ],
+          [
+            952.6210327148438,
+            934.8317260742188
+          ],
+          [
+            952.6210327148438,
+            972.4759521484375
+          ],
+          [
+            908.5181884765625,
+            972.4759521484375
+          ]
+        ],
+        "region_id": "fragment-000077"
+      },
+      {
+        "fragment_id": "fragment-000078",
+        "reading_order": 78,
+        "recognized_text": "Умеря 12",
+        "confidence": 0.9378670006990433,
+        "native_bbox": [
+          969,
+          924,
+          1072,
+          963
+        ],
+        "polygon": [
+          [
+            970.2621459960938,
+            924.7932739257812
+          ],
+          [
+            1071.068603515625,
+            927.3029174804688
+          ],
+          [
+            1069.8084716796875,
+            962.4375
+          ],
+          [
+            969.0020751953125,
+            959.9279174804688
+          ]
+        ],
+        "region_id": "fragment-000078"
+      },
+      {
+        "fragment_id": "fragment-000079",
+        "reading_order": 79,
+        "recognized_text": "Марта",
+        "confidence": 0.9293415427207947,
+        "native_bbox": [
+          971,
+          953,
+          1069,
+          979
+        ],
+        "polygon": [
+          [
+            971.522216796875,
+            953.6538696289062
+          ],
+          [
+            1068.5484619140625,
+            953.6538696289062
+          ],
+          [
+            1068.5484619140625,
+            978.75
+          ],
+          [
+            971.522216796875,
+            978.75
+          ]
+        ],
+        "region_id": "fragment-000079"
+      },
+      {
+        "fragment_id": "fragment-000080",
+        "reading_order": 80,
+        "recognized_text": "3",
+        "confidence": 0.9982763528823853,
+        "native_bbox": [
+          1370,
+          942,
+          1399,
+          974
+        ],
+        "polygon": [
+          [
+            1370.9677734375,
+            942.360595703125
+          ],
+          [
+            1398.6895751953125,
+            942.360595703125
+          ],
+          [
+            1398.6895751953125,
+            973.7307739257812
+          ],
+          [
+            1370.9677734375,
+            973.7307739257812
+          ]
+        ],
+        "region_id": "fragment-000080"
+      },
+      {
+        "fragment_id": "fragment-000081",
+        "reading_order": 81,
+        "recognized_text": "2",
+        "confidence": 0.9999476671218872,
+        "native_bbox": [
+          1457,
+          947,
+          1487,
+          975
+        ],
+        "polygon": [
+          [
+            1457.913330078125,
+            947.3798217773438
+          ],
+          [
+            1486.895263671875,
+            947.3798217773438
+          ],
+          [
+            1486.895263671875,
+            974.985595703125
+          ],
+          [
+            1457.913330078125,
+            974.985595703125
+          ]
+        ],
+        "region_id": "fragment-000081"
+      },
+      {
+        "fragment_id": "fragment-000082",
+        "reading_order": 82,
+        "recognized_text": "Трофима Галохтионова Дочь Мотрона.",
+        "confidence": 0.9343999431413763,
+        "native_bbox": [
+          1485,
+          937,
+          2034,
+          982
+        ],
+        "polygon": [
+          [
+            1485.6351318359375,
+            941.1057739257812
+          ],
+          [
+            2033.770263671875,
+            937.3413696289062
+          ],
+          [
+            2033.770263671875,
+            977.4951782226562
+          ],
+          [
+            1485.6351318359375,
+            981.2596435546875
+          ]
+        ],
+        "region_id": "fragment-000082"
+      },
+      {
+        "fragment_id": "fragment-000083",
+        "reading_order": 83,
+        "recognized_text": "10",
+        "confidence": 0.9999604821205139,
+        "native_bbox": [
+          2188,
+          936,
+          2235,
+          973
+        ],
+        "polygon": [
+          [
+            2188.76025390625,
+            936.0865478515625
+          ],
+          [
+            2234.123046875,
+            936.0865478515625
+          ],
+          [
+            2234.123046875,
+            972.4759521484375
+          ],
+          [
+            2188.76025390625,
+            972.4759521484375
+          ]
+        ],
+        "region_id": "fragment-000083"
+      },
+      {
+        "fragment_id": "fragment-000084",
+        "reading_order": 84,
+        "recognized_text": "Трофима Галахтионова сынъ Иванъ",
+        "confidence": 0.959548948272582,
+        "native_bbox": [
+          399,
+          992,
+          842,
+          1032
+        ],
+        "polygon": [
+          [
+            399.4455871582031,
+            993.8076782226562
+          ],
+          [
+            841.73388671875,
+            992.5529174804688
+          ],
+          [
+            841.73388671875,
+            1030.1971435546875
+          ],
+          [
+            399.4455871582031,
+            1031.451904296875
+          ]
+        ],
+        "region_id": "fragment-000084"
+      },
+      {
+        "fragment_id": "fragment-000085",
+        "reading_order": 85,
+        "recognized_text": "Трарима Галахтионова братъ Семенъ",
+        "confidence": 0.9491792664383397,
+        "native_bbox": [
+          407,
+          1032,
+          842,
+          1068
+        ],
+        "polygon": [
+          [
+            407.0060729980469,
+            1033.9615478515625
+          ],
+          [
+            841.73388671875,
+            1032.706787109375
+          ],
+          [
+            841.73388671875,
+            1066.5865478515625
+          ],
+          [
+            407.0060729980469,
+            1067.84130859375
+          ]
+        ],
+        "region_id": "fragment-000085"
+      },
+      {
+        "fragment_id": "fragment-000086",
+        "reading_order": 86,
+        "recognized_text": "26",
+        "confidence": 0.9999753832817078,
+        "native_bbox": [
+          909,
+          1032,
+          956,
+          1067
+        ],
+        "polygon": [
+          [
+            909.7782592773438,
+            1032.706787109375
+          ],
+          [
+            955.1411743164062,
+            1032.706787109375
+          ],
+          [
+            955.1411743164062,
+            1066.5865478515625
+          ],
+          [
+            909.7782592773438,
+            1066.5865478515625
+          ]
+        ],
+        "region_id": "fragment-000086"
+      },
+      {
+        "fragment_id": "fragment-000087",
+        "reading_order": 87,
+        "recognized_text": "3",
+        "confidence": 0.993696391582489,
+        "native_bbox": [
+          928,
+          995,
+          962,
+          1029
+        ],
+        "polygon": [
+          [
+            928.679443359375,
+            995.0625
+          ],
+          [
+            961.4415893554688,
+            995.0625
+          ],
+          [
+            961.4415893554688,
+            1028.9423828125
+          ],
+          [
+            928.679443359375,
+            1028.9423828125
+          ]
+        ],
+        "region_id": "fragment-000087"
+      },
+      {
+        "fragment_id": "fragment-000088",
+        "reading_order": 88,
+        "recognized_text": "1856 года",
+        "confidence": 0.9462680882877774,
+        "native_bbox": [
+          972,
+          971,
+          1077,
+          1002
+        ],
+        "polygon": [
+          [
+            972.7822875976562,
+            971.22119140625
+          ],
+          [
+            1076.10888671875,
+            971.22119140625
+          ],
+          [
+            1076.10888671875,
+            1001.3365478515625
+          ],
+          [
+            972.7822875976562,
+            1001.3365478515625
+          ]
+        ],
+        "region_id": "fragment-000088"
+      },
+      {
+        "fragment_id": "fragment-000089",
+        "reading_order": 89,
+        "recognized_text": "2",
+        "confidence": 0.6198793649673462,
+        "native_bbox": [
+          1081,
+          1018,
+          1148,
+          1214
+        ],
+        "polygon": [
+          [
+            1081.1492919921875,
+            1021.4134521484375
+          ],
+          [
+            1140.373046875,
+            1018.9038696289062
+          ],
+          [
+            1147.9334716796875,
+            1210.889404296875
+          ],
+          [
+            1089.9698486328125,
+            1213.3990478515625
+          ]
+        ],
+        "region_id": "fragment-000089"
+      },
+      {
+        "fragment_id": "fragment-000090",
+        "reading_order": 90,
+        "recognized_text": "11",
+        "confidence": 0.999957263469696,
+        "native_bbox": [
+          1089,
+          990,
+          1128,
+          1023
+        ],
+        "polygon": [
+          [
+            1089.9698486328125,
+            990.0432739257812
+          ],
+          [
+            1127.772216796875,
+            990.0432739257812
+          ],
+          [
+            1127.772216796875,
+            1022.6682739257812
+          ],
+          [
+            1089.9698486328125,
+            1022.6682739257812
+          ]
+        ],
+        "region_id": "fragment-000090"
+      },
+      {
+        "fragment_id": "fragment-000091",
+        "reading_order": 91,
+        "recognized_text": "Семела Галалтионова жена Агафия Павлова",
+        "confidence": 0.9774591938043252,
+        "native_bbox": [
+          1504,
+          976,
+          2066,
+          1018
+        ],
+        "polygon": [
+          [
+            1504.536376953125,
+            980.0048217773438
+          ],
+          [
+            2065.272216796875,
+            976.2404174804688
+          ],
+          [
+            2065.272216796875,
+            1013.8846435546875
+          ],
+          [
+            1504.536376953125,
+            1017.6490478515625
+          ]
+        ],
+        "region_id": "fragment-000091"
+      },
+      {
+        "fragment_id": "fragment-000092",
+        "reading_order": 92,
+        "recognized_text": "Его же Дочери 1г Анна",
+        "confidence": 0.9534935922849745,
+        "native_bbox": [
+          1514,
+          1005,
+          1859,
+          1061
+        ],
+        "polygon": [
+          [
+            1514.616943359375,
+            1015.1394653320312
+          ],
+          [
+            1857.35888671875,
+            1005.1009521484375
+          ],
+          [
+            1858.6190185546875,
+            1050.2740478515625
+          ],
+          [
+            1515.8770751953125,
+            1060.3125
+          ]
+        ],
+        "region_id": "fragment-000092"
+      },
+      {
+        "fragment_id": "fragment-000093",
+        "reading_order": 93,
+        "recognized_text": "2 Феодосия",
+        "confidence": 0.9115750014781951,
+        "native_bbox": [
+          1716,
+          1042,
+          1981,
+          1085
+        ],
+        "polygon": [
+          [
+            1716.2298583984375,
+            1042.7452392578125
+          ],
+          [
+            1980.8468017578125,
+            1046.5096435546875
+          ],
+          [
+            1980.8468017578125,
+            1084.15380859375
+          ],
+          [
+            1716.2298583984375,
+            1080.389404296875
+          ]
+        ],
+        "region_id": "fragment-000093"
+      },
+      {
+        "fragment_id": "fragment-000094",
+        "reading_order": 94,
+        "recognized_text": "36.",
+        "confidence": 0.9770139455795288,
+        "native_bbox": [
+          2183,
+          974,
+          2232,
+          1012
+        ],
+        "polygon": [
+          [
+            2183.7197265625,
+            974.985595703125
+          ],
+          [
+            2231.60302734375,
+            974.985595703125
+          ],
+          [
+            2231.60302734375,
+            1011.375
+          ],
+          [
+            2183.7197265625,
+            1011.375
+          ]
+        ],
+        "region_id": "fragment-000094"
+      },
+      {
+        "fragment_id": "fragment-000095",
+        "reading_order": 95,
+        "recognized_text": "13",
+        "confidence": 0.9906739294528961,
+        "native_bbox": [
+          2187,
+          1005,
+          2231,
+          1043
+        ],
+        "polygon": [
+          [
+            2187.5,
+            1005.1009521484375
+          ],
+          [
+            2230.3427734375,
+            1005.1009521484375
+          ],
+          [
+            2230.3427734375,
+            1042.7452392578125
+          ],
+          [
+            2187.5,
+            1042.7452392578125
+          ]
+        ],
+        "region_id": "fragment-000095"
+      },
+      {
+        "fragment_id": "fragment-000096",
+        "reading_order": 96,
+        "recognized_text": "3.",
+        "confidence": 0.7751271724700928,
+        "native_bbox": [
+          2192,
+          1031,
+          2233,
+          1117
+        ],
+        "polygon": [
+          [
+            2192.54052734375,
+            1031.451904296875
+          ],
+          [
+            2232.863037109375,
+            1031.451904296875
+          ],
+          [
+            2232.863037109375,
+            1116.77880859375
+          ],
+          [
+            2192.54052734375,
+            1116.77880859375
+          ]
+        ],
+        "region_id": "fragment-000096"
+      },
+      {
+        "fragment_id": "fragment-000097",
+        "reading_order": 97,
+        "recognized_text": "Семена Залахтионова Сыновья. 1 Тимофий",
+        "confidence": 0.9539720823890284,
+        "native_bbox": [
+          410,
+          1065,
+          890,
+          1107
+        ],
+        "polygon": [
+          [
+            410.78631591796875,
+            1065.331787109375
+          ],
+          [
+            889.616943359375,
+            1069.09619140625
+          ],
+          [
+            889.616943359375,
+            1106.7403564453125
+          ],
+          [
+            410.78631591796875,
+            1102.9759521484375
+          ]
+        ],
+        "region_id": "fragment-000097"
+      },
+      {
+        "fragment_id": "fragment-000098",
+        "reading_order": 98,
+        "recognized_text": "9",
+        "confidence": 0.9995001554489136,
+        "native_bbox": [
+          929,
+          1072,
+          966,
+          1105
+        ],
+        "polygon": [
+          [
+            929.9395751953125,
+            1072.860595703125
+          ],
+          [
+            965.2218017578125,
+            1072.860595703125
+          ],
+          [
+            965.2218017578125,
+            1104.2308349609375
+          ],
+          [
+            929.9395751953125,
+            1104.2308349609375
+          ]
+        ],
+        "region_id": "fragment-000098"
+      },
+      {
+        "fragment_id": "fragment-000099",
+        "reading_order": 99,
+        "recognized_text": "3 Прасковья",
+        "confidence": 0.966652967713096,
+        "native_bbox": [
+          1714,
+          1076,
+          1906,
+          1119
+        ],
+        "polygon": [
+          [
+            1714.9698486328125,
+            1076.625
+          ],
+          [
+            1905.2420654296875,
+            1079.1346435546875
+          ],
+          [
+            1905.2420654296875,
+            1118.03369140625
+          ],
+          [
+            1714.9698486328125,
+            1115.5240478515625
+          ]
+        ],
+        "region_id": "fragment-000099"
+      },
+      {
+        "fragment_id": "fragment-000100",
+        "reading_order": 100,
+        "recognized_text": "г Иванъ",
+        "confidence": 0.8703405984810421,
+        "native_bbox": [
+          748,
+          1109,
+          864,
+          1144
+        ],
+        "polygon": [
+          [
+            748.4879150390625,
+            1109.25
+          ],
+          [
+            863.1552734375,
+            1109.25
+          ],
+          [
+            863.1552734375,
+            1143.1298828125
+          ],
+          [
+            748.4879150390625,
+            1143.1298828125
+          ]
+        ],
+        "region_id": "fragment-000100"
+      },
+      {
+        "fragment_id": "fragment-000101",
+        "reading_order": 101,
+        "recognized_text": "3",
+        "confidence": 0.9217522144317627,
+        "native_bbox": [
+          934,
+          1104,
+          967,
+          1139
+        ],
+        "polygon": [
+          [
+            934.9798583984375,
+            1104.2308349609375
+          ],
+          [
+            966.4818725585938,
+            1104.2308349609375
+          ],
+          [
+            966.4818725585938,
+            1138.110595703125
+          ],
+          [
+            934.9798583984375,
+            1138.110595703125
+          ]
+        ],
+        "region_id": "fragment-000101"
+      },
+      {
+        "fragment_id": "fragment-000102",
+        "reading_order": 102,
+        "recognized_text": "3 Яковъ Неворорденны",
+        "confidence": 0.912852331995964,
+        "native_bbox": [
+          740,
+          1135,
+          1001,
+          1186
+        ],
+        "polygon": [
+          [
+            742.1875,
+            1135.6009521484375
+          ],
+          [
+            1000.5040893554688,
+            1144.3846435546875
+          ],
+          [
+            999.2440185546875,
+            1185.7933349609375
+          ],
+          [
+            740.9274291992188,
+            1177.0096435546875
+          ]
+        ],
+        "region_id": "fragment-000102"
+      },
+      {
+        "fragment_id": "fragment-000103",
+        "reading_order": 103,
+        "recognized_text": "Каленика Александрова жена Федора Петрова",
+        "confidence": 0.9896088867652707,
+        "native_bbox": [
+          1507,
+          1124,
+          2075,
+          1176
+        ],
+        "polygon": [
+          [
+            1507.0565185546875,
+            1124.3077392578125
+          ],
+          [
+            2074.0927734375,
+            1133.09130859375
+          ],
+          [
+            2074.0927734375,
+            1175.7548828125
+          ],
+          [
+            1507.0565185546875,
+            1166.97119140625
+          ]
+        ],
+        "region_id": "fragment-000103"
+      },
+      {
+        "fragment_id": "fragment-000104",
+        "reading_order": 104,
+        "recognized_text": "33.",
+        "confidence": 0.9362936218579611,
+        "native_bbox": [
+          2182,
+          1123,
+          2235,
+          1164
+        ],
+        "polygon": [
+          [
+            2182.459716796875,
+            1123.0528564453125
+          ],
+          [
+            2234.123046875,
+            1123.0528564453125
+          ],
+          [
+            2234.123046875,
+            1163.206787109375
+          ],
+          [
+            2182.459716796875,
+            1163.206787109375
+          ]
+        ],
+        "region_id": "fragment-000104"
+      },
+      {
+        "fragment_id": "fragment-000105",
+        "reading_order": 105,
+        "recognized_text": "4 Валилий Новорсженны",
+        "confidence": 0.9392140677997044,
+        "native_bbox": [
+          735,
+          1169,
+          997,
+          1215
+        ],
+        "polygon": [
+          [
+            735.8871459960938,
+            1169.4808349609375
+          ],
+          [
+            996.7238159179688,
+            1171.9903564453125
+          ],
+          [
+            996.7238159179688,
+            1214.65380859375
+          ],
+          [
+            735.8871459960938,
+            1212.144287109375
+          ]
+        ],
+        "region_id": "fragment-000105"
+      },
+      {
+        "fragment_id": "fragment-000106",
+        "reading_order": 106,
+        "recognized_text": "Его же Дочери: 1 Аксенья",
+        "confidence": 0.9498626639445623,
+        "native_bbox": [
+          1522,
+          1165,
+          1891,
+          1218
+        ],
+        "polygon": [
+          [
+            1522.177490234375,
+            1165.71630859375
+          ],
+          [
+            1890.12109375,
+            1171.9903564453125
+          ],
+          [
+            1890.12109375,
+            1217.1634521484375
+          ],
+          [
+            1522.177490234375,
+            1210.889404296875
+          ]
+        ],
+        "region_id": "fragment-000106"
+      },
+      {
+        "fragment_id": "fragment-000107",
+        "reading_order": 107,
+        "recognized_text": "16",
+        "confidence": 0.9999116659164429,
+        "native_bbox": [
+          2191,
+          1174,
+          2235,
+          1213
+        ],
+        "polygon": [
+          [
+            2191.2802734375,
+            1174.5
+          ],
+          [
+            2234.123046875,
+            1174.5
+          ],
+          [
+            2234.123046875,
+            1212.144287109375
+          ],
+          [
+            2191.2802734375,
+            1212.144287109375
+          ]
+        ],
+        "region_id": "fragment-000107"
+      },
+      {
+        "fragment_id": "fragment-000108",
+        "reading_order": 108,
+        "recognized_text": "Трофима Гахахтионова Шурилъ Федоръ",
+        "confidence": 0.9604523138088339,
+        "native_bbox": [
+          409,
+          1218,
+          880,
+          1263
+        ],
+        "polygon": [
+          [
+            409.5262145996094,
+            1218.4183349609375
+          ],
+          [
+            879.5363159179688,
+            1220.9278564453125
+          ],
+          [
+            879.5363159179688,
+            1262.3365478515625
+          ],
+          [
+            409.5262145996094,
+            1259.826904296875
+          ]
+        ],
+        "region_id": "fragment-000108"
+      },
+      {
+        "fragment_id": "fragment-000109",
+        "reading_order": 109,
+        "recognized_text": "2 Анна",
+        "confidence": 0.9278081059455872,
+        "native_bbox": [
+          1735,
+          1212,
+          1883,
+          1249
+        ],
+        "polygon": [
+          [
+            1735.131103515625,
+            1212.144287109375
+          ],
+          [
+            1882.560546875,
+            1214.65380859375
+          ],
+          [
+            1882.560546875,
+            1248.53369140625
+          ],
+          [
+            1735.131103515625,
+            1246.0240478515625
+          ]
+        ],
+        "region_id": "fragment-000109"
+      },
+      {
+        "fragment_id": "fragment-000110",
+        "reading_order": 110,
+        "recognized_text": "5",
+        "confidence": 0.6462509036064148,
+        "native_bbox": [
+          2202,
+          1214,
+          2237,
+          1252
+        ],
+        "polygon": [
+          [
+            2202.62109375,
+            1214.65380859375
+          ],
+          [
+            2236.643310546875,
+            1214.65380859375
+          ],
+          [
+            2236.643310546875,
+            1251.0433349609375
+          ],
+          [
+            2202.62109375,
+            1251.0433349609375
+          ]
+        ],
+        "region_id": "fragment-000110"
+      },
+      {
+        "fragment_id": "fragment-000111",
+        "reading_order": 111,
+        "recognized_text": "Пивловъ",
+        "confidence": 0.9861160857336861,
+        "native_bbox": [
+          417,
+          1261,
+          532,
+          1295
+        ],
+        "polygon": [
+          [
+            417.0867004394531,
+            1261.081787109375
+          ],
+          [
+            531.7540283203125,
+            1261.081787109375
+          ],
+          [
+            531.7540283203125,
+            1294.9615478515625
+          ],
+          [
+            417.0867004394531,
+            1294.9615478515625
+          ]
+        ],
+        "region_id": "fragment-000111"
+      },
+      {
+        "fragment_id": "fragment-000112",
+        "reading_order": 112,
+        "recognized_text": "45.",
+        "confidence": 0.843704104423523,
+        "native_bbox": [
+          927,
+          1263,
+          981,
+          1299
+        ],
+        "polygon": [
+          [
+            927.4193725585938,
+            1263.59130859375
+          ],
+          [
+            980.3427734375,
+            1263.59130859375
+          ],
+          [
+            980.3427734375,
+            1298.7259521484375
+          ],
+          [
+            927.4193725585938,
+            1298.7259521484375
+          ]
+        ],
+        "region_id": "fragment-000112"
+      },
+      {
+        "fragment_id": "fragment-000113",
+        "reading_order": 113,
+        "recognized_text": "55",
+        "confidence": 0.7984456121921539,
+        "native_bbox": [
+          1098,
+          1253,
+          1152,
+          1294
+        ],
+        "polygon": [
+          [
+            1098.7904052734375,
+            1253.5528564453125
+          ],
+          [
+            1151.7137451171875,
+            1253.5528564453125
+          ],
+          [
+            1151.7137451171875,
+            1293.706787109375
+          ],
+          [
+            1098.7904052734375,
+            1293.706787109375
+          ]
+        ],
+        "region_id": "fragment-000113"
+      },
+      {
+        "fragment_id": "fragment-000114",
+        "reading_order": 114,
+        "recognized_text": "Федора Александрова жена Екатарина Киуилова",
+        "confidence": 0.9864395482595577,
+        "native_bbox": [
+          1519,
+          1257,
+          2109,
+          1311
+        ],
+        "polygon": [
+          [
+            1519.6573486328125,
+            1263.59130859375
+          ],
+          [
+            2108.114990234375,
+            1257.3173828125
+          ],
+          [
+            2108.114990234375,
+            1303.7452392578125
+          ],
+          [
+            1519.6573486328125,
+            1310.019287109375
+          ]
+        ],
+        "region_id": "fragment-000114"
+      },
+      {
+        "fragment_id": "fragment-000115",
+        "reading_order": 115,
+        "recognized_text": "28.",
+        "confidence": 0.9997165401776632,
+        "native_bbox": [
+          2192,
+          1262,
+          2243,
+          1300
+        ],
+        "polygon": [
+          [
+            2192.54052734375,
+            1262.3365478515625
+          ],
+          [
+            2242.943603515625,
+            1262.3365478515625
+          ],
+          [
+            2242.943603515625,
+            1299.9808349609375
+          ],
+          [
+            2192.54052734375,
+            1299.9808349609375
+          ]
+        ],
+        "region_id": "fragment-000115"
+      },
+      {
+        "fragment_id": "fragment-000116",
+        "reading_order": 116,
+        "recognized_text": "Трофима Гиматиеновъ двоюродный",
+        "confidence": 0.9482428292433421,
+        "native_bbox": [
+          418,
+          1292,
+          862,
+          1334
+        ],
+        "polygon": [
+          [
+            418.3468017578125,
+            1296.21630859375
+          ],
+          [
+            861.8952026367188,
+            1292.451904296875
+          ],
+          [
+            861.8952026367188,
+            1330.09619140625
+          ],
+          [
+            418.3468017578125,
+            1333.860595703125
+          ]
+        ],
+        "region_id": "fragment-000116"
+      },
+      {
+        "fragment_id": "fragment-000117",
+        "reading_order": 117,
+        "recognized_text": "братъ Александръ Ивановъ",
+        "confidence": 0.9757803579171499,
+        "native_bbox": [
+          427,
+          1332,
+          764,
+          1369
+        ],
+        "polygon": [
+          [
+            427.1673583984375,
+            1332.6058349609375
+          ],
+          [
+            763.60888671875,
+            1335.1153564453125
+          ],
+          [
+            763.60888671875,
+            1368.9952392578125
+          ],
+          [
+            427.1673583984375,
+            1366.485595703125
+          ]
+        ],
+        "region_id": "fragment-000117"
+      },
+      {
+        "fragment_id": "fragment-000118",
+        "reading_order": 118,
+        "recognized_text": "5-",
+        "confidence": 0.5472146719694138,
+        "native_bbox": [
+          749,
+          1341,
+          804,
+          1364
+        ],
+        "polygon": [
+          [
+            749.7479858398438,
+            1341.389404296875
+          ],
+          [
+            803.9314575195312,
+            1341.389404296875
+          ],
+          [
+            803.9314575195312,
+            1363.9759521484375
+          ],
+          [
+            749.7479858398438,
+            1363.9759521484375
+          ]
+        ],
+        "region_id": "fragment-000118"
+      },
+      {
+        "fragment_id": "fragment-000119",
+        "reading_order": 119,
+        "recognized_text": "56.",
+        "confidence": 0.9993839859962463,
+        "native_bbox": [
+          924,
+          1328,
+          977,
+          1369
+        ],
+        "polygon": [
+          [
+            924.8992309570312,
+            1328.84130859375
+          ],
+          [
+            976.5625610351562,
+            1328.84130859375
+          ],
+          [
+            976.5625610351562,
+            1368.9952392578125
+          ],
+          [
+            924.8992309570312,
+            1368.9952392578125
+          ]
+        ],
+        "region_id": "fragment-000119"
+      },
+      {
+        "fragment_id": "fragment-000120",
+        "reading_order": 120,
+        "recognized_text": "64.",
+        "confidence": 0.8467328945795695,
+        "native_bbox": [
+          1096,
+          1323,
+          1147,
+          1366
+        ],
+        "polygon": [
+          [
+            1096.270263671875,
+            1323.8221435546875
+          ],
+          [
+            1146.6734619140625,
+            1323.8221435546875
+          ],
+          [
+            1146.6734619140625,
+            1365.2308349609375
+          ],
+          [
+            1096.270263671875,
+            1365.2308349609375
+          ]
+        ],
+        "region_id": "fragment-000120"
+      },
+      {
+        "fragment_id": "fragment-000121",
+        "reading_order": 121,
+        "recognized_text": "Его же Дочь Доминикия",
+        "confidence": 0.9725338248979478,
+        "native_bbox": [
+          1534,
+          1312,
+          1848,
+          1347
+        ],
+        "polygon": [
+          [
+            1534.7783203125,
+            1312.52880859375
+          ],
+          [
+            1847.2783203125,
+            1312.52880859375
+          ],
+          [
+            1847.2783203125,
+            1346.40869140625
+          ],
+          [
+            1534.7783203125,
+            1346.40869140625
+          ]
+        ],
+        "region_id": "fragment-000121"
+      },
+      {
+        "fragment_id": "fragment-000122",
+        "reading_order": 122,
+        "recognized_text": "8.",
+        "confidence": 0.9894914925098419,
+        "native_bbox": [
+          2205,
+          1305,
+          2238,
+          1341
+        ],
+        "polygon": [
+          [
+            2205.14111328125,
+            1305.0
+          ],
+          [
+            2237.9033203125,
+            1305.0
+          ],
+          [
+            2237.9033203125,
+            1340.1346435546875
+          ],
+          [
+            2205.14111328125,
+            1340.1346435546875
+          ]
+        ],
+        "region_id": "fragment-000122"
+      },
+      {
+        "fragment_id": "fragment-000123",
+        "reading_order": 123,
+        "recognized_text": "Алексендра Иванова сынъ Каленинъ",
+        "confidence": 0.970016123726964,
+        "native_bbox": [
+          423,
+          1370,
+          872,
+          1413
+        ],
+        "polygon": [
+          [
+            423.3871154785156,
+            1370.25
+          ],
+          [
+            871.975830078125,
+            1376.5240478515625
+          ],
+          [
+            871.975830078125,
+            1412.9134521484375
+          ],
+          [
+            423.3871154785156,
+            1406.639404296875
+          ]
+        ],
+        "region_id": "fragment-000123"
+      },
+      {
+        "fragment_id": "fragment-000124",
+        "reading_order": 124,
+        "recognized_text": "28.",
+        "confidence": 0.9992066820462545,
+        "native_bbox": [
+          928,
+          1371,
+          981,
+          1407
+        ],
+        "polygon": [
+          [
+            928.679443359375,
+            1371.5048828125
+          ],
+          [
+            980.3427734375,
+            1371.5048828125
+          ],
+          [
+            980.3427734375,
+            1406.639404296875
+          ],
+          [
+            928.679443359375,
+            1406.639404296875
+          ]
+        ],
+        "region_id": "fragment-000124"
+      },
+      {
+        "fragment_id": "fragment-000125",
+        "reading_order": 125,
+        "recognized_text": "34.",
+        "confidence": 0.843926191329956,
+        "native_bbox": [
+          1091,
+          1368,
+          1141,
+          1405
+        ],
+        "polygon": [
+          [
+            1091.2298583984375,
+            1368.9952392578125
+          ],
+          [
+            1140.373046875,
+            1368.9952392578125
+          ],
+          [
+            1140.373046875,
+            1404.1298828125
+          ],
+          [
+            1091.2298583984375,
+            1404.1298828125
+          ]
+        ],
+        "region_id": "fragment-000125"
+      },
+      {
+        "fragment_id": "fragment-000126",
+        "reading_order": 126,
+        "recognized_text": "Калника Александрева Сыновья",
+        "confidence": 0.9633858331612178,
+        "native_bbox": [
+          442,
+          1409,
+          847,
+          1445
+        ],
+        "polygon": [
+          [
+            442.288330078125,
+            1409.1490478515625
+          ],
+          [
+            846.7742309570312,
+            1410.40380859375
+          ],
+          [
+            846.7742309570312,
+            1444.28369140625
+          ],
+          [
+            442.288330078125,
+            1443.02880859375
+          ]
+        ],
+        "region_id": "fragment-000126"
+      },
+      {
+        "fragment_id": "fragment-000127",
+        "reading_order": 127,
+        "recognized_text": "1г Федоръ",
+        "confidence": 0.8622349666224586,
+        "native_bbox": [
+          671,
+          1439,
+          823,
+          1477
+        ],
+        "polygon": [
+          [
+            671.6229858398438,
+            1439.264404296875
+          ],
+          [
+            822.8327026367188,
+            1441.7740478515625
+          ],
+          [
+            822.8327026367188,
+            1476.90869140625
+          ],
+          [
+            671.6229858398438,
+            1474.3990478515625
+          ]
+        ],
+        "region_id": "fragment-000127"
+      },
+      {
+        "fragment_id": "fragment-000128",
+        "reading_order": 128,
+        "recognized_text": "114.",
+        "confidence": 0.8766991049051285,
+        "native_bbox": [
+          934,
+          1446,
+          983,
+          1481
+        ],
+        "polygon": [
+          [
+            934.9798583984375,
+            1446.7933349609375
+          ],
+          [
+            982.8629150390625,
+            1446.7933349609375
+          ],
+          [
+            982.8629150390625,
+            1480.673095703125
+          ],
+          [
+            934.9798583984375,
+            1480.673095703125
+          ]
+        ],
+        "region_id": "fragment-000128"
+      },
+      {
+        "fragment_id": "fragment-000129",
+        "reading_order": 129,
+        "recognized_text": "22",
+        "confidence": 0.9999611973762512,
+        "native_bbox": [
+          1095,
+          1440,
+          1145,
+          1475
+        ],
+        "polygon": [
+          [
+            1095.0101318359375,
+            1440.519287109375
+          ],
+          [
+            1144.1533203125,
+            1440.519287109375
+          ],
+          [
+            1144.1533203125,
+            1474.3990478515625
+          ],
+          [
+            1095.0101318359375,
+            1474.3990478515625
+          ]
+        ],
+        "region_id": "fragment-000129"
+      },
+      {
+        "fragment_id": "fragment-000130",
+        "reading_order": 130,
+        "recognized_text": "2 Семенъ",
+        "confidence": 0.9920261278748512,
+        "native_bbox": [
+          671,
+          1468,
+          821,
+          1510
+        ],
+        "polygon": [
+          [
+            671.6229858398438,
+            1468.125
+          ],
+          [
+            820.3125610351562,
+            1470.6346435546875
+          ],
+          [
+            820.3125610351562,
+            1509.53369140625
+          ],
+          [
+            671.6229858398438,
+            1507.0240478515625
+          ]
+        ],
+        "region_id": "fragment-000130"
+      },
+      {
+        "fragment_id": "fragment-000131",
+        "reading_order": 131,
+        "recognized_text": "6",
+        "confidence": 0.9998294115066528,
+        "native_bbox": [
+          946,
+          1479,
+          977,
+          1505
+        ],
+        "polygon": [
+          [
+            946.3206176757812,
+            1479.4183349609375
+          ],
+          [
+            976.5625610351562,
+            1479.4183349609375
+          ],
+          [
+            976.5625610351562,
+            1504.514404296875
+          ],
+          [
+            946.3206176757812,
+            1504.514404296875
+          ]
+        ],
+        "region_id": "fragment-000131"
+      },
+      {
+        "fragment_id": "fragment-000132",
+        "reading_order": 132,
+        "recognized_text": "Умеръ Д6.",
+        "confidence": 0.8101805382304721,
+        "native_bbox": [
+          987,
+          1486,
+          1093,
+          1528
+        ],
+        "polygon": [
+          [
+            987.9032592773438,
+            1486.9471435546875
+          ],
+          [
+            1092.489990234375,
+            1486.9471435546875
+          ],
+          [
+            1092.489990234375,
+            1527.1009521484375
+          ],
+          [
+            987.9032592773438,
+            1527.1009521484375
+          ]
+        ],
+        "region_id": "fragment-000132"
+      },
+      {
+        "fragment_id": "fragment-000133",
+        "reading_order": 133,
+        "recognized_text": "10",
+        "confidence": 0.617393285036087,
+        "native_bbox": [
+          1033,
+          1463,
+          1053,
+          1480
+        ],
+        "polygon": [
+          [
+            1033.26611328125,
+            1463.1058349609375
+          ],
+          [
+            1052.1673583984375,
+            1463.1058349609375
+          ],
+          [
+            1052.1673583984375,
+            1479.4183349609375
+          ],
+          [
+            1033.26611328125,
+            1479.4183349609375
+          ]
+        ],
+        "region_id": "fragment-000133"
+      },
+      {
+        "fragment_id": "fragment-000134",
+        "reading_order": 134,
+        "recognized_text": "14",
+        "confidence": 0.9994333982467651,
+        "native_bbox": [
+          1100,
+          1473,
+          1146,
+          1508
+        ],
+        "polygon": [
+          [
+            1100.0504150390625,
+            1473.144287109375
+          ],
+          [
+            1145.413330078125,
+            1473.144287109375
+          ],
+          [
+            1145.413330078125,
+            1507.0240478515625
+          ],
+          [
+            1100.0504150390625,
+            1507.0240478515625
+          ]
+        ],
+        "region_id": "fragment-000134"
+      },
+      {
+        "fragment_id": "fragment-000135",
+        "reading_order": 135,
+        "recognized_text": "3 Михкилъ",
+        "confidence": 0.9581199288368225,
+        "native_bbox": [
+          674,
+          1503,
+          850,
+          1538
+        ],
+        "polygon": [
+          [
+            674.1431884765625,
+            1503.2596435546875
+          ],
+          [
+            849.2943725585938,
+            1503.2596435546875
+          ],
+          [
+            849.2943725585938,
+            1537.139404296875
+          ],
+          [
+            674.1431884765625,
+            1537.139404296875
+          ]
+        ],
+        "region_id": "fragment-000135"
+      },
+      {
+        "fragment_id": "fragment-000136",
+        "reading_order": 136,
+        "recognized_text": "Июля 1855 года",
+        "confidence": 0.9679646704878125,
+        "native_bbox": [
+          986,
+          1513,
+          1113,
+          1548
+        ],
+        "polygon": [
+          [
+            987.9032592773438,
+            1513.298095703125
+          ],
+          [
+            1112.6512451171875,
+            1517.0625
+          ],
+          [
+            1111.39111328125,
+            1547.1778564453125
+          ],
+          [
+            986.6431884765625,
+            1543.4134521484375
+          ]
+        ],
+        "region_id": "fragment-000136"
+      },
+      {
+        "fragment_id": "fragment-000137",
+        "reading_order": 137,
+        "recognized_text": "Александра Иванова 2 сынъ Федоръ26.",
+        "confidence": 0.9553392801965986,
+        "native_bbox": [
+          420,
+          1533,
+          996,
+          1588
+        ],
+        "polygon": [
+          [
+            420.866943359375,
+            1533.375
+          ],
+          [
+            995.4637451171875,
+            1542.15869140625
+          ],
+          [
+            995.4637451171875,
+            1587.331787109375
+          ],
+          [
+            420.866943359375,
+            1578.548095703125
+          ]
+        ],
+        "region_id": "fragment-000137"
+      },
+      {
+        "fragment_id": "fragment-000138",
+        "reading_order": 138,
+        "recognized_text": "Умеръ 15",
+        "confidence": 0.9814549908041954,
+        "native_bbox": [
+          992,
+          1535,
+          1093,
+          1566
+        ],
+        "polygon": [
+          [
+            992.943603515625,
+            1535.8846435546875
+          ],
+          [
+            1092.489990234375,
+            1535.8846435546875
+          ],
+          [
+            1092.489990234375,
+            1566.0
+          ],
+          [
+            992.943603515625,
+            1566.0
+          ]
+        ],
+        "region_id": "fragment-000138"
+      },
+      {
+        "fragment_id": "fragment-000139",
+        "reading_order": 139,
+        "recognized_text": "Июня 1855",
+        "confidence": 0.9968837433391147,
+        "native_bbox": [
+          986,
+          1554,
+          1090,
+          1584
+        ],
+        "polygon": [
+          [
+            986.6431884765625,
+            1554.706787109375
+          ],
+          [
+            1089.9698486328125,
+            1557.21630859375
+          ],
+          [
+            1089.9698486328125,
+            1583.5673828125
+          ],
+          [
+            986.6431884765625,
+            1581.0577392578125
+          ]
+        ],
+        "region_id": "fragment-000139"
+      },
+      {
+        "fragment_id": "fragment-000140",
+        "reading_order": 140,
+        "recognized_text": "года",
+        "confidence": 0.9983328729867935,
+        "native_bbox": [
+          992,
+          1572,
+          1050,
+          1603
+        ],
+        "polygon": [
+          [
+            995.4637451171875,
+            1572.2740478515625
+          ],
+          [
+            1049.647216796875,
+            1578.548095703125
+          ],
+          [
+            1045.866943359375,
+            1602.389404296875
+          ],
+          [
+            992.943603515625,
+            1596.1153564453125
+          ]
+        ],
+        "region_id": "fragment-000140"
+      },
+      {
+        "fragment_id": "fragment-000141",
+        "reading_order": 141,
+        "recognized_text": "Федира Александрова сынъ ММарко новорождены",
+        "confidence": 0.9623466896456342,
+        "native_bbox": [
+          427,
+          1587,
+          1012,
+          1636
+        ],
+        "polygon": [
+          [
+            427.1673583984375,
+            1589.84130859375
+          ],
+          [
+            1011.8447875976562,
+            1587.331787109375
+          ],
+          [
+            1011.8447875976562,
+            1632.5048828125
+          ],
+          [
+            427.1673583984375,
+            1635.014404296875
+          ]
+        ],
+        "region_id": "fragment-000141"
+      },
+      {
+        "fragment_id": "fragment-000142",
+        "reading_order": 142,
+        "recognized_text": "6.",
+        "confidence": 0.7600206434726715,
+        "native_bbox": [
+          1126,
+          1593,
+          1150,
+          1618
+        ],
+        "polygon": [
+          [
+            1126.5120849609375,
+            1593.6058349609375
+          ],
+          [
+            1149.193603515625,
+            1593.6058349609375
+          ],
+          [
+            1149.193603515625,
+            1617.4471435546875
+          ],
+          [
+            1126.5120849609375,
+            1617.4471435546875
+          ]
+        ],
+        "region_id": "fragment-000142"
+      },
+      {
+        "fragment_id": "fragment-000143",
+        "reading_order": 143,
+        "recognized_text": "Емаго нужескаго пада и лжда",
+        "confidence": 0.8267531041745786,
+        "native_bbox": [
+          664,
+          1731,
+          1088,
+          1767
+        ],
+        "polygon": [
+          [
+            664.0625,
+            1731.6346435546875
+          ],
+          [
+            1087.4495849609375,
+            1734.144287109375
+          ],
+          [
+            1087.4495849609375,
+            1766.769287109375
+          ],
+          [
+            664.0625,
+            1764.2596435546875
+          ]
+        ],
+        "region_id": "fragment-000143"
+      },
+      {
+        "fragment_id": "fragment-000144",
+        "reading_order": 144,
+        "recognized_text": "14.",
+        "confidence": 0.834989865620931,
+        "native_bbox": [
+          1108,
+          1731,
+          1157,
+          1766
+        ],
+        "polygon": [
+          [
+            1108.8709716796875,
+            1731.6346435546875
+          ],
+          [
+            1156.7540283203125,
+            1731.6346435546875
+          ],
+          [
+            1156.7540283203125,
+            1765.514404296875
+          ],
+          [
+            1108.8709716796875,
+            1765.514404296875
+          ]
+        ],
+        "region_id": "fragment-000144"
+      },
+      {
+        "fragment_id": "fragment-000145",
+        "reading_order": 145,
+        "recognized_text": "Итого женскаго чаля на лено",
+        "confidence": 0.9315070289152639,
+        "native_bbox": [
+          1776,
+          1729,
+          2185,
+          1765
+        ],
+        "polygon": [
+          [
+            1776.7137451171875,
+            1729.125
+          ],
+          [
+            2184.97998046875,
+            1731.6346435546875
+          ],
+          [
+            2184.97998046875,
+            1764.2596435546875
+          ],
+          [
+            1776.7137451171875,
+            1761.75
+          ]
+        ],
+        "region_id": "fragment-000145"
+      },
+      {
+        "fragment_id": "fragment-000146",
+        "reading_order": 146,
+        "recognized_text": "153.",
+        "confidence": 0.8402255773544312,
+        "native_bbox": [
+          2195,
+          1729,
+          2247,
+          1762
+        ],
+        "polygon": [
+          [
+            2195.060546875,
+            1729.125
+          ],
+          [
+            2246.723876953125,
+            1729.125
+          ],
+          [
+            2246.723876953125,
+            1761.75
+          ],
+          [
+            2195.060546875,
+            1761.75
+          ]
+        ],
+        "region_id": "fragment-000146"
+      }
+    ],
+    "network": "local weights only",
+    "implementation_sha256": "eeab6aa8ba8a82f8810d48f89fa8e257a1950094fcc4c1cd10ca00eceeb0d920",
+    "weights_sha256": {
+      "det.onnx": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+      "best_model.pt": "74482bd0eb8e33b25a197d0452559b888809dd0ae4e014274301a513f553dd32",
+      "symbols.txt": "2d205bc2214670245eb624112022a153a34fc1c851c0ef45d9c82c7191046716",
+      "inference_pylaia_native.py": "7741242bffe248145f57c58533da706812caaf7b86be8455f61348efd283c5a1",
+      "htr_engine_base.py": "53400c6e6dd3f065f549384ad3a31df6e31932a2ed272582e10f8b504e40d56e"
+    },
+    "effective_input_sha256": "768eebd710aae4f3e3c5e47912a7e0db1d4438c1bd5683bbf61d73970a617a98",
+    "input_conversion": "Pillow RGB8 PNG; EXIF orientation not applied",
+    "errors": [
+      {
+        "code": "metric_line_unrecognized",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000000"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000001"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000007"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000015"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000027"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000028"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000031"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000038"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000041"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000059"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000073"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000089"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000096"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000110"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000113"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000118"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000133"
+      },
+      {
+        "code": "metric_line_review",
+        "message": "Review the detected area against the original",
+        "region_id": "fragment-000142"
+      }
+    ],
+    "runtime_versions": {
+      "rapidocr": "3.10.0",
+      "onnxruntime": "1.24.4",
+      "torch": "2.10.0+cpu",
+      "torchvision": "0.25.0+cpu"
+    },
+    "device": "cpu",
+    "confidence_scale": "Polyscriptor native CTC score 0..1; not calibrated",
+    "review_threshold": 0.8,
+    "quality_note": "Pilot transcription; verify against the original, including undetected areas."
+  },
+  "status": "partial",
+  "errors": [
+    {
+      "code": "metric_line_unrecognized",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000000"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000001"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000007"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000015"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000027"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000028"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000031"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000038"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000041"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000059"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000073"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000089"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000096"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000110"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000113"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000118"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000133"
+    },
+    {
+      "code": "metric_line_review",
+      "message": "Review the detected area against the original",
+      "region_id": "fragment-000142"
+    }
+  ]
+}

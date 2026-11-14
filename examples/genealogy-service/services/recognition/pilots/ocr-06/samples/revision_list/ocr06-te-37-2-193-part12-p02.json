@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "image_id": "ocr06-te-37-2-193-part12-p02",
+  "document_id": "ocr06-te-37-2-193-part12",
+  "document_type": "revision_list",
+  "synthetic": false,
+  "page_number": 2,
+  "image": {
+    "path": "scans/sheet-02.png",
+    "sha256": "5398f5063c20aa1f0ce6f6b65f70e5f94694acad25df1c48808036fab87b7162",
+    "width": 2500,
+    "height": 2189
+  },
+  "source": {
+    "description": "Следующий разворот с продолжением нумерации и свободным рукописным текстом.",
+    "uri": "https://archives.te.gov.ua/media/uploads/fond37/%D1%84-37%2C_%D0%BE%D0%BF-2%2C_%D1%81%D0%BF%D1%80._193_%D1%87%D0%B0%D1%81%D1%82%D0%B8%D0%BD%D0%B0_12_%D1%81%D1%82%D0%BE%D1%80._498-542.pdf#page=2",
+    "archive": "Государственный архив Тернопольской области, ф. 37, оп. 2, д. 193, часть 12",
+    "region": null,
+    "rights": "Публичный источник архива. PDF и сканы хранятся отдельно."
+  },
+  "language": "ru",
+  "script": "mixed",
+  "orthography": "prereform",
+  "quality": {
+    "assessment": "unknown",
+    "issues": [],
+    "notes": null
+  },
+  "transcript": {
+    "status": "missing_reference",
+    "original_text": null,
+    "normalized_text": null,
+    "normalization_policy": null,
+    "review": null
+  },
+  "regions": []
+}

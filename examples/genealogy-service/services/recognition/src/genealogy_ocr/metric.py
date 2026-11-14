@@ -1,4 +1,4 @@
-"""Metrical-book pilot: RapidOCR detection and upstream Polyscriptor line HTR."""
+"""Historical page HTR via RapidOCR detection and upstream Polyscriptor."""
 
 import hashlib
 import importlib.metadata

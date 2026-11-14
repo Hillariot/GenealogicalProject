@@ -1,0 +1,47 @@
+{
+  "document_id": "ocr06-te-37-2-193-part12",
+  "source_id": "te-archive-37-2-193",
+  "title": "Ревизские сказки, архивная подборка, часть 12",
+  "archive": "Государственный архив Тернопольской области, ф. 37, оп. 2, д. 193, часть 12",
+  "source_uri": "https://archives.te.gov.ua/media/uploads/fond37/%D1%84-37%2C_%D0%BE%D0%BF-2%2C_%D1%81%D0%BF%D1%80._193_%D1%87%D0%B0%D1%81%D1%82%D0%B8%D0%BD%D0%B0_12_%D1%81%D1%82%D0%BE%D1%80._498-542.pdf",
+  "pdf_sha256": "534c87d8d2c87b331e46b031995fa83da9d5089e472370a611f72541a56327ad",
+  "rights": "Публичный источник архива. PDF и сканы хранятся отдельно.",
+  "pages": [
+    {
+      "page_number": 1,
+      "path": "scans/sheet-01.png",
+      "sha256": "7034712dd60a2877d26507657ba230d0906d93747ef39fd5dc146eb8a484777c",
+      "description": "Табличный разворот с рукописными строками и печатными заголовками."
+    },
+    {
+      "page_number": 2,
+      "path": "scans/sheet-02.png",
+      "sha256": "5398f5063c20aa1f0ce6f6b65f70e5f94694acad25df1c48808036fab87b7162",
+      "description": "Следующий разворот с продолжением нумерации и свободным рукописным текстом."
+    },
+    {
+      "page_number": 16,
+      "path": "scans/sheet-16.png",
+      "sha256": "3e0c97bc81eab42cc0ac272d8d0a997828e6baad1765c3dc595f40fb2f049587",
+      "description": "Бледный рукописный текст, часть таблицы закрыта наложенным листом."
+    },
+    {
+      "page_number": 19,
+      "path": "scans/sheet-19.png",
+      "sha256": "f34c4843d86181ee42d8a259c26c450290c531bd3dd033d6e60445fede416bed",
+      "description": "Рукописные записи в двух печатных таблицах."
+    },
+    {
+      "page_number": 20,
+      "path": "scans/sheet-20.png",
+      "sha256": "46228bddf027409917ef7824f2b9f253312166e24b506ea4e6471034a0a8892e",
+      "description": "Следующий табличный разворот той же архивной единицы."
+    },
+    {
+      "page_number": 21,
+      "path": "scans/sheet-21.png",
+      "sha256": "79a6afb067eae92b8d55a41b6210e4e2373c9fbd07cfa56531def99a4a4afadc",
+      "description": "Следующий разворот с бледными записями и зачёркнутыми областями."
+    }
+  ]
+}

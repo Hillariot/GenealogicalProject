@@ -430,8 +430,11 @@ def run_ocr(
         raw = image_path.read_bytes()
         if hashlib.sha256(raw).hexdigest() != sample.image.sha256:
             raise ValueError("Input image SHA-256 does not match registered sample")
-        if config.engine == "metric-htr" and sample.document_type != "metric_book":
-            raise ValueError("Metric HTR profile requires a metrical book")
+        if config.engine == "metric-htr" and sample.document_type not in {
+            "metric_book",
+            "revision_list",
+        }:
+            raise ValueError("Historical HTR profile requires a metrical book or revision list")
         weights, inventory = weight_inventory(config, weights_root)
         configuration["weights_sha256"] = inventory
         version = "sha256:" + digest_json(inventory)

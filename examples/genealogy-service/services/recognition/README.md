@@ -208,3 +208,9 @@ bundled with this package. Large model weights were not downloaded.
 Use `profiles/ocr-05-metric.json` with `metric-book-cpu` for historical Russian metrical
 books. See [OCR-05](OCR-05-report.md) for the local CPU setup, pinned model files,
 pilot transcriptions and evaluation workflow.
+
+## Revision lists
+
+Use `profiles/ocr-06-revision.json` with `revision-list-cpu` for historical Russian
+revision lists. See [OCR-06](OCR-06-report.md) for configuration, sample results,
+manual corrections and the table layout probe.

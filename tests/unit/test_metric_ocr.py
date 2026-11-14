@@ -74,8 +74,10 @@ def test_metric_loader_rejects_unpinned_checkpoint(tmp_path):
         metric.load_recognizer(tmp_path)
 
 
-def test_metric_profile_is_limited_to_metric_books(page, tmp_path):
+def test_historical_htr_rejects_newspaper(page, tmp_path):
     profile = Profile(adapter={"engine": "metric-htr", "weights": "metric"})
     outcome = OCRService(tmp_path, tmp_path, {page.model: profile}).recognize_page(page)
     assert outcome.status == "failed"
-    assert "requires a metrical book" in outcome.attempts[0].result.errors[0].message
+    assert (
+        "requires a metrical book or revision list" in outcome.attempts[0].result.errors[0].message
+    )

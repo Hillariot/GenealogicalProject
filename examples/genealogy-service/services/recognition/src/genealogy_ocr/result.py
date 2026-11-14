@@ -221,6 +221,17 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
     return fragments
 
 
+def _quality_note(result: Result, category: Category) -> str | None:
+    if result.engine != "metric-htr":
+        return None
+    if category == "revision_list":
+        return (
+            "Pilot HTR transcription. Verify column boundaries, reading order, "
+            "continuations and omitted areas against the original."
+        )
+    return "Pilot HTR transcription. Verify reading order, table cells and omitted areas against the original."
+
+
 def project_page(
     outcome: RecognitionOutcome, page_number: int, image_ref: str | None
 ) -> OCRPageResult:
@@ -247,11 +258,7 @@ def project_page(
         model_id=result.model_id,
         model_version=None if result.model_version == "unavailable" else result.model_version,
         status=outcome.status,
-        quality_note=(
-            "Pilot HTR transcription. Verify reading order, table cells and omitted areas against the original."
-            if result.engine == "metric-htr"
-            else None
-        ),
+        quality_note=_quality_note(result, source.document_type),
         errors=[
             *result.errors,
             *([selected.acceptance_error] if selected.acceptance_error else []),
