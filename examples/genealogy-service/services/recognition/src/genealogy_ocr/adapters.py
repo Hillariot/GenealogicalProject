@@ -401,8 +401,17 @@ def fragments_to_regions(payload: dict, width: int, height: int) -> tuple[list, 
     return regions, observations, errors
 
 
+class ModelVersionMismatch(ValueError):
+    """Local weights differ from the trusted catalog; do not load them."""
+
+
 def run_ocr(
-    sample: Sample, benchmark_root: Path, config: EngineConfig, weights_root: Path
+    sample: Sample,
+    benchmark_root: Path,
+    config: EngineConfig,
+    weights_root: Path,
+    *,
+    expected_model_version: str | None = None,
 ) -> Result:
     """One image/engine per call. All failures use the canonical Result, never fake OCR."""
     started = time.perf_counter()
@@ -438,6 +447,8 @@ def run_ocr(
         weights, inventory = weight_inventory(config, weights_root)
         configuration["weights_sha256"] = inventory
         version = "sha256:" + digest_json(inventory)
+        if expected_model_version is not None and version != expected_model_version:
+            raise ModelVersionMismatch(f"Expected {expected_model_version}, got {version}")
         from PIL import Image
 
         with tempfile.TemporaryDirectory(prefix="devbridge-ocr-") as temporary:
@@ -491,7 +502,13 @@ def run_ocr(
     except Exception as exc:
         # Engine/framework failures are data, not a reason to stop other engines or pages.
         status, text, regions = "failed", None, []
-        code = "timeout" if isinstance(exc, subprocess.TimeoutExpired) else type(exc).__name__
+        code = (
+            "MODEL_VERSION_MISMATCH"
+            if isinstance(exc, ModelVersionMismatch)
+            else "timeout"
+            if isinstance(exc, subprocess.TimeoutExpired)
+            else type(exc).__name__
+        )
         errors = [{"code": code, "message": str(exc)[:4000], "region_id": None}]
         diagnostics = getattr(exc, "stderr", None)
         if diagnostics:

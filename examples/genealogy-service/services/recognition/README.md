@@ -214,3 +214,5 @@ pilot transcriptions and evaluation workflow.
 Use `profiles/ocr-06-revision.json` with `revision-list-cpu` for historical Russian
 revision lists. See [OCR-06](OCR-06-report.md) for configuration, sample results,
 manual corrections and the table layout probe.
+
+For the opt-in Backend CPU image, offline container smoke check and Central profile switch/rollback, see [Health and RapidOCR operator guide](../../infra/health-rapidocr.md). The built-in adapter verifies a pinned model inventory before inference.

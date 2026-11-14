@@ -12,3 +12,4 @@
 **/*.key
 **/*.traineddata
 **/*.safetensors
+**/*.onnx

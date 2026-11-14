@@ -160,7 +160,7 @@ def test_real_probe_commands(settings):
             await repository.cache()
 
         cursor = AsyncMock()
-        cursor.fetchone.return_value = ("0005_c015",)
+        cursor.fetchall.return_value = [(head,) for head in repository.migration_heads]
         connection = AsyncMock()
         connection.cursor = lambda: cursor
         cursor.__aenter__.return_value = cursor

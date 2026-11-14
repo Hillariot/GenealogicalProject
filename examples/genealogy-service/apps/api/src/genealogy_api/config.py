@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     postgres_password: SecretStr
     redis_url: RedisDsn = Field(default="redis://localhost:6379/0", repr=False)
     dependency_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
+    alembic_config_path: Path = Path(__file__).resolve().parents[2] / "alembic.ini"
 
     file_storage_root: Path = Path("/data/files")
     max_upload_bytes: int = Field(default=33554432, ge=1, le=536870912)
