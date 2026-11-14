@@ -1,0 +1,96 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { api, ApiError } from '../src/api/client';
+import { loadTree } from '../src/tree/load';
+import { relation } from './tree-fixtures';
+afterEach(() => vi.restoreAllMocks());
+const signal = () => new AbortController().signal;
+it('loads all real API pages with weak and stale hypotheses and exact document filtering', async () => {
+  const spy = vi.spyOn(api, 'relationships').mockImplementation(async (query) => {
+    const offset = Number(query.get('offset'));
+    return {
+      items: Array.from({ length: offset ? 1 : 100 }, (_, i) => relation('r' + (offset + i))),
+      limit: 100,
+      offset,
+      total: 101,
+      publication_threshold: 35,
+    };
+  });
+  expect(await loadTree('doc / one', signal())).toHaveLength(101);
+  expect(spy).toHaveBeenCalledTimes(2);
+  for (const [query] of spy.mock.calls) {
+    expect(query.get('document_id')).toBe('doc / one');
+    expect(query.get('include_low_confidence')).toBe('true');
+    expect(query.get('include_stale')).toBe('true');
+    expect(query.get('include_rejected')).toBe('true');
+  }
+});
+it('fails explicitly on a partial or overlapping catalogue and propagates API limits', async () => {
+  const spy = vi
+    .spyOn(api, 'relationships')
+    .mockResolvedValue({ items: [], offset: 0, limit: 100, total: 1, publication_threshold: 35 });
+  await expect(loadTree('', signal())).rejects.toMatchObject({ status: 409 });
+  spy
+    .mockResolvedValueOnce({
+      items: [relation()],
+      offset: 0,
+      limit: 1,
+      total: 2,
+      publication_threshold: 35,
+    })
+    .mockResolvedValueOnce({
+      items: [relation()],
+      offset: 1,
+      limit: 1,
+      total: 2,
+      publication_threshold: 35,
+    });
+  await expect(loadTree('', signal())).rejects.toMatchObject({ status: 409 });
+  spy.mockRejectedValueOnce(new ApiError(422));
+  await expect(loadTree('', signal())).rejects.toMatchObject({ status: 422 });
+});
+it('rejects changed totals and cancels stale requests before reading another page', async () => {
+  const spy = vi.spyOn(api, 'relationships');
+  spy
+    .mockResolvedValueOnce({
+      items: [relation()],
+      offset: 0,
+      limit: 1,
+      total: 2,
+      publication_threshold: 35,
+    })
+    .mockResolvedValueOnce({ items: [], offset: 1, limit: 1, total: 0, publication_threshold: 35 });
+  await expect(loadTree('', signal())).rejects.toMatchObject({ status: 409 });
+  const controller = new AbortController();
+  controller.abort();
+  spy.mockClear();
+  await expect(loadTree('', controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(spy).not.toHaveBeenCalled();
+});
+
+it('loads 2000 edges among 1000 connected people through the existing participant filter when global catalogue is capped', async () => {
+  const rows = Array.from({ length: 1000 }, (_, i) => [
+    relation('parent' + i, 'm' + i, 'm' + ((i + 1) % 1000)),
+    relation('spouse' + i, 'm' + i, 'm' + ((i + 2) % 1000), {
+      type: 'spouse',
+      direction: 'symmetric',
+    }),
+  ]).flat();
+  const byPerson = new Map<string, typeof rows>();
+  for (const row of rows)
+    for (const id of [row.source_endpoint, row.target_endpoint]) {
+      const list = byPerson.get(id) || [];
+      list.push(row);
+      byPerson.set(id, list);
+    }
+  const spy = vi.spyOn(api, 'relationships').mockImplementation(async (query) => {
+    if (!query.has('participant_id')) throw new ApiError(422);
+    const items = byPerson.get(query.get('participant_id')!) || [];
+    return { items, total: items.length, offset: 0, limit: 100, publication_threshold: 35 };
+  });
+  const result = await loadTree('', signal(), 'm0');
+  expect(result).toHaveLength(2000);
+  expect(spy).toHaveBeenCalledTimes(1001);
+  expect(new Set(result.flatMap((row) => [row.source_endpoint, row.target_endpoint])).size).toBe(
+    1000,
+  );
+});

@@ -1,0 +1,36 @@
+{
+  "id": "A-03-3",
+  "title": "Interactive genealogy graph",
+  "description": "User-authorized A-03.3: existing relationship API, scalable graph visualization and existing cards; no inference changes.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [
+    "A-02-3"
+  ],
+  "allowed_paths": [
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Interactive graph with status styling and existing card navigation",
+    "Cycle-safe layout and real API pagination",
+    "1000-node test, build, and regression checks"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-13T15:16:27.810331+00:00"
+    }
+  ],
+  "updated_at": "2026-11-13T15:16:29.648116+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

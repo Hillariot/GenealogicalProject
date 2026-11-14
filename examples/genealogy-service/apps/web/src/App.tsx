@@ -2,7 +2,10 @@ import { Link, NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { Relationships, RelationshipDetail, MentionPage } from './pages/Relationships';
 import { MatchPage } from './pages/Match';
-import { TreePage } from './pages/Tree';
+import { lazy, Suspense } from 'react';
+const TreePage = lazy(() =>
+  import('./pages/Tree').then((module) => ({ default: module.TreePage })),
+);
 import { Catalog } from './pages/Catalog';
 import { DocumentPage, NewDocument } from './pages/Document';
 import { Login } from './pages/Login';
@@ -29,7 +32,9 @@ function Layout() {
           <NavLink to="/relationships">
             ♧ <span>Родственные связи</span>
           </NavLink>
-          <NavLink to="/tree">♧ <span>Генеалогическое дерево</span></NavLink>
+          <NavLink to="/tree">
+            ♧ <span>Генеалогическое дерево</span>
+          </NavLink>
           {user.role === 'researcher' && (
             <NavLink to="/documents/new">
               ＋ <span>Загрузить документ</span>
@@ -90,7 +95,14 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Layout />}>
-        <Route path="/tree" element={<TreePage />} />
+        <Route
+          path="/tree"
+          element={
+            <Suspense fallback={<p role="status">Загружаем дерево…</p>}>
+              <TreePage />
+            </Suspense>
+          }
+        />
         <Route path="/relationships" element={<Relationships />} />
         <Route path="/relationships/:id" element={<RelationshipDetail />} />
         <Route path="/mentions/:id" element={<MentionPage />} />
