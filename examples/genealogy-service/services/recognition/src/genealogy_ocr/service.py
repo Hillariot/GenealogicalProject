@@ -85,11 +85,19 @@ class RecognitionService:
             started = time.perf_counter()
             # Every executor receives copies; a failed backend cannot mutate fallback input/config.
             try:
+                # The built-in adapter verifies hashes before loading/invoking a model.
+                # Custom executors retain their four-argument API and post-result validation.
+                options = (
+                    {"expected_model_version": profile.expected_model_version}
+                    if self.executor is run_ocr
+                    else {}
+                )
                 raw = self.executor(
                     sample.model_copy(deep=True),
                     self.benchmark_root,
                     profile.adapter.model_copy(deep=True),
                     self.weights_root,
+                    **options,
                 )
             except Exception as exc:
                 code = (

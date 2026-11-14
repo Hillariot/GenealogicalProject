@@ -27,7 +27,7 @@ GET http://localhost:8000/api/v1 returns the actual service name and version.
 Internal contract generation remains available through `create_app(...).openapi()` and the existing `apps/web/scripts/export_openapi.py`; no schema is served over HTTP.
 
 `/health/live` returns 200 when the API can serve requests, independent of dependencies.
-`/health/ready` executes PostgreSQL SELECT 1 and Redis PING concurrently, with per-dependency
+`/health/ready` compares all PostgreSQL Alembic revisions with the deployed migration heads and executes Redis PING concurrently, with per-dependency
 limits. Both must pass for 200; otherwise it returns 503 and per-dependency `unavailable`.
 Failures recover automatically on the next request. Internal connection details are never returned.
 Compose waits for database/cache healthchecks before starting the API.
@@ -106,3 +106,5 @@ B-03/A-01.5 adds the optional real OCR/extraction handler, append-only result st
 A-01.6: [authentication, operator CLI, protected API and backup/restore](docs/auth-operations.md).
 
 A-02.3: [structured evidence review and immutable manual corrections](docs/structured-review.md).
+
+Health migration-head checks, optional RapidOCR Docker target, Central smoke checks and rollback: [operator guide](../../infra/health-rapidocr.md).

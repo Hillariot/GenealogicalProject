@@ -309,11 +309,20 @@ def test_real_readiness_checks_migration_head_and_redis(api):
             "checks": {"postgres": "ok", "redis": "ok"},
         }
         with api.engine.begin() as c:
-            c.execute(text("UPDATE alembic_version SET version_num='0003_a015'"))
+            original_heads = list(
+                c.execute(text("SELECT version_num FROM alembic_version")).scalars()
+            )
+            c.execute(text("DELETE FROM alembic_version"))
+            c.execute(text("INSERT INTO alembic_version (version_num) VALUES ('0003_a015')"))
         try:
             assert client.get("/health/ready").status_code == 503
             assert client.get("/health/live").status_code == 200
         finally:
             with api.engine.begin() as c:
-                c.execute(text("UPDATE alembic_version SET version_num='0005_c015'"))
+                c.execute(text("DELETE FROM alembic_version"))
+                for head in original_heads:
+                    c.execute(
+                        text("INSERT INTO alembic_version (version_num) VALUES (:head)"),
+                        {"head": head},
+                    )
         assert client.get("/health/ready").status_code == 200

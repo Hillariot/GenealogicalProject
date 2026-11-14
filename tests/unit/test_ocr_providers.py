@@ -157,3 +157,148 @@ def test_normalized_cli_retains_legacy_failure_result(tmp_path):
     )
     assert original.status == normalized.status == "failed"
     assert normalized.pages == [original.to_ocr_page_result()]
+
+
+def shipped_catalog():
+    import json
+
+    path = ROOT / "examples/genealogy-service/services/recognition/profiles/ocr-02-cpu.json"
+    return {
+        name: Profile.model_validate(value) for name, value in json.loads(path.read_bytes()).items()
+    }
+
+
+def test_shipped_rapidocr_hash_pin_and_tesseract_are_preserved():
+    from genealogy_ocr.data import digest_json
+
+    profiles = shipped_catalog()
+    inventory = {
+        "det.onnx": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+        "rec.onnx": "d804d23767efd82e188f591d77589d213d102a759785436c89ae6afb88721d05",
+    }
+    assert profiles["rapidocr-cyrillic-cpu"].expected_model_version == "sha256:" + digest_json(
+        inventory
+    )
+    assert profiles["print-cpu-pilot"].adapter.engine == "tesseract"
+
+
+@pytest.mark.parametrize("filename", ["det.onnx", "rec.onnx"])
+@pytest.mark.parametrize("failure", ["missing", "tampered"])
+def test_pinned_rapidocr_rejects_models_before_inference(tmp_path, monkeypatch, filename, failure):
+    from genealogy_ocr.data import digest_json
+
+    weights = tmp_path / "rapidocr"
+    weights.mkdir()
+    for name in ("det.onnx", "rec.onnx"):
+        (weights / name).write_bytes(b"test placeholder")
+    profile = catalog()["rapid"]
+    _, inventory = adapters.weight_inventory(profile.adapter, tmp_path)
+    profile.expected_model_version = "sha256:" + digest_json(inventory)
+    if failure == "missing":
+        (weights / filename).unlink()
+    else:
+        (weights / filename).write_bytes(b"tampered")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Unverified weights must not reach inference")
+
+    monkeypatch.setattr(adapters, "python_backend", forbidden)
+    outcome = OCRService(ROOT, tmp_path, {"rapid": profile}).recognize_page(request_for("rapid"))
+    page = outcome.to_ocr_page_result()
+    assert page.status == "failed" and page.recognized_text is None
+    assert page.errors[0].code == (
+        "FileNotFoundError" if failure == "missing" else "MODEL_VERSION_MISMATCH"
+    )
+    assert outcome.attempts[-1].failure_kind == (
+        "technical_failure" if failure == "missing" else "input_or_contract_failure"
+    )
+
+
+def test_rapidocr_image_preparation_and_contract(tmp_path, monkeypatch):
+    from genealogy_ocr.data import digest_file, digest_json
+    from genealogy_ocr.result import OCRPageResult
+    from PIL import Image
+
+    weights = tmp_path / "rapidocr"
+    weights.mkdir()
+    for name in ("det.onnx", "rec.onnx"):
+        (weights / name).write_bytes(b"test placeholder")
+    profile = catalog()["rapid"]
+    _, inventory = adapters.weight_inventory(profile.adapter, tmp_path)
+    profile.expected_model_version = "sha256:" + digest_json(inventory)
+
+    def inference(config, image, model_root, work):
+        with Image.open(image) as raster:
+            assert raster.format == "PNG" and raster.mode == "RGB"
+            assert raster.size == (691, 558)
+        assert model_root == weights and image.parent == work
+        return {
+            "text": "Іоаннъ Казань",
+            "fragments": [
+                {
+                    "text": "Іоаннъ Казань",
+                    "polygon": [[1, 2], [100, 2], [100, 20], [1, 20]],
+                    "confidence": 0.75,
+                }
+            ],
+            "engine_version": "test",
+            "runtime_versions": {"onnxruntime": "test"},
+            "device": "cpu",
+            "confidence_scale": rapid.CONFIDENCE_SCALE,
+        }
+
+    monkeypatch.setattr(adapters, "python_backend", inference)
+    request = request_for("rapid")
+    outcome = OCRService(ROOT, tmp_path, {"rapid": profile}).recognize_page(request)
+    page = OCRPageResult.model_validate_json(outcome.to_ocr_page_result().model_dump_json())
+    assert page.status == "completed" and page.provider == "rapidocr"
+    assert page.recognized_text == "Іоаннъ Казань"
+    assert page.fragments[0].kind == "line" and page.fragments[0].confidence == 0.75
+    assert outcome.attempts[0].result.configuration["weights_sha256"] == inventory
+    assert digest_file(ROOT / request.image.path) == request.image.sha256
+
+
+def test_rapidocr_worker_blocks_download_attempts(tmp_path, monkeypatch):
+    import socket
+
+    from genealogy_ocr import engine_worker
+
+    store = LocalStorage(tmp_path)
+    store.write(
+        "request.json",
+        {"config": {"engine": "rapidocr"}, "image": "page.png", "weights": str(tmp_path)},
+    )
+    # Preserve pytest's socket guards when engine_worker installs its own guards.
+    for name in ("create_connection",):
+        monkeypatch.setattr(socket, name, getattr(socket, name))
+    for name in ("connect", "connect_ex"):
+        monkeypatch.setattr(socket.socket, name, getattr(socket.socket, name))
+
+    def attempted_download(*args):
+        socket.create_connection(("model-download.invalid", 443))
+
+    monkeypatch.setattr(rapid, "recognize", attempted_download)
+    monkeypatch.setattr(sys, "argv", ["engine_worker", str(tmp_path)])
+    assert engine_worker.main() == 0
+    assert "Network is disabled" in store.read("response.json")["error"]
+
+
+def test_real_rapidocr_cpu_with_shipped_catalog():
+    """Explicit local-only smoke test, independent of a Tesseract installation."""
+    weights = os.getenv("GENEALOGY_OCR_CPU_WEIGHTS")
+    if not weights:
+        pytest.skip("Set GENEALOGY_OCR_CPU_WEIGHTS for real RapidOCR CPU inference")
+    import onnxruntime
+
+    assert "CPUExecutionProvider" in onnxruntime.get_available_providers()
+    request = request_for("rapidocr-cyrillic-cpu")
+    outcome = OCRService(ROOT, Path(weights), shipped_catalog()).recognize_page(request)
+    assert outcome.status == "completed", outcome.attempts[-1].result.errors
+    page = PageOutcome.model_validate_json(outcome.model_dump_json()).to_ocr_page_result()
+    assert (
+        page.provider == "rapidocr"
+        and page.model_version == shipped_catalog()[request.model].expected_model_version
+    )
+    assert page.recognized_text and "Кашаевскому" in page.recognized_text
+    assert page.fragments and all(fragment.kind == "line" for fragment in page.fragments)
+    assert outcome.attempts[-1].result.device.kind == "cpu"

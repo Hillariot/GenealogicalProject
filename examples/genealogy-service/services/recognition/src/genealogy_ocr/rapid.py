@@ -11,14 +11,14 @@ CONFIDENCE_SCALE = "RapidOCR native score 0..1; not calibrated against other eng
 
 
 def recognize(config: dict, image: str, weights: Path, _work: Path) -> dict:
-    from rapidocr import EngineType, RapidOCR
-
     models = {
         stage: safe_path(weights, name) for stage, name in (("Det", DETECTOR), ("Rec", RECOGNIZER))
     }
     for model in models.values():
         if not model.is_file():
             raise FileNotFoundError(f"Missing local ONNX file: {model.name}")
+
+    from rapidocr import EngineType, RapidOCR
 
     engine = RapidOCR(
         params={
