@@ -5,10 +5,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from genealogy_extraction import BaselineExtractor, ExtractionRequest
+from genealogy_extraction import ExtractionRequest, person_extractor
 from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.local import LocalStorage
+from genealogy_ocr.result import project_page
 from genealogy_ocr.service import failed as failed_ocr
 from PIL import Image
 from starlette.concurrency import run_in_threadpool
@@ -18,6 +19,22 @@ from genealogy_api.ocr_process import run_process
 from genealogy_api.processing import HandlerResult, PermanentProcessingError
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.services.results import current_text_version, stable_id, text_of
+
+
+def extraction_input(payload, page_number):
+    """Corrections have new offsets; never reuse geometry from an older OCR version."""
+    text = text_of(payload)
+    fragments = []
+    if payload["stage"] == "recognition" and text is not None:
+        fragments = project_page(
+            PageOutcome.model_validate(payload["data"]), page_number, None
+        ).fragments
+    return text, fragments
+
+
+def extract_page(request):
+    # Both lazy model loading and inference run outside the async event loop.
+    return person_extractor().extract(request)
 
 
 async def recognize_page(args, work, settings, page, catalog):
@@ -85,7 +102,8 @@ async def process(context):
         async with results.database.transaction() as session:
             for id in frozen:
                 version, _, payload = await results._load(session, id, context.document_id)
-                texts[version.page_id] = (id, text_of(payload))
+                text, fragments = extraction_input(payload, pages[version.page_id])
+                texts[version.page_id] = (id, text, fragments)
         if set(texts) != set(context.page_ids):
             raise PermanentProcessingError("Incomplete frozen inputs")
     else:
@@ -181,9 +199,9 @@ async def process(context):
             state = payload["data"]["status"]
             failed |= state == "failed"
             partial |= state == "partial"
-            text = text_of(payload)
+            text, fragments = extraction_input(payload, pages[page_id])
             if text is not None:
-                texts[page_id] = (payload["artifact_version_id"], text)
+                texts[page_id] = (payload["artifact_version_id"], text, fragments)
         if context.kind == "integration":
             async with results.database.transaction() as session:
                 for page_id in context.page_ids:
@@ -192,10 +210,11 @@ async def process(context):
                         _, _, payload = await results._load(
                             session, current.id, context.document_id
                         )
-                        texts[page_id] = (current.id, text_of(payload))
+                        text, fragments = extraction_input(payload, pages[page_id])
+                        texts[page_id] = (current.id, text, fragments)
         # Preserve successful/partial page outputs and extract available text even if other pages fail.
     if context.kind in {"integration", "extraction"}:
-        for page_id, (version, text) in texts.items():
+        for page_id, (version, text, fragments) in texts.items():
             await context.report_stage("extraction")
             existing = await results.published(context, page_id, "extraction")
             if existing:
@@ -206,8 +225,9 @@ async def process(context):
                 source_id=source_id,
                 input_version_id=version,
                 text=text,
+                fragments=fragments,
             )
-            extracted = await run_in_threadpool(BaselineExtractor().extract, request)
+            extracted = await run_in_threadpool(extract_page, request)
             await results.publish(
                 context, page_id, "extraction", extracted.model_dump(mode="json"), parent_id=version
             )

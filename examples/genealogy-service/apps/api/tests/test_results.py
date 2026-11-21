@@ -815,3 +815,85 @@ def test_authenticated_correction_author_cannot_be_spoofed_and_history_is_immuta
     )
     assert r.client.get(f"/api/v1/documents/{doc['id']}/results/{first['id']}").json() == first
     assert r.client.get(f"/api/v1/documents/{doc['id']}/results").json()["total"] == 3
+
+
+def test_ext01_multiple_pages_mentions_geometry_and_corrected_text(r, monkeypatch):
+    """Real Natasha -> existing immutable artifacts -> structured API, without identity merge."""
+    import socket
+
+    from genealogy_api.processing import HandlerResult
+    from genealogy_ocr.data import digest_json
+
+    def offline(*args, **kwargs):
+        raise AssertionError("EXT-01 inference must remain offline")
+
+    monkeypatch.setattr(socket, "create_connection", offline)
+    doc, ctx = start(r, 2)
+    versions = []
+    text = "Ивана Петрова и жены его Анны упомянули в записи."
+    for page_id in ctx.page_ids:
+        payload = make_payload(r, ctx, page_id, text=text)
+        attempt = payload["attempts"][-1]
+        attempt["result"]["regions"] = [
+            {
+                "region_id": "text-line",
+                "reading_order": 0,
+                "bbox": [0, 0, 8, 8],
+                "recognized_text": text,
+            }
+        ]
+        attempt["result_sha256"] = digest_json(attempt["result"])
+        versions.append(run(r.results.publish(ctx, page_id, "recognition", payload)))
+    assert run(
+        r.service.finish(
+            ctx.job_id,
+            ctx.execution_token,
+            result=HandlerResult(completed=True, stage="recognition"),
+        )
+    )
+    path = f"/api/v1/documents/{doc['id']}"
+    response = r.client.post(f"{path}/process", json={"kind": "extraction"})
+    assert response.status_code == 202, response.text
+    assert run(run_delivery(deliveries(r)[-1], r.service, process))
+    artifacts = r.client.get(f"{path}/results?limit=100").json()["artifacts"]
+    extracted = [a for a in artifacts if a["kind"] == "extraction"]
+    assert len(extracted) == 2
+    ids = []
+    for artifact in extracted:
+        data = artifact["payload"]["data"]
+        assert data["extractor"] == "natasha-person-1.0"
+        assert [m["original_text"] for m in data["mentions"]] == ["Ивана Петрова", "Анны"]
+        assert all(m["person_id"] is None for m in data["mentions"])
+        assert len(data["locations"]) == 2
+        assert all(loc["fragment"]["bbox"] == [0, 0, 8, 8] for loc in data["locations"])
+        assert all(m["source_refs"][0]["page_id"] == artifact["page_id"] for m in data["mentions"])
+        ids.extend(m["id"] for m in data["mentions"])
+    assert len(set(ids)) == 4
+    assert [len(p["mentions"]) for p in r.client.get(f"{path}/structured").json()["pages"]] == [
+        2,
+        2,
+    ]
+
+    original = r.client.get(f"{path}/results/{versions[0]['artifact_version_id']}").json()
+    response = r.client.post(
+        f"{path}/results/{original['id']}/corrections",
+        json={
+            "correction_id": "ext01-corrected",
+            "based_on_sha256": original["sha256"],
+            "text": "Вдова Анна.",
+        },
+    )
+    assert response.status_code == 201, response.text
+    correction = response.json()
+    assert r.client.post(f"{path}/process", json={"kind": "extraction"}).status_code == 202
+    assert run(run_delivery(deliveries(r)[-1], r.service, process))
+    artifacts = r.client.get(f"{path}/results?limit=100").json()["artifacts"]
+    corrected = next(
+        a
+        for a in artifacts
+        if a["kind"] == "extraction" and a["parent_version_id"] == correction["id"]
+    )
+    assert [m["original_text"] for m in corrected["payload"]["data"]["mentions"]] == ["Анна"]
+    assert corrected["payload"]["data"]["locations"] == []
+    assert corrected["payload"]["data"]["request"]["fragments"] == []
+    assert all(any(current["id"] == old["id"] for current in artifacts) for old in extracted)

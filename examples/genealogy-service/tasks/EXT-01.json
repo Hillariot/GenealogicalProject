@@ -1,0 +1,43 @@
+{
+  "id": "EXT-01",
+  "title": "EXT-01 OCR person mention extraction",
+  "description": "Explicit user request: local extraction integration, provenance and tests; no identity merging or OCR changes.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/extraction"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "FactAssertion",
+    "DocumentPage"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    },
+    "DocumentPage": {
+      "version": "1.0.0",
+      "sha256": "b5c5f881ad73c62217e1ad564527f9d3960d5726091783ff4e3a0e6b6851cd19"
+    }
+  },
+  "completion_criteria": [
+    "Offline person mentions preserve source evidence and remain separate",
+    "Automated extraction and integration regressions pass"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-21T12:21:33.876783+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

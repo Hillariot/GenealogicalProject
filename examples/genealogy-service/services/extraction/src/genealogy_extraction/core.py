@@ -4,6 +4,7 @@ import hashlib
 import re
 from typing import Literal, Protocol
 
+from genealogy_ocr.result import OCRFragment
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ID = r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
@@ -68,6 +69,15 @@ class Span(Model):
     end: int
 
 
+class MentionLocation(Model):
+    """OCR fragment geometry in original image pixels; never inferred character boxes."""
+
+    entity_id: str
+    fragment: OCRFragment
+    text_start: int = Field(ge=0)
+    text_end: int = Field(gt=0)
+
+
 class ExtractionRequest(Model):
     schema_version: Literal["1.0"] = "1.0"
     document_id: str = Field(pattern=ID)
@@ -75,17 +85,19 @@ class ExtractionRequest(Model):
     source_id: str = Field(pattern=ID)
     input_version_id: str = Field(pattern=ID)
     text: str = Field(max_length=2000000)
+    fragments: list[OCRFragment] = Field(default_factory=list)
 
 
 class ExtractionResult(Model):
     schema_version: Literal["1.0"] = "1.0"
     request: ExtractionRequest
     text_sha256: str
-    extractor: Literal["explicit-rules-0.1"] = "explicit-rules-0.1"
+    extractor: Literal["explicit-rules-0.1", "natasha-person-1.0"] = "explicit-rules-0.1"
     mentions: list[PersonMention]
     facts: list[FactAssertion]
     spans: list[Span]
     limitations: list[str]
+    locations: list[MentionLocation] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def provenance(self):
@@ -99,6 +111,21 @@ class ExtractionResult(Model):
         }:
             raise ValueError("Every entity needs one unique span")
         mentions = {m.id for m in self.mentions}
+        entity_spans = {s.entity_id: s for s in self.spans}
+        for location in self.locations:
+            if (
+                location.entity_id not in mentions
+                or location.fragment not in self.request.fragments
+            ):
+                raise ValueError("Location must reference an input fragment and output mention")
+            span = entity_spans[location.entity_id]
+            if (
+                not 0 <= location.text_start < location.text_end <= len(self.request.text)
+                or self.request.text[location.text_start : location.text_end]
+                != location.fragment.text
+                or not (span.start < location.text_end and location.text_start < span.end)
+            ):
+                raise ValueError("Location text must overlap its mention in the original input")
         for span in self.spans:
             entity = entities[span.entity_id]
             if not (0 <= span.start < span.end <= len(self.request.text)):

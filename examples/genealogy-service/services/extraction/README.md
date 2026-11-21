@@ -1,9 +1,72 @@
-# genealogy-extraction — B-03
+# genealogy-extraction — EXT-01 and B-03
 
-Independent Python 3.12+ baseline. Install from repository root:
+The API pipeline now uses `person_extractor().extract(ExtractionRequest(...))` (Natasha)
+to extract Russian person occurrences from existing OCR output. Install both local packages:
 
 ```powershell
-python -m pip install ./examples/genealogy-service/services/extraction
+python -m pip install ./examples/genealogy-service/services/recognition ./examples/genealogy-service/services/extraction
+```
+
+Natasha 1.6.0 supplies `NewsNERTagger`, package-bundled news embeddings/NER weights and
+`NamesExtractor`/Yargy; pymorphy3 2.0.6 supplies Russian morphology on Python 3.12.
+No training, remote inference, startup downloads, credentials or paid API are required.
+`setuptools<81` preserves `pkg_resources` needed by Natasha's transitive pymorphy2 import;
+the actual analyzer passed to `NamesExtractor` is pymorphy3. Licenses and dictionary data
+attribution are recorded in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+Full names, partial names and individual given names, surnames or patronymics are proposed
+when supported by Natasha and/or explicit personal context. Cases remain as written.
+Ambiguous common words such as `Вера` require personal context. Organizations and locations
+recognized by Natasha are excluded. Small historical rules use a private lookup spelling
+view (ѣ/і/ѳ/ѵ and word-final ъ) with a map back to original offsets. OCR text is untouched.
+Recognition runs per line, so different table rows are not joined into one name.
+
+The result reuses `ExtractionResult`, `PersonMention`, `Uncertain`, `SourceRef`, and `Span`.
+Shared JSON contracts are unchanged. `name.original`, `name.value`, `original_text` and
+`source_refs[].quote` retain the exact mention; `request.text` retains its full context.
+Missing name components are not completed. Confidence is an uncalibrated heuristic:
+0.65 for multiple tokens, 0.4 for a single token. `exact` describes source spelling,
+not completeness of the name or correctness of the person identification.
+
+IDs remain bound to input version, document, page and occurrence offsets. Repeated names,
+including on different pages, remain separate; `person_id` stays null. Existing explicit
+B-03 facts are reused only for the same full-name span and only if no newly detected
+person intervenes before the fact. No matching, merging or tree algorithm is added.
+
+`ExtractionRequest.fragments` accepts the existing `OCRFragment` objects. Optional
+`ExtractionResult.locations` connects a mention ID to exact aligned fragments, their
+text offsets and original image pixel boxes. A box describes the whole OCR fragment;
+no per-character geometry is invented. Fragment kinds align independently, in reading
+order; inconsistent or ambiguous alignments have no location. Result validation binds
+each location to an input fragment, its exact text and an overlapping mention span.
+The API passes fragments from the selected OCR attempt and omits old geometry after
+manual text corrections. Existing immutable artifact storage preserves these metadata.
+
+`NatashaExtractor.extract_document(OCRDocumentResult, source_id=...,
+input_version_ids={page_id: version_id, ...})` processes successful and partial pages,
+returning one existing `ExtractionResult` per page; failed pages yield no invented people.
+The production worker already iterates page inputs and publishes each result separately.
+Models are loaded once per worker, lazily in the worker thread; inference is synchronized.
+
+Limits: news-domain models are imperfect for historical records, rare names, damaged OCR
+and tabular context. Names split across lines are not reconstructed. Initials and complex
+layouts may be incomplete. Ambiguous words may be missed or falsely proposed. Locations
+remain unknown when geometry cannot be aligned safely. No 75% recall claim is made without
+an agreed historical control set and researcher review.
+
+Tests (from repository root after installing the project development dependencies):
+
+```powershell
+python -m pytest -q examples/genealogy-service/services/extraction/tests
+python -m pytest -q examples/genealogy-service/apps/api/tests/test_results.py
+```
+
+## Preserved B-03 baseline
+
+The explicit-rules baseline remains available for existing callers:
+
+```python
+from genealogy_extraction import BaselineExtractor, ExtractionRequest
 ```
 
 `BaselineExtractor.extract(ExtractionRequest(...))` returns typed `ExtractionResult` v1.0:
