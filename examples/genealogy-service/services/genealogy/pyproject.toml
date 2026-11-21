@@ -7,7 +7,7 @@ name = "genealogy-matching"
 version = "0.1.0"
 description = "Provenance-preserving records and conservative Russian name comparison"
 requires-python = ">=3.12"
-dependencies = ["pydantic>=2.7,<3"]
+dependencies = ["pydantic>=2.7,<3", "pymorphy3==2.0.6", "RapidFuzz>=3.14.6,<4"]
 
 [project.optional-dependencies]
 extraction = ["genealogy-extraction>=0.1,<0.2"]
