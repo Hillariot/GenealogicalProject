@@ -37,6 +37,10 @@ def extract_page(request):
     return person_extractor().extract(request)
 
 
+def extract_pages(requests):
+    return person_extractor().extract_pages(requests)
+
+
 async def recognize_page(args, work, settings, page, catalog):
     started = monotonic()
     try:
@@ -214,20 +218,30 @@ async def process(context):
                         texts[page_id] = (current.id, text, fragments)
         # Preserve successful/partial page outputs and extract available text even if other pages fail.
     if context.kind in {"integration", "extraction"}:
-        for page_id, (version, text, fragments) in texts.items():
-            await context.report_stage("extraction")
-            existing = await results.published(context, page_id, "extraction")
-            if existing:
-                continue
-            request = ExtractionRequest(
+        await context.report_stage("extraction")
+        requests = [
+            ExtractionRequest(
                 document_id=context.document_id,
                 page_id=page_id,
                 source_id=source_id,
                 input_version_id=version,
                 text=text,
                 fragments=fragments,
+                document_type=kind,
+                page_number=pages[page_id],
             )
-            extracted = await run_in_threadpool(extract_page, request)
+            for page_id, (version, text, fragments) in sorted(
+                texts.items(), key=lambda item: pages[item[0]]
+            )
+        ]
+        extracted_pages = await run_in_threadpool(extract_pages, requests)
+        for extracted in extracted_pages:
+            page_id = extracted.request.page_id
+            version = extracted.request.input_version_id
+            await context.report_stage("extraction")
+            existing = await results.published(context, page_id, "extraction")
+            if existing:
+                continue
             await results.publish(
                 context, page_id, "extraction", extracted.model_dump(mode="json"), parent_id=version
             )

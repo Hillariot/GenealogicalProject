@@ -70,12 +70,45 @@ class Span(Model):
 
 
 class MentionLocation(Model):
-    """OCR fragment geometry in original image pixels; never inferred character boxes."""
+    """Entity geometry from existing OCR fragments; never inferred character boxes."""
 
     entity_id: str
     fragment: OCRFragment
     text_start: int = Field(ge=0)
     text_end: int = Field(gt=0)
+
+
+class RecordEvidence(Model):
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    fragment: OCRFragment | None = None
+
+
+class RecordContinuation(Model):
+    record_id: str = Field(pattern=ID)
+    input_version_id: str = Field(pattern=ID)
+    source_ref: SourceRef
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+
+
+class HistoricalRecord(Model):
+    """Source-record membership metadata, not an identity or family model."""
+
+    id: str = Field(pattern=ID)
+    label: str
+    record_type: Literal["household", "birth", "marriage", "death", "unknown"]
+    marker: RecordEvidence
+    evidence: list[RecordEvidence]
+    source_refs: list[SourceRef]
+    mention_ids: list[str]
+    roles: dict[str, str] = Field(default_factory=dict)
+    row_keys: dict[str, str] = Field(default_factory=dict)
+    column_roles: dict[str, str] = Field(default_factory=dict)
+    continued: bool = False
+    continuation_of: RecordContinuation | None = None
+    uncertain: bool = False
+    issues: list[str] = Field(default_factory=list)
 
 
 class ExtractionRequest(Model):
@@ -86,20 +119,23 @@ class ExtractionRequest(Model):
     input_version_id: str = Field(pattern=ID)
     text: str = Field(max_length=2000000)
     fragments: list[OCRFragment] = Field(default_factory=list)
+    document_type: Literal["newspaper", "metric_book", "revision_list", "other"] | None = None
+    page_number: int | None = Field(default=None, ge=1)
 
 
 class ExtractionResult(Model):
     schema_version: Literal["1.0"] = "1.0"
     request: ExtractionRequest
     text_sha256: str
-    extractor: Literal["explicit-rules-0.1", "natasha-person-1.0", "natasha-facts-1.0"] = (
-        "explicit-rules-0.1"
-    )
+    extractor: Literal[
+        "explicit-rules-0.1", "natasha-person-1.0", "natasha-facts-1.0", "historical-records-1.0"
+    ] = "explicit-rules-0.1"
     mentions: list[PersonMention]
     facts: list[FactAssertion]
     spans: list[Span]
     limitations: list[str]
     locations: list[MentionLocation] = Field(default_factory=list)
+    records: list[HistoricalRecord] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def provenance(self):
@@ -116,10 +152,10 @@ class ExtractionResult(Model):
         entity_spans = {s.entity_id: s for s in self.spans}
         for location in self.locations:
             if (
-                location.entity_id not in mentions
+                location.entity_id not in entities
                 or location.fragment not in self.request.fragments
             ):
-                raise ValueError("Location must reference an input fragment and output mention")
+                raise ValueError("Location must reference an input fragment and output entity")
             span = entity_spans[location.entity_id]
             if (
                 not 0 <= location.text_start < location.text_end <= len(self.request.text)
@@ -128,6 +164,61 @@ class ExtractionResult(Model):
                 or not (span.start < location.text_end and location.text_start < span.end)
             ):
                 raise ValueError("Location text must overlap its mention in the original input")
+        if len({r.id for r in self.records}) != len(self.records):
+            raise ValueError("Duplicate historical record IDs")
+        for record in self.records:
+            if record.issues and not record.uncertain:
+                raise ValueError("Record issues require structural uncertainty")
+            if (
+                record.continued
+                and record.continuation_of is None
+                and "continuation_without_prior_page" not in record.issues
+            ):
+                raise ValueError("Unlinked continuation must remain uncertain")
+            if (
+                len(set(record.mention_ids)) != len(record.mention_ids)
+                or not set(record.mention_ids) <= mentions
+                or not (set(record.roles) | set(record.row_keys)) <= set(record.mention_ids)
+            ):
+                raise ValueError("Record participants must reference local mentions")
+            if record.marker not in record.evidence or len(record.evidence) != len(
+                record.source_refs
+            ):
+                raise ValueError("Record marker and source evidence are required")
+            for evidence, ref in zip(record.evidence, record.source_refs, strict=True):
+                if not 0 <= evidence.start < evidence.end <= len(self.request.text):
+                    raise ValueError("Record evidence is out of range")
+                if (ref.source_id, ref.document_id, ref.page_id, ref.quote) != (
+                    self.request.source_id,
+                    self.request.document_id,
+                    self.request.page_id,
+                    self.request.text[evidence.start : evidence.end],
+                ):
+                    raise ValueError("Record source quote differs from input")
+                if evidence.fragment is not None and (
+                    evidence.fragment not in self.request.fragments
+                    or evidence.fragment.text != ref.quote
+                ):
+                    raise ValueError("Record fragment must match an existing OCR fragment")
+            for mid in record.mention_ids:
+                span = entity_spans[mid]
+                if any(
+                    not self.request.text[i].isspace()
+                    and not any(e.start <= i < e.end for e in record.evidence)
+                    for i in range(span.start, span.end)
+                ):
+                    raise ValueError("Record mention is outside its evidence")
+            if record.continuation_of:
+                previous = record.continuation_of
+                if (
+                    not record.continued
+                    or previous.record_id != record.id
+                    or previous.source_ref.source_id != self.request.source_id
+                    or previous.source_ref.document_id != self.request.document_id
+                    or previous.source_ref.page_id == self.request.page_id
+                    or previous.end <= previous.start
+                ):
+                    raise ValueError("Invalid record continuation identity")
         for span in self.spans:
             entity = entities[span.entity_id]
             if not (0 <= span.start < span.end <= len(self.request.text)):

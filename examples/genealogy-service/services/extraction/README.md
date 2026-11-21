@@ -1,4 +1,4 @@
-# genealogy-extraction — EXT-03, EXT-01 and B-03
+# genealogy-extraction — EXT-04, EXT-03, EXT-01 and B-03
 
 The API pipeline now uses `person_extractor().extract(ExtractionRequest(...))` (Natasha)
 to extract Russian person occurrences from existing OCR output. Install both local packages:
@@ -19,7 +19,8 @@ when supported by Natasha and/or explicit personal context. Cases remain as writ
 Ambiguous common words such as `Вера` require personal context. Organizations and locations
 recognized by Natasha are excluded. Small historical rules use a private lookup spelling
 view (ѣ/і/ѳ/ѵ and word-final ъ) with a map back to original offsets. OCR text is untouched.
-Recognition runs per line, so different table rows are not joined into one name.
+Recognition runs per line. EXT-04 permits a narrowly checked wrapped full name inside
+one explicit record and native block; unrelated table rows are not joined.
 
 The result reuses `ExtractionResult`, `PersonMention`, `Uncertain`, `SourceRef`, and `Span`.
 Shared JSON contracts are unchanged. `name.original`, `name.value`, `original_text` and
@@ -35,7 +36,7 @@ No matching, merging or tree algorithm is added.
 
 ## Explicit facts EXT-03
 
-The production extractor is now `natasha-facts-1.0`; older extraction artifacts and the
+The prose extractor is `natasha-facts-1.0`; older extraction artifacts and the
 `BaselineExtractor` interface remain readable. Natasha `DatesExtractor` and LOC entities,
 Razdel sentence boundaries, pymorphy3 and dateparser 1.5.1 are integrated with limited
 historical event/label rules. No general-purpose NLP parser is implemented here.
@@ -81,25 +82,76 @@ abbreviations and heavily damaged OCR need researcher review.
 Full date/event/place accuracy has not been measured on an agreed historical control set.
 
 `ExtractionRequest.fragments` accepts the existing `OCRFragment` objects. Optional
-`ExtractionResult.locations` connects a mention ID to exact aligned fragments, their
+`ExtractionResult.locations` connects an entity ID to exact aligned fragments, their
 text offsets and original image pixel boxes. A box describes the whole OCR fragment;
 no per-character geometry is invented. Fragment kinds align independently, in reading
 order; inconsistent or ambiguous alignments have no location. Result validation binds
-each location to an input fragment, its exact text and an overlapping mention span.
+each location to an input fragment, its exact text and an overlapping entity span.
 The API passes fragments from the selected OCR attempt and omits old geometry after
 manual text corrections. Existing immutable artifact storage preserves these metadata.
 
 `NatashaExtractor.extract_document(OCRDocumentResult, source_id=...,
 input_version_ids={page_id: version_id, ...})` processes successful and partial pages,
 returning one existing `ExtractionResult` per page; failed pages yield no invented people.
-The production worker already iterates page inputs and publishes each result separately.
+The worker processes frozen page inputs as an ordered batch, then publishes each result
+separately so explicit record continuations can cite the previous page.
 Models are loaded once per worker, lazily in the worker thread; inference is synchronized.
 
 Limits: news-domain models are imperfect for historical records, rare names, damaged OCR
-and tabular context. Names split across lines are not reconstructed. Initials and complex
+and tabular context. Arbitrary names split across lines/pages are not reconstructed. Initials and complex
 layouts may be incomplete. Ambiguous words may be missed or falsely proposed. Locations
 remain unknown when geometry cannot be aligned safely. No 75% recall claim is made without
 an agreed historical control set and researcher review.
+
+## Historical records EXT-04
+
+`ExtractionRequest.document_type=revision_list/metric_book` selects
+`historical-records-1.0`; omitted types preserve prose extraction. Optional `page_number`
+enables adjacent-page checks. The API passes both fields from document metadata.
+`extract_pages(requests)` and `extract_document(...)` process explicit continuations.
+
+The adapter reuses exact OCR fragment alignment, native block/line parent IDs, reading
+order, coordinates, Natasha name grammar and EXT-03 facts/dates. It does not detect
+columns or reconstruct a table grid from geometry. The OCR-06 table experiment remains
+diagnostic. Records require explicit markers (`Двор №5`, `Запись №12. Рождение`) or
+numbered entries under an explicit metric section. Native columns share records only
+through semantic headers and matching source record labels.
+
+The optional local `records` metadata contains source-record ID/type, participants,
+roles, row keys, original evidence/fragments, source references, uncertainty/issues and
+continuation proof. People/events/facts still use PersonMention, FactAssertion, Uncertain,
+SourceRef and Span. Shared JSON schemas and person/relationship algorithms are unchanged.
+`household_member`/`record_member` values are source-record IDs; `record_role` preserves
+explicit roles. All specialized assertions are proposed, with uncalibrated confidence 0.5.
+
+Revision numeric ages require a unique explicit row key, sex and current/previous age
+heading, and a years unit. `1: 45` under `Возраст мужчин ныне (лет)` can bind to the
+unique male row `1.`. Previous ages use `age_at_previous_revision`; no birth date is
+calculated. Inline `Анна 35 лет` keeps its own subject scope. A bare age after one
+woman's name needs an explicit combined female names/age-in-years heading. Neighboring
+numbers, duplicate row keys/cells, conflicting sex and OCR-review cells never justify
+numeric age assignment. Explicit sex conflicts retain both source assertions.
+
+Household spouse/parent targets require a unique head plus a direct head reference or
+one preceding participant. Nested possessives remain roles with uncertainty. Metric
+child/parent/groom/bride/deceased roles scope event dates/places; child birth facts are
+not assigned to parents. Baptism stays distinct; deceased age does not imply birth date.
+Unknown event participants block shared field assignment. A full FIO split across
+adjacent lines in one record/block is joined only in explicit single-person context
+and with Natasha grammar confirmation; original newlines/offsets remain unchanged and
+the record is marked `wrapped_name_reading`.
+
+`Продолжение двора/записи №...` can link one matching record on the adjacent supplied
+page of the same document/source/type. Record IDs are shared, mention IDs and facts
+remain separate. Continuation cites the previous frozen input and marker quote/offsets;
+the API validates it against the prior extraction of the authorized job attempt. A
+metric continuation without a repeated type heading keeps its local type unknown;
+fields are not assigned to a previous-page person. Repeated labels without a
+continuation marker and page gaps never imply a link.
+
+Unsupported headings, abbreviations, unmarked continuations, arbitrary table layouts
+and missing row keys can yield omissions. Synthetic structure tests do not measure
+historical-image accuracy. See [EXT-04-report.md](EXT-04-report.md) for checks and files.
 
 Tests (from repository root after installing the project development dependencies):
 

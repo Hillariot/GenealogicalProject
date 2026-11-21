@@ -1,4 +1,4 @@
-# EXT-01 and EXT-03 third-party dependencies
+# EXT-01, EXT-03 and EXT-04 third-party dependencies
 
 Checked against the installed Python 3.12 distributions and upstream sources on
 2026-11-21. No library source, weights or dictionaries are copied into this repository;
@@ -50,3 +50,9 @@ Its default completion/relative behavior is intentionally disabled: see the upst
 The runtime pins 1.5.1, including `STRICT_DATE_ORDER=all`, explicit component checks and
 absolute-only parsing. No language autodetection, calendar conversion or downloaded model
 is required. Incomplete dates are represented using the existing uncertainty contract.
+
+EXT-04 adds no dependencies and copies no library code. It reuses Natasha/Yargy grammar
+and the existing pymorphy3, Razdel and dateparser integration. Standard-library rules
+interpret explicit historical record/column labels, row keys and participant roles.
+No OCR/table model or new NLP model is introduced. Existing license notices and
+OpenCorpora data attribution continue to apply.

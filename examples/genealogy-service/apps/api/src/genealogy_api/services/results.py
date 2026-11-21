@@ -418,6 +418,44 @@ class ResultService:
                 )
                 if stage == "extraction" and data["request"]["text"] != text_of(parent_payload):
                     raise ServiceError(409, "Extraction text differs from immutable input")
+                if stage == "extraction":
+                    for record in parsed.records:
+                        continuation = record.continuation_of
+                        if continuation is None:
+                            continue
+                        previous_page = continuation.source_ref.page_id
+                        if previous_page not in context.page_ids:
+                            raise ServiceError(409, "Continuation page is outside this job")
+                        previous_id = stable_id(context.attempt_id, previous_page, "extraction")
+                        _, _, prior = await self._load(session, previous_id, context.document_id)
+                        from genealogy_extraction import ExtractionResult
+
+                        previous = ExtractionResult.model_validate(prior["data"])
+                        matched = [
+                            item
+                            for item in previous.records
+                            if item.id == record.id
+                            and item.label == record.label
+                            and (
+                                item.record_type == record.record_type
+                                or record.record_type == "unknown"
+                            )
+                            and item.marker.start == continuation.start
+                            and item.marker.end == continuation.end
+                        ]
+                        if (
+                            len(matched) != 1
+                            or continuation.input_version_id != previous.request.input_version_id
+                            or previous.request.source_id != parsed.request.source_id
+                            or previous.request.page_number is None
+                            or parsed.request.page_number != previous.request.page_number + 1
+                            or continuation.source_ref.quote
+                            != previous.request.text[continuation.start : continuation.end]
+                        ):
+                            raise ServiceError(
+                                409,
+                                "Continuation evidence differs from the prior frozen extraction",
+                            )
                 if parent.page_id != page_id:
                     raise ServiceError(409, "Input belongs to another page")
                 if (
@@ -428,6 +466,17 @@ class ResultService:
                 ):
                     raise ServiceError(409, "Extraction input is not authorized by this job")
             document = await DocumentRepository(session).get(context.document_id)
+            if stage == "extraction" and (
+                (
+                    parsed.request.document_type is not None
+                    and parsed.request.document_type != document.kind
+                )
+                or (
+                    parsed.request.page_number is not None
+                    and parsed.request.page_number != page.page_number
+                )
+            ):
+                raise ServiceError(409, "Extraction document type or page number differs")
             if (
                 data["source"]["ids"]["source_id"]
                 if stage == "recognition"

@@ -129,6 +129,14 @@ class NatashaExtractor:
 
     def extract(self, request: ExtractionRequest) -> ExtractionResult:
         request = ExtractionRequest.model_validate(request.model_dump())
+        if request.document_type in {"revision_list", "metric_book"}:
+            from genealogy_extraction.records import extract_records
+
+            return extract_records(self, request)
+        return self._extract_plain(request)
+
+    def _extract_plain(self, request: ExtractionRequest) -> ExtractionResult:
+        request = ExtractionRequest.model_validate(request.model_dump())
         with self.lock:
             found = self._spans(request.text)
         mentions, spans = [], []
@@ -178,8 +186,8 @@ class NatashaExtractor:
         self, document: OCRDocumentResult, *, source_id: str, input_version_ids: dict[str, str]
     ) -> list[ExtractionResult]:
         document = OCRDocumentResult.model_validate(document.model_dump())
-        return [
-            self.extract(
+        return self.extract_pages(
+            [
                 ExtractionRequest(
                     document_id=document.document_id,
                     page_id=page.page_id,
@@ -187,19 +195,27 @@ class NatashaExtractor:
                     input_version_id=input_version_ids[page.page_id],
                     text=page.recognized_text,
                     fragments=page.fragments,
+                    document_type=page.document_type,
+                    page_number=page.page_number,
                 )
-            )
-            for page in document.pages
-            if page.status != "failed"
-        ]
+                for page in document.pages
+                if page.status != "failed"
+            ]
+        )
+
+    def extract_pages(self, requests: list[ExtractionRequest]) -> list[ExtractionResult]:
+        from genealogy_extraction.records import link_continuations
+
+        results = [self.extract(request) for request in requests]
+        return link_continuations(results)
 
 
-def locate(request, spans):
+def aligned_fragments(request):
     """Align each fragment kind independently, abstaining on ambiguous text occurrences."""
     groups = defaultdict(list)
     for fragment in request.fragments:
         groups[fragment.kind].append(fragment)
-    locations = []
+    aligned = []
     for fragments in groups.values():
         fragments = sorted((f for f in fragments if f.text), key=lambda f: f.order)
         earliest, latest = {}, {}
@@ -218,19 +234,25 @@ def locate(request, spans):
                 cursor = start
         for index, fragment in enumerate(fragments):
             start = earliest.get(index)
-            if start is None or start != latest.get(index) or fragment.bbox is None:
+            if start is None or start != latest.get(index):
                 continue
             end = start + len(fragment.text)
-            for span in spans:
-                if span.start < end and start < span.end:
-                    locations.append(
-                        MentionLocation(
-                            entity_id=span.entity_id,
-                            fragment=fragment,
-                            text_start=start,
-                            text_end=end,
-                        )
+            aligned.append((fragment, start, end))
+    return aligned
+
+
+def locate(request, spans):
+    locations = []
+    for fragment, start, end in aligned_fragments(request):
+        if fragment.bbox is None:
+            continue
+        for span in spans:
+            if span.start < end and start < span.end:
+                locations.append(
+                    MentionLocation(
+                        entity_id=span.entity_id, fragment=fragment, text_start=start, text_end=end
                     )
+                )
     return locations
 
 
