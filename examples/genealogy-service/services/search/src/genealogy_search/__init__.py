@@ -1,0 +1,66 @@
+"""Public C-03.1 API. Optional OCR/extraction dependencies are imported on demand."""
+
+from .adapters import (
+    AuthorizedSource,
+    SnapshotSource,
+    from_dataset,
+    from_extraction_artifact,
+    from_structured_result,
+    from_text_artifact,
+    with_confirmed_links,
+)
+from .contracts import (
+    CandidateAnalyzer,
+    CandidateProvider,
+    HitAssembler,
+    SearchCapabilities,
+    SearchEngine,
+    SearchIndexer,
+    SourceReader,
+)
+from .engine import EvidenceAssembler, NormalizedQuery, PipelineSearchEngine, normalize_query
+from .models import (
+    Analysis,
+    CandidateBatch,
+    DateFilter,
+    RelativeFilter,
+    ReviewSnapshot,
+    SearchCandidate,
+    SearchHit,
+    SearchPage,
+    SearchQuery,
+    SearchResult,
+    VerifiedRegion,
+)
+
+__all__ = [
+    "Analysis",
+    "AuthorizedSource",
+    "CandidateAnalyzer",
+    "CandidateBatch",
+    "CandidateProvider",
+    "DateFilter",
+    "EvidenceAssembler",
+    "HitAssembler",
+    "NormalizedQuery",
+    "PipelineSearchEngine",
+    "RelativeFilter",
+    "ReviewSnapshot",
+    "SearchCandidate",
+    "SearchCapabilities",
+    "SearchEngine",
+    "SearchHit",
+    "SearchIndexer",
+    "SearchPage",
+    "SearchQuery",
+    "SearchResult",
+    "SnapshotSource",
+    "SourceReader",
+    "VerifiedRegion",
+    "from_dataset",
+    "from_extraction_artifact",
+    "from_structured_result",
+    "from_text_artifact",
+    "normalize_query",
+    "with_confirmed_links",
+]
