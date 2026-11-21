@@ -460,7 +460,7 @@ class ResultService:
                     raise ServiceError(409, "Input belongs to another page")
                 if (
                     stage == "extraction"
-                    and job.kind == "integration"
+                    and job.kind in {"integration", "recognition"}
                     and parent_id != stable_id(context.attempt_id, page_id, "recognition")
                     and parent.artifact_kind != "correction"
                 ):
@@ -489,6 +489,12 @@ class ResultService:
                 if stage == "recognition"
                 else data["request"]["text"]
             )
+            payload["page_snapshot"] = {
+                "page_number": page.page_number,
+                "archive_sheet": page.archive_sheet,
+                "scan_number": page.scan_number,
+                "document_description": document.description,
+            }
             payload["source_snapshot"] = {
                 "id": document.source_id,
                 "kind": "archive"
@@ -518,7 +524,7 @@ class ResultService:
             await self.queue._owned(session, context.job_id, context.execution_token)
             return payload
 
-    async def inputs(self, session, document_id, explicit=None):
+    async def inputs(self, session, document_id, explicit=None, *, allow_partial=False):
         pages = list(
             await session.scalars(
                 select(DocumentPage.id)
@@ -548,9 +554,9 @@ class ResultService:
                 selected[v.page_id] = id
             elif explicit:
                 raise ServiceError(409, "Input contains no OCR text")
-        if set(selected) != set(pages):
+        if not selected or (not allow_partial and set(selected) != set(pages)):
             raise ServiceError(409, "A text version is required for every document page")
-        return [selected[page] for page in pages]
+        return [selected[page] for page in pages if page in selected]
 
     async def correction(self, document_id, parent_id, body, authenticated_user_id):
         if body.editor_id is not None and body.editor_id != authenticated_user_id:
@@ -625,6 +631,12 @@ class ResultService:
                             "page_number": page.page_number,
                             "original_text": data["request"]["text"],
                             "image_reference": f"/api/v1/documents/{document_id}/pages/{page.id}/image",
+                            "archive_sheet": payload.get("page_snapshot", {}).get(
+                                "archive_sheet", page.archive_sheet
+                            ),
+                            "scan_number": payload.get("page_snapshot", {}).get(
+                                "scan_number", page.scan_number
+                            ),
                         },
                         "mentions": data["mentions"],
                         "facts": data["facts"],

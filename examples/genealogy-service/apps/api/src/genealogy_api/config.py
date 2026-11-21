@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     relationship_publication_threshold: float | None = Field(
         default=None, ge=0, le=100, allow_inf_nan=False
     )
-    auto_relationship_inference: bool = False
+    auto_relationship_inference: bool = True
     processing_enabled: bool = False
     auto_process_uploads: bool = False
     processing_handler: str | None = Field(

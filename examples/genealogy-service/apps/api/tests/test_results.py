@@ -715,14 +715,21 @@ def _check_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypat
     assert state["status"] == "failed", state
     assert state["attempts"][0]["failure_code"] == "OCR_PARTIAL", state
     first = r.client.get(f"/api/v1/documents/{doc['id']}/results").json()
-    assert first["total"] == 1  # recognition-only job
-    assert first["artifacts"][0]["payload"]["data"]["status"] == "partial"
+    assert first["total"] == 2  # Recognition now automatically produces extraction as well.
+    assert (
+        next(a for a in first["artifacts"] if a["kind"] == "recognition")["payload"]["data"][
+            "status"
+        ]
+        == "partial"
+    )
     assert r.client.post(f"/api/v1/jobs/{ctx.job_id}/retry").status_code == 202
     stage[0] = "completed"
     assert run(run_delivery(deliveries(r)[-1], r.service, pipeline.process))
     final = r.client.get(f"/api/v1/documents/{doc['id']}/results").json()
-    assert final["total"] == 2 and len({v["attempt_id"] for v in final["artifacts"]}) == 2
-    assert {v["payload"]["data"]["status"] for v in final["artifacts"]} == {"partial", "completed"}
+    assert final["total"] == 4 and len({v["attempt_id"] for v in final["artifacts"]}) == 2
+    assert {
+        v["payload"]["data"]["status"] for v in final["artifacts"] if v["kind"] == "recognition"
+    } == {"partial", "completed"}
     state = r.client.get(f"/api/v1/jobs/{ctx.job_id}").json()
     assert state["status"] == "completed" and state["attempt_count"] == 2
     assert [a["failure_code"] for a in state["attempts"]] == ["OCR_PARTIAL", None]

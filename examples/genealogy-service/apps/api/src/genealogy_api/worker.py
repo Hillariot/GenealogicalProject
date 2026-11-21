@@ -116,7 +116,7 @@ async def run_delivery(delivery_id, service, handler=None):
         return False
     except PermanentProcessingError as exc:
         code = getattr(exc, "code", "HANDLER_PERMANENT")
-        if code not in {"OCR_PARTIAL", "OCR_FAILED"}:
+        if code not in {"OCR_PARTIAL", "OCR_FAILED", "EXTRACTION_PARTIAL", "RELATIONSHIPS_PARTIAL"}:
             code = "HANDLER_PERMANENT"
         await service.finish(job_id, token, failure_code=code)
     except TimeoutError:

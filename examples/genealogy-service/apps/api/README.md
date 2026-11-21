@@ -5,8 +5,12 @@ The existing `apps/api` is the only backend. DevBridge itself remains a separate
 A-01.2 adds SQLAlchemy models and Alembic migrations. See [database setup, schema and tests](docs/database.md).
 A-01.3 adds original image uploads and document/page APIs: [storage and API guide](docs/uploads.md).
 A-01.4 adds a durable RQ queue and job API: [processing, recovery and configuration](docs/processing.md).
-A-01.5 integrates installed OCR/extraction with immutable results; A-01.6 adds Argon2id/Bearer authentication. Processing remains disabled until a real trusted handler/profile is configured; C-01 adds protected mention matching and decisions; kinship/tree stages remain incomplete.
+A-01.5 integrates installed OCR/extraction with immutable results; A-01.6 adds Argon2id/Bearer authentication. Processing remains disabled until a trusted handler/profile is configured. C-01/C-02 supply mention matching, relationship evidence and researcher decisions; EXT-06 connects the built-in OCR pipeline to these stages automatically. Tree construction remains pending.
 These routes are not ready for public production access.
+
+EXT-06 details, partial-page recovery and independent control-report preparation:
+[extraction pipeline](docs/extraction-pipeline.md). Actual checks and limitations:
+[EXT-06 report](EXT-06-report.md). No extra service or frontend is required.
 
 ## Local Docker launch (PowerShell, from repository root)
 

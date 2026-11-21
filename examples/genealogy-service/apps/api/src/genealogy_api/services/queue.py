@@ -97,7 +97,7 @@ class JobQueueService:
                         active.kind = "extraction"
                         active.input_version_ids = await ResultService(
                             self.database, self.settings
-                        ).inputs(session, document_id)
+                        ).inputs(session, document_id, allow_partial=True)
                     elif active.kind == "extraction":
                         # Preserve explicitly frozen inputs; a follow-up will consume the correction.
                         active.rerun_requested = True
@@ -114,7 +114,7 @@ class JobQueueService:
             from genealogy_api.services.results import ResultService
 
             job.input_version_ids = await ResultService(self.database, self.settings).inputs(
-                session, document_id, input_version_ids
+                session, document_id, input_version_ids, allow_partial=automatic
             )
         job.max_attempts = self.settings.processing_max_attempts
         job.created_at = await repository.now()
@@ -347,12 +347,8 @@ class JobQueueService:
             attempt.failure_code = failure_code
             if failure_code and transient and attempt.attempt_number < job.max_attempts:
                 await self._retry(session, job, now)
-            elif (
-                (not failure_code or job.ocr_page_id is not None)
-                and job.rerun_requested
-                and (
-                    self.settings.auto_process_uploads or self.settings.auto_relationship_inference
-                )
+            elif job.rerun_requested and (
+                self.settings.auto_process_uploads or self.settings.auto_relationship_inference
             ):
                 job.rerun_requested = False
                 await (
@@ -366,11 +362,16 @@ class JobQueueService:
 
                     stale = await session.scalar(
                         select(DocumentPage.id)
-                        .join(MatchingPage, MatchingPage.page_id == DocumentPage.id)
-                        .join(ArtifactVersion, ArtifactVersion.id == MatchingPage.extraction_id)
+                        .outerjoin(MatchingPage, MatchingPage.page_id == DocumentPage.id)
+                        .outerjoin(
+                            ArtifactVersion, ArtifactVersion.id == MatchingPage.extraction_id
+                        )
                         .where(
                             DocumentPage.document_id == job.document_id,
-                            ArtifactVersion.parent_version_id != MatchingPage.text_id,
+                            or_(
+                                MatchingPage.extraction_id.is_(None),
+                                ArtifactVersion.parent_version_id != MatchingPage.text_id,
+                            ),
                         )
                         .limit(1)
                     )

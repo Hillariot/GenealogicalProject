@@ -13,6 +13,8 @@ from genealogy_api.services.documents import OriginalImageService
 SAFE_ERRORS = {
     "OCR_PARTIAL": "Some pages require review; full pipeline did not complete",
     "OCR_FAILED": "One or more pages could not be recognized",
+    "EXTRACTION_PARTIAL": "Some pages could not be extracted; successful results were preserved",
+    "RELATIONSHIPS_PARTIAL": "Some relationship scopes exceeded the analysis limits; available results were preserved",
     "UNSUPPORTED_STAGE": "This processing stage is not implemented",
     "HANDLER_TEMPORARY": "Processing is temporarily unavailable",
     "HANDLER_PERMANENT": "Processing failed",
