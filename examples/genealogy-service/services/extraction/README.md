@@ -1,4 +1,4 @@
-# genealogy-extraction — EXT-01 and B-03
+# genealogy-extraction — EXT-03, EXT-01 and B-03
 
 The API pipeline now uses `person_extractor().extract(ExtractionRequest(...))` (Natasha)
 to extract Russian person occurrences from existing OCR output. Install both local packages:
@@ -29,9 +29,56 @@ Missing name components are not completed. Confidence is an uncalibrated heurist
 not completeness of the name or correctness of the person identification.
 
 IDs remain bound to input version, document, page and occurrence offsets. Repeated names,
-including on different pages, remain separate; `person_id` stays null. Existing explicit
-B-03 facts are reused only for the same full-name span and only if no newly detected
-person intervenes before the fact. No matching, merging or tree algorithm is added.
+including on different pages, remain separate; `person_id` stays null. EXT-03 extends
+fact extraction for every recognized mention using the same `FactAssertion` contract.
+No matching, merging or tree algorithm is added.
+
+## Explicit facts EXT-03
+
+The production extractor is now `natasha-facts-1.0`; older extraction artifacts and the
+`BaselineExtractor` interface remain readable. Natasha `DatesExtractor` and LOC entities,
+Razdel sentence boundaries, pymorphy3 and dateparser 1.5.1 are integrated with limited
+historical event/label rules. No general-purpose NLP parser is implemented here.
+
+The extractor proposes explicit sex, age, occupation/social status, birth, marriage,
+death and residence information. Event predicates are `birth_event`, `marriage_event`,
+`death_event`, `residence_event`; their dates and locations use `birth_date`, `birth_place`,
+`marriage_date`, `marriage_place`, `death_date`, `death_place`, `residence_date`, `residence`.
+Date/place facts depend on their event assertion in addition to the mention and input
+version. The existing open predicate vocabulary needs no shared contract change.
+
+Dates preserve their source granularity: year `1860`, month `1860-05`, full date
+`1860-05-12`; a day/month without year remains source text. Approximation and closed
+ranges use the existing `Uncertain` fields. Damaged, invalid, two-digit-year or unanchored
+relative dates have a null unknown value. A one-sided range is retained as unknown with
+its original qualifier, since the current range type requires both bounds. No birth
+date is derived from age. dateparser uses strict absolute parsing, explicit Russian/DMY,
+a fixed reference date, and no timestamp or relative parser; missing components are
+never published from its defaults. Source calendar is recorded in `basis`; dates are
+not converted. Explicit Julian leap dates receive a small calendar validation fallback.
+
+Locations are attached only inside an explicit event scope using Natasha LOC plus a
+location preposition, or an explicit location label. Historical names and inflected
+spellings are retained; no geocoding or modern-name replacement occurs. Explicit unknown
+labels retain null values and original wording. Differing supported exact birth/death
+dates keep mutual `contradicts_ids`; compatible granularities, approximations and different
+explicit calendars are not falsely collapsed. Alternatives are never replaced by a winner.
+
+Each fact keeps a quote, exact original text offsets, document/page/source, input version,
+original value, uncertainty, dependencies and an uncalibrated 0.55 confidence. The same API
+artifact storage and structured projection consume these facts. Person mentions, OCR
+geometry and genealogy algorithms remain unchanged.
+
+Attribution is deliberately conservative: clear named subjects and their semicolon
+continuations are supported; child-introducing birth wording is scoped to the child.
+New or unresolved subjects, coordinated subjects, oblique kinship constructions, negation
+and unrelated new lines block unsafe assignments. Explicit two-person marriage templates
+can attach the same date/place to both named participants, without creating spouse edges.
+A duration of residence is not age.
+There is no arbitrary pronoun resolution, inference from names, or cross-page propagation.
+Unsupported syntax can be missed. Complex marriage/narrative wording, historical
+abbreviations and heavily damaged OCR need researcher review.
+Full date/event/place accuracy has not been measured on an agreed historical control set.
 
 `ExtractionRequest.fragments` accepts the existing `OCRFragment` objects. Optional
 `ExtractionResult.locations` connects a mention ID to exact aligned fragments, their

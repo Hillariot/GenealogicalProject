@@ -861,7 +861,7 @@ def test_ext01_multiple_pages_mentions_geometry_and_corrected_text(r, monkeypatc
     ids = []
     for artifact in extracted:
         data = artifact["payload"]["data"]
-        assert data["extractor"] == "natasha-person-1.0"
+        assert data["extractor"] == "natasha-facts-1.0"
         assert [m["original_text"] for m in data["mentions"]] == ["Ивана Петрова", "Анны"]
         assert all(m["person_id"] is None for m in data["mentions"])
         assert len(data["locations"]) == 2
@@ -897,3 +897,57 @@ def test_ext01_multiple_pages_mentions_geometry_and_corrected_text(r, monkeypatc
     assert corrected["payload"]["data"]["locations"] == []
     assert corrected["payload"]["data"]["request"]["fragments"] == []
     assert all(any(current["id"] == old["id"] for current in artifacts) for old in extracted)
+
+
+def test_ext03_facts_pass_real_extraction_storage_structured_and_matching_adapters(r):
+    from genealogy_api.processing import HandlerResult
+    from genealogy_matching import from_artifact
+
+    doc, ctx = start(r, 2)
+    texts = [
+        "Крестьянинъ Иванъ Петровичъ Сидоровъ 30 лѣтъ; пол: мужской; родился 12 мая 1860 года в Туле.",
+        "Анна Ивановна Петрова умерла около 1900 года в Петрограде; место рождения: неизвестно.",
+    ]
+    for page_id, page_text in zip(ctx.page_ids, texts, strict=True):
+        run(
+            r.results.publish(
+                ctx, page_id, "recognition", make_payload(r, ctx, page_id, text=page_text)
+            )
+        )
+    assert run(
+        r.service.finish(
+            ctx.job_id,
+            ctx.execution_token,
+            result=HandlerResult(completed=True, stage="recognition"),
+        )
+    )
+    path = f"/api/v1/documents/{doc['id']}"
+    response = r.client.post(f"{path}/process", json={"kind": "extraction"})
+    assert response.status_code == 202, response.text
+    assert run(run_delivery(deliveries(r)[-1], r.service, process))
+    artifacts = r.client.get(f"{path}/results?limit=100").json()["artifacts"]
+    extracted = {a["page_id"]: a for a in artifacts if a["kind"] == "extraction"}
+    first = extracted[ctx.page_ids[0]]
+    second = extracted[ctx.page_ids[1]]
+    facts = first["payload"]["data"]["facts"]
+    assert (
+        next(f for f in facts if f["predicate"] == "birth_date")["value"]["value"] == "1860-05-12"
+    )
+    assert next(f for f in facts if f["predicate"] == "age")["value"]["original"] == "30 лѣтъ"
+    assert next(f for f in facts if f["predicate"] == "birth_place")["value"]["original"] == "Туле"
+    others = second["payload"]["data"]["facts"]
+    assert (
+        next(f for f in others if f["predicate"] == "death_date")["value"]["precision"]
+        == "approximate"
+    )
+    unknown = next(f for f in others if f["predicate"] == "birth_place")
+    assert unknown["value"]["value"] is None and unknown["value"]["precision"] == "unknown"
+    assert all(f["source_refs"][0]["page_id"] == ctx.page_ids[0] for f in facts)
+    assert all(f["source_refs"][0]["page_id"] == ctx.page_ids[1] for f in others)
+    assert len(from_artifact(first).facts) == len(facts)
+    assert len(from_artifact(second).facts) == len(others)
+    structured = r.client.get(f"{path}/structured").json()
+    assert [p["status"] for p in structured["pages"]] == ["available", "available"]
+    assert {f["id"] for p in structured["pages"] for f in p["facts"]} == {
+        f["id"] for f in [*facts, *others]
+    }

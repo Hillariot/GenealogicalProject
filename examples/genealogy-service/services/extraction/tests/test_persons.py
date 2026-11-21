@@ -195,12 +195,13 @@ def test_missing_or_unaligned_geometry_stays_unknown():
         ExtractionResult.model_validate(data)
 
 
-def test_existing_facts_are_reused_but_new_person_stops_ownership():
+def test_facts_are_scoped_to_each_person_including_partial_names():
     result = extract("Петров Иван Петрович родился 1860; Анна умерла 1900")
     assert [m.original_text for m in result.mentions] == ["Петров Иван Петрович", "Анна"]
-    assert [f.predicate for f in result.facts] == ["birth_date"]
-    assert result.facts[0].value.value == "1860"
-    assert result.facts[0].subject_id == result.mentions[0].id
+    dates = [f for f in result.facts if f.predicate.endswith("_date")]
+    assert [f.predicate for f in dates] == ["birth_date", "death_date"]
+    assert [f.value.value for f in dates] == ["1860", "1900"]
+    assert [f.subject_id for f in dates] == [m.id for m in result.mentions]
 
 
 def test_location_cannot_be_reassigned_to_another_person():

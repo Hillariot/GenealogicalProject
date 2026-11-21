@@ -1,4 +1,4 @@
-# EXT-01 third-party dependencies
+# EXT-01 and EXT-03 third-party dependencies
 
 Checked against the installed Python 3.12 distributions and upstream sources on
 2026-11-21. No library source, weights or dictionaries are copied into this repository;
@@ -23,6 +23,12 @@ installations retain upstream distribution notices. Preserve these notices when 
 | [sortedcontainers](https://github.com/grantjenks/python-sortedcontainers/blob/master/LICENSE) | 2.4.0 | Interval containers | Apache-2.0 |
 | [NumPy](https://numpy.org/doc/stable/license.html) | 2.5.5 | CPU model arrays | BSD-3-Clause; wheel includes additional third-party notices |
 | [setuptools](https://github.com/pypa/setuptools/blob/main/LICENSE) | 80.9.0 | Legacy pkg_resources compatibility | MIT; retain vendored notices |
+| [dateparser](https://github.com/scrapinghub/dateparser/blob/master/LICENSE) | 1.5.1 | Strict absolute-date validation | BSD-3-Clause |
+| [python-dateutil](https://github.com/dateutil/dateutil) | 4.0.0 | Existing date utilities, used transitively | BSD-3-Clause in installed distribution |
+| [pytz](https://github.com/stub42/pytz/blob/master/LICENSE.txt) | 2026.6 | dateparser timezones | MIT |
+| [regex](https://github.com/mrabarnett/mrab-regex) | 2026.11.19 | dateparser patterns | Apache-2.0 AND CNRI-Python |
+| [tzlocal](https://github.com/regebro/tzlocal/blob/master/LICENSE.txt) | 5.4.5 | dateparser dependency | MIT |
+| [tzdata](https://github.com/python/tzdata) | 2026.6 | Existing timezone data dependency | Apache-2.0; preserve bundled data notices |
 
 The Russian dictionary data come from [OpenCorpora](https://opencorpora.org/).
 The installed dictionary package descriptions explicitly distinguish code licensing from
@@ -34,3 +40,13 @@ Why Natasha: it provides ready-made Russian name extraction and NER, bundled CPU
 and offsets, fitting the offline OCR pipeline. Its news-domain specialization and historical
 OCR limitations are documented in README. pymorphy3 is supplied through Natasha's existing
 analyzer parameter; no custom morphological analyzer or library patch is maintained here.
+
+EXT-03 additionally reuses Natasha DatesExtractor and LOC output. Its date grammar can
+expand a two-digit year to 19xx; the adapter rejects that expansion rather than publishing
+an inferred century. dateparser was evaluated with complete, incomplete and invalid dates.
+Its default completion/relative behavior is intentionally disabled: see the upstream
+[settings](https://dateparser.readthedocs.io/en/latest/settings.html) and
+[parsing documentation](https://dateparser.readthedocs.io/en/latest/).
+The runtime pins 1.5.1, including `STRICT_DATE_ORDER=all`, explicit component checks and
+absolute-only parsing. No language autodetection, calendar conversion or downloaded model
+is required. Incomplete dates are represented using the existing uncertainty contract.

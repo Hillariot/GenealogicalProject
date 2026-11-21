@@ -6,7 +6,7 @@ name = "genealogy-extraction"
 version = "0.1.0"
 requires-python = ">=3.12"
 description = "Conservative explicit-evidence baseline for Russian historical text"
-dependencies = ["pydantic>=2.7,<3", "genealogy-ocr>=0.1,<0.2", "natasha==1.6.0", "yargy==0.16.0", "pymorphy3==2.0.6", "setuptools>=69,<81"]
+dependencies = ["pydantic>=2.7,<3", "genealogy-ocr>=0.1,<0.2", "natasha==1.6.0", "yargy==0.16.0", "pymorphy3==2.0.6", "dateparser==1.5.1", "setuptools>=69,<81"]
 [tool.setuptools.packages.find]
 where = ["src"]
 namespaces = false

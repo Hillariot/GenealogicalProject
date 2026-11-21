@@ -10,7 +10,6 @@ from natasha import PER, Doc, NamesExtractor, NewsEmbedding, NewsNERTagger, Segm
 from pymorphy3 import MorphAnalyzer
 
 from genealogy_extraction.core import (
-    BaselineExtractor,
     ExtractionRequest,
     ExtractionResult,
     MentionLocation,
@@ -20,6 +19,7 @@ from genealogy_extraction.core import (
     Uncertain,
     identifier,
 )
+from genealogy_extraction.facts import FactExtractor
 
 WORD = re.compile(r"[А-Яа-яЁёѢѣІіѲѳѴѵ]+")
 HISTORICAL = str.maketrans("ѢѣІіѲѳѴѵ", "ЕеИиФфИи")
@@ -59,6 +59,7 @@ class NatashaExtractor:
         self.names = NamesExtractor(self.morph)
         self.segmenter = Segmenter()
         self.ner = NewsNERTagger(NewsEmbedding())
+        self.facts = FactExtractor(self.morph, self.segmenter, self.ner, historical_shadow)
         # Yargy parser and tagger instances are reused by worker threads.
         self.lock = Lock()
 
@@ -151,26 +152,13 @@ class NatashaExtractor:
                 )
             )
             spans.append(Span(entity_id=mid, start=start, end=end))
-        # Reuse established facts only when no newly detected person intervenes.
-        baseline = BaselineExtractor().extract(request)
-        mids = {m.id for m in mentions}
-        base_spans = {s.entity_id: s for s in baseline.spans}
-        facts = []
-        for fact in baseline.facts:
-            owner = base_spans[fact.subject_id]
-            evidence = base_spans[fact.id]
-            if fact.subject_id in mids and not any(
-                owner.end <= start < evidence.end for start, _ in found
-            ):
-                facts.append(fact)
-                spans.append(evidence)
-        kept_facts = {f.id for f in facts}
-        for fact in facts:
-            fact.contradicts_ids = [fid for fid in fact.contradicts_ids if fid in kept_facts]
+        with self.lock:
+            facts, fact_spans = self.facts.extract(request, mentions, spans)
+        spans.extend(fact_spans)
         return ExtractionResult(
             request=request,
             text_sha256=hashlib.sha256(request.text.encode()).hexdigest(),
-            extractor="natasha-person-1.0",
+            extractor="natasha-facts-1.0",
             mentions=mentions,
             facts=facts,
             spans=spans,
@@ -181,6 +169,8 @@ class NatashaExtractor:
                 "Unknown name components stay absent; no identity merging or kinship inference",
                 "Names split across lines, severe OCR damage and rare names may be missed",
                 "Coordinates describe exact aligned OCR fragments, not individual character boxes",
+                "Explicit event/label scopes only; ambiguous subjects and unanchored relative dates are not resolved",
+                "Fact confidence 0.55 is uncalibrated; partial dates and source calendars are not completed or converted",
             ],
         )
 
