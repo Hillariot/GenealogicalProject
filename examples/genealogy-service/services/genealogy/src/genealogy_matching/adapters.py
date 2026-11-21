@@ -39,10 +39,32 @@ def from_extraction(
         )
         for m in parsed.mentions
     )
+    facts = []
+    mention_by_id = {m.id: m for m in parsed.mentions}
+    spans = {s.entity_id: s for s in parsed.spans}
+    for fact in parsed.facts:
+        data = fact.model_dump()
+        # EXT-04 explicitly records the target occurrence as a dependency. Never
+        # interpret a name value as an ID or search/fuzzy-match a relative by name.
+        targets = set(fact.depends_on_ids).intersection(mention_by_id) - {fact.subject_id}
+        if fact.predicate in {"father", "mother", "parent", "spouse"} and len(targets) == 1:
+            target = targets.pop()
+            scope = [r for r in parsed.records if {fact.subject_id, target} <= set(r.mention_ids)]
+            span = spans[fact.id]
+            if (
+                len(scope) == 1
+                and fact.value.value == mention_by_id[target].name.original
+                and all(
+                    span.start <= spans[mid].start < spans[mid].end <= span.end
+                    for mid in (fact.subject_id, target)
+                )
+            ):
+                data["related_mention_id"] = target
+        facts.append(Fact.model_validate(data))
     return MatchingDataset(
         inputs=(version,),
         mentions=mentions,
-        facts=tuple(Fact.model_validate(f.model_dump()) for f in parsed.facts),
+        facts=tuple(facts),
         spans=tuple(
             EvidenceSpan(**s.model_dump(), input_version_id=version.id) for s in parsed.spans
         ),

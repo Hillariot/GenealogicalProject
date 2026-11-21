@@ -275,6 +275,26 @@ def test_prereform_preserves_exact_original_and_unicode_character_offsets():
 
 
 def fact_context(text, predicates, *, reverse=False, quote=None):
+    # Typed-source fixtures must state kinship; a bare predicate over names is not
+    # direct evidence from historical text. Negative tests supply an explicit quote.
+    from genealogy_matching.relationships.rules import cue_matches
+
+    if quote is None and not next(cue_matches(text), None):
+        terms = {
+            "parent": "родитель",
+            "father": "отец",
+            "mother": "мать",
+            "child": "ребенок",
+            "biological_parent": "родитель",
+            "biological_child": "ребенок",
+            "adoptive_parent": "усыновленный",
+            "adoptive_child": "усыновленный",
+            "spouse": "супруг",
+            "sibling": "брат",
+            "brother": "брат",
+            "sister": "сестра",
+        }
+        text = text.rstrip(".") + " / " + ", ".join(terms[p] for p in predicates) + "."
     ctx = context(text)
     data = ctx.dataset.model_dump()
     a, b = data["mentions"][:2]

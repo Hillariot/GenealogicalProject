@@ -2,7 +2,9 @@
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
+from ..names import _morphology
 from .models import RelationshipSpec
 
 TOKEN = r"@\d+@"
@@ -13,16 +15,20 @@ SEP = r"[\s,:—–-]+"
 ROLE = (
     r"(?:(?:бывший|бывшая|нынешний|нынешняя)\s+)?"
     r"(?:приемный сын|приемная дочь|усыновленный|удочеренная|"
-    r"усыновленный сын|удочеренная дочь|усыновлен|удочерена|родной брат|родная сестра|"
-    r"сын|дочь|отец|мать|муж|жена|супруг|супруга|брат|сестра|вдовец|вдова)"
+    r"усыновленный сын|усыновленная дочь|усыновленный ребенок|удочеренная дочь|усыновлен|удочерена|родной брат|родная сестра|"
+    r"сын|дочь|отец|мать|родитель|ребенок|муж|жена|супруг|супруга|брат|сестра|вдовец|вдова)"
 )
 CUE = re.compile(
-    rf"(?<![\w])(?:{ROLE}|усыновил|усыновила|удочерил|удочерила|сыном|дочерью|отцом|матерью|братом|сестрой|мужем|женой|супругом|супругой|родители|венчались|вступили в брак)(?![\w])"
+    rf"(?<![\w])(?:{ROLE}|усыновил|усыновила|удочерил|удочерила|сыном|дочерью|отцом|матерью|братом|сестрой|мужем|женой|супругом|супругой|родители|венчались|вступили в брак|брак|венчание)(?![\w])"
 )
+HEAD_ROLE = re.compile(rf"^\s*(?:\d+\s*[.):=]\s*)?(?P<role>{ROLE})\s+главы\s+двора\s*:\s*$")
 PAIR = re.compile(
-    rf"^{A}{SEP}(?:(?:был|была|являлся|являлась|есть)\s+)?"
+    rf"^{A}{SEP}(?:(?:был|была|являлся|являлась|является|приходится|приходился|приходилась|доводился|доводилась|есть)\s+)?"
     rf"(?P<role>{ROLE})\s+(?:(?:крестьянина|крестьянки|мещанина|дворянина)\s+)?{B}$"
 )
+ROLE_FIRST = re.compile(rf"^(?P<role>{ROLE})\s+{A}{SEP}{B}$")
+WITH_ROLE = re.compile(rf"^{A}\s+с\s+(?P<role>{ROLE})\s+{B}$")
+HAS_ROLE = re.compile(rf"^у\s+{A}\s+(?P<role>{ROLE})\s+{B}$")
 WEDDING = re.compile(
     rf"^{A}\s+(?:и|с)\s+{B}\s+(?P<role>венчались|вступили в брак)"
     r"(?:\s+в\s+(?P<year>\d{4})(?:\s+году)?)?$"
@@ -42,6 +48,59 @@ def normalize(text: str) -> str:
     return re.sub(r"ъ\b", "", text)
 
 
+@lru_cache(maxsize=8192)
+def _role_word(word):
+    """Use the existing OpenCorpora analyzer only for a small kinship vocabulary."""
+    if len(word) > 64:
+        return word
+    nouns = {
+        "сын",
+        "дочь",
+        "отец",
+        "мать",
+        "родитель",
+        "ребенок",
+        "муж",
+        "жена",
+        "супруг",
+        "супруга",
+        "брат",
+        "сестра",
+        "вдовец",
+        "вдова",
+    }
+    adjectives = {"родной", "приемный", "бывший", "нынешний"}
+    for parsed in _morphology().parse(word):
+        lemma = normalize(parsed.normal_form)
+        if parsed.tag.POS == "NOUN" and lemma in nouns:
+            # Plural parents has a separate, existing two-parent construction.
+            return "родители" if lemma == "родитель" and "plur" in parsed.tag else lemma
+        if parsed.tag.POS == "ADJF" and lemma in adjectives:
+            return lemma
+        if parsed.tag.POS in {"PRTF", "PRTS"} and lemma in {"усыновить", "удочерить"}:
+            return "удочеренная" if lemma == "удочерить" else "усыновленный"
+    return word
+
+
+def canonical_roles(text):
+    """Private grammar view. Published names, quotes and coordinates stay untouched."""
+    text = re.sub(r"[а-я]+", lambda match: _role_word(match.group()), normalize(text))
+    for masculine, feminine in (
+        ("родной", "родная"),
+        ("приемный", "приемная"),
+        ("бывший", "бывшая"),
+        ("нынешний", "нынешняя"),
+    ):
+        text = re.sub(rf"\b{masculine}(?=\s+(?:дочь|сестра|жена|супруга)\b)", feminine, text)
+    text = text.replace("усыновленный дочь", "усыновленная дочь")
+    return text
+
+
+def cue_matches(text):
+    # Long units are retained for review without running unbounded morphology.
+    return CUE.finditer(canonical_roles(text) if len(text) <= 800 else normalize(text))
+
+
 def guard_reasons(text: str) -> tuple[str, ...]:
     normalized = normalize(text)
     reasons = []
@@ -57,12 +116,17 @@ def guard_reasons(text: str) -> tuple[str, ...]:
     if re.search(r"\?|\[|\]|неразборчив|лакуна", normalized):
         reasons.append("illegible_text")
     if re.search(
-        r"\b(?:крестный|крестная|восприемник|восприемница|поручитель|свидетель|опекун|опека|воспитанник)\b",
+        r"\b(?:крестн\w*|духовн\w*|восприемни\w*|поручител\w*|свидетел\w*|опекун\w*|опека|воспитанни\w*)\b",
         normalized,
     ):
         reasons.append("non_kin_role")
     if re.search(r"(?<!\w)(?:cын|жепа|сыи)(?!\w)", normalized):
         reasons.append("ocr_cue")
+    if re.search(
+        r"\b(?:возможно|вероятно|предположительно|будто|считался|считалась)\b|по-видимому",
+        normalized,
+    ):
+        reasons.append("hypothetical_claim")
     return tuple(reasons)
 
 
@@ -108,13 +172,23 @@ def describe_role(role: str) -> tuple[RelationshipSpec, bool, str]:
                 adoption_basis="foster_term" if foster else "explicit_adoption",
             ),
             True,
-            "female" if ("дочь" in role or role.startswith("удочерен")) else "male",
+            "unknown"
+            if "ребенок" in role
+            else "female"
+            if ("дочь" in role or role.startswith("удочерен"))
+            else "male",
         )
-    if role in {"сын", "дочь", "отец", "мать"}:
+    if role in {"сын", "дочь", "отец", "мать", "родитель", "ребенок"}:
         return (
             RelationshipSpec(kind="parent"),
-            role in {"сын", "дочь"},
-            ("male" if role in {"сын", "отец"} else "female"),
+            role in {"сын", "дочь", "ребенок"},
+            (
+                "unknown"
+                if role in {"родитель", "ребенок"}
+                else "male"
+                if role in {"сын", "отец"}
+                else "female"
+            ),
         )
     if role in {"брат", "сестра", "родной брат", "родная сестра"}:
         return RelationshipSpec(kind="sibling"), False, ("male" if "брат" in role else "female")
@@ -131,7 +205,9 @@ def describe_role(role: str) -> tuple[RelationshipSpec, bool, str]:
 
 
 def parse(text: str) -> tuple[Parsed, ...]:
-    text = normalize(text).strip(" \t\r\n.!;")
+    if len(text) > 800:
+        return ()
+    text = canonical_roles(text).strip(" \t\r\n.!;")
     pair = PAIR.fullmatch(text)
     if pair:
         spec, inverse, sex = describe_role(pair["role"])
@@ -140,6 +216,17 @@ def parse(text: str) -> tuple[Parsed, ...]:
             Parsed(b, a, spec, pair["role"], sex_b=sex)
             if inverse
             else Parsed(a, b, spec, pair["role"], sex_a=sex),
+        )
+    reversed_pair = (
+        ROLE_FIRST.fullmatch(text) or WITH_ROLE.fullmatch(text) or HAS_ROLE.fullmatch(text)
+    )
+    if reversed_pair:
+        spec, child, sex = describe_role(reversed_pair["role"])
+        a, b = _number(reversed_pair["a"]), _number(reversed_pair["b"])
+        return (
+            Parsed(a, b, spec, reversed_pair["role"], sex_b=sex)
+            if child
+            else Parsed(b, a, spec, reversed_pair["role"], sex_a=sex),
         )
     adoption = ADOPTION.fullmatch(text)
     if adoption:

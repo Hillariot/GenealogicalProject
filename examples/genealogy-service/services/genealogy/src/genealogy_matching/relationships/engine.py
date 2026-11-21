@@ -14,7 +14,16 @@ from .models import (
     RelationshipSpec,
     digest,
 )
-from .rules import CUE, guard_reasons, normalize, parse
+from .record_context import memberships, same_record, text_units
+from .rules import (
+    HEAD_ROLE,
+    canonical_roles,
+    cue_matches,
+    describe_role,
+    guard_reasons,
+    normalize,
+    parse,
+)
 
 EXPLANATIONS = {
     "negation": "Источник содержит отрицание; положительная связь не предлагается.",
@@ -32,6 +41,11 @@ EXPLANATIONS = {
     "ambiguous_quote": "Повторяющаяся цитата не имеет проверенных координат.",
     "long_record": "Фрагмент слишком длинный для локальной грамматики.",
     "syntax_collision": "Служебная последовательность в тексте не интерпретируется как участник.",
+    "hypothetical_claim": "Источник содержит предположение, а не прямое утверждение родства.",
+    "missing_relation_cue": "В цитате нет указания на заявленный тип родства.",
+    "record_boundary": "Участники принадлежат разным или неоднозначным исходным записям.",
+    "ambiguous_record_head": "В исходной записи нет единственного установленного главы двора.",
+    "contradictory_record_role": "Роль участника исходной записи имеет противоречащие сведения.",
 }
 # Predicate means: subject's father/parent/etc is related_mention_id.
 # child/adoptive_child instead name the subject's child. Never resolve fact.value as an ID.
@@ -154,6 +168,7 @@ def _make_evidence(
     rule,
     context_sha256,
     context_mention_ids=(),
+    context_fact_ids=(),
     term=None,
     reasons=(),
     fact=None,
@@ -168,7 +183,7 @@ def _make_evidence(
             start=start,
             end=end,
             mentions=tuple(mid for mid in (subject_id, object_id, *context_mention_ids) if mid),
-            facts=(fact.id,) if fact else (),
+            facts=(*context_fact_ids, *((fact.id,) if fact else ())),
         ),
     )
     # Event identity is a documented occurrence, never an undated pair-wide marriage.
@@ -214,7 +229,13 @@ def _make_evidence(
     foster = spec.adoption_basis == "foster_term"
     contradictory = bool(fact and fact.contradicts_ids)
     explanations = [EXPLANATIONS.get(reason, reason) for reason in reasons]
-    explanations.append("Прямое указание в источнике; участники остаются отдельными упоминаниями.")
+    explanations.append(
+        "Предположение источника сохранено без подтверждения участников."
+        if "hypothetical_claim" in reasons
+        else "Входное утверждение не подтверждено формулировкой родства в цитате."
+        if "missing_relation_cue" in reasons
+        else "Прямое указание в источнике; участники остаются отдельными упоминаниями."
+    )
     if spec.kind == "parent":
         explanations.append(
             "Тип родительства не установлен."
@@ -229,6 +250,9 @@ def _make_evidence(
         explanations.append("В исходных фактах отмечено противоречие; требуется проверка.")
     return RelationshipEvidence(
         id=eid,
+        evidence_type="indirect"
+        if {"hypothetical_claim", "missing_relation_cue"}.intersection(reasons)
+        else "direct",
         context_sha256=context_sha256,
         subject=a,
         object=b,
@@ -328,9 +352,22 @@ def _text_evidence(context, fingerprint):
     dataset = context.dataset
     for version in sorted(dataset.inputs, key=lambda v: v.id):
         locations, missing = _locations(dataset, version)
-        # A period, newline or semicolon is always a boundary; no cross-family joins.
-        for unit in re.finditer(r"[^.;!?\n]+(?:[.;!?]|$)", version.text):
-            start, end = unit.span()
+        covered = []
+        for fact in dataset.facts:
+            if fact.predicate not in FACT_ROLES or version.id not in fact.depends_on_ids:
+                continue
+            for ref in fact.source_refs:
+                if (ref.source_id, ref.document_id, ref.page_id) != (
+                    version.source_id,
+                    version.document_id,
+                    version.page_id,
+                ):
+                    continue
+                a, b = _fact_span(dataset, fact, version, ref.quote)
+                if a is not None:
+                    covered.append((a, b, FACT_ROLES[fact.predicate][0]))
+        scopes = memberships(dataset, version)
+        for start, end in text_units(dataset, version, locations):
             while start < end and version.text[start].isspace():
                 start += 1
             if start == end:
@@ -338,7 +375,7 @@ def _text_evidence(context, fingerprint):
             quote = version.text[start:end]
             normalized = normalize(quote)
             ocr = bool(re.search(r"(?<!\w)(?:cын|жепа|сыи)(?!\w)", normalized))
-            if not CUE.search(normalized) and not ocr:
+            if not next(cue_matches(quote), None) and not ocr:
                 continue
             reasons = list(guard_reasons(quote))
             if re.search(r"@\d+@", quote):
@@ -351,6 +388,10 @@ def _text_evidence(context, fingerprint):
             if end - start > 800:
                 reasons.append("long_record")
             here = [loc for loc in locations if start <= loc[0] and loc[1] <= end]
+            if any(mid in scopes for _, _, mid in here) and not same_record(
+                scopes, [mid for _, _, mid in here]
+            ):
+                reasons.append("record_boundary")
             # Unlocated names may participate in this clause; abstain if a literal is present.
             if any(
                 (m.name.original or m.original_text) in quote
@@ -381,13 +422,22 @@ def _text_evidence(context, fingerprint):
                         sex_b=item.sex_b,
                     )
             else:
+                kinds = {
+                    "parent" if cue.group() == "родители" else describe_role(cue.group())[0].kind
+                    for cue in cue_matches(quote)
+                }
+                content_end = start + len(quote.rstrip(" .;!?\r\n"))
+                if any(
+                    a <= start and content_end <= b and kinds == {kind} for a, b, kind in covered
+                ):
+                    # The fact path retains the same source cue, including unresolved
+                    # endpoints and guards. Do not duplicate its incomplete text parse.
+                    continue
                 # Keep a cue, not an invented subject/object mapping. Even one nearby
                 # name is not assumed to be the subject of an ambiguous phrase.
                 reasons.append("ambiguous_syntax")
-                cue = CUE.search(normalized)
+                cue = next(cue_matches(quote), None)
                 role = cue.group() if cue else "сын" if ocr else ""
-                from .rules import describe_role
-
                 spec = (
                     describe_role(role)[0]
                     if role not in {"родители", "венчались", "вступили в брак", ""}
@@ -430,7 +480,9 @@ def _original_term(quote, normalized_term):
     count = len(normalized_term.split())
     for i in range(len(words) - count + 1):
         raw = quote[words[i].start() : words[i + count - 1].end()]
-        if normalize(raw) == normalized_term:
+        if normalize(raw) == normalized_term or (
+            len(quote) <= 2000 and canonical_roles(raw) == normalized_term
+        ):
             return raw
     return None
 
@@ -485,8 +537,17 @@ def _fact_evidence(context, fingerprint):
                     reasons.append("missing_quote")
                 elif start is None:
                     reasons.append("ambiguous_quote")
+                cue_kinds = {
+                    "parent" if cue.group() == "родители" else describe_role(cue.group())[0].kind
+                    for cue in cue_matches(quote or "")
+                }
+                if kind not in cue_kinds:
+                    reasons.append("missing_relation_cue")
                 if context.text_structure == "unknown":
                     reasons.append("unknown_structure")
+                scopes = memberships(dataset, version)
+                if any(mid in scopes for mid in (a, b)) and not same_record(scopes, [a, b]):
+                    reasons.append("record_boundary")
                 if start is not None:
                     # A fact may quote only a cue. Inspect the enclosing local clause
                     # too, so a tiny span cannot hide negation, reporting or a godparent role.
@@ -515,6 +576,189 @@ def _fact_evidence(context, fingerprint):
                     sex_a=sex if inverse else "unknown",
                     sex_b=sex if not inverse else "unknown",
                 )
+
+
+def _record_evidence(context, fingerprint):
+    """Explicit roles in existing records feed the existing evidence/scoring mechanism."""
+    dataset = context.dataset
+    for version in sorted(dataset.inputs, key=lambda item: item.id):
+        scopes = memberships(dataset, version)
+        if not scopes:
+            continue
+        locations, _ = _locations(dataset, version)
+        located = {mid: (a, b) for a, b, mid in locations}
+        roles = defaultdict(lambda: defaultdict(list))
+        local = [f for f in dataset.facts if version.id in f.depends_on_ids]
+        for fact in local:
+            groups = scopes.get(fact.subject_id, set())
+            if (
+                fact.predicate == "record_role"
+                and fact.value.precision == "exact"
+                and len(groups) == 1
+            ):
+                roles[next(iter(groups))][fact.value.value].append(fact)
+
+        def emit(
+            a,
+            b,
+            spec,
+            facts,
+            rule,
+            term,
+            reasons=(),
+            sex_a="unknown",
+            sex_b="unknown",
+            candidates=(),
+            version=version,
+            located=located,
+        ):
+            bounds = [located[mid] for mid in (a, b, *candidates) if mid in located]
+            for fact in facts:
+                for ref in fact.source_refs:
+                    if (ref.source_id, ref.document_id, ref.page_id) == (
+                        version.source_id,
+                        version.document_id,
+                        version.page_id,
+                    ):
+                        start, end = _fact_span(dataset, fact, version, ref.quote)
+                        if start is not None:
+                            bounds.append((start, end))
+            if not bounds:
+                return None
+            start, end = min(x[0] for x in bounds), max(x[1] for x in bounds)
+            quote = version.text[start:end]
+            guards = [*reasons, *guard_reasons(quote)]
+            if any(fact.contradicts_ids for fact in facts):
+                guards.append("contradictory_record_role")
+            if end - start > 2000:
+                guards.append("long_record")
+            if _inside_quote(version.text[:start]):
+                guards.append("reported_claim")
+            if context.text_structure == "unknown":
+                guards.append("unknown_structure")
+            return _make_evidence(
+                dataset,
+                version,
+                a,
+                b,
+                spec,
+                quote=quote,
+                start=start,
+                end=end,
+                rule=rule,
+                term=term,
+                context_sha256=fingerprint,
+                reasons=guards,
+                sex_a=sex_a,
+                sex_b=sex_b,
+                context_mention_ids=candidates,
+                context_fact_ids=tuple(f.id for f in facts),
+            )
+
+        for mid, groups in sorted(scopes.items()):
+            if mid not in located or len(groups) != 1:
+                continue
+            group = next(iter(groups))
+            start, end = located[mid]
+            left = max(version.text.rfind(c, 0, start) for c in "\n.;!?") + 1
+            prefix = version.text[left:start]
+            matched = HEAD_ROLE.fullmatch(canonical_roles(prefix))
+            if not matched:
+                continue
+            spec, child, sex = describe_role(matched["role"])
+            heads = [
+                f
+                for f in roles[group]["head"]
+                if f.subject_id != mid
+                and f.subject_id in located
+                and any(
+                    re.search(r"глава\s+двора|хозяин", normalize(ref.quote))
+                    for ref in f.source_refs
+                )
+            ]
+            membership = [
+                f
+                for f in local
+                if f.subject_id == mid
+                and f.predicate in {"record_member", "household_member"}
+                and f.value.value == group
+            ]
+            # A source field already resolved by EXT-04 is consumed through its fact.
+            if len(heads) == 1 and any(
+                f.related_mention_id == heads[0].subject_id
+                and f.subject_id == mid
+                and f.predicate in FACT_ROLES
+                and FACT_ROLES[f.predicate][0] == spec.kind
+                for f in local
+            ):
+                continue
+            if len(heads) == 1:
+                head = heads[0].subject_id
+                a, b = (head, mid) if child else (mid, head)
+                # Include the actual role field even though EXT-04 did not need a new Fact.
+                item = emit(
+                    a,
+                    b,
+                    spec,
+                    [*heads, *membership],
+                    "record:explicit-head-role",
+                    _original_term(prefix, matched["role"]),
+                    sex_a=sex if not child else "unknown",
+                    sex_b=sex if child else "unknown",
+                )
+                if item:
+                    yield item
+            else:
+                item = emit(
+                    None,
+                    None,
+                    spec,
+                    [*heads, *membership],
+                    "record:unresolved-head-role",
+                    _original_term(prefix, matched["role"]),
+                    reasons=("ambiguous_record_head",),
+                    candidates=(mid, *(f.subject_id for f in heads)),
+                )
+                if item:
+                    yield item
+
+        for _group, by_role in sorted(roles.items()):
+            if len(by_role["groom"]) != 1 or len(by_role["bride"]) != 1:
+                continue
+            groom, bride = by_role["groom"][0], by_role["bride"][0]
+            a, b = groom.subject_id, bride.subject_id
+            events = [
+                f
+                for f in local
+                if f.subject_id in {a, b}
+                and f.predicate == "marriage_event"
+                and f.value.precision == "exact"
+                and any(
+                    re.search(r"\b(?:брак|венчание)\b", normalize(ref.quote))
+                    for ref in f.source_refs
+                )
+            ]
+            if {f.subject_id for f in events} != {a, b} or a not in located or b not in located:
+                continue
+            item = emit(
+                a,
+                b,
+                RelationshipSpec(kind="spouse", marital_status="historical"),
+                [groom, bride, *events],
+                "record:metric-marriage",
+                next(
+                    (
+                        _original_term(ref.quote, term)
+                        for f in events
+                        for ref in f.source_refs
+                        for term in ("брак", "венчание")
+                        if _original_term(ref.quote, term)
+                    ),
+                    None,
+                ),
+            )
+            if item:
+                yield item
 
 
 def _proposals(evidence, context, fingerprint):
@@ -623,7 +867,11 @@ def extract_direct_evidence(context: RelationshipContext) -> RelationshipResult:
     fingerprint = context.sha256
     evidence = {
         e.id: e
-        for e in (*_text_evidence(context, fingerprint), *_fact_evidence(context, fingerprint))
+        for e in (
+            *_text_evidence(context, fingerprint),
+            *_fact_evidence(context, fingerprint),
+            *_record_evidence(context, fingerprint),
+        )
     }
     ordered = tuple(evidence[k] for k in sorted(evidence))
     return RelationshipResult(

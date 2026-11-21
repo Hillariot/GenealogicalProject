@@ -312,17 +312,26 @@ class RelationshipService:
             values["mentions"] = [
                 Mention(**m, input_version_ids=(state.text_id,)) for m in review.effective_mentions
             ]
-            values["facts"] = [
-                Fact.model_validate(
-                    {
-                        **f,
-                        "depends_on_ids": sorted(
-                            set(f["depends_on_ids"] + [f["subject_id"], state.text_id])
-                        ),
-                    }
-                )
-                for f in review.effective_facts
-            ]
+            bound_facts = {fact.id: fact for fact in ds.facts}
+            values["facts"] = []
+            for fact in review.effective_facts:
+                effective = {
+                    **fact,
+                    "depends_on_ids": sorted(
+                        set(fact["depends_on_ids"] + [fact["subject_id"], state.text_id])
+                    ),
+                }
+                bound = bound_facts.get(fact["id"])
+                # Keep the adapter's source-bound occurrence, unless the researcher
+                # changed the relation assertion. Never resolve the edited value by name.
+                if (
+                    bound
+                    and bound.subject_id == fact["subject_id"]
+                    and bound.predicate == fact["predicate"]
+                    and bound.value.model_dump(mode="json") == fact["value"]
+                ):
+                    effective["related_mention_id"] = bound.related_mention_id
+                values["facts"].append(Fact.model_validate(effective))
             # Incoming person_id is not an identity proof.
             values["mentions"] = [
                 m.model_copy(update={"person_id": None}) for m in values["mentions"]

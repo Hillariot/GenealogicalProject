@@ -42,11 +42,25 @@ def fixture(rows=(), names=None):
         "a": "Иванов Павел Иванович",
         "b": "Иванова Анна Ивановна",
     }
+    source_roles = {
+        "parent": "родитель",
+        "father": "отец",
+        "mother": "мать",
+        "child": "ребенок",
+        "biological_parent": "родитель",
+        "biological_child": "ребенок",
+        "adoptive_parent": "усыновленный",
+        "adoptive_child": "усыновленный",
+        "spouse": "супруг",
+        "sibling": "брат",
+        "brother": "брат",
+        "sister": "сестра",
+    }
     lines = [
         *names.values(),
         *(
-            f"record-{i}: {value if not isinstance(value, dict) else ' '.join(str(v) for v in value.values())}"
-            for i, (_, _, value, *_) in enumerate(rows)
+            f"record-{i}: {source_roles.get(predicate, '')} {value if not isinstance(value, dict) else ' '.join(str(v) for v in value.values())}"
+            for i, (_, predicate, value, *_) in enumerate(rows)
         ),
     ]
     text = ".\n".join(lines)

@@ -8,7 +8,7 @@ from pydantic import Field, model_validator
 
 from ..models import Digest, HistoricalDate, Identifier, Model, Text
 
-ALGORITHM_VERSION = "direct-relationships-0.1"
+ALGORITHM_VERSION = "direct-relationships-0.2"
 RelationshipKind = Literal["parent", "adoptive_parent", "spouse", "sibling"]
 ReviewStatus = Literal["proposed", "confirmed", "rejected"]
 

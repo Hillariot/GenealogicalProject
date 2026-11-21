@@ -1086,3 +1086,118 @@ def test_ext04_publication_rejects_forged_continuation_evidence(r, title):
         accepted["data"]["records"][0]["continuation_of"]
         == b.model_dump(mode="json")["records"][0]["continuation_of"]
     )
+
+
+@pytest.mark.parametrize("action", ["confirm", "reject"])
+def test_ext05_real_reextraction_keeps_human_decision_and_reviewed_revision(r, action):
+    from genealogy_api.processing import HandlerResult
+
+    doc, ctx = start(r)
+    page_id = ctx.page_ids[0]
+    text = "Петров Иван Петрович являлся сыном Петров Петр Иванович."
+    run(r.results.publish(ctx, page_id, "recognition", make_payload(r, ctx, page_id, text=text)))
+    assert run(
+        r.service.finish(
+            ctx.job_id,
+            ctx.execution_token,
+            result=HandlerResult(completed=True, stage="recognition"),
+        )
+    )
+    path = f"/api/v1/documents/{doc['id']}"
+    assert r.client.post(f"{path}/process", json={"kind": "extraction"}).status_code == 202
+    assert run(run_delivery(deliveries(r)[-1], r.service, process))
+    output = r.client.post("/api/v1/relationships/infer", json={"document_id": doc["id"]})
+    assert output.status_code == 200, output.text
+    details = [
+        r.client.get(f"/api/v1/relationships/{rid}").json()
+        for rid in output.json()["relationship_ids"]
+    ]
+    before = next(d for d in details if d["type"] == "parent")
+    pid = before["id"]
+    decision = r.client.post(
+        f"/api/v1/relationships/{pid}/decision",
+        json={
+            "revision_id": before["revision_id"],
+            "expected_decision_version": before["decision_version"],
+            "request_id": "ext05-" + action,
+            "action": action,
+        },
+    )
+    assert decision.status_code == 200, decision.text
+    assert r.client.post(f"{path}/process", json={"kind": "extraction"}).status_code == 202
+    assert run(run_delivery(deliveries(r)[-1], r.service, process))
+    repeated = r.client.post("/api/v1/relationships/infer", json={"document_id": doc["id"]})
+    assert repeated.status_code == 200, repeated.text
+    assert pid in repeated.json()["relationship_ids"]
+    after = r.client.get(f"/api/v1/relationships/{pid}").json()
+    assert after["status"] == ("confirmed" if action == "confirm" else "rejected")
+    assert after["reviewed_revision_id"] == before["revision_id"]
+    assert after["revision"] == 2 and after["current"]
+    history = r.client.get(after["history_url"]).json()
+    assert history["decision_total"] == 1 and history["revision_total"] == 2
+    assert history["revisions"][0]["result"] == before["result"]
+
+
+def test_ext05_source_records_feed_persisted_relationship_engine(r):
+    from genealogy_api.processing import HandlerResult
+
+    doc, ctx = start(r, 2)
+    texts = [
+        "Запись №1. Рождение\nРодившийся: Николай\nОтец: Иван Петрович Сидоров\nМать: Анна Ивановна Орлова",
+        "Запись №2. Брак\nЖених: Иван Петрович Сидоров\nНевеста: Мария Павловна Белова\nДата брака: 1860 года",
+    ]
+    for pid, page_text in zip(ctx.page_ids, texts, strict=True):
+        run(r.results.publish(ctx, pid, "recognition", make_payload(r, ctx, pid, text=page_text)))
+    assert run(
+        r.service.finish(
+            ctx.job_id,
+            ctx.execution_token,
+            result=HandlerResult(completed=True, stage="recognition"),
+        )
+    )
+    path = f"/api/v1/documents/{doc['id']}"
+    assert r.client.post(f"{path}/process", json={"kind": "extraction"}).status_code == 202
+    assert run(run_delivery(deliveries(r)[-1], r.service, process))
+    output = r.client.post("/api/v1/relationships/infer", json={"document_id": doc["id"]})
+    assert output.status_code == 200, output.text
+    details = [
+        r.client.get(f"/api/v1/relationships/{rid}").json()
+        for rid in output.json()["relationship_ids"]
+    ]
+    assert sorted(d["type"] for d in details) == ["parent", "parent", "spouse"]
+    for detail in details:
+        assert detail["status"] == "proposed" and detail["current"]
+        assert all(
+            ref["document_id"] == doc["id"] and ref["page_id"] in ctx.page_ids
+            for ref in detail["source_refs"]
+        )
+        assert all(
+            ref["input_version_id"] and ref["quote"] and ref["fact_ids"]
+            for ref in detail["source_refs"]
+        )
+    artifacts = r.client.get(f"{path}/results?limit=100").json()["artifacts"]
+    mentions = [
+        m for a in artifacts if a["kind"] == "extraction" for m in a["payload"]["data"]["mentions"]
+    ]
+    assert len(mentions) == 5 and all(m["person_id"] is None for m in mentions)
+    state = r.client.get(f"{path}/structured").json()["pages"][0]
+    father = next(f for f in state["facts"] if f["predicate"] == "father")
+    from test_structured import body
+
+    edited = r.client.post(
+        f"{path}/structured/corrections",
+        json=body(
+            state,
+            father["id"],
+            operation="fact_value",
+            value={"value": None, "precision": "unknown", "original": "Сидор?в"},
+        ),
+    )
+    assert edited.status_code == 201, edited.text
+    repeated = r.client.post("/api/v1/relationships/infer", json={"document_id": doc["id"]})
+    assert repeated.status_code == 200, repeated.text
+    current = [
+        r.client.get(f"/api/v1/relationships/{rid}").json()
+        for rid in repeated.json()["relationship_ids"]
+    ]
+    assert sorted(d["type"] for d in current) == ["parent", "spouse"]

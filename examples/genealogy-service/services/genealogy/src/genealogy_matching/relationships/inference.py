@@ -14,6 +14,7 @@ from .engine import (
     _inside_quote,
     _participant,
     _proposals,
+    _record_evidence,
     _ref,
     _text_evidence,
 )
@@ -524,7 +525,9 @@ def infer_relationships(
     evidence, candidates, indirect_info, seen = [], [], {}, set()
     if not run.reasons:
         for item in chain(
-            _text_evidence(context, run.fingerprint), _fact_evidence(context, run.fingerprint)
+            _text_evidence(context, run.fingerprint),
+            _fact_evidence(context, run.fingerprint),
+            _record_evidence(context, run.fingerprint),
         ):
             if run.expired():
                 break
