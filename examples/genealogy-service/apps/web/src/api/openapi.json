@@ -1,6 +1,47 @@
 {
   "components": {
     "schemas": {
+      "Analysis": {
+        "additionalProperties": false,
+        "properties": {
+          "ambiguities": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Ambiguities",
+            "type": "array"
+          },
+          "contradictions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Contradictions",
+            "type": "array"
+          },
+          "explanations": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Explanations",
+            "type": "array"
+          },
+          "score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "score",
+          "explanations"
+        ],
+        "title": "Analysis",
+        "type": "object"
+      },
       "ArchiveRead": {
         "properties": {
           "description": {
@@ -74,8 +115,306 @@
             "title": "Sheets"
           }
         },
-        "required": ["id", "repository", "fond", "inventory", "file", "sheets", "description"],
+        "required": [
+          "id",
+          "repository",
+          "fond",
+          "inventory",
+          "file",
+          "sheets",
+          "description"
+        ],
         "title": "ArchiveRead",
+        "type": "object"
+      },
+      "ArchiveSearchHit": {
+        "additionalProperties": false,
+        "properties": {
+          "document_api_url": {
+            "title": "Document Api Url",
+            "type": "string"
+          },
+          "document_url": {
+            "title": "Document Url",
+            "type": "string"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/SearchHit"
+          },
+          "extraction_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Url"
+          },
+          "facts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "hit_id": {
+            "title": "Hit Id",
+            "type": "string"
+          },
+          "match_review": {
+            "$ref": "#/components/schemas/MatchReviewNavigation"
+          },
+          "relationships": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReadRelationship"
+            },
+            "title": "Relationships",
+            "type": "array"
+          },
+          "relevance": {
+            "$ref": "#/components/schemas/Relevance"
+          }
+        },
+        "required": [
+          "evidence",
+          "relevance",
+          "hit_id",
+          "document_url",
+          "document_api_url",
+          "extraction_url",
+          "match_review"
+        ],
+        "title": "ArchiveSearchHit",
+        "type": "object"
+      },
+      "ArchiveSearchRequest": {
+        "additionalProperties": false,
+        "description": "All filters retain C-03.5 required/preferred semantics.\n\nFuzzy applies to names only. The supported sort is bounded-pool relevance\nwith deterministic source/version/occurrence tie breakers.",
+        "properties": {
+          "conflict_policy": {
+            "default": "allow_alternatives",
+            "enum": [
+              "allow_alternatives",
+              "reject"
+            ],
+            "title": "Conflict Policy",
+            "type": "string"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "dates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DateCriterion"
+            },
+            "maxItems": 12,
+            "title": "Dates",
+            "type": "array"
+          },
+          "include_proposed_relationships": {
+            "default": false,
+            "title": "Include Proposed Relationships",
+            "type": "boolean"
+          },
+          "include_stale": {
+            "default": false,
+            "title": "Include Stale",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameCriterion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "places": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlaceCriterion"
+            },
+            "maxItems": 12,
+            "title": "Places",
+            "type": "array"
+          },
+          "relatives": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/KinshipCriterion"
+            },
+            "maxItems": 12,
+            "title": "Relatives",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "c-03.5",
+            "default": "c-03.5",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sort": {
+            "const": "score_desc",
+            "default": "score_desc",
+            "title": "Sort",
+            "type": "string"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SourceCriterion"
+            },
+            "maxItems": 12,
+            "title": "Sources",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextCriterion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ArchiveSearchRequest",
+        "type": "object"
+      },
+      "ArchiveSearchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_version": {
+            "const": "c-03.5-1",
+            "default": "c-03.5-1",
+            "title": "Algorithm Version",
+            "type": "string"
+          },
+          "analyzed_candidates": {
+            "title": "Analyzed Candidates",
+            "type": "integer"
+          },
+          "candidate_budget": {
+            "title": "Candidate Budget",
+            "type": "integer"
+          },
+          "configuration_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Configuration Sha256",
+            "type": "string"
+          },
+          "examined_pages": {
+            "title": "Examined Pages",
+            "type": "integer"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveSearchHit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "matched_in_pool": {
+            "title": "Matched In Pool",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "ordering": {
+            "default": "score DESC, source_id, document_id, page_id, input_version_id, mention_id, start, end",
+            "title": "Ordering",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/CombinedQuery"
+          },
+          "pool_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Pool Sha256",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "c-03.5",
+            "default": "c-03.5",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "scope": {
+            "default": "Ранжирование только внутри ограниченного пула; corpus-wide total не вычисляется.",
+            "title": "Scope",
+            "type": "string"
+          },
+          "sort": {
+            "const": "score_desc",
+            "default": "score_desc",
+            "title": "Sort",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "truncation_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Truncation Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "examined_pages",
+          "analyzed_candidates",
+          "matched_in_pool",
+          "candidate_budget",
+          "truncated",
+          "truncation_reasons",
+          "configuration_sha256",
+          "pool_sha256",
+          "has_more",
+          "parameters"
+        ],
+        "title": "ArchiveSearchResponse",
         "type": "object"
       },
       "ArtifactRead": {
@@ -225,7 +564,12 @@
             "title": "Started At"
           },
           "status": {
-            "enum": ["queued", "running", "completed", "failed"],
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -242,6 +586,101 @@
           "failure_code"
         ],
         "title": "AttemptRead",
+        "type": "object"
+      },
+      "CombinedQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "conflict_policy": {
+            "default": "allow_alternatives",
+            "enum": [
+              "allow_alternatives",
+              "reject"
+            ],
+            "title": "Conflict Policy",
+            "type": "string"
+          },
+          "dates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DateCriterion"
+            },
+            "maxItems": 12,
+            "title": "Dates",
+            "type": "array"
+          },
+          "include_proposed_relationships": {
+            "default": false,
+            "title": "Include Proposed Relationships",
+            "type": "boolean"
+          },
+          "include_stale": {
+            "default": false,
+            "title": "Include Stale",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameCriterion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "places": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlaceCriterion"
+            },
+            "maxItems": 12,
+            "title": "Places",
+            "type": "array"
+          },
+          "relatives": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/KinshipCriterion"
+            },
+            "maxItems": 12,
+            "title": "Relatives",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "c-03.5",
+            "default": "c-03.5",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SourceCriterion"
+            },
+            "maxItems": 12,
+            "title": "Sources",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextCriterion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "CombinedQuery",
         "type": "object"
       },
       "CorrectionRequest": {
@@ -275,8 +714,45 @@
             "type": "string"
           }
         },
-        "required": ["correction_id", "based_on_sha256", "text"],
+        "required": [
+          "correction_id",
+          "based_on_sha256",
+          "text"
+        ],
         "title": "CorrectionRequest",
+        "type": "object"
+      },
+      "DateCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "$ref": "#/components/schemas/HistoricalDate"
+          },
+          "requirement": {
+            "default": "preferred",
+            "enum": [
+              "required",
+              "preferred"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          },
+          "semantic": {
+            "enum": [
+              "birth",
+              "death",
+              "document",
+              "event"
+            ],
+            "title": "Semantic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "semantic",
+          "date"
+        ],
+        "title": "DateCriterion",
         "type": "object"
       },
       "DecisionRead": {
@@ -298,12 +774,21 @@
             "type": "string"
           },
           "status": {
-            "enum": ["confirmed", "rejected"],
+            "enum": [
+              "confirmed",
+              "rejected"
+            ],
             "title": "Status",
             "type": "string"
           }
         },
-        "required": ["id", "decision_id", "revision_id", "decision_version", "status"],
+        "required": [
+          "id",
+          "decision_id",
+          "revision_id",
+          "decision_version",
+          "status"
+        ],
         "title": "DecisionRead",
         "type": "object"
       },
@@ -311,7 +796,10 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["confirm", "reject"],
+            "enum": [
+              "confirm",
+              "reject"
+            ],
             "title": "Action",
             "type": "string"
           },
@@ -334,7 +822,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "revision_id"],
+        "required": [
+          "action",
+          "revision_id"
+        ],
         "title": "DecisionRequest",
         "type": "object"
       },
@@ -360,7 +851,12 @@
             "type": "integer"
           }
         },
-        "required": ["items", "total", "limit", "offset"],
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
         "title": "DocumentList",
         "type": "object"
       },
@@ -397,7 +893,12 @@
             "type": "string"
           },
           "kind": {
-            "enum": ["newspaper", "metric_book", "revision_list", "other"],
+            "enum": [
+              "newspaper",
+              "metric_book",
+              "revision_list",
+              "other"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -454,7 +955,12 @@
             "type": "string"
           },
           "kind": {
-            "enum": ["newspaper", "metric_book", "revision_list", "other"],
+            "enum": [
+              "newspaper",
+              "metric_book",
+              "revision_list",
+              "other"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -468,7 +974,14 @@
             "type": "string"
           }
         },
-        "required": ["id", "kind", "title", "description", "created_at", "updated_at"],
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "description",
+          "created_at",
+          "updated_at"
+        ],
         "title": "DocumentSummary",
         "type": "object"
       },
@@ -479,8 +992,123 @@
             "type": "string"
           }
         },
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "title": "ErrorResponse",
+        "type": "object"
+      },
+      "Fact": {
+        "additionalProperties": false,
+        "description": "Open predicate vocabulary keeps unknown B-03 assertions without loss.",
+        "properties": {
+          "basis": {
+            "minLength": 1,
+            "title": "Basis",
+            "type": "string"
+          },
+          "calendar": {
+            "default": "unknown",
+            "enum": [
+              "unknown",
+              "julian",
+              "gregorian"
+            ],
+            "title": "Calendar",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "contradicts_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+              "type": "string"
+            },
+            "title": "Contradicts Ids",
+            "type": "array"
+          },
+          "depends_on_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Depends On Ids",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "predicate": {
+            "minLength": 1,
+            "title": "Predicate",
+            "type": "string"
+          },
+          "related_mention_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Related Mention Id"
+          },
+          "revision": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_refs": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRef"
+            },
+            "minItems": 1,
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "status": {
+            "const": "proposed",
+            "default": "proposed",
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "const": "mention",
+            "default": "mention",
+            "title": "Subject Kind",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/UncertainValue"
+          }
+        },
+        "required": [
+          "id",
+          "subject_id",
+          "predicate",
+          "value",
+          "source_refs",
+          "basis",
+          "depends_on_ids"
+        ],
+        "title": "Fact",
         "type": "object"
       },
       "FileRead": {
@@ -507,7 +1135,13 @@
             "type": "integer"
           }
         },
-        "required": ["id", "mime_type", "size_bytes", "sha256", "created_at"],
+        "required": [
+          "id",
+          "mime_type",
+          "size_bytes",
+          "sha256",
+          "created_at"
+        ],
         "title": "FileRead",
         "type": "object"
       },
@@ -516,7 +1150,11 @@
         "properties": {
           "calendar": {
             "default": "unknown",
-            "enum": ["unknown", "julian", "gregorian"],
+            "enum": [
+              "unknown",
+              "julian",
+              "gregorian"
+            ],
             "title": "Calendar",
             "type": "string"
           },
@@ -557,7 +1195,12 @@
           },
           "precision": {
             "default": "unknown",
-            "enum": ["exact", "approximate", "range", "unknown"],
+            "enum": [
+              "exact",
+              "approximate",
+              "range",
+              "unknown"
+            ],
             "title": "Precision",
             "type": "string"
           },
@@ -713,7 +1356,12 @@
             "type": "string"
           },
           "kind": {
-            "enum": ["recognition", "extraction", "genealogy", "integration"],
+            "enum": [
+              "recognition",
+              "extraction",
+              "genealogy",
+              "integration"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -752,7 +1400,12 @@
             "title": "Started At"
           },
           "status": {
-            "enum": ["queued", "running", "completed", "failed"],
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -776,6 +1429,52 @@
         "title": "JobRead",
         "type": "object"
       },
+      "KinshipCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "mention_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Mention Id",
+            "type": "string"
+          },
+          "parentage": {
+            "default": "unknown",
+            "enum": [
+              "unknown",
+              "biological"
+            ],
+            "title": "Parentage",
+            "type": "string"
+          },
+          "requirement": {
+            "default": "preferred",
+            "enum": [
+              "required",
+              "preferred"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "parent",
+              "child",
+              "spouse",
+              "sibling",
+              "adoptive_parent",
+              "adoptive_child"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "mention_id"
+        ],
+        "title": "KinshipCriterion",
+        "type": "object"
+      },
       "LoginRequest": {
         "additionalProperties": false,
         "properties": {
@@ -794,7 +1493,10 @@
             "writeOnly": true
           }
         },
-        "required": ["login", "password"],
+        "required": [
+          "login",
+          "password"
+        ],
         "title": "LoginRequest",
         "type": "object"
       },
@@ -866,6 +1568,58 @@
           "assertion"
         ],
         "title": "ManualRelationRequest",
+        "type": "object"
+      },
+      "MatchReviewNavigation": {
+        "additionalProperties": false,
+        "properties": {
+          "can_decide_hit": {
+            "const": false,
+            "default": false,
+            "title": "Can Decide Hit",
+            "type": "boolean"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "matches_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches Url"
+          },
+          "mention_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mention Url"
+          },
+          "state": {
+            "enum": [
+              "ocr_only",
+              "mention_pair_review",
+              "stale_evidence"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "explanation"
+        ],
+        "title": "MatchReviewNavigation",
         "type": "object"
       },
       "MatchSearch": {
@@ -944,8 +1698,99 @@
             "type": "array"
           }
         },
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "title": "MatchSearch",
+        "type": "object"
+      },
+      "NameCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "alternative_spellings": {
+            "default": [],
+            "items": {
+              "maxLength": 256,
+              "minLength": 2,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Alternative Spellings",
+            "type": "array"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "given_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given Name"
+          },
+          "matching_mode": {
+            "default": "normal",
+            "enum": [
+              "exact",
+              "normal",
+              "fuzzy"
+            ],
+            "title": "Matching Mode",
+            "type": "string"
+          },
+          "patronymic": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patronymic"
+          },
+          "requirement": {
+            "default": "required",
+            "enum": [
+              "required",
+              "preferred"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          },
+          "surname": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surname"
+          }
+        },
+        "title": "NameCriterion",
         "type": "object"
       },
       "NameParts": {
@@ -1025,12 +1870,22 @@
             ]
           },
           "status": {
-            "enum": ["not_processed", "completed", "partial", "failed"],
+            "enum": [
+              "not_processed",
+              "completed",
+              "partial",
+              "failed"
+            ],
             "title": "Status",
             "type": "string"
           }
         },
-        "required": ["document_id", "archive_reference", "status", "pages"],
+        "required": [
+          "document_id",
+          "archive_reference",
+          "status",
+          "pages"
+        ],
         "title": "OCRDocumentRead",
         "type": "object"
       },
@@ -1045,7 +1900,11 @@
           "document_type": {
             "anyOf": [
               {
-                "enum": ["newspaper", "metric_book", "revision_list"],
+                "enum": [
+                  "newspaper",
+                  "metric_book",
+                  "revision_list"
+                ],
                 "type": "string"
               },
               {
@@ -1070,12 +1929,21 @@
             "type": "string"
           },
           "status": {
-            "enum": ["completed", "partial", "failed"],
+            "enum": [
+              "completed",
+              "partial",
+              "failed"
+            ],
             "title": "Status",
             "type": "string"
           }
         },
-        "required": ["document_id", "document_type", "status", "pages"],
+        "required": [
+          "document_id",
+          "document_type",
+          "status",
+          "pages"
+        ],
         "title": "OCRDocumentResult",
         "type": "object"
       },
@@ -1135,7 +2003,12 @@
             "title": "Fragment Id"
           },
           "kind": {
-            "enum": ["block", "line", "word", "fragment"],
+            "enum": [
+              "block",
+              "line",
+              "word",
+              "fragment"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -1159,7 +2032,10 @@
           "review_status": {
             "anyOf": [
               {
-                "enum": ["review_required", "unrecognized"],
+                "enum": [
+                  "review_required",
+                  "unrecognized"
+                ],
                 "type": "string"
               },
               {
@@ -1171,7 +2047,10 @@
           "role": {
             "anyOf": [
               {
-                "enum": ["heading", "heading_candidate"],
+                "enum": [
+                  "heading",
+                  "heading_candidate"
+                ],
                 "type": "string"
               },
               {
@@ -1185,7 +2064,11 @@
             "type": "string"
           }
         },
-        "required": ["kind", "text", "order"],
+        "required": [
+          "kind",
+          "text",
+          "order"
+        ],
         "title": "OCRFragment",
         "type": "object"
       },
@@ -1222,7 +2105,9 @@
             ]
           }
         },
-        "required": ["page"],
+        "required": [
+          "page"
+        ],
         "title": "OCRPageRead",
         "type": "object"
       },
@@ -1230,7 +2115,11 @@
         "additionalProperties": false,
         "properties": {
           "document_type": {
-            "enum": ["newspaper", "metric_book", "revision_list"],
+            "enum": [
+              "newspaper",
+              "metric_book",
+              "revision_list"
+            ],
             "title": "Document Type",
             "type": "string"
           },
@@ -1344,7 +2233,11 @@
             "title": "Recognized Text"
           },
           "status": {
-            "enum": ["completed", "partial", "failed"],
+            "enum": [
+              "completed",
+              "partial",
+              "failed"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -1417,6 +2310,194 @@
         "title": "PageRead",
         "type": "object"
       },
+      "PlaceCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "requirement": {
+            "default": "preferred",
+            "enum": [
+              "required",
+              "preferred"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          },
+          "semantic": {
+            "enum": [
+              "birth",
+              "residence",
+              "death",
+              "event",
+              "document"
+            ],
+            "title": "Semantic",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "semantic",
+          "value"
+        ],
+        "title": "PlaceCriterion",
+        "type": "object"
+      },
+      "ProvenanceRef": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_description": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Description"
+          },
+          "artifact_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artifact Sha256"
+          },
+          "document_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "extraction_version_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Version Id"
+          },
+          "fact_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+              "type": "string"
+            },
+            "title": "Fact Ids",
+            "type": "array"
+          },
+          "input_version_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Input Version Id",
+            "type": "string"
+          },
+          "mention_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+              "type": "string"
+            },
+            "title": "Mention Ids",
+            "type": "array"
+          },
+          "page_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Page Id",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_snapshot_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Snapshot Sha256"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "text_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Text Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "document_id",
+          "page_id",
+          "input_version_id",
+          "text_sha256"
+        ],
+        "title": "ProvenanceRef",
+        "type": "object"
+      },
       "QueryFact": {
         "additionalProperties": false,
         "properties": {
@@ -1449,8 +2530,101 @@
             "$ref": "#/components/schemas/UncertainValue"
           }
         },
-        "required": ["predicate", "value"],
+        "required": [
+          "predicate",
+          "value"
+        ],
         "title": "QueryFact",
+        "type": "object"
+      },
+      "ReadRelationship": {
+        "additionalProperties": false,
+        "description": "Read projection of C-02, never an inferred relationship created by search.\n\nBackend supplies the actual reviewed revision + decision, with batch freshness.\nA local caller supplying these objects is responsible for authenticating review.",
+        "properties": {
+          "confirmation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearcherConfirmation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "decision_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Id"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "object_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Object Id",
+            "type": "string"
+          },
+          "relationship": {
+            "$ref": "#/components/schemas/RelationshipSpec"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "source_refs": {
+            "items": {
+              "$ref": "#/components/schemas/ProvenanceRef"
+            },
+            "minItems": 1,
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "proposed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Subject Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject_id",
+          "object_id",
+          "relationship",
+          "status",
+          "current",
+          "source_refs"
+        ],
+        "title": "ReadRelationship",
         "type": "object"
       },
       "RefreshMatches": {
@@ -1471,7 +2645,10 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["confirm", "reject"],
+            "enum": [
+              "confirm",
+              "reject"
+            ],
             "title": "Action",
             "type": "string"
           },
@@ -1507,7 +2684,12 @@
             "type": "string"
           }
         },
-        "required": ["revision_id", "expected_decision_version", "request_id", "action"],
+        "required": [
+          "revision_id",
+          "expected_decision_version",
+          "request_id",
+          "action"
+        ],
         "title": "RelationDecisionRequest",
         "type": "object"
       },
@@ -1583,14 +2765,24 @@
             "type": "integer"
           }
         },
-        "required": ["items", "publication_threshold", "total", "limit", "offset"],
+        "required": [
+          "items",
+          "publication_threshold",
+          "total",
+          "limit",
+          "offset"
+        ],
         "title": "RelationList",
         "type": "object"
       },
       "RelationRead": {
         "properties": {
           "adoption_basis": {
-            "enum": ["unspecified", "explicit_adoption", "foster_term"],
+            "enum": [
+              "unspecified",
+              "explicit_adoption",
+              "foster_term"
+            ],
             "title": "Adoption Basis",
             "type": "string"
           },
@@ -1633,7 +2825,11 @@
             "type": "integer"
           },
           "direction": {
-            "enum": ["parent_to_child", "adoptive_parent_to_child", "symmetric"],
+            "enum": [
+              "parent_to_child",
+              "adoptive_parent_to_child",
+              "symmetric"
+            ],
             "title": "Direction",
             "type": "string"
           },
@@ -1655,7 +2851,10 @@
             "type": "boolean"
           },
           "freshness": {
-            "enum": ["current", "stale"],
+            "enum": [
+              "current",
+              "stale"
+            ],
             "title": "Freshness",
             "type": "string"
           },
@@ -1688,12 +2887,18 @@
             "title": "Marriage Event"
           },
           "origin": {
-            "enum": ["automatic", "manual"],
+            "enum": [
+              "automatic",
+              "manual"
+            ],
             "title": "Origin",
             "type": "string"
           },
           "parentage": {
-            "enum": ["unknown", "biological"],
+            "enum": [
+              "unknown",
+              "biological"
+            ],
             "title": "Parentage",
             "type": "string"
           },
@@ -1766,7 +2971,11 @@
             "type": "array"
           },
           "status": {
-            "enum": ["proposed", "confirmed", "rejected"],
+            "enum": [
+              "proposed",
+              "confirmed",
+              "rejected"
+            ],
             "title": "Status",
             "type": "string"
           },
@@ -1775,7 +2984,12 @@
             "type": "string"
           },
           "type": {
-            "enum": ["parent", "adoptive_parent", "spouse", "sibling"],
+            "enum": [
+              "parent",
+              "adoptive_parent",
+              "spouse",
+              "sibling"
+            ],
             "title": "Type",
             "type": "string"
           }
@@ -1822,7 +3036,11 @@
         "properties": {
           "adoption_basis": {
             "default": "unspecified",
-            "enum": ["unspecified", "explicit_adoption", "foster_term"],
+            "enum": [
+              "unspecified",
+              "explicit_adoption",
+              "foster_term"
+            ],
             "title": "Adoption Basis",
             "type": "string"
           },
@@ -1842,25 +3060,162 @@
             "title": "Event Id"
           },
           "kind": {
-            "enum": ["parent", "adoptive_parent", "spouse", "sibling"],
+            "enum": [
+              "parent",
+              "adoptive_parent",
+              "spouse",
+              "sibling"
+            ],
             "title": "Kind",
             "type": "string"
           },
           "marital_status": {
             "default": "unspecified",
-            "enum": ["unspecified", "current", "former", "historical"],
+            "enum": [
+              "unspecified",
+              "current",
+              "former",
+              "historical"
+            ],
             "title": "Marital Status",
             "type": "string"
           },
           "parentage": {
             "default": "unknown",
-            "enum": ["unknown", "biological"],
+            "enum": [
+              "unknown",
+              "biological"
+            ],
             "title": "Parentage",
             "type": "string"
           }
         },
-        "required": ["kind"],
+        "required": [
+          "kind"
+        ],
         "title": "RelationshipSpec",
+        "type": "object"
+      },
+      "Relevance": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_version": {
+            "const": "c-03.5-1",
+            "default": "c-03.5-1",
+            "title": "Algorithm Version",
+            "type": "string"
+          },
+          "configuration_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Configuration Sha256",
+            "type": "string"
+          },
+          "explanation": {
+            "default": "Релевантность поиска, не confidence C-01 и не доказательство идентичности.",
+            "title": "Explanation",
+            "type": "string"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelevanceFactor"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "negatives": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelevanceFactor"
+            },
+            "title": "Negatives",
+            "type": "array"
+          },
+          "positives": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelevanceFactor"
+            },
+            "title": "Positives",
+            "type": "array"
+          },
+          "score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "uncertain": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelevanceFactor"
+            },
+            "title": "Uncertain",
+            "type": "array"
+          }
+        },
+        "required": [
+          "score",
+          "configuration_sha256"
+        ],
+        "title": "Relevance",
+        "type": "object"
+      },
+      "RelevanceFactor": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "title": "Criterion",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "impact": {
+            "title": "Impact",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "positive",
+              "negative",
+              "missing",
+              "uncertain"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "requested": {
+            "additionalProperties": true,
+            "title": "Requested",
+            "type": "object"
+          },
+          "values": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "criterion",
+          "kind",
+          "description",
+          "impact"
+        ],
+        "title": "RelevanceFactor",
         "type": "object"
       },
       "ReprocessRequest": {
@@ -1876,8 +3231,37 @@
             "type": "array"
           }
         },
-        "required": ["input_version_ids"],
+        "required": [
+          "input_version_ids"
+        ],
         "title": "ReprocessRequest",
+        "type": "object"
+      },
+      "ResearcherConfirmation": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "minLength": 1,
+            "title": "Basis",
+            "type": "string"
+          },
+          "confirmed_at": {
+            "format": "date-time",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "researcher_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Researcher Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "researcher_id",
+          "confirmed_at",
+          "basis"
+        ],
+        "title": "ResearcherConfirmation",
         "type": "object"
       },
       "ResultList": {
@@ -1912,8 +3296,50 @@
             "type": "integer"
           }
         },
-        "required": ["document_id", "artifacts", "total", "limit", "offset"],
+        "required": [
+          "document_id",
+          "artifacts",
+          "total",
+          "limit",
+          "offset"
+        ],
         "title": "ResultList",
+        "type": "object"
+      },
+      "ReviewSnapshot": {
+        "additionalProperties": false,
+        "description": "Correction ledger metadata; effective values are not immutable OCR evidence.",
+        "properties": {
+          "base_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Base Sha256",
+            "type": "string"
+          },
+          "correction_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+              "type": "string"
+            },
+            "title": "Correction Ids",
+            "type": "array"
+          },
+          "needs_recalculation": {
+            "title": "Needs Recalculation",
+            "type": "boolean"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "base_sha256",
+          "correction_ids",
+          "needs_recalculation"
+        ],
+        "title": "ReviewSnapshot",
         "type": "object"
       },
       "ReviewValue": {
@@ -1956,7 +3382,12 @@
             "title": "Original"
           },
           "precision": {
-            "enum": ["exact", "approximate", "range", "unknown"],
+            "enum": [
+              "exact",
+              "approximate",
+              "range",
+              "unknown"
+            ],
             "title": "Precision",
             "type": "string"
           },
@@ -1973,7 +3404,10 @@
             "title": "Value"
           }
         },
-        "required": ["value", "precision"],
+        "required": [
+          "value",
+          "precision"
+        ],
         "title": "ReviewValue",
         "type": "object"
       },
@@ -2003,8 +3437,324 @@
             "title": "Region Id"
           }
         },
-        "required": ["code", "message"],
+        "required": [
+          "code",
+          "message"
+        ],
         "title": "RunError",
+        "type": "object"
+      },
+      "SearchHit": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis": {
+            "$ref": "#/components/schemas/Analysis"
+          },
+          "archive_description": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Description"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "document_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "extraction_artifact_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Artifact Sha256"
+          },
+          "extraction_version_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Version Id"
+          },
+          "image_url": {
+            "title": "Image Url",
+            "type": "string"
+          },
+          "input_version_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Input Version Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ocr_text",
+              "extracted_mention"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mention_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mention Id"
+          },
+          "original_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Name"
+          },
+          "page_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Page Id",
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerifiedRegion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_matches_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Matches Url"
+          },
+          "schema_version": {
+            "const": "c-03.1",
+            "default": "c-03.1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "source_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "text_artifact_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Artifact Sha256"
+          },
+          "text_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Text Sha256",
+            "type": "string"
+          },
+          "text_url": {
+            "title": "Text Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "document_id",
+          "page_id",
+          "source_id",
+          "input_version_id",
+          "text_sha256",
+          "quote",
+          "image_url",
+          "text_url",
+          "analysis",
+          "current"
+        ],
+        "title": "SearchHit",
+        "type": "object"
+      },
+      "SourceCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_key": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Key"
+          },
+          "field": {
+            "enum": [
+              "document_id",
+              "source_id",
+              "document_type",
+              "archive"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "requirement": {
+            "default": "required",
+            "enum": [
+              "required",
+              "preferred"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "value"
+        ],
+        "title": "SourceCriterion",
+        "type": "object"
+      },
+      "SourceRef": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "page_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Id"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "source_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "document_id",
+          "page_id",
+          "quote"
+        ],
+        "title": "SourceRef",
         "type": "object"
       },
       "StructuredCorrectionList": {
@@ -2029,7 +3779,12 @@
             "type": "integer"
           }
         },
-        "required": ["items", "total", "limit", "offset"],
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
         "title": "StructuredCorrectionList",
         "type": "object"
       },
@@ -2061,7 +3816,11 @@
             "type": "string"
           },
           "operation": {
-            "enum": ["mention_name", "fact_value", "add_fact"],
+            "enum": [
+              "mention_name",
+              "fact_value",
+              "add_fact"
+            ],
             "title": "Operation",
             "type": "string"
           },
@@ -2161,7 +3920,11 @@
             "type": "string"
           },
           "operation": {
-            "enum": ["mention_name", "fact_value", "add_fact"],
+            "enum": [
+              "mention_name",
+              "fact_value",
+              "add_fact"
+            ],
             "title": "Operation",
             "type": "string"
           },
@@ -2299,12 +4062,19 @@
             "title": "Source"
           },
           "status": {
-            "enum": ["available", "stale", "not_extracted"],
+            "enum": [
+              "available",
+              "stale",
+              "not_extracted"
+            ],
             "title": "Status",
             "type": "string"
           }
         },
-        "required": ["page_id", "status"],
+        "required": [
+          "page_id",
+          "status"
+        ],
         "title": "StructuredPage",
         "type": "object"
       },
@@ -2335,7 +4105,11 @@
           },
           "relationships_status": {
             "default": "pending",
-            "enum": ["pending", "current", "stale"],
+            "enum": [
+              "pending",
+              "current",
+              "stale"
+            ],
             "title": "Relationships Status",
             "type": "string"
           },
@@ -2363,7 +4137,10 @@
             "type": "string"
           }
         },
-        "required": ["document_id", "pages"],
+        "required": [
+          "document_id",
+          "pages"
+        ],
         "title": "StructuredResult",
         "type": "object"
       },
@@ -2429,6 +4206,40 @@
         "title": "StructuredReview",
         "type": "object"
       },
+      "TextCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "matching_mode": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "exact"
+            ],
+            "title": "Matching Mode",
+            "type": "string"
+          },
+          "requirement": {
+            "default": "required",
+            "enum": [
+              "required",
+              "preferred"
+            ],
+            "title": "Requirement",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TextCriterion",
+        "type": "object"
+      },
       "TokenRead": {
         "properties": {
           "access_token": {
@@ -2450,7 +4261,11 @@
             "$ref": "#/components/schemas/UserRead"
           }
         },
-        "required": ["access_token", "expires_at", "user"],
+        "required": [
+          "access_token",
+          "expires_at",
+          "user"
+        ],
         "title": "TokenRead",
         "type": "object"
       },
@@ -2494,7 +4309,12 @@
           },
           "precision": {
             "default": "unknown",
-            "enum": ["exact", "approximate", "range", "unknown"],
+            "enum": [
+              "exact",
+              "approximate",
+              "range",
+              "unknown"
+            ],
             "title": "Precision",
             "type": "string"
           },
@@ -2525,13 +4345,99 @@
             "type": "string"
           },
           "role": {
-            "enum": ["viewer", "researcher"],
+            "enum": [
+              "viewer",
+              "researcher"
+            ],
             "title": "Role",
             "type": "string"
           }
         },
-        "required": ["id", "login", "role"],
+        "required": [
+          "id",
+          "login",
+          "role"
+        ],
         "title": "UserRead",
+        "type": "object"
+      },
+      "VerifiedRegion": {
+        "additionalProperties": false,
+        "description": "Character offsets are Python Unicode indices; bbox uses original image pixels.",
+        "properties": {
+          "bbox": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Bbox",
+            "type": "array"
+          },
+          "end": {
+            "exclusiveMinimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "fragment_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Fragment Id",
+            "type": "string"
+          },
+          "image_height": {
+            "exclusiveMinimum": 0.0,
+            "title": "Image Height",
+            "type": "integer"
+          },
+          "image_width": {
+            "exclusiveMinimum": 0.0,
+            "title": "Image Width",
+            "type": "integer"
+          },
+          "input_version_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Input Version Id",
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Text Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fragment_id",
+          "input_version_id",
+          "text_sha256",
+          "start",
+          "end",
+          "quote",
+          "bbox",
+          "image_width",
+          "image_height"
+        ],
+        "title": "VerifiedRegion",
         "type": "object"
       }
     },
@@ -2549,6 +4455,133 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/archive-search": {
+      "post": {
+        "description": "Read-only C-03.5 search over existing C-03 indexes. No OCR, indexing, pair creation or decisions. Names: exact/normal/fuzzy; text: exact/normal. Dates/places/relatives default to preferred; use requirement=required for strict filters. Confirmed current C-02 relations by default; include_proposed_relationships is explicit opt-in, rejected/stale relations never prove kinship. Only score_desc is supported, with deterministic source/version tie breakers. Counts and ordering apply to the disclosed bounded pool; truncated signals incomplete coverage. Cursor continues that pool, and changed snapshots return 409. Use existing protected source endpoints with the Authorization header.",
+        "operationId": "archive_search_api_v1_archive_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveSearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search processed archive documents (researcher only)",
+        "tags": [
+          "archive-search"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "login_api_v1_auth_login_post",
@@ -2595,7 +4628,9 @@
           }
         },
         "summary": "Login",
-        "tags": ["authentication"]
+        "tags": [
+          "authentication"
+        ]
       }
     },
     "/api/v1/auth/logout": {
@@ -2632,7 +4667,9 @@
           }
         ],
         "summary": "Logout",
-        "tags": ["authentication"]
+        "tags": [
+          "authentication"
+        ]
       }
     },
     "/api/v1/auth/me": {
@@ -2676,7 +4713,9 @@
           }
         ],
         "summary": "Me",
-        "tags": ["authentication"]
+        "tags": [
+          "authentication"
+        ]
       }
     },
     "/api/v1/documents": {
@@ -2690,7 +4729,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["newspaper", "metric_book", "revision_list", "other"],
+                  "enum": [
+                    "newspaper",
+                    "metric_book",
+                    "revision_list",
+                    "other"
+                  ],
                   "type": "string"
                 },
                 {
@@ -2833,7 +4877,9 @@
           }
         ],
         "summary": "List Documents",
-        "tags": ["documents"]
+        "tags": [
+          "documents"
+        ]
       },
       "post": {
         "operationId": "create_document_api_v1_documents_post",
@@ -2908,7 +4954,12 @@
                     "title": "Inventory"
                   },
                   "kind": {
-                    "enum": ["newspaper", "metric_book", "revision_list", "other"],
+                    "enum": [
+                      "newspaper",
+                      "metric_book",
+                      "revision_list",
+                      "other"
+                    ],
                     "title": "Kind",
                     "type": "string"
                   },
@@ -2968,7 +5019,10 @@
                     "title": "Title"
                   }
                 },
-                "required": ["kind", "file"],
+                "required": [
+                  "kind",
+                  "file"
+                ],
                 "title": "DocumentUpload",
                 "type": "object"
               }
@@ -3084,7 +5138,9 @@
           }
         ],
         "summary": "Create Document",
-        "tags": ["documents"]
+        "tags": [
+          "documents"
+        ]
       }
     },
     "/api/v1/documents/{document_id}": {
@@ -3209,7 +5265,9 @@
           }
         ],
         "summary": "Get Document",
-        "tags": ["documents"]
+        "tags": [
+          "documents"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/jobs": {
@@ -3298,7 +5356,9 @@
           }
         ],
         "summary": "Document Jobs",
-        "tags": ["processing"]
+        "tags": [
+          "processing"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/ocr": {
@@ -3353,7 +5413,9 @@
           }
         ],
         "summary": "Document Ocr",
-        "tags": ["results"]
+        "tags": [
+          "results"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/pages": {
@@ -3482,7 +5544,9 @@
           }
         ],
         "summary": "List Pages",
-        "tags": ["documents"]
+        "tags": [
+          "documents"
+        ]
       },
       "post": {
         "operationId": "add_page_api_v1_documents__document_id__pages_post",
@@ -3538,7 +5602,10 @@
                     "title": "Scan Number"
                   }
                 },
-                "required": ["page_number", "file"],
+                "required": [
+                  "page_number",
+                  "file"
+                ],
                 "title": "PageUpload",
                 "type": "object"
               }
@@ -3654,7 +5721,9 @@
           }
         ],
         "summary": "Add Page",
-        "tags": ["documents"]
+        "tags": [
+          "documents"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/pages/{page_id}/image": {
@@ -3801,7 +5870,9 @@
           }
         ],
         "summary": "Get Image",
-        "tags": ["documents"]
+        "tags": [
+          "documents"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/pages/{page_id}/ocr": {
@@ -3881,7 +5952,9 @@
           }
         ],
         "summary": "Page Ocr",
-        "tags": ["results"]
+        "tags": [
+          "results"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/pages/{page_id}/ocr/reprocess": {
@@ -3975,7 +6048,9 @@
           }
         ],
         "summary": "Reprocess Page",
-        "tags": ["processing"]
+        "tags": [
+          "processing"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/reprocess": {
@@ -4040,7 +6115,9 @@
           }
         ],
         "summary": "Reprocess",
-        "tags": ["results"]
+        "tags": [
+          "results"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/results": {
@@ -4118,7 +6195,9 @@
           }
         ],
         "summary": "Results",
-        "tags": ["results"]
+        "tags": [
+          "results"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/results/{version_id}": {
@@ -4182,7 +6261,9 @@
           }
         ],
         "summary": "Result",
-        "tags": ["results"]
+        "tags": [
+          "results"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/results/{version_id}/corrections": {
@@ -4256,7 +6337,9 @@
           }
         ],
         "summary": "Correction",
-        "tags": ["results"]
+        "tags": [
+          "results"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/structured": {
@@ -4311,7 +6394,9 @@
           }
         ],
         "summary": "Structured",
-        "tags": ["results"]
+        "tags": [
+          "results"
+        ]
       }
     },
     "/api/v1/documents/{document_id}/structured/corrections": {
@@ -4405,7 +6490,9 @@
           }
         ],
         "summary": "Structured Corrections",
-        "tags": ["results"]
+        "tags": [
+          "results"
+        ]
       },
       "post": {
         "operationId": "structured_correction_api_v1_documents__document_id__structured_corrections_post",
@@ -4468,7 +6555,9 @@
           }
         ],
         "summary": "Structured Correction",
-        "tags": ["results"]
+        "tags": [
+          "results"
+        ]
       }
     },
     "/api/v1/jobs/{job_id}": {
@@ -4553,7 +6642,9 @@
           }
         ],
         "summary": "Job Status",
-        "tags": ["processing"]
+        "tags": [
+          "processing"
+        ]
       }
     },
     "/api/v1/matches/index": {
@@ -4620,7 +6711,9 @@
           }
         ],
         "summary": "Index",
-        "tags": ["matching"]
+        "tags": [
+          "matching"
+        ]
       }
     },
     "/api/v1/matches/search": {
@@ -4672,7 +6765,9 @@
           }
         ],
         "summary": "Search",
-        "tags": ["matching"]
+        "tags": [
+          "matching"
+        ]
       }
     },
     "/api/v1/matches/{match_id}": {
@@ -4749,7 +6844,9 @@
           }
         ],
         "summary": "Detail",
-        "tags": ["matching"]
+        "tags": [
+          "matching"
+        ]
       }
     },
     "/api/v1/matches/{match_id}/decision": {
@@ -4812,7 +6909,9 @@
           }
         ],
         "summary": "Decision",
-        "tags": ["matching"]
+        "tags": [
+          "matching"
+        ]
       }
     },
     "/api/v1/matches/{match_id}/revisions": {
@@ -4889,7 +6988,9 @@
           }
         ],
         "summary": "Revisions",
-        "tags": ["matching"]
+        "tags": [
+          "matching"
+        ]
       }
     },
     "/api/v1/mentions": {
@@ -5028,7 +7129,13 @@
             "required": false,
             "schema": {
               "default": "none",
-              "enum": ["none", "surname", "place", "period", "confirmed"],
+              "enum": [
+                "none",
+                "surname",
+                "place",
+                "period",
+                "confirmed"
+              ],
               "title": "Group By",
               "type": "string"
             }
@@ -5070,7 +7177,9 @@
           }
         ],
         "summary": "Mentions",
-        "tags": ["matching"]
+        "tags": [
+          "matching"
+        ]
       }
     },
     "/api/v1/mentions/{mention_id}": {
@@ -5123,7 +7232,9 @@
           }
         ],
         "summary": "Mention",
-        "tags": ["matching"]
+        "tags": [
+          "matching"
+        ]
       }
     },
     "/api/v1/mentions/{mention_id}/matches": {
@@ -5200,7 +7311,9 @@
           }
         ],
         "summary": "Matches",
-        "tags": ["matching"]
+        "tags": [
+          "matching"
+        ]
       },
       "post": {
         "operationId": "refresh_api_v1_mentions__mention_id__matches_post",
@@ -5261,7 +7374,9 @@
           }
         ],
         "summary": "Refresh",
-        "tags": ["matching"]
+        "tags": [
+          "matching"
+        ]
       }
     },
     "/api/v1/relationships": {
@@ -5292,7 +7407,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["parent", "adoptive_parent", "spouse", "sibling"],
+                  "enum": [
+                    "parent",
+                    "adoptive_parent",
+                    "spouse",
+                    "sibling"
+                  ],
                   "type": "string"
                 },
                 {
@@ -5309,7 +7429,11 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["proposed", "confirmed", "rejected"],
+                  "enum": [
+                    "proposed",
+                    "confirmed",
+                    "rejected"
+                  ],
                   "type": "string"
                 },
                 {
@@ -5378,7 +7502,12 @@
             "required": false,
             "schema": {
               "default": "id",
-              "enum": ["id", "confidence_desc", "confidence_asc", "newest"],
+              "enum": [
+                "id",
+                "confidence_desc",
+                "confidence_asc",
+                "newest"
+              ],
               "title": "Sort",
               "type": "string"
             }
@@ -5514,7 +7643,9 @@
           }
         ],
         "summary": "Relationships",
-        "tags": ["relationships"]
+        "tags": [
+          "relationships"
+        ]
       }
     },
     "/api/v1/relationships/infer": {
@@ -5568,7 +7699,9 @@
           }
         ],
         "summary": "Infer",
-        "tags": ["relationships"]
+        "tags": [
+          "relationships"
+        ]
       }
     },
     "/api/v1/relationships/manual": {
@@ -5622,7 +7755,9 @@
           }
         ],
         "summary": "Manual",
-        "tags": ["relationships"]
+        "tags": [
+          "relationships"
+        ]
       }
     },
     "/api/v1/relationships/{relationship_id}": {
@@ -5677,7 +7812,9 @@
           }
         ],
         "summary": "Detail",
-        "tags": ["relationships"]
+        "tags": [
+          "relationships"
+        ]
       }
     },
     "/api/v1/relationships/{relationship_id}/decision": {
@@ -5742,7 +7879,9 @@
           }
         ],
         "summary": "Decision",
-        "tags": ["relationships"]
+        "tags": [
+          "relationships"
+        ]
       }
     },
     "/api/v1/relationships/{relationship_id}/history": {
@@ -5821,7 +7960,9 @@
           }
         ],
         "summary": "History",
-        "tags": ["relationships"]
+        "tags": [
+          "relationships"
+        ]
       }
     }
   }

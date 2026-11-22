@@ -15,7 +15,17 @@ from genealogy_api.errors import install_handlers
 from genealogy_api.file_storage import FileStorage, LocalFileStorage
 from genealogy_api.repositories.health import HealthRepository
 from genealogy_api.request_logging import RequestLoggingMiddleware
-from genealogy_api.routes import auth, documents, health, jobs, matches, relationships, results, v1
+from genealogy_api.routes import (
+    archive_search,
+    auth,
+    documents,
+    health,
+    jobs,
+    matches,
+    relationships,
+    results,
+    v1,
+)
 from genealogy_api.schemas.health import ErrorResponse
 from genealogy_api.services.health import HealthService, Probe
 from genealogy_api.upload_limits import UploadSizeLimitMiddleware
@@ -98,6 +108,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(v1.router)
     app.include_router(auth.router)
+    app.include_router(archive_search.router)
     for router in (
         documents.router,
         jobs.router,
