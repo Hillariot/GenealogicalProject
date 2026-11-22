@@ -140,3 +140,13 @@ it('expires at the server-provided deadline without waiting for another API requ
   expect(screen.getByRole('heading', { name: 'Вход в архив' })).toBeVisible();
   expect(screen.getByText('Сессия завершена. Войдите снова.')).toBeVisible();
 });
+
+it('keeps actual spaces between login headline words when mobile hides line breaks', () => {
+  transportFor(researcher);
+  start('/login');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+    'История семьи начинается с документа.',
+  );
+  const icon = window.document.querySelector<HTMLImageElement>('.brand-icon');
+  expect(icon?.getAttribute('src')).toMatch(/istoki\.svg$/);
+});

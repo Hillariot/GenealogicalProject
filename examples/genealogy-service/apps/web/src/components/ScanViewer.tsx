@@ -90,13 +90,14 @@ export function ScanViewer({ page }: { page: Page }) {
             100%
           </button>
           <button
+            title="Показать скан целиком в области просмотра"
             disabled={!url}
             onClick={() => {
               setFit(true);
               setFrameSize((value) => ({ ...value }));
             }}
           >
-            Вписать
+            Скан целиком
           </button>
         </div>
       </div>

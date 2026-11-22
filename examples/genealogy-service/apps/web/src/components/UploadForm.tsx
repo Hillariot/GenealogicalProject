@@ -101,20 +101,28 @@ export function UploadForm({
     >
       <fieldset disabled={busy || uncertain}>
         <legend>{documentId ? 'Следующая страница' : '01 / Изображение и описание'}</legend>
-        <label className="file-picker">
-          Скан документа
-          <input
-            name="file"
-            type="file"
-            accept=".jpg,.jpeg,.png,.tif,.tiff,image/jpeg,image/png,image/tiff"
-            required
-            onChange={(event) => setFileName(event.target.files?.[0]?.name || '')}
-          />
-          <span>{fileName || 'Выберите файл на компьютере'}</span>
+        <div className="file-picker">
+          <label className="file-trigger">
+            <span className="sr-only">Скан документа</span>
+            <input
+              className="file-input"
+              name="file"
+              type="file"
+              accept=".jpg,.jpeg,.png,.tif,.tiff,image/jpeg,image/png,image/tiff"
+              required
+              onChange={(event) => setFileName(event.target.files?.[0]?.name || '')}
+            />
+            <span className="file-button" aria-hidden="true">
+              Выбрать файл
+            </span>
+          </label>
+          <span className="selectable-text" role="status">
+            {fileName || 'Файл не выбран'}
+          </span>
           <small>
             JPEG, PNG, одностраничный TIFF · до {Math.round(MAX_UPLOAD_BYTES / 1048576)} МиБ
           </small>
-        </label>
+        </div>
         <p className="muted">
           Каждый скан загружается отдельной страницей. Окончательную проверку формата, размера и
           числа кадров выполняет сервер.

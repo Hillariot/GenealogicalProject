@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { errorText } from '../api/client';
+import { BrandIcon } from '../components/BrandIcon';
 import { ErrorBox } from '../components/common';
 export function Login() {
   const { user, notice, login } = useAuth();
@@ -32,19 +33,20 @@ export function Login() {
     <main className="login-page">
       <section className="login-story">
         <div className="brand">
-          И<span>·</span> ИСТОКИ
+          <BrandIcon />
+          ИСТОКИ
         </div>
         <div>
           <p className="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО ИССЛЕДОВАТЕЛЯ</p>
           <h1>
-            История семьи
+            История семьи{' '}
             <br />
-            начинается
+            начинается{' '}
             <br />
             <em>с документа.</em>
           </h1>
           <p>
-            Сохраняйте первоисточники, собирайте архив
+            Сохраняйте первоисточники, собирайте архив{' '}
             <br />и следите за обработкой исторических записей.
           </p>
         </div>

@@ -38,7 +38,7 @@ it('fetches the selected protected scan, fits/zooms without distortion, and revo
   expect(image).toHaveStyle({ width: '355px', height: '710px' });
   fireEvent.click(screen.getByRole('button', { name: '100%' }));
   expect(image).toHaveStyle({ width: '1000px', height: '2000px' });
-  fireEvent.click(screen.getByRole('button', { name: 'Вписать' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Скан целиком' }));
   expect(image).toHaveStyle({ width: '284px', height: '568px' });
   const firstSignal = vi.mocked(api.image).mock.calls[0][2];
   rerender(<ScanViewer page={page2} />);

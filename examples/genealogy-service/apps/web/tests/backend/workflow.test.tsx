@@ -177,6 +177,8 @@ it('uploads, corrects OCR, re-extracts frozen text, edits one fact and reopens p
   await fixture('--seed-ocr', id);
   await userEvent.click(screen.getByRole('button', { name: 'Обновить историю' }));
   const editor = await screen.findByRole('textbox', { name: 'Текст страницы' });
+  expect(editor).toHaveAttribute('readonly');
+  await userEvent.click(screen.getByRole('button', { name: 'Вписать текст' }));
   await waitFor(() => {
     expect(editor).toBeEnabled();
     expect(editor).not.toHaveAttribute('readonly');
@@ -227,6 +229,8 @@ it('uploads, corrects OCR, re-extracts frozen text, edits one fact and reopens p
   await login();
   await userEvent.click(await screen.findByRole('link', { name: 'Сквозной тест источника' }));
   expect(await screen.findByText('1862', { selector: '.fact-value' })).toBeVisible();
+  expect(await screen.findByRole('textbox', { name: 'Текст страницы' })).toHaveValue(text);
+  expect(screen.getByRole('textbox', { name: 'Текст страницы' })).toHaveAttribute('readonly');
   expect(screen.getByText('Автоматическое значение:', { exact: false })).toHaveTextContent('1861');
   expect(screen.getByText(/Зависимые предположения требуют пересмотра/)).toBeVisible();
 }, 360000);

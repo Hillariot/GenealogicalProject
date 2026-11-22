@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError, errorText, isAbort } from '../api/client';
 import type { Artifact } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
@@ -18,6 +18,11 @@ export function OcrEditor({
   const value = textVersion(version)!;
   const original = value.text ?? '';
   const [text, setText] = useState(original);
+  const [editing, setEditing] = useState(false);
+  const editorId = useId();
+  const textInput = useRef<HTMLTextAreaElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
@@ -29,6 +34,11 @@ export function OcrEditor({
   const attempt = useRef<{ version: string; text: string; id: string } | null>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
+    if (editing) textInput.current?.focus();
+    else if (wasEditing.current) editButton.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+  useEffect(() => {
     setDirty(dirty);
   }, [dirty, setDirty]);
   const lastDiscard = useRef(discardRevision);
@@ -36,6 +46,9 @@ export function OcrEditor({
     if (lastDiscard.current !== discardRevision) {
       lastDiscard.current = discardRevision;
       setText(original);
+      setEditing(false);
+      setError('');
+      setConflict(false);
     }
   }, [discardRevision, original]);
   useEffect(
@@ -46,7 +59,7 @@ export function OcrEditor({
     [setDirty],
   );
   async function save() {
-    if (!writable || !dirty || lock.current) return;
+    if (!writable || !editing || !dirty || lock.current) return;
     lock.current = true;
     setBusy(true);
     setError('');
@@ -118,18 +131,41 @@ export function OcrEditor({
       {value.status === 'partial' && (
         <p className="warning">Распознавание завершено частично. Проверьте текст по оригиналу.</p>
       )}
+      {writable && !editing && (
+        <div className="editor-actions">
+          <button
+            ref={editButton}
+            type="button"
+            className="primary"
+            aria-controls={editorId}
+            title="Вручную исправить распознанный текст или вписать транскрипцию"
+            disabled={busy || anyDirty}
+            onClick={() => setEditing(true)}
+          >
+            Вписать текст
+          </button>
+        </div>
+      )}
+      {editing && (
+        <p className="notice" role="status">
+          Ручное редактирование. Исправьте текст по скану, затем сохраните или отмените изменения.
+        </p>
+      )}
       <label className="ocr-text-label">
         Текст страницы
         <textarea
+          id={editorId}
+          ref={textInput}
           aria-label="Текст страницы"
           className="ocr-text"
           value={text}
-          readOnly={!writable || busy || (anyDirty && !dirty)}
+          readOnly={!editing || !writable || busy || (anyDirty && !dirty)}
           maxLength={2000000}
           spellCheck={false}
           autoCorrect="off"
           autoCapitalize="off"
           onChange={(event) => {
+            if (!editing || !writable || busy || (anyDirty && !dirty)) return;
             setText(event.target.value);
             setDirty(event.target.value !== original);
           }}
@@ -151,14 +187,34 @@ export function OcrEditor({
           </p>
         </div>
       )}
-      {writable && (
+      {writable && editing && (
         <div className="editor-footer">
           <span role="status">
             {dirty ? 'Есть несохранённые изменения' : 'Текст версии с сервера'}
           </span>
-          <button className="primary" disabled={!dirty || busy} onClick={() => void save()}>
-            {busy ? 'Сохраняем…' : 'Сохранить новую версию'}
-          </button>
+          <div className="editor-actions">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setText(original);
+                setDirty(false);
+                setEditing(false);
+                setError('');
+                setConflict(false);
+              }}
+            >
+              Отменить редактирование
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={!dirty || busy}
+              onClick={() => void save()}
+            >
+              {busy ? 'Сохраняем…' : 'Сохранить новую версию'}
+            </button>
+          </div>
         </div>
       )}
       <p className="muted editor-note">
