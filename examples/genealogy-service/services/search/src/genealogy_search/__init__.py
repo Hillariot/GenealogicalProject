@@ -81,3 +81,22 @@ __all__ = [
     "normalize_query",
     "with_confirmed_links",
 ]
+
+from .person_names import (
+    NameAlias,
+    NameSearchConfig,
+    NameSearchResult,
+    page_name_hits,
+    prepare_names,
+)
+from .person_postgres import PostgresPersonSearch, backend_person_search
+
+__all__ += [
+    "NameAlias",
+    "NameSearchConfig",
+    "NameSearchResult",
+    "page_name_hits",
+    "prepare_names",
+    "PostgresPersonSearch",
+    "backend_person_search",
+]

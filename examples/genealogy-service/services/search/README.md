@@ -376,3 +376,93 @@ HTTP и конкурентной нагрузки. Production SLA не уста�
 SearchQuery/SearchHit C-03.1 не менялись. Это отличает новую выдачу с highlights
 и cursor от прежнего контракта с matched_in_pool/offset. Кеш нормализации при
 проверке ограничен 1024 токенами одной страницы и не переносится между вызовами.
+
+
+## C-03.4 — поиск ФИО по упоминаниям и OCR
+
+`backend_person_search(results, config=NameSearchConfig(...))` использует тот же
+ResultService/Database и принятые индексы C-03.2. Это асинхронный Python API,
+соседний с `backend_fulltext_search`; маршруты HTTP не добавляются.
+`PostgresPersonSearch(database, load_page, config=...)` позволяет передать свой
+проверяющий загрузчик SearchPage в той же read-only транзакции. Корпус должен быть
+заранее авторизован вызывающим приложением. Schema/index rebuild не нужны.
+
+```python
+from genealogy_search import NameSearchConfig, SearchQuery, backend_person_search
+
+search = backend_person_search(
+    results,
+    config=NameSearchConfig(
+        fuzzy_threshold=0.8,
+        min_fuzzy_length=5,
+        candidate_budget=30,
+    ),
+)
+query = SearchQuery(surname="Петров", given_name="Иван", mode="fuzzy", limit=20)
+batch = await search.search(query)
+while batch.next_cursor is not None:
+    # Обработать batch.items, даже если промежуточная страница пуста.
+    batch = await search.search(query, cursor=batch.next_cursor)
+```
+
+Компоненты независимы; отсутствие отчества не создаёт выдуманное значение.
+В `text` этого специализированного API передаётся неразмеченное имя из 1–3 слов,
+например `text="Иванович Петров Иван"`. Размеченные поля и text вместе запрещены.
+Размеченные name.parts проверяются по ролям. При полностью отсутствующих parts
+проверяются токены имени существующего PersonMention и явно возвращаются
+`unparsed_name_components`/ambiguities; роли полей остаются непроверенными.
+OCR всегда возвращает только текстовое свидетельство, без mention_id.
+
+`alternative_spellings` — до 8 дополнительных полных поисковых шаблонов. Если
+заданы поля, альтернативный шаблон содержит ровно столько же слов в порядке
+surname/given_name/patronymic с пропуском незаданных полей. Например:
+`SearchQuery(surname="Кузнецов", given_name="Иван", alternative_spellings=("Кузнецофф Иван",))`.
+Нет неявного распространения варианта одного человека на другие записи.
+
+C-01 нормализует ѣ/е, і/и, ѳ/ф, ё/е, регистр и конечный ъ. Оригинальные цитаты
+и SHA не меняются. Из C-01 берутся только прямые known_variant имён; tentative
+вроде Саша/Александр отключены. Для неразмеченного многословного имени это
+гипотеза варианта имени без утверждения роли; для surname такие ссылки не применяются.
+Другие исторические фамилии, отчества и допустимые случаи ѵ/и задаются явным
+`NameAlias(component=..., left=..., right=..., reason=...)` в config.aliases.
+Ключи должны быть нормализованы. Глобальной замены ѵ нет.
+
+Normal не использует редакционные ошибки; exact проверяет буквальные компоненты
+с учётом регистра. Fuzzy расширяет каждый исходный компонент максимум на одну
+вставку/удаление/замену/соседнюю перестановку и проверяет результат C-01 OSA/OCR
+с порогом. По умолчанию fuzzy запрещён для компонентов короче 5 букв. Варианты
+не расширяются транзитивно. Составные имена с дефисом сейчас отклоняются явно.
+
+OCR-контекст: максимум 5 токенов и 256 символов, без пересечения `. ; ! ?`.
+Параметры `window_tokens` (3–8) и `window_characters` (16–1024) конфигурируемы.
+Компоненты — по одному токену длиной 2–64, общий бюджет expansions 20000,
+candidate_budget 1–100. Даты/места/родственники не поддержаны этим анализатором.
+Полнотекстовый API C-03.3 продолжает обслуживать произвольные текстовые запросы.
+
+NameSearchResult (`c-03.4`) содержит проверенные SearchHit, next_cursor,
+examined_pages, candidate_budget, ordering, deduplication, review_pending_pages.
+Курсор привязан к query/config и PostgreSQL snapshot; изменение видимости требует
+рестарта. Пагинация поддерживает несколько результатов внутри одной страницы.
+Порядок — page_id (либо source/document/page при source_asc), затем структурированные
+упоминания по score и OCR по координатам. `score_desc` здесь НЕ означает глобальную
+сортировку всего архива. Каждый batch — ограниченная часть keyset-прохода.
+
+Score — эвристика сходства строк: exact 100, normalized 98, вариант 94,
+fuzzy 100 × C-01 similarity (OCR-гипотеза C-01 может дать 95). Это не вероятность
+идентичности. OCR подавляется как дубликат только внутри совпавшего проверенного
+mention-span той же версии; различные mention IDs и страницы сохраняются.
+Без span оба свидетельства остаются раздельными.
+
+Если индекс содержит structured corrections, неподтверждённая подстановка в
+неизменяемый extraction не выполняется. OCR остаётся доступен, а число таких
+проверенных страниц возвращается в review_pending_pages; поиск только по новому
+исправленному ФИО может быть пуст до нового extraction. Это ограничение адаптера.
+
+Новые тесты БД находятся в `integration`, чтобы офлайн unit-fixture не открывала
+сокеты. Из корня добавьте api/tests и локальные src в PYTHONPATH, установите явный
+GENEALOGY_TEST_POSTGRES_URL на loopback *_test и запустите
+`python -m pytest examples/genealogy-service/services/search/integration -q`.
+C034_BENCHMARK_OUTPUT может указывать на абсолютный путь
+`services/search/benchmarks/c034-postgres.json`. Подробные результаты и пределы —
+в корневом `C-03.4-report.md`. PostgreSQL suites с курсорами запускайте последовательно:
+параллельные записи даже в другой схеме делают snapshot cursor устаревшим.
