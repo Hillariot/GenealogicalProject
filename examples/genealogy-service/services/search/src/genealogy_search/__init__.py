@@ -9,6 +9,25 @@ from .adapters import (
     from_text_artifact,
     with_confirmed_links,
 )
+from .combined import (
+    CombinedConfig,
+    CombinedHit,
+    CombinedQuery,
+    CombinedResult,
+    DateCriterion,
+    KinshipCriterion,
+    NameCriterion,
+    PlaceAlias,
+    PlaceCriterion,
+    ReadRelationship,
+    Relevance,
+    RelevanceFactor,
+    SearchBudgetExceeded,
+    SourceCriterion,
+    TextCriterion,
+    combined_search,
+)
+from .combined_postgres import PostgresCombinedSearch, backend_combined_search
 from .contracts import (
     CandidateAnalyzer,
     CandidateProvider,
@@ -99,4 +118,26 @@ __all__ += [
     "prepare_names",
     "PostgresPersonSearch",
     "backend_person_search",
+]
+
+
+__all__ += [
+    "CombinedConfig",
+    "CombinedHit",
+    "CombinedQuery",
+    "CombinedResult",
+    "DateCriterion",
+    "KinshipCriterion",
+    "NameCriterion",
+    "PlaceAlias",
+    "PlaceCriterion",
+    "ReadRelationship",
+    "Relevance",
+    "RelevanceFactor",
+    "SearchBudgetExceeded",
+    "SourceCriterion",
+    "TextCriterion",
+    "combined_search",
+    "PostgresCombinedSearch",
+    "backend_combined_search",
 ]
