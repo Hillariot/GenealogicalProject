@@ -1,3 +1,4 @@
+import type { ArchiveSearchRequest, ArchiveSearchResponse } from './archiveSearch';
 import type { MatchList, MatchDetail, MatchDecision } from './matches';
 import type {
   Relation,
@@ -53,7 +54,8 @@ export class ApiError extends Error {
 }
 export const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Не удалось выполнить запрос.';
-export const isAbort = (error: unknown) => error instanceof Error && error.name === 'AbortError';
+export const isAbort = (error: unknown) =>
+  (error instanceof Error || error instanceof DOMException) && error.name === 'AbortError';
 
 export class ApiClient {
   private token: string | null = null;
@@ -215,6 +217,14 @@ export class ApiClient {
         new URLSearchParams({ limit: '20', offset: String(offset) }),
       { signal },
     );
+  }
+  archiveSearch(body: ArchiveSearchRequest, signal?: AbortSignal) {
+    return this.request<ArchiveSearchResponse>('/archive-search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
   }
   searchPersons(body: PersonSearchRequest, signal?: AbortSignal) {
     return this.request<PersonSearchResult>('/matches/search', {

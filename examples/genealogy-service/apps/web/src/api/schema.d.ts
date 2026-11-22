@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+  '/api/v1/archive-search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Search processed archive documents (researcher only)
+     * @description Read-only C-03.5 search over existing C-03 indexes. No OCR, indexing, pair creation or decisions. Names: exact/normal/fuzzy; text: exact/normal. Dates/places/relatives default to preferred; use requirement=required for strict filters. Confirmed current C-02 relations by default; include_proposed_relationships is explicit opt-in, rejected/stale relations never prove kinship. Only score_desc is supported, with deterministic source/version tie breakers. Counts and ordering apply to the disclosed bounded pool; truncated signals incomplete coverage. Cursor continues that pool, and changed snapshots return 409. Use existing protected source endpoints with the Authorization header.
+     */
+    post: operations['archive_search_api_v1_archive_search_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/auth/login': {
     parameters: {
       query?: never;
@@ -556,6 +576,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** Analysis */
+    Analysis: {
+      /**
+       * Ambiguities
+       * @default []
+       */
+      ambiguities: string[];
+      /**
+       * Contradictions
+       * @default []
+       */
+      contradictions: string[];
+      /** Explanations */
+      explanations: string[];
+      /** Score */
+      score: number;
+    };
     /** ArchiveRead */
     ArchiveRead: {
       /** Description */
@@ -572,6 +609,150 @@ export interface components {
       repository: string | null;
       /** Sheets */
       sheets: string | null;
+    };
+    /** ArchiveSearchHit */
+    ArchiveSearchHit: {
+      /** Document Api Url */
+      document_api_url: string;
+      /** Document Url */
+      document_url: string;
+      evidence: components['schemas']['SearchHit'];
+      /** Extraction Url */
+      extraction_url: string | null;
+      /**
+       * Facts
+       * @default []
+       */
+      facts: components['schemas']['Fact'][];
+      /** Hit Id */
+      hit_id: string;
+      match_review: components['schemas']['MatchReviewNavigation'];
+      /**
+       * Relationships
+       * @default []
+       */
+      relationships: components['schemas']['ReadRelationship'][];
+      relevance: components['schemas']['Relevance'];
+    };
+    /**
+     * ArchiveSearchRequest
+     * @description All filters retain C-03.5 required/preferred semantics.
+     *
+     *     Fuzzy applies to names only. The supported sort is bounded-pool relevance
+     *     with deterministic source/version/occurrence tie breakers.
+     */
+    ArchiveSearchRequest: {
+      /**
+       * Conflict Policy
+       * @default allow_alternatives
+       * @enum {string}
+       */
+      conflict_policy: 'allow_alternatives' | 'reject';
+      /** Cursor */
+      cursor?: string | null;
+      /**
+       * Dates
+       * @default []
+       */
+      dates: components['schemas']['DateCriterion'][];
+      /**
+       * Include Proposed Relationships
+       * @default false
+       */
+      include_proposed_relationships: boolean;
+      /**
+       * Include Stale
+       * @default false
+       */
+      include_stale: boolean;
+      /**
+       * Limit
+       * @default 20
+       */
+      limit: number;
+      name?: components['schemas']['NameCriterion'] | null;
+      /**
+       * Places
+       * @default []
+       */
+      places: components['schemas']['PlaceCriterion'][];
+      /**
+       * Relatives
+       * @default []
+       */
+      relatives: components['schemas']['KinshipCriterion'][];
+      /**
+       * Schema Version
+       * @default c-03.5
+       * @constant
+       */
+      schema_version: 'c-03.5';
+      /**
+       * Sort
+       * @default score_desc
+       * @constant
+       */
+      sort: 'score_desc';
+      /**
+       * Sources
+       * @default []
+       */
+      sources: components['schemas']['SourceCriterion'][];
+      text?: components['schemas']['TextCriterion'] | null;
+    };
+    /** ArchiveSearchResponse */
+    ArchiveSearchResponse: {
+      /**
+       * Algorithm Version
+       * @default c-03.5-1
+       * @constant
+       */
+      algorithm_version: 'c-03.5-1';
+      /** Analyzed Candidates */
+      analyzed_candidates: number;
+      /** Candidate Budget */
+      candidate_budget: number;
+      /** Configuration Sha256 */
+      configuration_sha256: string;
+      /** Examined Pages */
+      examined_pages: number;
+      /** Has More */
+      has_more: boolean;
+      /** Items */
+      items: components['schemas']['ArchiveSearchHit'][];
+      /** Matched In Pool */
+      matched_in_pool: number;
+      /** Next Cursor */
+      next_cursor: string | null;
+      /**
+       * Ordering
+       * @default score DESC, source_id, document_id, page_id, input_version_id, mention_id, start, end
+       */
+      ordering: string;
+      parameters: components['schemas']['CombinedQuery'];
+      /** Pool Sha256 */
+      pool_sha256: string;
+      /**
+       * Schema Version
+       * @default c-03.5
+       * @constant
+       */
+      schema_version: 'c-03.5';
+      /**
+       * Scope
+       * @default Ранжирование только внутри ограниченного пула; corpus-wide total не вычисляется.
+       */
+      scope: string;
+      /**
+       * Sort
+       * @default score_desc
+       * @constant
+       */
+      sort: 'score_desc';
+      /** Truncated */
+      truncated: boolean;
+      /** Truncation Reasons */
+      truncation_reasons: string[];
     };
     /** ArtifactRead */
     ArtifactRead: {
@@ -628,6 +809,58 @@ export interface components {
        */
       status: 'queued' | 'running' | 'completed' | 'failed';
     };
+    /** CombinedQuery */
+    CombinedQuery: {
+      /**
+       * Conflict Policy
+       * @default allow_alternatives
+       * @enum {string}
+       */
+      conflict_policy: 'allow_alternatives' | 'reject';
+      /**
+       * Dates
+       * @default []
+       */
+      dates: components['schemas']['DateCriterion'][];
+      /**
+       * Include Proposed Relationships
+       * @default false
+       */
+      include_proposed_relationships: boolean;
+      /**
+       * Include Stale
+       * @default false
+       */
+      include_stale: boolean;
+      /**
+       * Limit
+       * @default 20
+       */
+      limit: number;
+      name?: components['schemas']['NameCriterion'] | null;
+      /**
+       * Places
+       * @default []
+       */
+      places: components['schemas']['PlaceCriterion'][];
+      /**
+       * Relatives
+       * @default []
+       */
+      relatives: components['schemas']['KinshipCriterion'][];
+      /**
+       * Schema Version
+       * @default c-03.5
+       * @constant
+       */
+      schema_version: 'c-03.5';
+      /**
+       * Sources
+       * @default []
+       */
+      sources: components['schemas']['SourceCriterion'][];
+      text?: components['schemas']['TextCriterion'] | null;
+    };
     /** CorrectionRequest */
     CorrectionRequest: {
       /** Based On Sha256 */
@@ -641,6 +874,21 @@ export interface components {
       editor_id?: string | null;
       /** Text */
       text: string;
+    };
+    /** DateCriterion */
+    DateCriterion: {
+      date: components['schemas']['HistoricalDate'];
+      /**
+       * Requirement
+       * @default preferred
+       * @enum {string}
+       */
+      requirement: 'required' | 'preferred';
+      /**
+       * Semantic
+       * @enum {string}
+       */
+      semantic: 'birth' | 'death' | 'document' | 'event';
     };
     /** DecisionRead */
     DecisionRead: {
@@ -736,6 +984,60 @@ export interface components {
     ErrorResponse: {
       /** Error */
       error: string;
+    };
+    /**
+     * Fact
+     * @description Open predicate vocabulary keeps unknown B-03 assertions without loss.
+     */
+    Fact: {
+      /** Basis */
+      basis: string;
+      /**
+       * Calendar
+       * @default unknown
+       * @enum {string}
+       */
+      calendar: 'unknown' | 'julian' | 'gregorian';
+      /**
+       * Confidence
+       * @default 0.5
+       */
+      confidence: number;
+      /**
+       * Contradicts Ids
+       * @default []
+       */
+      contradicts_ids: string[];
+      /** Depends On Ids */
+      depends_on_ids: string[];
+      /** Id */
+      id: string;
+      /** Predicate */
+      predicate: string;
+      /** Related Mention Id */
+      related_mention_id?: string | null;
+      /**
+       * Revision
+       * @default 1
+       */
+      revision: number;
+      /** Source Refs */
+      source_refs: components['schemas']['SourceRef'][];
+      /**
+       * Status
+       * @default proposed
+       * @constant
+       */
+      status: 'proposed';
+      /** Subject Id */
+      subject_id: string;
+      /**
+       * Subject Kind
+       * @default mention
+       * @constant
+       */
+      subject_kind: 'mention';
+      value: components['schemas']['UncertainValue'];
     };
     /** FileRead */
     FileRead: {
@@ -852,6 +1154,28 @@ export interface components {
        */
       status: 'queued' | 'running' | 'completed' | 'failed';
     };
+    /** KinshipCriterion */
+    KinshipCriterion: {
+      /** Mention Id */
+      mention_id: string;
+      /**
+       * Parentage
+       * @default unknown
+       * @enum {string}
+       */
+      parentage: 'unknown' | 'biological';
+      /**
+       * Requirement
+       * @default preferred
+       * @enum {string}
+       */
+      requirement: 'required' | 'preferred';
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: 'parent' | 'child' | 'spouse' | 'sibling' | 'adoptive_parent' | 'adoptive_child';
+    };
     /** LoginRequest */
     LoginRequest: {
       /** Login */
@@ -877,6 +1201,26 @@ export interface components {
       source_page_id?: string | null;
       /** Subject Mention Id */
       subject_mention_id: string;
+    };
+    /** MatchReviewNavigation */
+    MatchReviewNavigation: {
+      /**
+       * Can Decide Hit
+       * @default false
+       * @constant
+       */
+      can_decide_hit: false;
+      /** Explanation */
+      explanation: string;
+      /** Matches Url */
+      matches_url?: string | null;
+      /** Mention Url */
+      mention_url?: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: 'ocr_only' | 'mention_pair_review' | 'stale_evidence';
     };
     /** MatchSearch */
     MatchSearch: {
@@ -906,6 +1250,34 @@ export interface components {
       source_id?: string | null;
       /** Variants */
       variants?: string[];
+    };
+    /** NameCriterion */
+    NameCriterion: {
+      /**
+       * Alternative Spellings
+       * @default []
+       */
+      alternative_spellings: string[];
+      /** Full Name */
+      full_name?: string | null;
+      /** Given Name */
+      given_name?: string | null;
+      /**
+       * Matching Mode
+       * @default normal
+       * @enum {string}
+       */
+      matching_mode: 'exact' | 'normal' | 'fuzzy';
+      /** Patronymic */
+      patronymic?: string | null;
+      /**
+       * Requirement
+       * @default required
+       * @enum {string}
+       */
+      requirement: 'required' | 'preferred';
+      /** Surname */
+      surname?: string | null;
     };
     /** NameParts */
     NameParts: {
@@ -1042,6 +1414,63 @@ export interface components {
       /** Scan Number */
       scan_number: string | null;
     };
+    /** PlaceCriterion */
+    PlaceCriterion: {
+      /**
+       * Requirement
+       * @default preferred
+       * @enum {string}
+       */
+      requirement: 'required' | 'preferred';
+      /**
+       * Semantic
+       * @enum {string}
+       */
+      semantic: 'birth' | 'residence' | 'death' | 'event' | 'document';
+      /** Value */
+      value: string;
+    };
+    /** ProvenanceRef */
+    ProvenanceRef: {
+      /** Archive Description */
+      archive_description?: {
+        [key: string]: unknown;
+      } | null;
+      /** Artifact Sha256 */
+      artifact_sha256?: string | null;
+      /** Document Id */
+      document_id: string;
+      /** End */
+      end?: number | null;
+      /** Extraction Version Id */
+      extraction_version_id?: string | null;
+      /**
+       * Fact Ids
+       * @default []
+       */
+      fact_ids: string[];
+      /** Input Version Id */
+      input_version_id: string;
+      /**
+       * Mention Ids
+       * @default []
+       */
+      mention_ids: string[];
+      /** Page Id */
+      page_id: string;
+      /** Quote */
+      quote?: string | null;
+      /** Source Id */
+      source_id: string;
+      /** Source Snapshot Sha256 */
+      source_snapshot_sha256?: string | null;
+      /** Source Url */
+      source_url?: string | null;
+      /** Start */
+      start?: number | null;
+      /** Text Sha256 */
+      text_sha256: string;
+    };
     /** QueryFact */
     QueryFact: {
       /**
@@ -1069,6 +1498,36 @@ export interface components {
         | 'social_status'
         | 'age';
       value: components['schemas']['UncertainValue'];
+    };
+    /**
+     * ReadRelationship
+     * @description Read projection of C-02, never an inferred relationship created by search.
+     *
+     *     Backend supplies the actual reviewed revision + decision, with batch freshness.
+     *     A local caller supplying these objects is responsible for authenticating review.
+     */
+    ReadRelationship: {
+      confirmation?: components['schemas']['ResearcherConfirmation'] | null;
+      /** Current */
+      current: boolean;
+      /** Decision Id */
+      decision_id?: string | null;
+      /** Id */
+      id: string;
+      /** Object Id */
+      object_id: string;
+      relationship: components['schemas']['RelationshipSpec'];
+      /** Revision Id */
+      revision_id?: string | null;
+      /** Source Refs */
+      source_refs: components['schemas']['ProvenanceRef'][];
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'confirmed' | 'proposed' | 'rejected';
+      /** Subject Id */
+      subject_id: string;
     };
     /** RefreshMatches */
     RefreshMatches: {
@@ -1254,10 +1713,90 @@ export interface components {
        */
       parentage: 'unknown' | 'biological';
     };
+    /** Relevance */
+    Relevance: {
+      /**
+       * Algorithm Version
+       * @default c-03.5-1
+       * @constant
+       */
+      algorithm_version: 'c-03.5-1';
+      /** Configuration Sha256 */
+      configuration_sha256: string;
+      /**
+       * Explanation
+       * @default Релевантность поиска, не confidence C-01 и не доказательство идентичности.
+       */
+      explanation: string;
+      /**
+       * Missing
+       * @default []
+       */
+      missing: components['schemas']['RelevanceFactor'][];
+      /**
+       * Negatives
+       * @default []
+       */
+      negatives: components['schemas']['RelevanceFactor'][];
+      /**
+       * Positives
+       * @default []
+       */
+      positives: components['schemas']['RelevanceFactor'][];
+      /** Score */
+      score: number;
+      /**
+       * Uncertain
+       * @default []
+       */
+      uncertain: components['schemas']['RelevanceFactor'][];
+    };
+    /** RelevanceFactor */
+    RelevanceFactor: {
+      /** Criterion */
+      criterion: string;
+      /** Description */
+      description: string;
+      /**
+       * Evidence Ids
+       * @default []
+       */
+      evidence_ids: string[];
+      /** Impact */
+      impact: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'positive' | 'negative' | 'missing' | 'uncertain';
+      /** Requested */
+      requested?: {
+        [key: string]: unknown;
+      };
+      /**
+       * Values
+       * @default []
+       */
+      values: {
+        [key: string]: unknown;
+      }[];
+    };
     /** ReprocessRequest */
     ReprocessRequest: {
       /** Input Version Ids */
       input_version_ids: string[];
+    };
+    /** ResearcherConfirmation */
+    ResearcherConfirmation: {
+      /** Basis */
+      basis: string;
+      /**
+       * Confirmed At
+       * Format: date-time
+       */
+      confirmed_at: string;
+      /** Researcher Id */
+      researcher_id: string;
     };
     /** ResultList */
     ResultList: {
@@ -1277,6 +1816,20 @@ export interface components {
       pipeline_status: 'incomplete_module_c';
       /** Total */
       total: number;
+    };
+    /**
+     * ReviewSnapshot
+     * @description Correction ledger metadata; effective values are not immutable OCR evidence.
+     */
+    ReviewSnapshot: {
+      /** Base Sha256 */
+      base_sha256: string;
+      /** Correction Ids */
+      correction_ids: string[];
+      /** Needs Recalculation */
+      needs_recalculation: boolean;
+      /** Revision */
+      revision: string;
     };
     /** ReviewValue */
     ReviewValue: {
@@ -1302,6 +1855,92 @@ export interface components {
       message: string;
       /** Region Id */
       region_id?: string | null;
+    };
+    /** SearchHit */
+    SearchHit: {
+      analysis: components['schemas']['Analysis'];
+      /** Archive Description */
+      archive_description?: {
+        [key: string]: string | null;
+      } | null;
+      /** Current */
+      current: boolean;
+      /** Document Id */
+      document_id: string;
+      /** End */
+      end?: number | null;
+      /** Extraction Artifact Sha256 */
+      extraction_artifact_sha256?: string | null;
+      /** Extraction Version Id */
+      extraction_version_id?: string | null;
+      /** Image Url */
+      image_url: string;
+      /** Input Version Id */
+      input_version_id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'ocr_text' | 'extracted_mention';
+      /** Mention Id */
+      mention_id?: string | null;
+      /** Original Name */
+      original_name?: string | null;
+      /** Page Id */
+      page_id: string;
+      /** Quote */
+      quote: string;
+      region?: components['schemas']['VerifiedRegion'] | null;
+      review?: components['schemas']['ReviewSnapshot'] | null;
+      /** Review Matches Url */
+      review_matches_url?: string | null;
+      /**
+       * Schema Version
+       * @default c-03.1
+       * @constant
+       */
+      schema_version: 'c-03.1';
+      /** Source Id */
+      source_id: string;
+      /** Source Url */
+      source_url?: string | null;
+      /** Start */
+      start?: number | null;
+      /** Text Artifact Sha256 */
+      text_artifact_sha256?: string | null;
+      /** Text Sha256 */
+      text_sha256: string;
+      /** Text Url */
+      text_url: string;
+    };
+    /** SourceCriterion */
+    SourceCriterion: {
+      /** Archive Key */
+      archive_key?: string | null;
+      /**
+       * Field
+       * @enum {string}
+       */
+      field: 'document_id' | 'source_id' | 'document_type' | 'archive';
+      /**
+       * Requirement
+       * @default required
+       * @enum {string}
+       */
+      requirement: 'required' | 'preferred';
+      /** Value */
+      value: string;
+    };
+    /** SourceRef */
+    SourceRef: {
+      /** Document Id */
+      document_id: string;
+      /** Page Id */
+      page_id: string | null;
+      /** Quote */
+      quote: string;
+      /** Source Id */
+      source_id: string;
     };
     /** StructuredCorrectionList */
     StructuredCorrectionList: {
@@ -1480,6 +2119,23 @@ export interface components {
       /** Revision */
       revision: string;
     };
+    /** TextCriterion */
+    TextCriterion: {
+      /**
+       * Matching Mode
+       * @default normal
+       * @enum {string}
+       */
+      matching_mode: 'normal' | 'exact';
+      /**
+       * Requirement
+       * @default required
+       * @enum {string}
+       */
+      requirement: 'required' | 'preferred';
+      /** Text */
+      text: string;
+    };
     /** TokenRead */
     TokenRead: {
       /** Access Token */
@@ -1526,6 +2182,30 @@ export interface components {
        */
       role: 'viewer' | 'researcher';
     };
+    /**
+     * VerifiedRegion
+     * @description Character offsets are Python Unicode indices; bbox uses original image pixels.
+     */
+    VerifiedRegion: {
+      /** Bbox */
+      bbox: [number, number, number, number];
+      /** End */
+      end: number;
+      /** Fragment Id */
+      fragment_id: string;
+      /** Image Height */
+      image_height: number;
+      /** Image Width */
+      image_width: number;
+      /** Input Version Id */
+      input_version_id: string;
+      /** Quote */
+      quote: string;
+      /** Start */
+      start: number;
+      /** Text Sha256 */
+      text_sha256: string;
+    };
   };
   responses: never;
   parameters: never;
@@ -1535,6 +2215,111 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  archive_search_api_v1_archive_search_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ArchiveSearchRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ArchiveSearchResponse'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   login_api_v1_auth_login_post: {
     parameters: {
       query?: never;

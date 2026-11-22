@@ -145,7 +145,7 @@ it.each([409, 500])(
       expect(screen.getByRole('button', { name: 'Отклонить совпадение' })).toBeDisabled(),
     );
     expect(screen.getByText('Предполагаемое совпадение')).toBeInTheDocument();
-    expect(api.match).toHaveBeenCalledTimes(1);
+    expect(api.match).toHaveBeenCalledTimes(status === 409 ? 2 : 1);
   },
 );
 it('distinguishes a saved decision from a failed refresh', async () => {
@@ -184,4 +184,20 @@ it('keeps biography visible when secondary lists fail', async () => {
   expect((await screen.findAllByText('Иван Петров'))[0]).toBeInTheDocument();
   expect(await screen.findByText('Сервис временно недоступен.')).toBeInTheDocument();
   expect(screen.getByText('Точное значение: Кузнец')).toBeInTheDocument();
+});
+
+it('replaces a conflicted proposal with authoritative state without claiming success', async () => {
+  vi.mocked(api.match)
+    .mockResolvedValueOnce(match)
+    .mockResolvedValue({ ...match, revision_id: 'concurrent-revision', status: 'rejected' });
+  vi.mocked(api.decideMatch).mockRejectedValue(new ApiError(409));
+  mount('/matches/match1');
+  await screen.findByText('Предполагаемое совпадение');
+  await userEvent.click(screen.getByRole('button', { name: 'Подтвердить совпадение' }));
+  expect(await screen.findByText('Совпадение отклонено')).toBeInTheDocument();
+  expect(screen.getByText(/Ревизия: concurrent-revision/)).toBeInTheDocument();
+  expect(
+    screen.queryByText('Решение сохранено. Объединение персон не выполнялось.'),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Подтвердить совпадение' })).toBeDisabled();
 });
