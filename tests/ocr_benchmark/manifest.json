@@ -43,5 +43,32 @@
     "document_type": "newspaper",
     "writing_type": "printed",
     "language": "ru"
-  }
+  },
+  {
+    "id": "newspaper_06",
+    "image": "IMG_20260818_110155.jpg",
+    "transcription": "20260818_110155_STANDARD.txt",
+    "status": "approved",
+    "document_type": "newspaper",
+    "writing_type": "printed",
+    "language": "ru"
+  },
+  {
+    "id": "newspaper_07",
+    "image": "IMG_20260818_110210.jpg",
+    "transcription": "20260818_110210_STANDARD.txt",
+    "status": "approved",
+    "document_type": "newspaper",
+    "writing_type": "printed",
+    "language": "ru"
+  },
+  {
+    "id": "newspaper_08",
+    "image": "IMG_20260818_110349.jpg",
+    "transcription": "20260818_110349_STANDARD.txt",
+    "status": "approved",
+    "document_type": "newspaper",
+    "writing_type": "printed",
+    "language": "ru"
+  },
 ]
