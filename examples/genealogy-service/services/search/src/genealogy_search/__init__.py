@@ -19,6 +19,14 @@ from .contracts import (
     SourceReader,
 )
 from .engine import EvidenceAssembler, NormalizedQuery, PipelineSearchEngine, normalize_query
+from .fulltext import (
+    FullTextHit,
+    FullTextResult,
+    Highlight,
+    IndexEvidenceError,
+    StaleSearchCursor,
+    StoredText,
+)
 from .models import (
     Analysis,
     CandidateBatch,
@@ -32,8 +40,17 @@ from .models import (
     SearchResult,
     VerifiedRegion,
 )
+from .postgres import PostgresFullTextSearch, backend_fulltext_search
 
 __all__ = [
+    "FullTextHit",
+    "FullTextResult",
+    "Highlight",
+    "IndexEvidenceError",
+    "StaleSearchCursor",
+    "StoredText",
+    "PostgresFullTextSearch",
+    "backend_fulltext_search",
     "Analysis",
     "AuthorizedSource",
     "CandidateAnalyzer",

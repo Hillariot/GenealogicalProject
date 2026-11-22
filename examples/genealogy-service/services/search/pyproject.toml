@@ -11,6 +11,7 @@ requires-python = ">=3.12"
 dependencies = ["pydantic>=2.7,<3", "genealogy-matching>=0.1,<0.2"]
 
 [project.optional-dependencies]
+postgres = ["SQLAlchemy[asyncio]>=2.0,<2.1", "psycopg[binary]>=3.2,<4"]
 extraction = ["genealogy-extraction>=0.1,<0.2"]
 ocr = ["genealogy-ocr>=0.1,<0.2"]
 test = ["pytest>=8,<10"]
