@@ -581,3 +581,51 @@ corpus-wide total не вычисляется. Курсор не подписа�
 Для готовых доверенных SearchPage есть offline `combined_search(pages, query, ...)`.
 Внешние readers обязаны проверять доступ к корпусу; свежесть и reviewed provenance
 локальных ReadRelationship обеспечиваются вызывающей стороной, не строковым ID.
+
+
+## C-03.8: необязательные метрики сохранённой выдачи
+
+`python -m genealogy_search.evaluation services/search/benchmarks/c038-evaluation-input.json --k 3`
+(из корня управляемого проекта, с установленным genealogy-search). Утилита читает
+JSON и печатает JSON. Запросы к Backend/БД и настройку алгоритма она не выполняет.
+Вход: `synthetic`, непустой `judgment_scope`, `labels_exhaustive: true`,
+необязательный `index_bytes`, непустой `queries`. Запрос содержит уникальный
+`query_id`, полный список `relevant_ids`, упорядоченные `results` с `hit_id` и
+`kind` (`ocr_text`/`extracted_mention`), необязательный конечный `search_ms >= 0`.
+Используйте один стабильный ключ единицы оценки: occurrence/hit.
+Эталонный список остаётся отдельным от поискового алгоритма.
+
+Recall@K — доля эталонных IDs в первых K уникальных результатах; Precision@K
+имеет знаменатель K даже для короткой выдачи; reciprocal rank — обратный ранг
+первого релевантного результата по всей сохранённой выдаче; MRR — среднее по
+запросам с непустым эталоном. Пустой эталон даёт null recall/RR и исключается
+из их среднего. Повторные IDs сохраняют первый ранг и отдельно учитываются
+в duplicate_count. false_positive_count — несоответствие объявленной разметке
+retrieval, не установленная ошибка идентичности. OCR-only считается по
+уникальным результатам. Неизмеренные время/размер остаются null.
+Неполная разметка не допускается к расчёту.
+
+`benchmarks/c038-evaluation*.json` — три маленьких синтетических примера,
+не независимая проверка качества исторического корпуса. Полные ответы
+и исходные строки сохранены отдельно; веса по ним не менялись.
+Обязательного порога 75% для C-03 нет. Дополнительные PostgreSQL concurrency
+и capacity tests находятся в `integration/` и используют прежние guarded
+Backend fixtures. `C038_CAPACITY_OUTPUT` разрешает сохранить SQL ingestion/
+index-size JSON только под `services/search/benchmarks`. SQL ingestion
+исключает OCR, immutable artifact IO и очередь Worker.
+
+Повторить расширенную браузерную проверку: установите `PLAYWRIGHT_MODULE`
+(путь к установленному `playwright/index.mjs`) и при необходимости
+`WEB_TEST_BROWSER`, затем выполните из корня репозитория
+`python examples/genealogy-service/services/search/tools/browser_acceptance.py`.
+Нужны существующие Web node_modules и `GENEALOGY_TEST_POSTGRES_URL` либо
+`GENEALOGY_WEB_TEST_POSTGRES_URL`, уже ограниченные loopback `*_test`.
+Runner использует текущие src API/B/C, существующие Web-сценарий и fixture.
+Дополнение проверяет второй документ и реальные C-01 refresh/confirm/reject
+через UI, сохраняя сценарий, ответы и скриншоты только в `.verification`.
+Запускайте cursor E2E отдельно от пишущих тестов в этой БД: snapshot
+консервативно может инвалидироваться посторонней транзакцией.
+`C038_PROFILE_OUTPUT` сохраняет JSON actual CombinedSearch на десяти страницах
+(дата/место/подтверждённое родство, число SQL при бюджетах 1/3/10); выход также
+ограничен `services/search/benchmarks`. Это измерение не является большим
+корпусом или production SLA.

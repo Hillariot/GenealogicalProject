@@ -1,0 +1,584 @@
+{
+  "synthetic": true,
+  "texts": {
+    "positive-modern": "Петров Иван Иванович",
+    "positive-historical": "Пѣтровъ Иванъ Ивановичъ",
+    "negative-surname": "Петрова Иван Иванович"
+  },
+  "responses": {
+    "exact": {
+      "query": {
+        "schema_version": "c-03.5",
+        "name": {
+          "surname": "Петров",
+          "given_name": "Иван",
+          "patronymic": "Иванович",
+          "full_name": null,
+          "alternative_spellings": [],
+          "matching_mode": "exact",
+          "requirement": "required"
+        },
+        "text": null,
+        "dates": [],
+        "places": [],
+        "relatives": [],
+        "sources": [],
+        "include_proposed_relationships": false,
+        "include_stale": false,
+        "conflict_policy": "allow_alternatives",
+        "limit": 20
+      },
+      "result": {
+        "schema_version": "c-03.5",
+        "items": [
+          {
+            "evidence": {
+              "schema_version": "c-03.1",
+              "kind": "ocr_text",
+              "mention_id": null,
+              "document_id": "doc-positive-modern",
+              "page_id": "positive-modern",
+              "source_id": "source-positive-modern",
+              "input_version_id": "text-positive-modern",
+              "text_sha256": "067b48038d2615cc40a48c1b4def14e82c17f36dab7777f6f55db9decb622517",
+              "text_artifact_sha256": null,
+              "extraction_version_id": null,
+              "extraction_artifact_sha256": null,
+              "original_name": null,
+              "quote": "Петров Иван Иванович",
+              "start": 0,
+              "end": 20,
+              "region": null,
+              "image_url": "/api/v1/documents/doc-positive-modern/pages/positive-modern/image",
+              "text_url": "/api/v1/documents/doc-positive-modern/results/text-positive-modern",
+              "source_url": null,
+              "archive_description": null,
+              "analysis": {
+                "score": 40.0,
+                "explanations": [
+                  "Релевантность поиска, не confidence C-01 и не доказательство идентичности.",
+                  "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; буквальное совпадение; совпадение токенов OCR, идентичность не установлена"
+                ],
+                "ambiguities": [
+                  "Поиск не подтверждает идентичность и не создаёт родственных фактов."
+                ],
+                "contradictions": []
+              },
+              "current": true,
+              "review": null,
+              "review_matches_url": null
+            },
+            "relevance": {
+              "score": 40.0,
+              "algorithm_version": "c-03.5-1",
+              "configuration_sha256": "6df3f2bd631f09eaf14a00cf32b62db5ea6f6696ee15abd3418b16a30208f33e",
+              "positives": [],
+              "negatives": [],
+              "missing": [],
+              "uncertain": [
+                {
+                  "criterion": "ФИО",
+                  "kind": "uncertain",
+                  "description": "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; буквальное совпадение; совпадение токенов OCR, идентичность не установлена",
+                  "impact": 40.0,
+                  "evidence_ids": [],
+                  "values": [
+                    {
+                      "original_name": null,
+                      "spelling_factors": [
+                        "exact_match",
+                        "ocr_only_match"
+                      ]
+                    }
+                  ],
+                  "requested": {
+                    "surname": "Петров",
+                    "given_name": "Иван",
+                    "patronymic": "Иванович",
+                    "full_name": null,
+                    "alternative_spellings": [],
+                    "matching_mode": "exact",
+                    "requirement": "required"
+                  }
+                }
+              ],
+              "explanation": "Релевантность поиска, не confidence C-01 и не доказательство идентичности."
+            },
+            "facts": [],
+            "relationships": []
+          }
+        ],
+        "next_cursor": null,
+        "examined_pages": 3,
+        "analyzed_candidates": 1,
+        "matched_in_pool": 1,
+        "candidate_budget": 30,
+        "truncated": false,
+        "truncation_reasons": [],
+        "configuration_sha256": "6df3f2bd631f09eaf14a00cf32b62db5ea6f6696ee15abd3418b16a30208f33e",
+        "pool_sha256": "dcf815f53b0453ced7a77e4e2daa3d50f371574584f767ab63bfd148cd3358e5",
+        "ordering": "score DESC, source_id, document_id, page_id, input_version_id, mention_id, start, end",
+        "scope": "Ранжирование только внутри ограниченного пула; corpus-wide total не вычисляется."
+      }
+    },
+    "normal": {
+      "query": {
+        "schema_version": "c-03.5",
+        "name": {
+          "surname": "Петров",
+          "given_name": "Иван",
+          "patronymic": "Иванович",
+          "full_name": null,
+          "alternative_spellings": [],
+          "matching_mode": "normal",
+          "requirement": "required"
+        },
+        "text": null,
+        "dates": [],
+        "places": [],
+        "relatives": [],
+        "sources": [],
+        "include_proposed_relationships": false,
+        "include_stale": false,
+        "conflict_policy": "allow_alternatives",
+        "limit": 20
+      },
+      "result": {
+        "schema_version": "c-03.5",
+        "items": [
+          {
+            "evidence": {
+              "schema_version": "c-03.1",
+              "kind": "ocr_text",
+              "mention_id": null,
+              "document_id": "doc-positive-modern",
+              "page_id": "positive-modern",
+              "source_id": "source-positive-modern",
+              "input_version_id": "text-positive-modern",
+              "text_sha256": "067b48038d2615cc40a48c1b4def14e82c17f36dab7777f6f55db9decb622517",
+              "text_artifact_sha256": null,
+              "extraction_version_id": null,
+              "extraction_artifact_sha256": null,
+              "original_name": null,
+              "quote": "Петров Иван Иванович",
+              "start": 0,
+              "end": 20,
+              "region": null,
+              "image_url": "/api/v1/documents/doc-positive-modern/pages/positive-modern/image",
+              "text_url": "/api/v1/documents/doc-positive-modern/results/text-positive-modern",
+              "source_url": null,
+              "archive_description": null,
+              "analysis": {
+                "score": 40.0,
+                "explanations": [
+                  "Релевантность поиска, не confidence C-01 и не доказательство идентичности.",
+                  "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; буквальное совпадение; совпадение токенов OCR, идентичность не установлена"
+                ],
+                "ambiguities": [
+                  "Поиск не подтверждает идентичность и не создаёт родственных фактов."
+                ],
+                "contradictions": []
+              },
+              "current": true,
+              "review": null,
+              "review_matches_url": null
+            },
+            "relevance": {
+              "score": 40.0,
+              "algorithm_version": "c-03.5-1",
+              "configuration_sha256": "6df3f2bd631f09eaf14a00cf32b62db5ea6f6696ee15abd3418b16a30208f33e",
+              "positives": [],
+              "negatives": [],
+              "missing": [],
+              "uncertain": [
+                {
+                  "criterion": "ФИО",
+                  "kind": "uncertain",
+                  "description": "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; буквальное совпадение; совпадение токенов OCR, идентичность не установлена",
+                  "impact": 40.0,
+                  "evidence_ids": [],
+                  "values": [
+                    {
+                      "original_name": null,
+                      "spelling_factors": [
+                        "exact_match",
+                        "ocr_only_match"
+                      ]
+                    }
+                  ],
+                  "requested": {
+                    "surname": "Петров",
+                    "given_name": "Иван",
+                    "patronymic": "Иванович",
+                    "full_name": null,
+                    "alternative_spellings": [],
+                    "matching_mode": "normal",
+                    "requirement": "required"
+                  }
+                }
+              ],
+              "explanation": "Релевантность поиска, не confidence C-01 и не доказательство идентичности."
+            },
+            "facts": [],
+            "relationships": []
+          },
+          {
+            "evidence": {
+              "schema_version": "c-03.1",
+              "kind": "ocr_text",
+              "mention_id": null,
+              "document_id": "doc-positive-historical",
+              "page_id": "positive-historical",
+              "source_id": "source-positive-historical",
+              "input_version_id": "text-positive-historical",
+              "text_sha256": "edd9c3c234af20744e45545cc7de90b98eaec559c6653fa295aa07fa02c5dec7",
+              "text_artifact_sha256": null,
+              "extraction_version_id": null,
+              "extraction_artifact_sha256": null,
+              "original_name": null,
+              "quote": "Пѣтровъ Иванъ Ивановичъ",
+              "start": 0,
+              "end": 23,
+              "region": null,
+              "image_url": "/api/v1/documents/doc-positive-historical/pages/positive-historical/image",
+              "text_url": "/api/v1/documents/doc-positive-historical/results/text-positive-historical",
+              "source_url": null,
+              "archive_description": null,
+              "analysis": {
+                "score": 39.2,
+                "explanations": [
+                  "Релевантность поиска, не confidence C-01 и не доказательство идентичности.",
+                  "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; совпадение после нормализации исторической орфографии; совпадение токенов OCR, идентичность не установлена"
+                ],
+                "ambiguities": [
+                  "Поиск не подтверждает идентичность и не создаёт родственных фактов."
+                ],
+                "contradictions": []
+              },
+              "current": true,
+              "review": null,
+              "review_matches_url": null
+            },
+            "relevance": {
+              "score": 39.2,
+              "algorithm_version": "c-03.5-1",
+              "configuration_sha256": "6df3f2bd631f09eaf14a00cf32b62db5ea6f6696ee15abd3418b16a30208f33e",
+              "positives": [],
+              "negatives": [],
+              "missing": [],
+              "uncertain": [
+                {
+                  "criterion": "ФИО",
+                  "kind": "uncertain",
+                  "description": "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; совпадение после нормализации исторической орфографии; совпадение токенов OCR, идентичность не установлена",
+                  "impact": 39.2,
+                  "evidence_ids": [],
+                  "values": [
+                    {
+                      "original_name": null,
+                      "spelling_factors": [
+                        "historical_normalization",
+                        "ocr_only_match"
+                      ]
+                    }
+                  ],
+                  "requested": {
+                    "surname": "Петров",
+                    "given_name": "Иван",
+                    "patronymic": "Иванович",
+                    "full_name": null,
+                    "alternative_spellings": [],
+                    "matching_mode": "normal",
+                    "requirement": "required"
+                  }
+                }
+              ],
+              "explanation": "Релевантность поиска, не confidence C-01 и не доказательство идентичности."
+            },
+            "facts": [],
+            "relationships": []
+          }
+        ],
+        "next_cursor": null,
+        "examined_pages": 3,
+        "analyzed_candidates": 2,
+        "matched_in_pool": 2,
+        "candidate_budget": 30,
+        "truncated": false,
+        "truncation_reasons": [],
+        "configuration_sha256": "6df3f2bd631f09eaf14a00cf32b62db5ea6f6696ee15abd3418b16a30208f33e",
+        "pool_sha256": "122116a9a801dc8e05d2b55971101b4568dbe2eeceb9137a95b1316c4b5ef522",
+        "ordering": "score DESC, source_id, document_id, page_id, input_version_id, mention_id, start, end",
+        "scope": "Ранжирование только внутри ограниченного пула; corpus-wide total не вычисляется."
+      }
+    },
+    "fuzzy": {
+      "query": {
+        "schema_version": "c-03.5",
+        "name": {
+          "surname": "Петров",
+          "given_name": "Иван",
+          "patronymic": "Иванович",
+          "full_name": null,
+          "alternative_spellings": [],
+          "matching_mode": "fuzzy",
+          "requirement": "required"
+        },
+        "text": null,
+        "dates": [],
+        "places": [],
+        "relatives": [],
+        "sources": [],
+        "include_proposed_relationships": false,
+        "include_stale": false,
+        "conflict_policy": "allow_alternatives",
+        "limit": 20
+      },
+      "result": {
+        "schema_version": "c-03.5",
+        "items": [
+          {
+            "evidence": {
+              "schema_version": "c-03.1",
+              "kind": "ocr_text",
+              "mention_id": null,
+              "document_id": "doc-positive-modern",
+              "page_id": "positive-modern",
+              "source_id": "source-positive-modern",
+              "input_version_id": "text-positive-modern",
+              "text_sha256": "067b48038d2615cc40a48c1b4def14e82c17f36dab7777f6f55db9decb622517",
+              "text_artifact_sha256": null,
+              "extraction_version_id": null,
+              "extraction_artifact_sha256": null,
+              "original_name": null,
+              "quote": "Петров Иван Иванович",
+              "start": 0,
+              "end": 20,
+              "region": null,
+              "image_url": "/api/v1/documents/doc-positive-modern/pages/positive-modern/image",
+              "text_url": "/api/v1/documents/doc-positive-modern/results/text-positive-modern",
+              "source_url": null,
+              "archive_description": null,
+              "analysis": {
+                "score": 40.0,
+                "explanations": [
+                  "Релевантность поиска, не confidence C-01 и не доказательство идентичности.",
+                  "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; буквальное совпадение; совпадение токенов OCR, идентичность не установлена"
+                ],
+                "ambiguities": [
+                  "Поиск не подтверждает идентичность и не создаёт родственных фактов."
+                ],
+                "contradictions": []
+              },
+              "current": true,
+              "review": null,
+              "review_matches_url": null
+            },
+            "relevance": {
+              "score": 40.0,
+              "algorithm_version": "c-03.5-1",
+              "configuration_sha256": "6df3f2bd631f09eaf14a00cf32b62db5ea6f6696ee15abd3418b16a30208f33e",
+              "positives": [],
+              "negatives": [],
+              "missing": [],
+              "uncertain": [
+                {
+                  "criterion": "ФИО",
+                  "kind": "uncertain",
+                  "description": "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; буквальное совпадение; совпадение токенов OCR, идентичность не установлена",
+                  "impact": 40.0,
+                  "evidence_ids": [],
+                  "values": [
+                    {
+                      "original_name": null,
+                      "spelling_factors": [
+                        "exact_match",
+                        "ocr_only_match"
+                      ]
+                    }
+                  ],
+                  "requested": {
+                    "surname": "Петров",
+                    "given_name": "Иван",
+                    "patronymic": "Иванович",
+                    "full_name": null,
+                    "alternative_spellings": [],
+                    "matching_mode": "fuzzy",
+                    "requirement": "required"
+                  }
+                }
+              ],
+              "explanation": "Релевантность поиска, не confidence C-01 и не доказательство идентичности."
+            },
+            "facts": [],
+            "relationships": []
+          },
+          {
+            "evidence": {
+              "schema_version": "c-03.1",
+              "kind": "ocr_text",
+              "mention_id": null,
+              "document_id": "doc-positive-historical",
+              "page_id": "positive-historical",
+              "source_id": "source-positive-historical",
+              "input_version_id": "text-positive-historical",
+              "text_sha256": "edd9c3c234af20744e45545cc7de90b98eaec559c6653fa295aa07fa02c5dec7",
+              "text_artifact_sha256": null,
+              "extraction_version_id": null,
+              "extraction_artifact_sha256": null,
+              "original_name": null,
+              "quote": "Пѣтровъ Иванъ Ивановичъ",
+              "start": 0,
+              "end": 23,
+              "region": null,
+              "image_url": "/api/v1/documents/doc-positive-historical/pages/positive-historical/image",
+              "text_url": "/api/v1/documents/doc-positive-historical/results/text-positive-historical",
+              "source_url": null,
+              "archive_description": null,
+              "analysis": {
+                "score": 39.2,
+                "explanations": [
+                  "Релевантность поиска, не confidence C-01 и не доказательство идентичности.",
+                  "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; совпадение после нормализации исторической орфографии; совпадение токенов OCR, идентичность не установлена"
+                ],
+                "ambiguities": [
+                  "Поиск не подтверждает идентичность и не создаёт родственных фактов."
+                ],
+                "contradictions": []
+              },
+              "current": true,
+              "review": null,
+              "review_matches_url": null
+            },
+            "relevance": {
+              "score": 39.2,
+              "algorithm_version": "c-03.5-1",
+              "configuration_sha256": "6df3f2bd631f09eaf14a00cf32b62db5ea6f6696ee15abd3418b16a30208f33e",
+              "positives": [],
+              "negatives": [],
+              "missing": [],
+              "uncertain": [
+                {
+                  "criterion": "ФИО",
+                  "kind": "uncertain",
+                  "description": "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; совпадение после нормализации исторической орфографии; совпадение токенов OCR, идентичность не установлена",
+                  "impact": 39.2,
+                  "evidence_ids": [],
+                  "values": [
+                    {
+                      "original_name": null,
+                      "spelling_factors": [
+                        "historical_normalization",
+                        "ocr_only_match"
+                      ]
+                    }
+                  ],
+                  "requested": {
+                    "surname": "Петров",
+                    "given_name": "Иван",
+                    "patronymic": "Иванович",
+                    "full_name": null,
+                    "alternative_spellings": [],
+                    "matching_mode": "fuzzy",
+                    "requirement": "required"
+                  }
+                }
+              ],
+              "explanation": "Релевантность поиска, не confidence C-01 и не доказательство идентичности."
+            },
+            "facts": [],
+            "relationships": []
+          },
+          {
+            "evidence": {
+              "schema_version": "c-03.1",
+              "kind": "ocr_text",
+              "mention_id": null,
+              "document_id": "doc-negative-surname",
+              "page_id": "negative-surname",
+              "source_id": "source-negative-surname",
+              "input_version_id": "text-negative-surname",
+              "text_sha256": "952a4957d047dc68b27e84fedfa42fbd1b03a06782ba2fea9ab9fea86ffe8a2c",
+              "text_artifact_sha256": null,
+              "extraction_version_id": null,
+              "extraction_artifact_sha256": null,
+              "original_name": null,
+              "quote": "Петрова Иван Иванович",
+              "start": 0,
+              "end": 21,
+              "region": null,
+              "image_url": "/api/v1/documents/doc-negative-surname/pages/negative-surname/image",
+              "text_url": "/api/v1/documents/doc-negative-surname/results/text-negative-surname",
+              "source_url": null,
+              "archive_description": null,
+              "analysis": {
+                "score": 38.095238,
+                "explanations": [
+                  "Релевантность поиска, не confidence C-01 и не доказательство идентичности.",
+                  "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; нечёткое сходство или OCR-гипотеза C-01; буквальное совпадение; совпадение токенов OCR, идентичность не установлена"
+                ],
+                "ambiguities": [
+                  "Поиск не подтверждает идентичность и не создаёт родственных фактов."
+                ],
+                "contradictions": []
+              },
+              "current": true,
+              "review": null,
+              "review_matches_url": null
+            },
+            "relevance": {
+              "score": 38.095238,
+              "algorithm_version": "c-03.5-1",
+              "configuration_sha256": "6df3f2bd631f09eaf14a00cf32b62db5ea6f6696ee15abd3418b16a30208f33e",
+              "positives": [],
+              "negatives": [],
+              "missing": [],
+              "uncertain": [
+                {
+                  "criterion": "ФИО",
+                  "kind": "uncertain",
+                  "description": "ФИО: найден совместимый признак; uncertain, косвенное или неподтверждённое свидетельство; нечёткое сходство или OCR-гипотеза C-01; буквальное совпадение; совпадение токенов OCR, идентичность не установлена",
+                  "impact": 38.095238095238095,
+                  "evidence_ids": [],
+                  "values": [
+                    {
+                      "original_name": null,
+                      "spelling_factors": [
+                        "fuzzy_edit_distance_or_ocr",
+                        "exact_match",
+                        "ocr_only_match"
+                      ]
+                    }
+                  ],
+                  "requested": {
+                    "surname": "Петров",
+                    "given_name": "Иван",
+                    "patronymic": "Иванович",
+                    "full_name": null,
+                    "alternative_spellings": [],
+                    "matching_mode": "fuzzy",
+                    "requirement": "required"
+                  }
+                }
+              ],
+              "explanation": "Релевантность поиска, не confidence C-01 и не доказательство идентичности."
+            },
+            "facts": [],
+            "relationships": []
+          }
+        ],
+        "next_cursor": null,
+        "examined_pages": 3,
+        "analyzed_candidates": 3,
+        "matched_in_pool": 3,
+        "candidate_budget": 30,
+        "truncated": false,
+        "truncation_reasons": [],
+        "configuration_sha256": "6df3f2bd631f09eaf14a00cf32b62db5ea6f6696ee15abd3418b16a30208f33e",
+        "pool_sha256": "e45df3cf8ff07f18638053ce4fd97345b0199a2940ff8c2da1c0a8b40a0a3598",
+        "ordering": "score DESC, source_id, document_id, page_id, input_version_id, mention_id, start, end",
+        "scope": "Ранжирование только внутри ограниченного пула; corpus-wide total не вычисляется."
+      }
+    }
+  }
+}

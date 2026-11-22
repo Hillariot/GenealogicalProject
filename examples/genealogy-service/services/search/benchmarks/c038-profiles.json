@@ -1,0 +1,162 @@
+{
+  "synthetic": true,
+  "scope": "Ten immutable Backend pages, three warm runs, actual CombinedSearch including artifact IO; not a concurrency load test",
+  "samples": [
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 1,
+      "case": "name",
+      "median_search_ms": 49.724,
+      "sql_statement_counts": [
+        10,
+        10,
+        10
+      ],
+      "returned": 1,
+      "truncated": true
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 1,
+      "case": "date",
+      "median_search_ms": 50.248,
+      "sql_statement_counts": [
+        10,
+        10,
+        10
+      ],
+      "returned": 1,
+      "truncated": true
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 1,
+      "case": "place",
+      "median_search_ms": 152.878,
+      "sql_statement_counts": [
+        10,
+        10,
+        10
+      ],
+      "returned": 1,
+      "truncated": true
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 1,
+      "case": "confirmed_relative",
+      "median_search_ms": 55.383,
+      "sql_statement_counts": [
+        15,
+        15,
+        15
+      ],
+      "returned": 1,
+      "truncated": true
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 3,
+      "case": "name",
+      "median_search_ms": 64.929,
+      "sql_statement_counts": [
+        22,
+        22,
+        22
+      ],
+      "returned": 4,
+      "truncated": true
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 3,
+      "case": "date",
+      "median_search_ms": 66.833,
+      "sql_statement_counts": [
+        22,
+        22,
+        22
+      ],
+      "returned": 4,
+      "truncated": true
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 3,
+      "case": "place",
+      "median_search_ms": 67.563,
+      "sql_statement_counts": [
+        22,
+        22,
+        22
+      ],
+      "returned": 4,
+      "truncated": true
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 3,
+      "case": "confirmed_relative",
+      "median_search_ms": 87.326,
+      "sql_statement_counts": [
+        33,
+        33,
+        33
+      ],
+      "returned": 4,
+      "truncated": true
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 10,
+      "case": "name",
+      "median_search_ms": 138.54,
+      "sql_statement_counts": [
+        64,
+        64,
+        64
+      ],
+      "returned": 11,
+      "truncated": false
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 10,
+      "case": "date",
+      "median_search_ms": 135.584,
+      "sql_statement_counts": [
+        64,
+        64,
+        64
+      ],
+      "returned": 11,
+      "truncated": false
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 10,
+      "case": "place",
+      "median_search_ms": 137.066,
+      "sql_statement_counts": [
+        64,
+        64,
+        64
+      ],
+      "returned": 11,
+      "truncated": false
+    },
+    {
+      "corpus_pages": 10,
+      "candidate_budget": 10,
+      "case": "confirmed_relative",
+      "median_search_ms": 166.903,
+      "sql_statement_counts": [
+        75,
+        75,
+        75
+      ],
+      "returned": 11,
+      "truncated": false
+    }
+  ]
+}

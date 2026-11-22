@@ -1,0 +1,105 @@
+{
+  "synthetic": true,
+  "scope": "SQL projection insertion, not production indexer/worker throughput",
+  "platform": "Windows-11-10.0.22631-SP0",
+  "python": "3.12.10",
+  "samples": [
+    {
+      "pages": 100,
+      "inserted_pages": 100,
+      "sql_ingestion_ms": 40.872,
+      "total_index_bytes": 163840,
+      "relations": [
+        {
+          "tablename": "search_backfills",
+          "table_bytes": 0,
+          "index_bytes": 8192,
+          "total_bytes": 16384
+        },
+        {
+          "tablename": "search_mentions",
+          "table_bytes": 0,
+          "index_bytes": 32768,
+          "total_bytes": 40960
+        },
+        {
+          "tablename": "search_pages",
+          "table_bytes": 24576,
+          "index_bytes": 65536,
+          "total_bytes": 122880
+        },
+        {
+          "tablename": "search_text_chunks",
+          "table_bytes": 163840,
+          "index_bytes": 57344,
+          "total_bytes": 253952
+        }
+      ]
+    },
+    {
+      "pages": 1000,
+      "inserted_pages": 900,
+      "sql_ingestion_ms": 246.075,
+      "total_index_bytes": 466944,
+      "relations": [
+        {
+          "tablename": "search_backfills",
+          "table_bytes": 0,
+          "index_bytes": 8192,
+          "total_bytes": 16384
+        },
+        {
+          "tablename": "search_mentions",
+          "table_bytes": 0,
+          "index_bytes": 32768,
+          "total_bytes": 40960
+        },
+        {
+          "tablename": "search_pages",
+          "table_bytes": 204800,
+          "index_bytes": 139264,
+          "total_bytes": 376832
+        },
+        {
+          "tablename": "search_text_chunks",
+          "table_bytes": 1638400,
+          "index_bytes": 286720,
+          "total_bytes": 1957888
+        }
+      ]
+    },
+    {
+      "pages": 10000,
+      "inserted_pages": 9000,
+      "sql_ingestion_ms": 2677.91,
+      "total_index_bytes": 3481600,
+      "relations": [
+        {
+          "tablename": "search_backfills",
+          "table_bytes": 0,
+          "index_bytes": 8192,
+          "total_bytes": 16384
+        },
+        {
+          "tablename": "search_mentions",
+          "table_bytes": 0,
+          "index_bytes": 32768,
+          "total_bytes": 40960
+        },
+        {
+          "tablename": "search_pages",
+          "table_bytes": 1998848,
+          "index_bytes": 925696,
+          "total_bytes": 2957312
+        },
+        {
+          "tablename": "search_text_chunks",
+          "table_bytes": 16384000,
+          "index_bytes": 2514944,
+          "total_bytes": 18931712
+        }
+      ]
+    }
+  ],
+  "postgres_version": "18.6"
+}
