@@ -193,3 +193,84 @@ python -m ruff format --check .
 запуске тестов добавьте `services/search/src` в PYTHONPATH либо установите пакет.
 Тесты из каталога search используют его pyproject pythonpath. Сетевые подключения
 в unit-тестах запрещены. Проверка PostgreSQL для моделей не нужна.
+
+
+## C-03.2: постоянная проекция Backend
+
+Начиная с C-03.2 Backend A использует четыре additive таблицы от миграции
+`0008_c032_search` (предыдущая head — `0007_ocr03_page_scope`):
+
+- `search_pages`: одна текущая проекция на DocumentPage; ссылки на существующие
+  text/extraction ArtifactVersion, correction IDs, source metadata, fingerprint,
+  current/state/error и время индексирования.
+- `search_text_chunks`: части оригинального OCR с Unicode start/finish и нормализованным
+  текстом; PostgreSQL tsvector с GIN для каждой части. Они являются перестраиваемым
+  поисковым кешем, исходный OCR остаётся в существующем immutable ArtifactVersion.
+- `search_mentions`: отдельная строка на реальный mention ID внутри страницы;
+  original/effective name, нормализованное имя и известные компоненты, effective facts
+  в JSONB и tsvector/GIN имени. Непомеченная строка ФИО не разбирается предположительно
+  на фамилию/имя/отчество. Нового Person registry нет.
+- `search_backfills`: durable cursor/high-watermark и счётчики explicit backfill.
+
+Применяется PostgreSQL `simple` FTS после нормализации C-01: без предположения о
+качестве русского stemming для дореформенных имён. pg_trgm проверен отдельно;
+миграция не устанавливает расширений и не требует права CREATE EXTENSION.
+Fuzzy retrieval, поисковые endpoints и ранжирование корпуса — последующие этапы.
+Факты сохранены структурированно; специализированные индексы дат/мест пока не добавлены.
+Для будущего запроса обязательны фильтры `search_pages.current` и `state='current'`.
+
+Существующая транзакция ResultService._record синхронно обновляет C-03 проекцию
+после публикации OCR/extraction/correction/structured_correction, включая публикации
+из Worker. Отдельного outbox/queue нет: выбран тот же механизм, которым уже обновляется
+matching. Document lock сериализует publisher и indexer; указатели текста и extraction
+читаются после блокировки. Extraction от старого текста не принимается за текущую.
+Structured corrections применяются к копии базовой extraction; исходная цитата и
+оригинальное имя сохраняются отдельно от effective values.
+
+Изменения Document, ArchiveReference или DocumentPage помечают проекцию stale
+PostgreSQL-триггерами в той же транзакции. Прямой INSERT ArtifactVersion также
+инвалидирует соответствующую страницу. Операции индексации не удаляют original artifacts,
+C-01 matching history или C-02 relations/decisions. Они заменяют только собственные
+chunks/mentions этой страницы. Индекс не превращает proposed родственные факты в confirmed.
+
+Ошибки проекции изолируются SAVEPOINT: артефакт может успешно опубликоваться,
+но индекс получает `failed`, `current=False`, `INDEX_FAILED`. Это видимая ошибка,
+а не частичная выдача, объявленная актуальной. Восстановление — явный bounded repair
+или backfill; обычный GET ничего не перестраивает. Если сам PostgreSQL недоступен,
+транзакция публикации подчиняется обычной rollback/retry политике Backend.
+
+Запуск из каталога API с уже установленными локальными пакетами, после явной настройки
+окружения оператором (миграцию необходимо применить до запуска новой версии):
+
+```text
+python -m alembic -c alembic.ini upgrade head
+python -m genealogy_api.search_backfill --limit 50
+python -m genealogy_api.search_backfill --run-id RETURNED_RUN_ID --limit 50
+python -m genealogy_api.search_backfill --repair --limit 50
+python -m genealogy_api.search_backfill --repair --after-page-id RETURNED_NEXT_CURSOR --limit 50
+```
+
+Каждый вызов обрабатывает максимум 100 страниц и печатает JSON progress.
+Повторяйте один run_id до completed=true. Cursor и проекция каждой страницы
+фиксируются атомарно. После crash повтор возобновляется от последнего commit;
+PK и fingerprint исключают дубли. Счётчик failed в run накопительный; страницы
+ошибок видны по search_pages.state/error_code. Repair выбирает только stale/failed
+строки по keyset cursor; для нового прохода не передавайте after-page-id.
+Команды возвращают ненулевой код при зафиксированных ошибках. Ни одна из них
+не запускает повторный OCR. Полный backfill никогда не вызывается из GET.
+
+High-watermark фиксирует множество существующих страниц. Новые опубликованные
+результаты обновляются штатным publication hook, включая страницы с ID ниже cursor.
+Изменения источников на уже пройденных страницах восстанавливаются отдельным repair
+или новым bounded sweep. Сами backfill checkpoints не являются новой очередью работ.
+
+Границы: максимум 2 млн символов OCR на страницу, части по 16384 символа с overlap 128,
+10000 упоминаний и 10000 фактов, 8 MB structured projection, 1000 активных corrections,
+1 MB source metadata. Превышение вызывает failed без молчаливого усечения.
+Блокировки refresh ограничены 3 с, SQL statements — 10 с. Временная нагрузка ограничена
+страницей, а не полным архивом. PostgreSQL FTS сохраняет собственные ограничения длины
+лексем; индексы частей не обещают точный phrase search через произвольное число частей.
+Размер и корректность векторных индексов проверены на PostgreSQL; SQLite используется
+только существующими portability-тестами и не считается подтверждением PostgreSQL FTS.
+Автоматического vacuum/retention backfill history и проверки производительности на
+миллионном корпусе в этой задаче нет. Исторические артефакты не изменяются.
