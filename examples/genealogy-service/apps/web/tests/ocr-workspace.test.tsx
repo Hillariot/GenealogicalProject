@@ -45,6 +45,12 @@ function show() {
 async function ready() {
   return await screen.findByRole('textbox', { name: 'Текст страницы' });
 }
+async function edit() {
+  const textarea = await ready();
+  await userEvent.click(screen.getByRole('button', { name: 'Вписать текст' }));
+  expect(textarea).not.toHaveAttribute('readonly');
+  return textarea;
+}
 it('pairs the correct scan/text on multiple pages, retains Unicode and shows partial OCR', async () => {
   show();
   expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);
@@ -67,6 +73,7 @@ it('viewer can read history but cannot edit, save or reprocess', async () => {
   vi.mocked(api.allResults).mockResolvedValue([correction, ocr1, ocr2]);
   show();
   expect(await ready()).toHaveAttribute('readonly');
+  expect(screen.queryByRole('button', { name: 'Вписать текст' })).not.toBeInTheDocument();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'История версий' }), ocr1.id);
   expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);
   expect(screen.queryByRole('button', { name: 'Сохранить новую версию' })).not.toBeInTheDocument();
@@ -94,7 +101,7 @@ it('saves exact text and checksum to an append-only version and marks extraction
       ),
     });
   show();
-  const textarea = await ready();
+  const textarea = await edit();
   fireEvent.change(textarea, { target: { value: savedText } });
   expect(screen.getByRole('button', { name: 'Повторно извлечь сведения' })).toBeDisabled();
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить новую версию' }));
@@ -113,12 +120,14 @@ it('saves exact text and checksum to an append-only version and marks extraction
   expect(await screen.findByText(/Исправление сохранено новой версией/)).toBeVisible();
   expect(await screen.findByText('Извлечение устарело после изменения текста.')).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'История версий' })).toHaveValue(saved.id);
+  expect(await ready()).toHaveValue(savedText);
+  expect(await ready()).toHaveAttribute('readonly');
   expect(JSON.stringify(ocr1)).toBe(original);
 });
 it('preserves a conflicting draft through history refresh and requires explicit discard before selecting another version', async () => {
   vi.spyOn(api, 'correct').mockRejectedValue(new ApiError(409));
   show();
-  fireEvent.change(await ready(), { target: { value: 'Мой несохранённый текстъ' } });
+  fireEvent.change(await edit(), { target: { value: 'Мой несохранённый текстъ' } });
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить новую версию' }));
   expect(await screen.findByText(/Конфликт версии. Ваш текст сохранён/)).toBeVisible();
   vi.mocked(api.allResults).mockResolvedValue([correction, ocr1, ocr2]);
@@ -143,7 +152,7 @@ it('preserves a conflicting draft through history refresh and requires explicit 
 });
 it('blocks page switching, router navigation and unload while text is unsaved', async () => {
   const router = show();
-  fireEvent.change(await ready(), { target: { value: 'Не сохранено' } });
+  fireEvent.change(await edit(), { target: { value: 'Не сохранено' } });
   await userEvent.selectOptions(
     screen.getByRole('combobox', { name: 'Версия для страницы 2' }),
     ocr2.id,
@@ -173,7 +182,7 @@ it('blocks page switching, router navigation and unload while text is unsaved', 
 it('reuses correction_id after uncertain network acknowledgement and prevents simultaneous saves', async () => {
   const save = vi.spyOn(api, 'correct').mockRejectedValue(new ApiError(0));
   show();
-  fireEvent.change(await ready(), { target: { value: 'Правка' } });
+  fireEvent.change(await edit(), { target: { value: 'Правка' } });
   await userEvent.click(screen.getByRole('button', { name: 'Сохранить новую версию' }));
   await screen.findByRole('alert');
   const id = save.mock.calls[0][2].correction_id;
@@ -233,4 +242,24 @@ it('refuses a reprocess preflight when a page was added elsewhere', async () => 
   await userEvent.click(screen.getByRole('button', { name: 'Повторно извлечь сведения' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Состав страниц изменился');
   expect(process).not.toHaveBeenCalled();
+});
+
+it('enters manual editing explicitly and cancels without saving or blocking navigation', async () => {
+  const save = vi.spyOn(api, 'correct');
+  show();
+  const original = (ocr1.payload.data as { text: string }).text;
+  expect(await ready()).toHaveAttribute('readonly');
+  const textarea = await edit();
+  expect(textarea).toHaveFocus();
+  fireEvent.change(textarea, { target: { value: 'Несохранённая правка' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Отменить редактирование' }));
+  expect(await ready()).toHaveValue(original);
+  expect(await ready()).toHaveAttribute('readonly');
+  expect(screen.getByRole('button', { name: 'Вписать текст' })).toHaveFocus();
+  expect(save).not.toHaveBeenCalled();
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+  await userEvent.click(screen.getByRole('button', { name: 'Следующая →' }));
+  expect(await ready()).toHaveValue('Страница вторая');
 });

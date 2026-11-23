@@ -1,0 +1,33 @@
+{
+  "id": "CI-WIN-TEMP",
+  "title": "Canonical OCR temporary workspace on Windows CI",
+  "description": "Follow-up to the failed UI pull-request checks: normalize only the internally generated temporary workspace; retain storage path validation.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 1,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/recognition"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Regression reproduces noncanonical trusted temporary workspace",
+    "OCR provider regressions and storage path checks pass"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-22T19:59:03.842980+00:00"
+    }
+  ],
+  "updated_at": "2026-11-22T19:59:09.658879+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

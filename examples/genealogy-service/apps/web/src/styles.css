@@ -12,6 +12,15 @@
 }
 body {
   margin: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable='true'],
+.selectable-text {
+  -webkit-user-select: text;
+  user-select: text;
 }
 a {
   color: inherit;
@@ -118,16 +127,20 @@ small {
   box-shadow: 0 3px 6px #263a3303;
 }
 .brand {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-family: Georgia, serif;
   font-size: 24px;
   letter-spacing: 3px;
   color: #f5f2df;
   white-space: nowrap;
 }
-.brand > span {
-  color: #c6b17e;
-  margin: 0 10px;
+.brand-icon {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
 }
 .app-shell {
   display: flex;
@@ -300,7 +313,78 @@ textarea {
   width: 100%;
 }
 select {
-  font-size: 13px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%235a6d54' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+  padding-right: 38px;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color 120ms, background-color 120ms;
+}
+select:hover:not(:disabled) {
+  border-color: #7c927b;
+  background-color: #f7f8f0;
+}
+select:disabled {
+  cursor: not-allowed;
+  color: #78816e;
+  background-color: #eef0e7;
+}
+select option,
+select optgroup {
+  font: inherit;
+  color: #2f4236;
+  background: #fffefb;
+}
+select option:checked {
+  color: #fff;
+  background: #2d4b3f;
+}
+select option:hover,
+select option:focus-visible {
+  color: #263a33;
+  background: #e7eee3;
+}
+/* Customizable native pickers retain keyboard and mobile platform support. */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+  select:not([multiple]):not([size]) {
+    background-image: none;
+    padding-right: 12px;
+  }
+  select::picker-icon {
+    color: #5a6d54;
+  }
+  select::picker(select) {
+    border: 1px solid #cfd6c4;
+    border-radius: 6px;
+    background: #fffefb;
+    color: #2f4236;
+    box-shadow: 0 8px 24px #243e3626;
+    padding: 5px;
+    max-block-size: min(24rem, 60dvh);
+    max-inline-size: calc(100vw - 32px);
+    overflow: auto;
+  }
+  select option {
+    padding: 9px 12px;
+    border-radius: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  select option:disabled {
+    color: #78816e;
+    cursor: not-allowed;
+  }
 }
 .table-scroll {
   overflow-x: auto;
@@ -599,6 +683,9 @@ td small {
   color: #5a6d54;
 }
 .file-picker {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
   border: 1px dashed #aeb99d;
   background: #f7f8f0;
   border-radius: 6px;
@@ -606,10 +693,45 @@ td small {
   text-align: center;
   position: relative;
 }
-.file-picker input {
+.upload-form .file-trigger {
+  display: inline-grid;
+  position: relative;
+  max-width: 100%;
+  cursor: pointer;
+}
+.file-trigger .file-input {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  font-size: 12px;
-  padding: 10px 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-picker .file-button {
+  display: block;
+  border: 1px solid #2d4b3f;
+  border-radius: 5px;
+  padding: 10px 21px;
+  font-size: 14px;
+  font-weight: 500;
+  background: #2d4b3f;
+  color: #fff;
+}
+.file-trigger:hover .file-input:not(:disabled) + .file-button {
+  background: #1f382e;
+}
+.file-input:focus-visible + .file-button {
+  outline: 3px solid #b69a62;
+  outline-offset: 3px;
+}
+.file-input:disabled + .file-button {
+  opacity: 0.5;
+}
+.file-trigger .file-input:disabled {
+  cursor: not-allowed;
+}
+.file-picker .selectable-text {
+  max-width: 100%;
 }
 .file-picker small {
   color: #7c876e;
@@ -655,6 +777,8 @@ td small {
   height: 16px;
 }
 .login-page {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   display: grid;
   grid-template-columns: 1fr 1fr;
   min-height: 100dvh;
@@ -924,9 +1048,6 @@ td small {
   .login-story h1 br {
     display: none;
   }
-  .login-story h1 br:after {
-    content: ' ';
-  }
   .login-story p:not(.eyebrow),
   .login-story > small {
     display: none;
@@ -936,6 +1057,9 @@ td small {
   }
   .login-card h2 {
     font-size: 30px;
+  }
+  .login-card input {
+    font-size: 16px;
   }
 }
 
@@ -1008,7 +1132,8 @@ body {
 .scan-toolbar button,
 .dialog-actions button,
 .reprocess-panel button:not(.primary),
-.ocr-editor .warning button {
+.ocr-editor .warning button,
+.editor-footer button:not(.primary) {
   background: #fffef8;
   border: 1px solid #cfd6c4;
   border-radius: 4px;
@@ -1102,9 +1227,6 @@ body {
   font-size: 11px;
   color: #657459;
 }
-.version-select select {
-  font-size: 11px;
-}
 .ocr-editor {
   padding: 0 20px;
 }
@@ -1132,9 +1254,9 @@ body {
 }
 .ocr-text {
   min-height: 420px;
-  font-family: Georgia, 'Times New Roman', serif !important;
-  font-size: 19px !important;
-  line-height: 1.85 !important;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.7;
   white-space: pre-wrap;
   resize: vertical;
   width: 100%;
@@ -1151,6 +1273,15 @@ body {
   gap: 10px;
   margin-top: 14px;
   flex-wrap: wrap;
+}
+.editor-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.editor-actions .primary {
+  white-space: normal;
 }
 .editor-footer > span {
   font-size: 11px;
@@ -1201,9 +1332,6 @@ body {
   gap: 7px;
   font-size: 12px;
   color: #64765a;
-}
-.reprocess-inputs select {
-  font-size: 11px;
 }
 .job-summary {
   display: flex;
@@ -1310,9 +1438,6 @@ body {
   }
   .version-select {
     padding: 15px 16px;
-  }
-  .ocr-text {
-    font-size: 18px !important;
   }
   .draft-dialog {
     width: calc(100% - 32px);
@@ -1632,8 +1757,7 @@ body {
   display: flex;
 }
 .tree-controls input:not([type='checkbox']),
-.tree-selection input,
-.tree-selection select {
+.tree-selection input {
   width: 100%;
   border: 1px solid #c3cbbd;
   border-radius: 5px;

@@ -1,4 +1,5 @@
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
+import { BrandIcon } from './components/BrandIcon';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { Relationships, RelationshipDetail, MentionPage } from './pages/Relationships';
 import { MatchPage } from './pages/Match';
@@ -25,7 +26,8 @@ function Layout() {
       </a>
       <aside className="sidebar">
         <Link className="brand" to="/documents">
-          И<span>·</span> ИСТОКИ
+          <BrandIcon />
+          ИСТОКИ
         </Link>
         <div className="workspace-label">ЛИЧНЫЙ АРХИВ</div>
         <nav aria-label="Основная навигация">

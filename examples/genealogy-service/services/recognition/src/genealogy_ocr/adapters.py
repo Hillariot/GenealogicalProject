@@ -452,7 +452,8 @@ def run_ocr(
         from PIL import Image
 
         with tempfile.TemporaryDirectory(prefix="devbridge-ocr-") as temporary:
-            work = Path(temporary)
+            # Windows TEMP may use an 8.3 alias; canonicalize this trusted, newly created root.
+            work = Path(temporary).resolve()
             with Image.open(io.BytesIO(raw)) as image:
                 if image.format not in {"JPEG", "PNG", "TIFF"}:
                     raise ValueError("Register a raster JPEG/PNG/TIFF, not an SVG fixture")
