@@ -126,7 +126,7 @@ async def transition(root: Path, job_id: str, state: str) -> None:
 
 async def seed_ocr(root: Path, document_id: str, relationships=False) -> list[str]:
     """Synthetic OCR fixtures, followed by the existing baseline extractor. No OCR model runs."""
-    from genealogy_api.models import Document, DocumentPage, StoredFile
+    from genealogy_api.models import ArchiveReference, Document, DocumentPage, StoredFile
     from genealogy_api.services.results import ResultService, stable_id
     from genealogy_extraction import BaselineExtractor, ExtractionRequest
     from genealogy_ocr.adapters import EngineConfig
@@ -153,6 +153,20 @@ async def seed_ocr(root: Path, document_id: str, relationships=False) -> list[st
                 raise ValueError("Unknown disposable document")
             document.source_id = document.source_id or stable_id("source", document_id)
             source_id, title = document.source_id, document.title
+            archive = await session.scalar(
+                select(ArchiveReference).where(ArchiveReference.document_id == document_id)
+            )
+            archive_description = {
+                key: getattr(archive, key, None)
+                for key in ["repository", "fond", "inventory", "file", "sheets", "description"]
+            }
+            source_kind = (
+                "archive"
+                if archive and archive.repository
+                else "newspaper"
+                if document.kind == "newspaper"
+                else "other"
+            )
             jobs = ProcessingJobService(session)
             job = await jobs.create(document_id, "integration")
             job_id = job.id
@@ -232,14 +246,11 @@ async def seed_ocr(root: Path, document_id: str, relationships=False) -> list[st
             version_id = stable_id("web-fixture-ocr", page_id)
             snapshot = {
                 "id": source_id,
-                "kind": "other",
+                "kind": source_kind,
                 "title": title,
                 "url": None,
                 "original_text": text,
-                "archive_description": {
-                    key: None
-                    for key in ["repository", "fond", "inventory", "file", "sheets", "description"]
-                },
+                "archive_description": archive_description,
             }
             payload = {
                 "schema_version": "1.0",

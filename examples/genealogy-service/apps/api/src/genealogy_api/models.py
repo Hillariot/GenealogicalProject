@@ -21,6 +21,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -585,3 +586,86 @@ class RelationDecision(Identity, Created, Base):
     action: Mapped[str] = mapped_column(Text)
     previous_status: Mapped[str] = mapped_column(Text)
     reason: Mapped[str | None] = mapped_column(Text)
+
+
+class SearchPageIndex(Base):
+    """Disposable current projection. ArtifactVersion remains the source of truth."""
+
+    __tablename__ = "search_pages"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["document_id", "page_id"],
+            ["document_pages.document_id", "document_pages.id"],
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("state IN ('current','stale','failed','no_text')", name="state"),
+        Index("ix_search_pages_state_page", "state", "page_id"),
+    )
+    page_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    document_id: Mapped[str] = mapped_column(Text, index=True)
+    source_id: Mapped[str | None] = mapped_column(Text, index=True)
+    text_id: Mapped[str | None] = mapped_column(
+        ForeignKey("artifact_versions.id", ondelete="RESTRICT")
+    )
+    extraction_id: Mapped[str | None] = mapped_column(
+        ForeignKey("artifact_versions.id", ondelete="RESTRICT")
+    )
+    correction_ids: Mapped[list] = mapped_column(JSON)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    current: Mapped[bool] = mapped_column(Boolean)
+    state: Mapped[str] = mapped_column(String(16))
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    source_metadata: Mapped[dict] = mapped_column(JSON)
+    indexed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.current_timestamp()
+    )
+
+
+class SearchTextChunk(Base):
+    __tablename__ = "search_text_chunks"
+    __table_args__ = (
+        CheckConstraint(
+            "ordinal >= 0 AND start >= 0 AND finish > start AND length(original_text) <= 16384",
+            name="bounds",
+        ),
+        Index("ix_search_text_chunks_vector", "search_vector", postgresql_using="gin"),
+    )
+    page_id: Mapped[str] = mapped_column(
+        ForeignKey("search_pages.page_id", ondelete="RESTRICT"), primary_key=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, primary_key=True)
+    start: Mapped[int] = mapped_column(Integer)
+    finish: Mapped[int] = mapped_column(Integer)
+    original_text: Mapped[str] = mapped_column(Text)
+    normalized_text: Mapped[str] = mapped_column(Text)
+    search_vector: Mapped[str | None] = mapped_column(TSVECTOR().with_variant(Text(), "sqlite"))
+
+
+class SearchMentionIndex(Base):
+    __tablename__ = "search_mentions"
+    __table_args__ = (
+        Index("ix_search_mentions_name", "normalized_name"),
+        Index("ix_search_mentions_vector", "search_vector", postgresql_using="gin"),
+    )
+    page_id: Mapped[str] = mapped_column(
+        ForeignKey("search_pages.page_id", ondelete="RESTRICT"), primary_key=True
+    )
+    mention_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    original_name: Mapped[str | None] = mapped_column(Text)
+    effective_name: Mapped[str | None] = mapped_column(Text)
+    normalized_name: Mapped[str] = mapped_column(Text)
+    surname: Mapped[str | None] = mapped_column(Text)
+    given_name: Mapped[str | None] = mapped_column(Text)
+    patronymic: Mapped[str | None] = mapped_column(Text)
+    facts: Mapped[list] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
+    search_vector: Mapped[str | None] = mapped_column(TSVECTOR().with_variant(Text(), "sqlite"))
+
+
+class SearchBackfill(Identity, Created, Base):
+    __tablename__ = "search_backfills"
+    cursor: Mapped[str] = mapped_column(Text)
+    high_watermark: Mapped[str] = mapped_column(Text)
+    completed: Mapped[bool] = mapped_column(Boolean)
+    scanned: Mapped[int] = mapped_column(Integer)
+    changed: Mapped[int] = mapped_column(Integer)
+    failed: Mapped[int] = mapped_column(Integer)

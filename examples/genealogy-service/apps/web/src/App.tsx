@@ -10,6 +10,8 @@ const TreePage = lazy(() =>
 import { Persons } from './pages/Persons';
 import { PersonMatches } from './pages/PersonMatches';
 import { PersonSearch } from './pages/PersonSearch';
+import { ArchiveSearch } from './pages/ArchiveSearch';
+import { ArchiveSource } from './pages/ArchiveSource';
 import { Catalog } from './pages/Catalog';
 import { DocumentPage, NewDocument } from './pages/Document';
 import { Login } from './pages/Login';
@@ -33,6 +35,9 @@ function Layout() {
         <nav aria-label="Основная навигация">
           <NavLink to="/documents" end>
             ▤ <span>Документы</span>
+          </NavLink>
+          <NavLink to="/search">
+            ⌕ <span>Поиск по документам</span>
           </NavLink>
           <NavLink to="/persons">
             ♙ <span>Каталог персон</span>
@@ -107,6 +112,8 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Layout />}>
+        <Route path="/search" element={<ArchiveSearch />} />
+        <Route path="/documents/:id/source" element={<ArchiveSource />} />
         <Route path="/persons" element={<Persons />} />
         <Route path="/persons/search" element={<PersonSearch />} />
         <Route path="/persons/:id/matches" element={<PersonMatches />} />

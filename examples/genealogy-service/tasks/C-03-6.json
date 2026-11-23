@@ -1,0 +1,58 @@
+{
+  "id": "C-03-6",
+  "title": "C-03.6 authenticated archive search API",
+  "description": "User explicitly authorizes existing Backend route/service/schemas/tests and generated OpenAPI documentation. Trusted configuration, shared contracts and member scopes remain unchanged; no fabricated participant approvals.",
+  "assignee": "C",
+  "direction": "genealogy",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/search"
+  ],
+  "required_contracts": [
+    "Document",
+    "DocumentPage",
+    "Source",
+    "PersonMention",
+    "FactAssertion",
+    "Relationship"
+  ],
+  "contract_pins": {
+    "Document": {
+      "version": "1.0.0",
+      "sha256": "684500a41d1d48d335313c815cfa2761502e95b98a92ac0b25569f653a052172"
+    },
+    "DocumentPage": {
+      "version": "1.0.0",
+      "sha256": "b5c5f881ad73c62217e1ad564527f9d3960d5726091783ff4e3a0e6b6851cd19"
+    },
+    "Source": {
+      "version": "1.0.0",
+      "sha256": "8197154696eb049d199606ad83090a80c08e0ad8d0bb9716b53300f11f34f384"
+    },
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    },
+    "Relationship": {
+      "version": "1.0.0",
+      "sha256": "25f0ebba6da39a72de6e6b564fe394109906c6e56bf79549ae0c319c5366a4a6"
+    }
+  },
+  "completion_criteria": [
+    "One researcher-only read-only archive search endpoint using C-03.1–C-03.5",
+    "API contracts, PostgreSQL integration, C-01/C-02 compatibility, generated OpenAPI and report"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-22T12:50:20.283039+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

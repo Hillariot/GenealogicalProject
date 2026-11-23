@@ -69,6 +69,15 @@ function MatchReview({ id }: { id: string }) {
     } catch (error) {
       if (!controller.signal.aborted && !isAbort(error)) {
         setBlocked(true);
+        if (error instanceof ApiError && error.status === 409) {
+          // Reload authoritative state without claiming that the failed decision succeeded.
+          try {
+            const fresh = await api.match(id, controller.signal);
+            if (!controller.signal.aborted) setData(fresh);
+          } catch {
+            // Keep decisions blocked until the explicit refresh succeeds.
+          }
+        }
         setError(
           saved
             ? 'Решение сохранено, но повторное получение данных не удалось. Обновите данные.'

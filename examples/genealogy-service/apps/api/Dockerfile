@@ -13,12 +13,13 @@ COPY apps/api/src ./src
 COPY services/recognition /opt/genealogy-ocr
 COPY services/extraction /opt/genealogy-extraction
 COPY services/genealogy /opt/genealogy-matching
-RUN python -m pip install --no-deps --no-build-isolation /opt/genealogy-ocr /opt/genealogy-extraction /opt/genealogy-matching
+COPY services/search /opt/genealogy-search
+RUN python -m pip install --no-deps --no-build-isolation /opt/genealogy-ocr /opt/genealogy-extraction /opt/genealogy-matching /opt/genealogy-search
 RUN python -m pip install --no-deps --no-build-isolation . \
     && useradd --create-home --uid 10001 api \
     && mkdir -p /data/files /data/results && chown api:api /data/files /data/results \
     && chmod -R a+rX /app /opt/genealogy-ocr /opt/genealogy-extraction \
-        /opt/genealogy-matching /usr/local/lib/python3.12/site-packages
+        /opt/genealogy-matching /opt/genealogy-search /usr/local/lib/python3.12/site-packages
 USER api
 EXPOSE 8000
 CMD ["uvicorn", "genealogy_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-proxy-headers"]

@@ -1,0 +1,61 @@
+{
+  "synthetic": true,
+  "labels_exhaustive": true,
+  "judgment_scope": "Three fully labelled synthetic OCR occurrences. Two spelling fixtures are relevant; Петрова is deliberately a different surname. No historical identity labels.",
+  "queries": [
+    {
+      "query_id": "exact",
+      "relevant_ids": [
+        "positive-modern",
+        "positive-historical"
+      ],
+      "search_ms": 3.343,
+      "results": [
+        {
+          "hit_id": "positive-modern",
+          "kind": "ocr_text"
+        }
+      ]
+    },
+    {
+      "query_id": "normal",
+      "relevant_ids": [
+        "positive-modern",
+        "positive-historical"
+      ],
+      "search_ms": 3.756,
+      "results": [
+        {
+          "hit_id": "positive-modern",
+          "kind": "ocr_text"
+        },
+        {
+          "hit_id": "positive-historical",
+          "kind": "ocr_text"
+        }
+      ]
+    },
+    {
+      "query_id": "fuzzy",
+      "relevant_ids": [
+        "positive-modern",
+        "positive-historical"
+      ],
+      "search_ms": 6.698,
+      "results": [
+        {
+          "hit_id": "positive-modern",
+          "kind": "ocr_text"
+        },
+        {
+          "hit_id": "positive-historical",
+          "kind": "ocr_text"
+        },
+        {
+          "hit_id": "negative-surname",
+          "kind": "ocr_text"
+        }
+      ]
+    }
+  ]
+}

@@ -1861,3 +1861,59 @@ body {
 [aria-label='Результаты каталога'] .relation-card {
   overflow-wrap: anywhere;
 }
+
+/* Archive search uses the existing archive palette and form controls. */
+.archive-search-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.archive-search-form legend {
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+.archive-search-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  min-width: 0;
+}
+.archive-search-form input,
+.archive-search-form select,
+.archive-search-form textarea {
+  width: 100%;
+  min-width: 0;
+}
+.search-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 0 1rem;
+}
+.archive-search-form details {
+  margin: 1rem 0;
+}
+.archive-search-form summary {
+  cursor: pointer;
+  padding: 0.8rem 0;
+}
+.search-hit,
+.search-hit h2,
+.search-hit h3,
+.source-text {
+  overflow-wrap: anywhere;
+}
+.search-hit blockquote {
+  margin-inline: 0;
+  border-left: 3px solid var(--accent, #7b6142);
+  padding-left: 1rem;
+}
+mark {
+  background: #f4dc99;
+  color: #292217;
+}
+
+.archive-source-text {
+  padding: 24px;
+}

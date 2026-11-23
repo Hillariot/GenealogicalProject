@@ -1,0 +1,56 @@
+{
+  "schema_version": "c-03.8-evaluation-1",
+  "synthetic": true,
+  "judgment_scope": "Three fully labelled synthetic OCR occurrences. Two spelling fixtures are relevant; Петрова is deliberately a different surname. No historical identity labels.",
+  "warning": "Declared labels are treated as exhaustive; small/synthetic results are not independent historical acceptance, identity accuracy or a production SLA.",
+  "k": 3,
+  "macro_recall_at_k": 0.8333333333333334,
+  "macro_precision_at_k": 0.5555555555555555,
+  "mrr": 1.0,
+  "mean_search_ms": 4.599,
+  "index_bytes": null,
+  "queries": [
+    {
+      "query_id": "exact",
+      "k": 3,
+      "recall_at_k": 0.5,
+      "precision_at_k": 0.3333333333333333,
+      "reciprocal_rank": 1.0,
+      "result_count": 1,
+      "unique_result_count": 1,
+      "duplicate_count": 0,
+      "ocr_only_count": 1,
+      "false_positive_count": 0,
+      "returned_at_k": 1,
+      "search_ms": 3.343
+    },
+    {
+      "query_id": "normal",
+      "k": 3,
+      "recall_at_k": 1.0,
+      "precision_at_k": 0.6666666666666666,
+      "reciprocal_rank": 1.0,
+      "result_count": 2,
+      "unique_result_count": 2,
+      "duplicate_count": 0,
+      "ocr_only_count": 2,
+      "false_positive_count": 0,
+      "returned_at_k": 2,
+      "search_ms": 3.756
+    },
+    {
+      "query_id": "fuzzy",
+      "k": 3,
+      "recall_at_k": 1.0,
+      "precision_at_k": 0.6666666666666666,
+      "reciprocal_rank": 1.0,
+      "result_count": 3,
+      "unique_result_count": 3,
+      "duplicate_count": 0,
+      "ocr_only_count": 3,
+      "false_positive_count": 1,
+      "returned_at_k": 3,
+      "search_ms": 6.698
+    }
+  ]
+}

@@ -19,6 +19,7 @@ def main():
         if path.startswith(
             (
                 "/api/v1/auth/",
+                "/api/v1/archive-search",
                 "/api/v1/documents",
                 "/api/v1/jobs/",
                 "/api/v1/relationships",

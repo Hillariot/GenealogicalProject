@@ -329,6 +329,9 @@ class ResultService:
             from genealogy_api.services.matches import sync_page
 
             await sync_page(session, page_id, self)
+            from genealogy_api.services.search_index import refresh_safely
+
+            await refresh_safely(session, page_id, self)
         if (
             kind in {"correction", "structured_correction"}
             and self.settings.auto_relationship_inference

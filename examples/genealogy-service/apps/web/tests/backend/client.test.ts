@@ -1,3 +1,4 @@
+import { emptyFilters, searchRequest } from '../../src/api/archiveSearch';
 import { runPython } from './process';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -238,3 +239,75 @@ it('loads protected scans and immutable OCR versions, appends corrections, handl
   expect(after.some((version) => version.id === original.id)).toBe(true);
   expect((await viewer.job(queued.id)).pipeline_status).toBe('incomplete_module_c');
 });
+
+it.runIf(Boolean(process.env.GENEALOGY_WEB_TEST_POSTGRES_URL))(
+  'integrates C-03.6 through the real ApiClient and PostgreSQL, exact sources and invalidated cursor',
+  async () => {
+    const researcher = makeClient();
+    const viewer = makeClient();
+    await researcher.login('web-test-researcher', password);
+    await viewer.login('web-test-viewer', password);
+    const bytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+      'base64',
+    );
+    const first = new FormData();
+    first.set('file', new File([bytes], 'scan.png', { type: 'image/png' }));
+    first.set('kind', 'metric_book');
+    first.set('title', 'C-03.7 API compatibility');
+    const doc = (await researcher.upload(first)) as Document;
+    const second = new FormData();
+    second.set('file', new File([bytes], 'page2.png', { type: 'image/png' }));
+    second.set('page_number', '2');
+    await researcher.upload(second, doc.id);
+    const seeded = await runPython(python, [
+      resolve(root, 'tests/backend/fixture.py'),
+      directory,
+      '--seed-ocr',
+      doc.id,
+    ]);
+    expect(seeded.status, seeded.stderr).toBe(0);
+    const body = {
+      ...searchRequest({
+        ...emptyFilters,
+        surname: 'Петров',
+        given_name: 'Иван',
+        patronymic: 'Петрович',
+        mode: 'fuzzy',
+        date: '1860',
+        precision: 'approximate',
+        place: 'Тула',
+        document: doc.id,
+      }),
+      limit: 1,
+    };
+    await expect(viewer.archiveSearch(body)).rejects.toMatchObject({ status: 403 });
+    await expect(makeClient().archiveSearch(body)).rejects.toMatchObject({ status: 401 });
+    const firstPage = await researcher.archiveSearch(body);
+    expect(firstPage.items).toHaveLength(1);
+    expect(firstPage.has_more).toBe(true);
+    expect(firstPage.items[0].match_review.can_decide_hit).toBe(false);
+    const next = await researcher.archiveSearch({ ...body, cursor: firstPage.next_cursor });
+    expect(next.items[0].hit_id).not.toBe(firstPage.items[0].hit_id);
+    const evidence = firstPage.items[0].evidence;
+    const artifact = await researcher.result(doc.id, evidence.input_version_id);
+    expect(artifact.page_id).toBe(evidence.page_id);
+    expect((await researcher.image(doc.id, evidence.page_id)).size).toBeGreaterThan(0);
+    await researcher.correct(doc.id, artifact.id, {
+      correction_id: 'archive-search-ocr-only',
+      based_on_sha256: artifact.sha256,
+      text: 'Неразобранный фрагмент исторического документа без выделенных упоминаний.',
+    });
+    expect((await researcher.result(doc.id, artifact.id)).id).toBe(artifact.id);
+    const textOnly = await researcher.archiveSearch(
+      searchRequest({ ...emptyFilters, text: 'Неразобранный', document: doc.id }),
+    );
+    expect(textOnly.items.length).toBeGreaterThan(0);
+    expect(textOnly.items.every((hit) => hit.match_review.state === 'ocr_only')).toBe(true);
+    await researcher.upload(first);
+    await expect(
+      researcher.archiveSearch({ ...body, cursor: firstPage.next_cursor }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect((await researcher.archiveSearch(body)).items).toHaveLength(1);
+  },
+);

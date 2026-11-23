@@ -1,0 +1,53 @@
+{
+  "id": "C-03-2",
+  "title": "C-03.2 persistent search indexing",
+  "description": "User explicitly authorizes apps/api integration, additive migration and services/search. Trusted member paths remain unchanged; authorization for API changes comes from the user task, not fabricated participant approvals.",
+  "assignee": "C",
+  "direction": "genealogy",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/search"
+  ],
+  "required_contracts": [
+    "Document",
+    "DocumentPage",
+    "Source",
+    "PersonMention",
+    "FactAssertion"
+  ],
+  "contract_pins": {
+    "Document": {
+      "version": "1.0.0",
+      "sha256": "684500a41d1d48d335313c815cfa2761502e95b98a92ac0b25569f653a052172"
+    },
+    "DocumentPage": {
+      "version": "1.0.0",
+      "sha256": "b5c5f881ad73c62217e1ad564527f9d3960d5726091783ff4e3a0e6b6851cd19"
+    },
+    "Source": {
+      "version": "1.0.0",
+      "sha256": "8197154696eb049d199606ad83090a80c08e0ad8d0bb9716b53300f11f34f384"
+    },
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    }
+  },
+  "completion_criteria": [
+    "Persistent versioned OCR and mention projections",
+    "Transactional updates, bounded resumable backfill and PostgreSQL tests"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-21T19:46:01.388714+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

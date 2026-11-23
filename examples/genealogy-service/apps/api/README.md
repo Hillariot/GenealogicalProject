@@ -108,3 +108,7 @@ A-01.6: [authentication, operator CLI, protected API and backup/restore](docs/au
 A-02.3: [structured evidence review and immutable manual corrections](docs/structured-review.md).
 
 Health migration-head checks, optional RapidOCR Docker target, Central smoke checks and rollback: [operator guide](../../infra/health-rapidocr.md).
+
+## Archive search
+
+Researcher-only `POST /api/v1/archive-search` reuses C-03.1–C-03.5 in this application. See [request/response, authorization, pagination and C-01 review](docs/archive-search.md).
