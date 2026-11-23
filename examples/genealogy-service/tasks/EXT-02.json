@@ -1,0 +1,38 @@
+{
+  "id": "EXT-02",
+  "title": "EXT-02 historical name normalization",
+  "description": "Explicit user request: extend the existing normalizer and extraction-to-search integration, preserve originals and identity decisions.",
+  "assignee": "C",
+  "direction": "genealogy",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/genealogy"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "Person"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "Person": {
+      "version": "1.0.0",
+      "sha256": "2e041ccc0d37b7376fca52c0c5dcf4a310ba53701cbe7cafbc8610465dfa580b"
+    }
+  },
+  "completion_criteria": [
+    "Explained morphology, historical and OCR search variants preserve originals",
+    "Offline library and API regression tests pass"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-21T12:43:22.821201+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

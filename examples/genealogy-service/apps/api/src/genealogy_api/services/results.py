@@ -421,16 +421,65 @@ class ResultService:
                 )
                 if stage == "extraction" and data["request"]["text"] != text_of(parent_payload):
                     raise ServiceError(409, "Extraction text differs from immutable input")
+                if stage == "extraction":
+                    for record in parsed.records:
+                        continuation = record.continuation_of
+                        if continuation is None:
+                            continue
+                        previous_page = continuation.source_ref.page_id
+                        if previous_page not in context.page_ids:
+                            raise ServiceError(409, "Continuation page is outside this job")
+                        previous_id = stable_id(context.attempt_id, previous_page, "extraction")
+                        _, _, prior = await self._load(session, previous_id, context.document_id)
+                        from genealogy_extraction import ExtractionResult
+
+                        previous = ExtractionResult.model_validate(prior["data"])
+                        matched = [
+                            item
+                            for item in previous.records
+                            if item.id == record.id
+                            and item.label == record.label
+                            and (
+                                item.record_type == record.record_type
+                                or record.record_type == "unknown"
+                            )
+                            and item.marker.start == continuation.start
+                            and item.marker.end == continuation.end
+                        ]
+                        if (
+                            len(matched) != 1
+                            or continuation.input_version_id != previous.request.input_version_id
+                            or previous.request.source_id != parsed.request.source_id
+                            or previous.request.page_number is None
+                            or parsed.request.page_number != previous.request.page_number + 1
+                            or continuation.source_ref.quote
+                            != previous.request.text[continuation.start : continuation.end]
+                        ):
+                            raise ServiceError(
+                                409,
+                                "Continuation evidence differs from the prior frozen extraction",
+                            )
                 if parent.page_id != page_id:
                     raise ServiceError(409, "Input belongs to another page")
                 if (
                     stage == "extraction"
-                    and job.kind == "integration"
+                    and job.kind in {"integration", "recognition"}
                     and parent_id != stable_id(context.attempt_id, page_id, "recognition")
                     and parent.artifact_kind != "correction"
                 ):
                     raise ServiceError(409, "Extraction input is not authorized by this job")
             document = await DocumentRepository(session).get(context.document_id)
+            if stage == "extraction" and (
+                (
+                    parsed.request.document_type is not None
+                    and parsed.request.document_type != document.kind
+                )
+                or (
+                    parsed.request.page_number is not None
+                    and parsed.request.page_number != page.page_number
+                )
+            ):
+                raise ServiceError(409, "Extraction document type or page number differs")
             if (
                 data["source"]["ids"]["source_id"]
                 if stage == "recognition"
@@ -443,6 +492,12 @@ class ResultService:
                 if stage == "recognition"
                 else data["request"]["text"]
             )
+            payload["page_snapshot"] = {
+                "page_number": page.page_number,
+                "archive_sheet": page.archive_sheet,
+                "scan_number": page.scan_number,
+                "document_description": document.description,
+            }
             payload["source_snapshot"] = {
                 "id": document.source_id,
                 "kind": "archive"
@@ -472,7 +527,7 @@ class ResultService:
             await self.queue._owned(session, context.job_id, context.execution_token)
             return payload
 
-    async def inputs(self, session, document_id, explicit=None):
+    async def inputs(self, session, document_id, explicit=None, *, allow_partial=False):
         pages = list(
             await session.scalars(
                 select(DocumentPage.id)
@@ -502,9 +557,9 @@ class ResultService:
                 selected[v.page_id] = id
             elif explicit:
                 raise ServiceError(409, "Input contains no OCR text")
-        if set(selected) != set(pages):
+        if not selected or (not allow_partial and set(selected) != set(pages)):
             raise ServiceError(409, "A text version is required for every document page")
-        return [selected[page] for page in pages]
+        return [selected[page] for page in pages if page in selected]
 
     async def correction(self, document_id, parent_id, body, authenticated_user_id):
         if body.editor_id is not None and body.editor_id != authenticated_user_id:
@@ -579,6 +634,12 @@ class ResultService:
                             "page_number": page.page_number,
                             "original_text": data["request"]["text"],
                             "image_reference": f"/api/v1/documents/{document_id}/pages/{page.id}/image",
+                            "archive_sheet": payload.get("page_snapshot", {}).get(
+                                "archive_sheet", page.archive_sheet
+                            ),
+                            "scan_number": payload.get("page_snapshot", {}).get(
+                                "scan_number", page.scan_number
+                            ),
                         },
                         "mentions": data["mentions"],
                         "facts": data["facts"],

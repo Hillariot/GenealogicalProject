@@ -533,6 +533,49 @@ def test_index_backfill_is_explicit_and_paginated(matching):
         assert c.scalar(select(func.count()).select_from(MatchingRecord)) == 2
 
 
+def test_ext02_real_extraction_persists_normalized_alternatives_without_changing_mentions(matching):
+    from genealogy_extraction import person_extractor
+    from genealogy_matching.names import NORMALIZER_VERSION
+
+    m = matching
+    text = "В газете сообщили об Іоанне Ивановиче Петрове."
+
+    def extracted(data):
+        return (
+            person_extractor()
+            .extract(ExtractionRequest.model_validate(data["request"]))
+            .model_dump(mode="json")
+        )
+
+    page = seed_page(m, text, raw_extraction=extracted)
+    artifact_before = run(m.results.get(page["document_id"], page["extraction_id"])).model_dump(
+        mode="json"
+    )
+    response = m.client.get(f"/api/v1/mentions/{page['mention_id']}")
+    assert response.status_code == 200, response.text
+    card = response.json()
+    name = card["record"]["name"]
+    assert name["original"] == "Іоанне Ивановиче Петрове"
+    assert name["key"] == "иоанне ивановиче петрове"
+    assert name["normalizer_version"] == NORMALIZER_VERSION
+    variants = {v["value"] for v in name["variants"]}
+    assert {"иоанн иванович петров", "иван иванович петров"} <= variants
+    mention = card["record"]["record"]["mention"]
+    assert mention["name"]["original"] == mention["name"]["value"] == "Іоанне Ивановиче Петрове"
+    assert mention["person_id"] is None
+    assert mention["source_refs"][0]["quote"] == "Іоанне Ивановиче Петрове"
+    found = search(m, "Иван Иванович Петров")
+    assert any(item["candidate"]["mention_id"] == page["mention_id"] for item in found["items"])
+    assert all(item["comparison"]["status"] == "proposed" for item in found["items"])
+    # Reading and searching never rewrite OCR/extraction evidence or create identity decisions.
+    assert (
+        run(m.results.get(page["document_id"], page["extraction_id"])).model_dump(mode="json")
+        == artifact_before
+    )
+    with m.engine.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(MatchDecision)) == 0
+
+
 def next_attempt(m, page):
     with m.engine.begin() as c:
         previous = c.execute(

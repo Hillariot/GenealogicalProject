@@ -94,9 +94,14 @@ real user FK, timestamp and decision basis. Proposed outputs never seed their ow
 
 ## Worker and automatic processing
 
-`AUTO_RELATIONSHIP_INFERENCE=false` is the default. Manual bounded POST /infer works with
-processing disabled. With the option enabled, built-in OCR -> extraction -> matching projection
+`AUTO_RELATIONSHIP_INFERENCE=true` is the default from EXT-06; explicit false retains the
+manual analysis mode. Processing still requires a configured/enabled trusted handler and
+OCR profile. Manual bounded POST /infer works with processing disabled. Built-in OCR -> extraction -> matching projection
 continues into relationship inference, using the same processing job/outbox/Worker context.
+This includes explicit `kind=recognition` and page OCR reprocessing. Successful page
+artifacts are published independently. Incomplete/oversized contexts use existing complete-page
+mention scopes; a page exceeding C-02 limits keeps its extraction and produces a safe
+`RELATIONSHIPS_PARTIAL` job failure. Document-wide freshness is not claimed for page-only runs.
 Other trusted handlers returning stage=extraction are chained by the existing Worker as well.
 Explicit kind=genealogy dispatches the C-stage handler through the same Worker. No OCR
 configuration is needed with `PROCESSING_HANDLER=genealogy_api.relationship_pipeline:process`
@@ -107,6 +112,9 @@ same input/decision transaction. Active jobs coalesce/reuse the existing outbox 
 rerun intent. A queued genealogy job can promote to extraction on a new text correction.
 Explicitly frozen extraction inputs remain frozen and receive a follow-up when necessary.
 Algorithm publication itself never enqueues another analysis, preventing an output feedback loop.
+An explicitly retained rerun intent also survives a failed worker. Automatic text correction
+jobs may freeze the available pages of an incomplete document; manual full-document extraction
+requests retain the original all-pages validation. See [EXT-06](extraction-pipeline.md).
 After a successful relationships stage, tree construction remains pending.
 Existing pipeline_status remains incomplete_module_c, and structured adds relationships_status,
 relationships_url and tree_status=pending. No completed full genealogy tree is claimed.

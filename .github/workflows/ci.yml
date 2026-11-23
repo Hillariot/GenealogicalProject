@@ -43,8 +43,12 @@ jobs:
         run: python -m pytest -q tests/e2e
       - name: Install Backend test dependencies (no model weights)
         run: python -m pip install -r examples/genealogy-service/apps/api/requirements-test.lock
+      - name: Install Backend package for subprocess CLI tests
+        run: python -m pip install --no-deps -e ./examples/genealogy-service/apps/api
       - name: Backend portable regression (real PostgreSQL/Redis require an explicit integration environment)
         run: python -m pytest -q examples/genealogy-service/apps/api/tests
+      - name: Extraction library regression
+        run: python -m pytest -q examples/genealogy-service/services/extraction/tests
       - name: Matching library regression
         run: python -m pytest -q examples/genealogy-service/services/genealogy/tests
       - name: Search library regression

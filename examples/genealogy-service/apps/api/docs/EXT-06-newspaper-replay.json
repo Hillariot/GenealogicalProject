@@ -1,0 +1,83 @@
+{
+  "schema_version": "ext06-newspaper-replay-1",
+  "evaluation_status": "NOT_EVALUATED",
+  "official_75_percent": "NOT_EVALUATED",
+  "source": "Existing OCR-08 Tesseract snapshots and independently approved newspaper transcriptions; no model execution or generated gold",
+  "pages": [
+    {
+      "sample": "newspaper_01",
+      "ocr_sha256": "394f4452c9a60c55e2103d3104e056831097443e422b7ae4fd65f4cb0d9349ca",
+      "manual_transcription_sha256": "ea8800e308067e1e4181690b5b1756962c6ad0f207808b25f97d263907076042",
+      "ocr_model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "manual_full_name_rows": 9,
+      "extracted_mentions": 9,
+      "strict_full_name_matches": 8,
+      "normalized_records": 9,
+      "located_mentions": 9,
+      "facts": 0
+    },
+    {
+      "sample": "newspaper_02",
+      "ocr_sha256": "af70097cd0a11ea5af17cbfd09bec5f19022aea27e7075da7e9f8e59e88d38b1",
+      "manual_transcription_sha256": "93b3d150309cf36d039089dce5b60aefe113cb02607e350e52daca57966fd4c3",
+      "ocr_model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "manual_full_name_rows": 7,
+      "extracted_mentions": 7,
+      "strict_full_name_matches": 6,
+      "normalized_records": 7,
+      "located_mentions": 7,
+      "facts": 0
+    },
+    {
+      "sample": "newspaper_03",
+      "ocr_sha256": "0547337999f0b4d720cf9c09a06cdb9ccbf0d15638117453823dfc2f49665818",
+      "manual_transcription_sha256": "9115e23fd9cd2d7972c256d9c0358af320fb13611cce05c50d1c4f6d844cf71c",
+      "ocr_model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "manual_full_name_rows": 11,
+      "extracted_mentions": 11,
+      "strict_full_name_matches": 5,
+      "normalized_records": 11,
+      "located_mentions": 11,
+      "facts": 0
+    },
+    {
+      "sample": "newspaper_04",
+      "ocr_sha256": "14d61250470416949d1abdf53d3257a0eae70d47c4d3a199d5fd74a747ac2d25",
+      "manual_transcription_sha256": "e6901bfd4a55b333833673ba811e877b2bdda414c2983cb6c907bb75e532ca21",
+      "ocr_model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "manual_full_name_rows": 9,
+      "extracted_mentions": 9,
+      "strict_full_name_matches": 3,
+      "normalized_records": 9,
+      "located_mentions": 9,
+      "facts": 0
+    },
+    {
+      "sample": "newspaper_05",
+      "ocr_sha256": "2c26ce14289fddc617319f303116c53459d19f8c3d2762369c933f454c91bbeb",
+      "manual_transcription_sha256": "8c3b9a9eb83dc3e96f80885d66c855b2a556046530a9a3100084a4306a67f2f0",
+      "ocr_model_version": "sha256:9915cb86757c4dba988d6d5017b1fcd2c7b38e17e3c0e3766432f4025ee50199",
+      "manual_full_name_rows": 10,
+      "extracted_mentions": 10,
+      "strict_full_name_matches": 10,
+      "normalized_records": 10,
+      "located_mentions": 10,
+      "facts": 0
+    }
+  ],
+  "totals": {
+    "manual_full_name_rows": 46,
+    "extracted_mentions": 46,
+    "strict_full_name_matches": 32,
+    "normalized_records": 46,
+    "located_mentions": 46,
+    "facts": 0
+  },
+  "limitations": [
+    "Printed newspaper name lists only; this is not a 50-person genealogical reference",
+    "Name rows are not established identities; duplicate names are not merged",
+    "Strict literal name comparisons combine OCR and NER errors; partial mentions count as misses",
+    "These legacy controls have been used in earlier development, not an independent frozen final sample",
+    "No factual/relationship reference exists for these pages; precision/recall and 75% acceptance are not claimed"
+  ]
+}

@@ -53,6 +53,7 @@ def api(store, tmp_path):
         )
     settings = Settings(
         _env_file=None,
+        auto_relationship_inference=False,  # Legacy opt-out scenarios; EXT-06 tests enable the default.
         postgres_password="test",
         file_storage_root=tmp_path / "originals",
         max_upload_bytes=8192,

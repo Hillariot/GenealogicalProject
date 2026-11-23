@@ -1,14 +1,17 @@
-"""OCR -> extraction -> optional relationships. Tree construction remains pending."""
+"""OCR -> page-local extraction -> existing relationships. Tree construction stays pending."""
 
 import json
+import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from genealogy_extraction import BaselineExtractor, ExtractionRequest
+from genealogy_extraction import ExtractionRequest, ExtractionResult, person_extractor
+from genealogy_extraction.records import link_continuations
 from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.local import LocalStorage
+from genealogy_ocr.result import project_page
 from genealogy_ocr.service import failed as failed_ocr
 from PIL import Image
 from starlette.concurrency import run_in_threadpool
@@ -18,6 +21,29 @@ from genealogy_api.ocr_process import run_process
 from genealogy_api.processing import HandlerResult, PermanentProcessingError
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.services.results import current_text_version, stable_id, text_of
+
+logger = logging.getLogger(__name__)
+
+
+def extraction_input(payload, page_number):
+    """Corrections have new offsets; never reuse geometry from an older OCR version."""
+    text = text_of(payload)
+    fragments = []
+    if payload["stage"] == "recognition" and text is not None:
+        fragments = project_page(
+            PageOutcome.model_validate(payload["data"]), page_number, None
+        ).fragments
+    return text, fragments
+
+
+def extract_page(request, previous=None):
+    # Both lazy model loading and inference run outside the async event loop.
+    result = person_extractor().extract(request)
+    return link_continuations([previous, result])[-1] if previous else result
+
+
+def extract_pages(requests):
+    return person_extractor().extract_pages(requests)
 
 
 async def recognize_page(args, work, settings, page, catalog):
@@ -85,7 +111,8 @@ async def process(context):
         async with results.database.transaction() as session:
             for id in frozen:
                 version, _, payload = await results._load(session, id, context.document_id)
-                texts[version.page_id] = (id, text_of(payload))
+                text, fragments = extraction_input(payload, pages[version.page_id])
+                texts[version.page_id] = (id, text, fragments)
         if set(texts) != set(context.page_ids):
             raise PermanentProcessingError("Incomplete frozen inputs")
     else:
@@ -181,10 +208,10 @@ async def process(context):
             state = payload["data"]["status"]
             failed |= state == "failed"
             partial |= state == "partial"
-            text = text_of(payload)
+            text, fragments = extraction_input(payload, pages[page_id])
             if text is not None:
-                texts[page_id] = (payload["artifact_version_id"], text)
-        if context.kind == "integration":
+                texts[page_id] = (payload["artifact_version_id"], text, fragments)
+        if context.kind in {"integration", "recognition"}:
             async with results.database.transaction() as session:
                 for page_id in context.page_ids:
                     current = await current_text_version(session, page_id)
@@ -192,41 +219,75 @@ async def process(context):
                         _, _, payload = await results._load(
                             session, current.id, context.document_id
                         )
-                        texts[page_id] = (current.id, text_of(payload))
+                        text, fragments = extraction_input(payload, pages[page_id])
+                        texts[page_id] = (current.id, text, fragments)
         # Preserve successful/partial page outputs and extract available text even if other pages fail.
-    if context.kind in {"integration", "extraction"}:
-        for page_id, (version, text) in texts.items():
-            await context.report_stage("extraction")
-            existing = await results.published(context, page_id, "extraction")
-            if existing:
-                continue
-            request = ExtractionRequest(
+    extraction_failed = False
+    extracted_ids = []
+    if context.kind in {"recognition", "integration", "extraction"}:
+        await context.report_stage("extraction")
+        requests = [
+            ExtractionRequest(
                 document_id=context.document_id,
                 page_id=page_id,
                 source_id=source_id,
                 input_version_id=version,
                 text=text,
+                fragments=fragments,
+                document_type=kind,
+                page_number=pages[page_id],
             )
-            extracted = await run_in_threadpool(BaselineExtractor().extract, request)
+            for page_id, (version, text, fragments) in sorted(
+                texts.items(), key=lambda item: pages[item[0]]
+            )
+        ]
+        previous = None
+        for request in requests:
+            page_id = request.page_id
+            version = request.input_version_id
+            await context.report_stage("extraction")
+            existing = await results.published(context, page_id, "extraction")
+            if existing:
+                previous = ExtractionResult.model_validate(existing["data"])
+                extracted_ids.append(page_id)
+                continue
+            try:
+                extracted = await run_in_threadpool(extract_page, request, previous)
+            except Exception as exc:
+                # Publication/DB/fencing errors remain outside this boundary. A failed
+                # NLP page cannot erase or prevent other immutable page results.
+                logger.warning("Extraction failed page=%s (%s)", page_id, type(exc).__name__)
+                extraction_failed = True
+                previous = None
+                continue
             await results.publish(
                 context, page_id, "extraction", extracted.model_dump(mode="json"), parent_id=version
             )
+            previous = extracted
+            extracted_ids.append(page_id)
+    relationship_result = None
+    if settings.auto_relationship_inference and extracted_ids:
+        from genealogy_api.relationship_pipeline import process as relationships
+
+        incomplete = extraction_failed or (context.kind != "extraction" and (failed or partial))
+        relationship_result = await relationships(
+            context, page_ids=extracted_ids if incomplete else None
+        )
+    if extraction_failed:
+        raise IncompleteExtraction()
     if context.kind != "extraction" and (failed or partial):
         # Safe codes are mapped by Worker; outputs remain readable, full stage is failed for review.
         raise IncompleteOCR("OCR_PARTIAL" if partial or texts else "OCR_FAILED")
-    if settings.auto_relationship_inference and context.kind in {"integration", "extraction"}:
-        from genealogy_api.relationship_pipeline import process as relationships
-
-        return await relationships(context)
-    return HandlerResult(
-        completed=True,
-        stage="extraction" if context.kind in {"integration", "extraction"} else "recognition",
-    )
+    return relationship_result or HandlerResult(completed=True, stage="extraction")
 
 
 class IncompleteOCR(PermanentProcessingError):
     def __init__(self, code):
         self.code = code
+
+
+class IncompleteExtraction(PermanentProcessingError):
+    code = "EXTRACTION_PARTIAL"
 
 
 def check_configuration(settings):
