@@ -286,12 +286,18 @@ class ResultService:
         parent_id=None,
         author_id=None,
     ):
+        if await QueueRepository(session).lock_document(document_id) is None:
+            raise ServiceError(404, "Document not found")
         existing = await session.get(ArtifactVersion, version_id)
         if existing:
             old, _, data = await self._load(session, version_id, document_id)
             if data != payload or old.page_id != page_id:
                 raise ServiceError(409, "Idempotency key has different content")
             return existing
+        from genealogy_api.services.document_deletion import blob_lock
+
+        prospective = "json_" + hashlib.sha256(self.storage.encode(payload)).hexdigest()
+        await blob_lock(session, "result", prospective)
         key, size, sha = await run_in_threadpool(self.storage.put, payload)
         # Each version envelope has its own immutable provenance bytes.
         file = StoredFile(

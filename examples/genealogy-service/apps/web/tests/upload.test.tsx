@@ -29,7 +29,7 @@ it('validates allowed formats and configured size', () => {
     '',
   );
   expect(validateFile(new File(['bytes'], 'scan.pdf', { type: 'application/pdf' }))).toMatch(
-    /JPEG/,
+    /Неподдерживаемый формат/,
   );
   const big = new File(['x'], 'scan.png', { type: 'image/png' });
   Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
@@ -92,10 +92,35 @@ it('shows format errors from the server and sends only page fields for additions
     new File(['bad'], 'scan.png', { type: 'image/png' }),
   );
   fireEvent.submit(screen.getByRole('form'));
-  expect(await screen.findByRole('alert')).toHaveTextContent('одностраничный TIFF');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Неподдерживаемый формат файла');
   const data = upload.mock.calls[0][0];
   expect(data.get('page_number')).toBe('7');
   expect(data.has('kind')).toBe(false);
   expect(data.has('title')).toBe(false);
   expect(upload.mock.calls[0][1]).toBe(document.id);
+});
+
+it.each(['png', 'jpg', 'jpeg', 'tif', 'tiff', 'webp', 'bmp', 'JPG'])(
+  'allows the %s extension without trusting browser MIME',
+  (extension) => {
+    expect(
+      validateFile(new File(['image'], 'scan.' + extension, { type: 'application/octet-stream' })),
+    ).toBe('');
+  },
+);
+it('rejects a disallowed extension even with an image MIME, and empty files', () => {
+  expect(validateFile(new File(['image'], 'scan.exe', { type: 'image/png' }))).toBe(
+    'Неподдерживаемый формат файла',
+  );
+  expect(validateFile(new File([], 'scan.png', { type: 'image/png' }))).toBe('Файл пустой');
+});
+it('does not send an invalid file or create an OCR request', () => {
+  const upload = vi.spyOn(api, 'upload');
+  renderForm();
+  fireEvent.change(screen.getByLabelText(/Скан документа/), {
+    target: { files: [new File(['image'], 'scan.exe', { type: 'image/png' })] },
+  });
+  fireEvent.submit(screen.getByRole('form'));
+  expect(upload).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Неподдерживаемый формат файла');
 });

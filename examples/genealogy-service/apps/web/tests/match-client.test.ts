@@ -6,7 +6,7 @@ it('uses the existing match endpoints with encoded IDs and exact decision fields
   const client = new ApiClient(fetcher);
   fetcher
     .mockResolvedValueOnce(
-      json({ access_token: 'test-only', expires_at: '2099-01-01', token_type: 'bearer' }),
+      json({ csrf_token: 'test-only', expires_at: '2099-01-01', token_type: 'bearer' }),
     )
     .mockResolvedValueOnce(json(researcher));
   await client.login('researcher', 'test');
@@ -20,5 +20,5 @@ it('uses the existing match endpoints with encoded IDs and exact decision fields
   expect(fetcher.mock.calls[4][0]).toBe('/api/v1/matches/match%2F1/decision');
   expect(JSON.parse(String(fetcher.mock.calls[4][1]?.body))).toEqual(body);
   for (const [, options] of fetcher.mock.calls.slice(2))
-    expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer test-only');
+    expect(new Headers(options?.headers).has('Authorization')).toBe(false);
 });

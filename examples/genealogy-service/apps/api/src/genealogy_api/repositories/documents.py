@@ -39,6 +39,11 @@ class DocumentRepository:
         return await self.session.get(StoredFile, file_id)
 
     async def lock_document(self, document_id: str) -> Document | None:
+        if self.session.get_bind().dialect.name == "sqlite":
+            # SQLite has no FOR UPDATE; acquire its writer lock without changing timestamps.
+            await self.session.execute(
+                text("UPDATE documents SET id=id WHERE id=:id"), {"id": document_id}
+            )
         return await self.session.scalar(
             select(Document).where(Document.id == document_id).with_for_update()
         )

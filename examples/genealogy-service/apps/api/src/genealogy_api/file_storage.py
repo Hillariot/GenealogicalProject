@@ -18,7 +18,31 @@ from genealogy_api.service_errors import ServiceError
 
 CHUNK_SIZE = 65536
 KEY = re.compile(r"[0-9a-f]{32}", re.ASCII)
-MIMES = {"JPEG": "image/jpeg", "PNG": "image/png", "TIFF": "image/tiff"}
+MIMES = {
+    "JPEG": "image/jpeg",
+    "PNG": "image/png",
+    "TIFF": "image/tiff",
+    "WEBP": "image/webp",
+    "BMP": "image/bmp",
+}
+EXTENSIONS = {
+    ".jpg": "JPEG",
+    ".jpeg": "JPEG",
+    ".png": "PNG",
+    ".tif": "TIFF",
+    ".tiff": "TIFF",
+    ".webp": "WEBP",
+    ".bmp": "BMP",
+}
+
+
+def filename_mime(filename: str) -> str:
+    image_format = EXTENSIONS.get(Path(filename).suffix.lower())
+    if image_format is None:
+        raise ServiceError(415, "Неподдерживаемый формат файла")
+    return MIMES[image_format]
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -42,6 +66,7 @@ class FileStorage(Protocol):
     def publish(self, staged: StagedFile) -> None: ...
     def discard(self, staged: StagedFile) -> None: ...
     def complete(self, staged: StagedFile) -> None: ...
+    def remove(self, metadata: FileMetadata) -> None: ...
     def open(self, metadata: FileMetadata, *, verify: bool = True) -> BinaryIO: ...
 
 
@@ -88,18 +113,26 @@ class LocalFileStorage:
     def _validate_image(self, path: Path) -> str:
         with path.open("rb") as source:
             signature = source.read(16)
+        if not signature:
+            raise ServiceError(415, "Файл пустой")
         if signature.startswith(b"\x89PNG\r\n\x1a\n"):
             expected = "PNG"
         elif signature.startswith(b"\xff\xd8\xff"):
             expected = "JPEG"
         elif signature[:4] in {b"II*\x00", b"MM\x00*"}:
             expected = "TIFF"
+        elif signature.startswith(b"RIFF") and signature[8:12] == b"WEBP":
+            expected = "WEBP"
+        elif signature.startswith(b"BM"):
+            expected = "BMP"
         else:
-            raise ServiceError(415, "Only JPEG, PNG and single-frame TIFF are supported")
+            raise ServiceError(415, "Файл повреждён или не является корректным изображением")
         try:
             with Image.open(path, formats=list(MIMES)) as image:
                 if image.format != expected:
-                    raise ServiceError(422, "Invalid image")
+                    raise ServiceError(
+                        422, "Файл повреждён или не является корректным изображением"
+                    )
                 width, height = image.size
                 if (
                     min(width, height) < 1
@@ -114,14 +147,18 @@ class LocalFileStorage:
                 except EOFError:
                     image.seek(0)
                 else:
-                    raise ServiceError(415, "Upload one image frame per page")
+                    raise ServiceError(
+                        415, "Загружайте по одному изображению на страницу документа"
+                    )
                 image.load()  # Reject truncated data, never save/re-encode the original.
         except (Image.DecompressionBombError, MemoryError) as exc:
             raise ServiceError(413, "Image dimensions exceed the configured limit") from exc
         except ServiceError:
             raise
         except Exception as exc:
-            raise ServiceError(422, "Invalid or damaged image") from exc
+            raise ServiceError(
+                422, "Файл повреждён или не является корректным изображением"
+            ) from exc
         return MIMES[expected]
 
     def stage(self, source: BinaryIO) -> StagedFile:
@@ -211,6 +248,20 @@ class LocalFileStorage:
             self._sync_directory(self.root)
         self._path(staged.metadata.key, ".staging").unlink(missing_ok=True)
         self.complete(staged)
+
+    def remove(self, metadata: FileMetadata) -> None:
+        path = self._path(metadata.key)
+        if not self.root.is_dir():
+            raise unavailable()
+        if path.exists():
+            with self.open(metadata, verify=True):
+                pass
+        try:
+            path.unlink(missing_ok=True)
+            self._path(metadata.key, ".pending").unlink(missing_ok=True)
+            self._sync_directory(self.root)
+        except OSError as exc:
+            raise unavailable() from exc
 
     def is_finalized(self, metadata: FileMetadata) -> bool:
         if (

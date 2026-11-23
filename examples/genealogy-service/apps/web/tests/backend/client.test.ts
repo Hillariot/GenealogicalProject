@@ -16,7 +16,17 @@ let server: ChildProcess;
 let origin: string;
 let directory: string;
 let startupLog = '';
-const makeClient = () => new ApiClient((path, init) => fetch(origin + path, init));
+const makeClient = () => {
+  let cookie = '';
+  return new ApiClient(async (path, init) => {
+    const headers = new Headers(init?.headers);
+    if (cookie) headers.set('Cookie', cookie);
+    const response = await fetch(origin + path, { ...init, headers });
+    const value = response.headers.get('set-cookie');
+    if (value) cookie = value.split(';')[0];
+    return response;
+  });
+};
 beforeAll(async () => {
   mkdirSync(resolve(root, '.test-runtime'), { recursive: true });
   directory = mkdtempSync(resolve(root, '.test-runtime/backend-'));
@@ -311,3 +321,36 @@ it.runIf(Boolean(process.env.GENEALOGY_WEB_TEST_POSTGRES_URL))(
     expect((await researcher.archiveSearch(body)).items).toHaveLength(1);
   },
 );
+
+it('deletes through the real cookie/CSRF API without granting viewer rights or reviving the document', async () => {
+  const researcher = makeClient();
+  const viewer = makeClient();
+  await researcher.login('web-test-researcher', password);
+  await viewer.login('web-test-viewer', password);
+  const before = await researcher.documents('', 0);
+  const invalid = new FormData();
+  invalid.set('file', new File(['bad'], 'scan.png', { type: 'image/png' }));
+  invalid.set('kind', 'metric_book');
+  invalid.set('title', 'Invalid, must not persist');
+  await expect(researcher.upload(invalid)).rejects.toMatchObject({ status: 415 });
+  expect((await researcher.documents('', 0)).total).toBe(before.total);
+  const bytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+    'base64',
+  );
+  const form = new FormData();
+  form.set('file', new File([bytes], 'delete.png', { type: 'image/png' }));
+  form.set('kind', 'metric_book');
+  form.set('title', 'Disposable delete API');
+  const doc = (await researcher.upload(form)) as Document;
+  await expect(viewer.deleteDocument(doc.id)).rejects.toMatchObject({ status: 403 });
+  expect((await researcher.document(doc.id)).id).toBe(doc.id);
+  expect(await researcher.deleteDocument(doc.id)).toEqual({
+    document_id: doc.id,
+    deleted: true,
+    cleanup_pending: false,
+  });
+  await expect(researcher.document(doc.id)).rejects.toMatchObject({ status: 404 });
+  expect((await researcher.deleteDocument(doc.id)).deleted).toBe(true);
+  expect((await researcher.documents('', 0)).total).toBe(before.total);
+});

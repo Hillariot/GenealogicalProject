@@ -23,18 +23,38 @@ Protect the database credentials and local environment; do not put passwords/tok
 URLs, logs or source control. Use TLS for every non-loopback deployment and a TLS reverse proxy
 configured separately; production infrastructure has not been changed.
 
-Send only `Authorization: Bearer TOKEN`; cookies, query parameters and X-Forwarded-For never
-authenticate. GET /api/v1/auth/me returns id/login/role. POST /api/v1/auth/logout invalidates the
+Non-browser clients may continue sending `Authorization: Bearer TOKEN`; query parameters and
+X-Forwarded-For never authenticate. Browser login sends `X-Session-Mode: cookie` and receives
+SessionRead (user, expires_at, csrf_token), without an access token in JSON. The same opaque
+session token is placed in a host-only HttpOnly Secure SameSite=Lax `__Host-istoki_session`
+cookie (Path=/, Max-Age=AUTH_SESSION_SECONDS plus absolute Expires). SHA-256 verifiers remain
+in the existing AuthSession table. There is no new session store or schema migration.
+On window focus or a rejected mutation, the frontend re-reads SessionRead to synchronize CSRF,
+identity and the deadline after another tab changes the browser cookie. A late 401 from the previous
+session cannot clear the newly restored session; an affected request can be retried explicitly.
+Mutations are never replayed automatically.
+GET /api/v1/auth/session authenticates that cookie and returns SessionRead to restore the
+browser after a reload/reopen, including the original absolute deadline. No sliding renewal.
+The frontend keeps only the CSRF value and display data in memory; no localStorage or
+sessionStorage credentials. All browser calls, including original-image downloads, use
+same-origin cookies. Bearer mode remains available for operator tools. GET /api/v1/auth/me returns id/login/role. POST /api/v1/auth/logout invalidates the
 current token, 204. No refresh token; sign in again after expiry. Current role/is_active/hash are
 checked on every request, so changes invalidate permissions immediately on the next request;
 already authorized in-flight requests are not cancelled. Password reset/deactivation/CLI role change
 revoke all that user's sessions. A changed hash also invalidates sessions if changed outside the CLI.
 
-There are no ambient cookie credentials, so a cross-site form cannot authenticate a mutation.
-CORS allows configured origins, Authorization and Content-Type, never credentials. A future cookie
-frontend must introduce HttpOnly/Secure/SameSite cookies and CSRF validation as a separate reviewed
-change. The current frontend should hold the token in memory, not persistent browser storage.
-Sign in through the JSON login endpoint and send the returned HTTPBearer token in the Authorization header. Swagger UI, ReDoc and the HTTP OpenAPI schema are disabled; internal `app.openapi()` remains available for contract checks.
+Cookie-authenticated mutations, including multipart uploads and logout, require X-CSRF-Token.
+Its HMAC-SHA256 value is bound to the authenticated session verifier and checked in constant time
+before endpoint execution/upload parsing. GET session restoration supplies it to the same-origin
+client. It grants no authentication on its own. A value from another session cannot authorize a write.
+Browser login requires the non-simple X-Session-Mode header; cross-site Fetch Metadata is rejected.
+CORS deliberately allows neither credentials nor X-Session-Mode/X-CSRF-Token, so foreign origins
+(including configured Bearer API origins) cannot read browser sessions or send credentialed writes.
+The frontend and /api must share an origin. JSON login and SameSite=Lax add defense in depth.
+Logout deletes the existing DB session and expires the cookie; replay of its token receives 401.
+If logout fails in transit, the UI reports failure and allows retry rather than claiming revocation.
+Expired/invalid/disabled/password-changed sessions remain rejected by the existing DB checks.
+ Swagger UI, ReDoc and the HTTP OpenAPI schema are disabled; internal `app.openapi()` remains available for contract checks.
 
 All API replies, including errors, carry private/no-store and nosniff. Application request logs
 contain the matched route template, status and elapsed time, never headers/body/query or raw unknown
@@ -48,6 +68,7 @@ deploy an additional edge rate policy if needed. This is not a distributed anti-
 
 | Setting | Default | Range / meaning |
 |---|---|---|
+| AUTH_COOKIE_SECURE | true | Always Secure behind HTTPS/Nginx; false only for isolated loopback HTTP development/tests, using istoki_session_local instead |
 | AUTH_SESSION_SECONDS | 3600 | Absolute lifetime, 60..86400 seconds, no sliding renewal |
 | AUTH_LOGIN_MAX_REQUESTS | 20 | Per peer/window, 1..1000 |
 | AUTH_LOGIN_WINDOW_SECONDS | 300 | 10..3600 seconds |
@@ -64,6 +85,7 @@ deploy an additional edge rate policy if needed. This is not a distributed anti-
 | GET results/version history/structured | 401 | Read | Read |
 | GET jobs/status/document jobs | 401 | Read | Read |
 | POST document/page uploads | 401 | 403 | Create |
+| DELETE document | 401 | 403 | Scoped deletion with CSRF for cookies |
 | POST process/retry/reprocess | 401 | 403 | Execute configured stages |
 | POST corrections | 401 | 403 | Append version as authenticated author |
 
@@ -71,7 +93,7 @@ All existing data routers have a shared dependency before endpoint/upload parsin
 credentials get 401 plus WWW-Authenticate: Bearer. Valid viewers get 403 on mutations. No static file
 mounts or bearer-in-image-URL workaround exist; web clients fetch image bytes with Authorization.
 There was no archive-metadata update route before this task; none was invented. Existing archive
-metadata in uploads is researcher-only. No deletion/public registration/user-list API is added.
+metadata in uploads is researcher-only. Document deletion is researcher-only with cookie CSRF checks; see [FIX-02 deletion](document-deletion.md). No public registration/user-list API is added.
 
 Read DTOs/shared Source/DocumentPage/PersonMention/FactAssertion contracts are unchanged.
 All former anonymous data calls must now send a token (intentional security compatibility change).
@@ -81,6 +103,25 @@ ENABLE_LOCAL_CORRECTIONS gate is obsolete. Corrections stay separate immutable v
 and parent page/document remain checked. Reprocess freezes exact text version IDs, stale and
 depends_on_ids remain available to future C. No person merge/relationship/tree algorithm exists;
 pipeline_status remains incomplete_module_c even when OCR/extraction jobs complete.
+
+## FIX-01 deployment notes
+
+No production change was applied. Deploy frontend and backend together. The public HTTPS site and
+/api must remain on the same origin; leave AUTH_COOKIE_SECURE=true (default), including when
+Nginx talks HTTP to Uvicorn. Secure does not depend on untrusted forwarded headers. The proxy must
+pass Cookie, Set-Cookie and the X-Session-Mode/X-CSRF-Token headers, preserve the response no-store
+policy and avoid logging credentials. Do not strip cookie attributes or add a Domain attribute.
+No Nginx edit is necessary if this is already true; verify the effective configuration separately.
+No database migration or production data cleanup is needed. Existing in-memory Bearer browser
+sessions require one login after this frontend upgrade to obtain the cookie. Local HTTP development
+must explicitly use AUTH_COOKIE_SECURE=false; this exception must not be used for production.
+Compose forwards AUTH_COOKIE_SECURE from infra/.env (default true) to the shared backend environment;
+the same setting can be passed directly to native Uvicorn. Vite development proxies /api on the
+same origin. Its static preview alone is not a replacement for a reverse proxy serving /api.
+No Nginx configuration is stored in this repository; the effective HTTPS ingress must be reviewed
+separately before release, without inferring its settings from the Docker backend configuration.
+
+Security rationale: [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
 
 ## Local setup
 
@@ -117,7 +158,7 @@ Existing researchers can use set-password instead of creating a new ID. Other of
 There is no in-application admin role. The OS/database operator is trusted. Pruning rate windows
 resets throttling, so perform it as controlled maintenance. CLI error output hides SQL/DSN/passwords.
 
-Migration head is 0005_c015 (C-01 matching), after unchanged 0001_a012 → 0002_a014 → 0003_a015 → 0004_a016.
+Migration head is 0009_fix02_deletion, after 0008_c032_search, 0007_ocr03_page_scope, 0006_c025_relationships and 0005_c015. The earlier chain 0001_a012 → 0002_a014 → 0003_a015 → 0004_a016 is unchanged. Apply the new migration with writers stopped before using document deletion; see [FIX-02 operations](document-deletion.md).
 0004 adds session verifiers/rate windows; 0005 adds matching evidence/history without rewriting
 users, documents, jobs or artifacts. See [matching API](matching.md). Matching-history downgrade is disabled.
 Downgrade 0004 → 0003 removes only authentication state; it must never be used to run an older

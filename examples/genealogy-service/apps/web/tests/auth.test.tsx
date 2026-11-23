@@ -13,17 +13,31 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 function transportFor(user: User, expiresIn = 3600000) {
+  let signedIn = false;
   const transport = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
     const path = String(url);
-    if (path.endsWith('/auth/login'))
+    if (path.endsWith('/auth/session'))
+      return signedIn
+        ? json({
+            user,
+            csrf_token: 'csrf-session',
+            expires_at: new Date(Date.now() + expiresIn).toISOString(),
+          })
+        : json({}, 401);
+    if (path.endsWith('/auth/login')) {
+      signedIn = true;
       return json({
-        access_token: 'ephemeral-token',
+        csrf_token: 'csrf-session',
         expires_at: new Date(Date.now() + expiresIn).toISOString(),
         token_type: 'bearer',
         user,
       });
+    }
     if (path.endsWith('/auth/me')) return json(user);
-    if (path.endsWith('/auth/logout')) return new Response(null, { status: 204 });
+    if (path.endsWith('/auth/logout')) {
+      signedIn = false;
+      return new Response(null, { status: 204 });
+    }
     if (path.includes('/jobs')) return json([]);
     if (path.includes('/documents?')) return json({ items: [], total: 0, offset: 0, limit: 10 });
     if (path.endsWith('/documents') && init?.method === 'POST') return json(document, 201);
@@ -48,9 +62,10 @@ function start(path = '/documents') {
     ],
     { initialEntries: [path] },
   );
-  render(<RouterProvider router={router} />);
+  return render(<RouterProvider router={router} />);
 }
 async function signIn() {
+  await screen.findByLabelText('Логин');
   await userEvent.type(screen.getByLabelText('Логин'), 'user');
   await userEvent.type(screen.getByLabelText('Пароль'), 'password');
   await userEvent.click(screen.getByRole('button', { name: /Войти в пространство/ }));
@@ -58,7 +73,7 @@ async function signIn() {
 it('protects direct links and denies a viewer upload route after login', async () => {
   transportFor(viewer);
   start('/documents/new');
-  expect(screen.getByRole('heading', { name: 'Вход в архив' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Вход в архив' })).toBeVisible();
   await signIn();
   expect(await screen.findByText('Начните с первого документа')).toBeVisible();
   expect(screen.getByText('Наблюдатель')).toBeVisible();
@@ -88,7 +103,8 @@ it('researcher can upload through client and reach the saved document card', asy
   const upload = transport.mock.calls.find(
     ([url, init]) => String(url).endsWith('/documents') && init?.method === 'POST',
   );
-  expect(new Headers(upload?.[1]?.headers).get('Authorization')).toBe('Bearer ephemeral-token');
+  expect(new Headers(upload?.[1]?.headers).get('X-CSRF-Token')).toBe('csrf-session');
+  expect(upload?.[1]?.credentials).toBe('same-origin');
 });
 it('clears protected UI and redirects to login on a 401', async () => {
   const transport = transportFor(researcher);
@@ -128,6 +144,9 @@ it('expires at the server-provided deadline without waiting for another API requ
   vi.useFakeTimers();
   transportFor(researcher, 1000);
   start();
+  await act(async () => {
+    await Promise.resolve();
+  });
   fireEvent.change(screen.getByLabelText('Логин'), { target: { value: 'user' } });
   fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'password' } });
   await act(async () => {
@@ -141,12 +160,78 @@ it('expires at the server-provided deadline without waiting for another API requ
   expect(screen.getByText('Сессия завершена. Войдите снова.')).toBeVisible();
 });
 
-it('keeps actual spaces between login headline words when mobile hides line breaks', () => {
+it('keeps actual spaces between login headline words when mobile hides line breaks', async () => {
   transportFor(researcher);
   start('/login');
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+  expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
     'История семьи начинается с документа.',
   );
   const icon = window.document.querySelector<HTMLImageElement>('.brand-icon');
   expect(icon?.getAttribute('src')).toMatch(/istoki\.svg$/);
+});
+
+it('restores the cookie session after reload and reopening without submitting credentials', async () => {
+  const transport = transportFor(researcher);
+  const first = start();
+  await signIn();
+  await screen.findByText('Начните с первого документа');
+  first.unmount();
+  api.clearSession();
+  const second = start();
+  await screen.findByRole('heading', { name: 'Архив документов' });
+  second.unmount();
+  api.clearSession();
+  start();
+  await screen.findByRole('heading', { name: 'Архив документов' });
+  expect(transport.mock.calls.filter(([url]) => String(url).endsWith('/auth/login'))).toHaveLength(
+    1,
+  );
+  const restorations = transport.mock.calls.filter(([url]) =>
+    String(url).endsWith('/auth/session'),
+  );
+  expect(restorations).toHaveLength(3);
+  expect(restorations.every(([, init]) => init?.credentials === 'same-origin')).toBe(true);
+});
+
+it('shows the clickable support address on login after an invalid saved session', async () => {
+  transportFor(researcher);
+  start();
+  const support = await screen.findByRole('link', { name: 'support@barbarisnetwork.com' });
+  expect(support).toHaveAttribute('href', 'mailto:support@barbarisnetwork.com');
+  expect(screen.getByRole('heading', { name: 'Вход в архив' })).toBeVisible();
+});
+
+it('keeps the session available for retry when the server cannot acknowledge logout', async () => {
+  const transport = transportFor(researcher);
+  start();
+  await signIn();
+  await screen.findByText('Начните с первого документа');
+  transport.mockResolvedValueOnce(json({}, 503));
+  await userEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось завершить сессию');
+  expect(screen.getByRole('button', { name: 'Выйти' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+  expect(await screen.findByRole('heading', { name: 'Вход в архив' })).toBeVisible();
+});
+
+it('refreshes the CSRF token and deadline when another tab replaces the cookie session', async () => {
+  const transport = transportFor(researcher);
+  start();
+  await signIn();
+  await screen.findByText('Начните с первого документа');
+  const next = {
+    user: researcher,
+    csrf_token: 'csrf-from-another-tab',
+    expires_at: new Date(Date.now() + 7200000).toISOString(),
+  };
+  transport.mockImplementationOnce(async (url) =>
+    String(url).endsWith('/auth/session') ? json(next) : json(researcher),
+  );
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'));
+  });
+  await api.upload(new FormData());
+  const sent = transport.mock.calls.at(-1)!;
+  expect(new Headers(sent[1]?.headers).get('X-CSRF-Token')).toBe(next.csrf_token);
+  expect(transport.mock.calls.some(([url]) => String(url).endsWith('/auth/session'))).toBe(true);
 });

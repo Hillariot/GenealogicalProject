@@ -7,7 +7,7 @@ it('keeps relationship credentials only in headers and sends exact optimistic co
   const client = new ApiClient(transport);
   transport
     .mockResolvedValueOnce(
-      json({ access_token: 'private-test-token', expires_at: '2099-01-01', token_type: 'bearer' }),
+      json({ csrf_token: 'private-test-token', expires_at: '2099-01-01', token_type: 'bearer' }),
     )
     .mockResolvedValueOnce(json(researcher));
   await client.login('researcher', 'test');
@@ -22,7 +22,7 @@ it('keeps relationship credentials only in headers and sends exact optimistic co
   await client.decideRelation('edge/one', body);
   const [url, init] = transport.mock.calls[2];
   expect(url).toBe('/api/v1/relationships/edge%2Fone/decision');
-  expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer private-test-token');
+  expect(new Headers(init?.headers).has('Authorization')).toBe(false);
   expect(JSON.parse(String(init?.body))).toEqual(body);
   transport.mockResolvedValueOnce(new Response(new Blob(['scan'])));
   await client.image('doc', 'page');
@@ -30,7 +30,7 @@ it('keeps relationship credentials only in headers and sends exact optimistic co
   await client.result('doc', 'text-1');
   for (const [path, options] of transport.mock.calls.slice(2)) {
     expect(String(path)).not.toMatch(/token|bearer/i);
-    expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer private-test-token');
+    expect(new Headers(options?.headers).has('Authorization')).toBe(false);
   }
 });
 it('refuses all relationship and source reads before authentication without issuing fetch', async () => {

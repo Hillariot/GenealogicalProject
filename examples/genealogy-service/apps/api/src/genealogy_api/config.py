@@ -9,6 +9,7 @@ from sqlalchemy import URL
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    auth_cookie_secure: bool = True
     auth_session_seconds: int = Field(default=3600, ge=60, le=86400)
     auth_login_max_requests: int = Field(default=20, ge=1, le=1000)
     auth_login_window_seconds: int = Field(default=300, ge=10, le=3600)

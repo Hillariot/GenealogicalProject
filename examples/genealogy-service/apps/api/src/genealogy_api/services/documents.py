@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
 from genealogy_api.database import Database
-from genealogy_api.file_storage import FileMetadata, FileStorage, StagedFile
+from genealogy_api.file_storage import FileMetadata, FileStorage, StagedFile, filename_mime
 from genealogy_api.models import ArchiveReference, Document, DocumentPage, StoredFile
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.schemas.documents import (
@@ -100,9 +100,18 @@ class DocumentService:
         except Exception:
             logger.error("Upload compensation incomplete; pending intent retained")
 
-    async def _upload(self, source: BinaryIO, metadata: PageUpload, document_id: str | None):
+    async def _upload(
+        self,
+        source: BinaryIO,
+        metadata: PageUpload,
+        document_id: str | None,
+        filename: str | None = None,
+    ):
+        expected_mime = filename_mime(filename) if filename is not None else None
         staged = await run_in_threadpool(self.storage.stage, source)
         try:
+            if expected_mime is not None and staged.metadata.mime_type != expected_mime:
+                raise ServiceError(415, "Формат содержимого файла не соответствует расширению")
             async with self.database.transaction() as session:
                 repository = DocumentRepository(session)
                 await repository.lock_upload(staged.metadata.key)
@@ -167,12 +176,21 @@ class DocumentService:
                 await self._compensate(staged)
             raise
 
-    async def create(self, source: BinaryIO, metadata: DocumentUpload) -> DocumentRead:
-        return await self._upload(source, metadata, None)
+    async def create(
+        self, source: BinaryIO, metadata: DocumentUpload, *, filename: str | None = None
+    ) -> DocumentRead:
+        return await self._upload(source, metadata, None, filename)
 
-    async def add_page(self, document_id: str, source: BinaryIO, metadata: PageUpload) -> PageRead:
+    async def add_page(
+        self,
+        document_id: str,
+        source: BinaryIO,
+        metadata: PageUpload,
+        *,
+        filename: str | None = None,
+    ) -> PageRead:
         try:
-            return await self._upload(source, metadata, document_id)
+            return await self._upload(source, metadata, document_id, filename)
         except IntegrityError as exc:
             constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", "")
             if constraint == "uq_document_pages_document_id_page_number":

@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -53,4 +54,111 @@ it('reports catalogue errors', async () => {
   vi.spyOn(api, 'documents').mockRejectedValue(new Error('Нет связи'));
   setup();
   expect(await screen.findByRole('alert')).toHaveTextContent('Нет связи');
+});
+
+it('requires confirmation and updates the list after deleting the selected document', async () => {
+  const list = vi
+    .spyOn(api, 'documents')
+    .mockResolvedValueOnce({ items: [document], total: 1, offset: 0, limit: 10 })
+    .mockResolvedValue({ items: [], total: 0, offset: 0, limit: 10 });
+  const remove = vi
+    .spyOn(api, 'deleteDocument')
+    .mockResolvedValue({ document_id: document.id, deleted: true, cleanup_pending: false });
+  setup();
+  await userEvent.click(await screen.findByRole('button', { name: 'Удалить: ' + document.title }));
+  expect(await screen.findByRole('dialog', { name: 'Удалить документ?' })).toBeVisible();
+  expect(
+    screen.getByText(
+      'Вы действительно хотите удалить этот документ? Это действие нельзя отменить.',
+    ),
+  ).toBeVisible();
+  expect(remove).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить документ' }));
+  expect(await screen.findByText('Начните с первого документа')).toBeVisible();
+  expect(remove).toHaveBeenCalledExactlyOnceWith(document.id, expect.any(AbortSignal));
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('Документ удалён.')).toBeVisible();
+});
+
+it('cancel leaves the document list and backend unchanged', async () => {
+  const list = vi
+    .spyOn(api, 'documents')
+    .mockResolvedValue({ items: [document], total: 1, offset: 0, limit: 10 });
+  const remove = vi.spyOn(api, 'deleteDocument');
+  setup();
+  await userEvent.click(await screen.findByRole('button', { name: 'Удалить: ' + document.title }));
+  await userEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(remove).not.toHaveBeenCalled();
+  expect(list).toHaveBeenCalledOnce();
+  expect(screen.getByRole('link', { name: document.title })).toBeVisible();
+});
+
+it('hides deletion for a viewer with visible documents', async () => {
+  user = viewer;
+  vi.spyOn(api, 'documents').mockResolvedValue({
+    items: [document],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
+  setup();
+  await screen.findByRole('link', { name: document.title });
+  expect(screen.queryByRole('button', { name: /Удалить/ })).not.toBeInTheDocument();
+});
+
+it('keeps the document and explains a deletion error without replaying the request', async () => {
+  vi.spyOn(api, 'documents').mockResolvedValue({
+    items: [document],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
+  const remove = vi
+    .spyOn(api, 'deleteDocument')
+    .mockRejectedValue(new Error('Документ используется общими свидетельствами.'));
+  setup();
+  await userEvent.click(await screen.findByRole('button', { name: 'Удалить: ' + document.title }));
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить документ' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Не удалось удалить документ. Документ используется общими свидетельствами.',
+  );
+  expect(screen.getByRole('link', { name: document.title })).toBeVisible();
+  expect(remove).toHaveBeenCalledOnce();
+});
+
+it('reports deferred physical cleanup after logical deletion and refreshes the catalogue', async () => {
+  vi.spyOn(api, 'documents')
+    .mockResolvedValueOnce({ items: [document], total: 1, offset: 0, limit: 10 })
+    .mockResolvedValue({ items: [], total: 0, offset: 0, limit: 10 });
+  vi.spyOn(api, 'deleteDocument').mockResolvedValue({
+    document_id: document.id,
+    deleted: true,
+    cleanup_pending: true,
+  });
+  setup();
+  await userEvent.click(await screen.findByRole('button', { name: 'Удалить: ' + document.title }));
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить документ' }));
+  expect(
+    await screen.findByText('Документ удалён. Очистка файлов ожидает повторной попытки.'),
+  ).toBeVisible();
+});
+
+it('points the diagonal arrow at the existing OCR section with an explicit accessible label', async () => {
+  vi.spyOn(api, 'documents').mockResolvedValue({
+    items: [document],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
+  setup();
+  const link = await screen.findByRole('link', {
+    name: 'Просмотреть распознанный текст: ' + document.title,
+  });
+  expect(link).toHaveAttribute('href', '/documents/' + document.id + '#ocr');
+  expect(link).toHaveAttribute('title', 'Просмотреть распознанный текст');
+  expect(screen.getByRole('link', { name: document.title })).toHaveAttribute(
+    'href',
+    '/documents/' + document.id,
+  );
 });

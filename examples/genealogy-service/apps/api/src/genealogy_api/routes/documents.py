@@ -1,13 +1,15 @@
 from collections.abc import AsyncIterator
+from typing import Literal
 
 import anyio
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile
 from starlette.responses import StreamingResponse
 
+from genealogy_api.auth import researcher
 from genealogy_api.schemas.documents import (
     DocumentKind,
     DocumentList,
@@ -18,6 +20,8 @@ from genealogy_api.schemas.documents import (
 )
 from genealogy_api.schemas.health import ErrorResponse
 from genealogy_api.service_errors import ServiceError
+from genealogy_api.services.auth import Principal
+from genealogy_api.services.document_deletion import DocumentDeletionService
 from genealogy_api.services.documents import DocumentService, OpenedOriginal, OriginalImageService
 
 router = APIRouter(
@@ -75,7 +79,9 @@ def service(request: Request) -> DocumentService:
 async def create_document(
     request: Request, form: FormData = Depends(upload_form, scope="function")
 ):
-    return await service(request).create(form["file"].file, metadata(form, DocumentUpload))
+    return await service(request).create(
+        form["file"].file, metadata(form, DocumentUpload), filename=form["file"].filename or ""
+    )
 
 
 @router.post(
@@ -88,7 +94,10 @@ async def add_page(
     document_id: str, request: Request, form: FormData = Depends(upload_form, scope="function")
 ):
     return await service(request).add_page(
-        document_id, form["file"].file, metadata(form, PageUpload)
+        document_id,
+        form["file"].file,
+        metadata(form, PageUpload),
+        filename=form["file"].filename or "",
     )
 
 
@@ -100,6 +109,21 @@ async def list_documents(
     offset: int = Query(default=0, ge=0, le=9223372036854775807),
 ):
     return await service(request).list(kind=kind, limit=limit, offset=offset)
+
+
+class DocumentDeletionRead(BaseModel):
+    document_id: str
+    deleted: Literal[True]
+    cleanup_pending: bool
+
+
+@router.delete("/{document_id}", response_model=DocumentDeletionRead)
+async def delete_document(
+    document_id: str, request: Request, user: Principal = Depends(researcher)
+):
+    return await DocumentDeletionService(
+        request.app.state.database, request.app.state.file_storage, request.app.state.settings
+    ).delete(document_id, user)
 
 
 @router.get("/{document_id}", response_model=DocumentRead)
@@ -115,9 +139,13 @@ async def list_pages(document_id: str, request: Request):
 class OriginalResponse(StreamingResponse):
     def __init__(self, opened: OpenedOriginal):
         self.opened = opened
-        extension = {"image/jpeg": "jpg", "image/png": "png", "image/tiff": "tiff"}[
-            opened.metadata.mime_type
-        ]
+        extension = {
+            "image/jpeg": "jpg",
+            "image/png": "png",
+            "image/tiff": "tiff",
+            "image/webp": "webp",
+            "image/bmp": "bmp",
+        }[opened.metadata.mime_type]
         super().__init__(
             iter(lambda: opened.stream.read(65536), b""),
             media_type=opened.metadata.mime_type,
@@ -145,7 +173,7 @@ class OriginalResponse(StreamingResponse):
         200: {
             "content": {
                 mime: {"schema": {"type": "string", "format": "binary"}}
-                for mime in ["image/jpeg", "image/png", "image/tiff"]
+                for mime in ["image/jpeg", "image/png", "image/tiff", "image/webp", "image/bmp"]
             }
         }
     },

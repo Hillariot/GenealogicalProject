@@ -1,0 +1,32 @@
+{
+  "id": "FIX-01-INPUT",
+  "title": "Align existing raster input validation with accepted upload formats",
+  "description": "Concrete FIX-01 regression: accepted WebP/BMP originals are rejected by the OCR input whitelist. Extend only this list; keep models, conversion and inference unchanged.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/recognition/src/genealogy_ocr/adapters.py"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Existing input conversion accepts validated WebP/BMP originals while preserving original hashes and OCR algorithms"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-23T16:14:58.339675+00:00"
+    }
+  ],
+  "updated_at": "2026-11-23T16:15:02.210699+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

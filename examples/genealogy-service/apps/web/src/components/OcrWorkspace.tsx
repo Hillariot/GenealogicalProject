@@ -133,7 +133,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
   }
   if (!page)
     return (
-      <section className="panel detail-panel">
+      <section id="ocr" tabIndex={-1} className="panel detail-panel">
         <p>У документа пока нет страниц.</p>
       </section>
     );
@@ -152,7 +152,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
         : 'Извлечение относится к другой версии текста.';
   const displayedJob = jobs?.find((job) => job.id === submittedJob?.id) || submittedJob;
   return (
-    <section className="ocr-workspace" aria-label="Проверка OCR">
+    <section id="ocr" tabIndex={-1} className="ocr-workspace" aria-label="Проверка OCR">
       <div className="review-heading">
         <div>
           <p className="eyebrow">ПРОВЕРКА ПЕРВОИСТОЧНИКА</p>

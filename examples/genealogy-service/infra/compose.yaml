@@ -5,6 +5,7 @@ services:
       context: ..
       dockerfile: apps/api/Dockerfile
     environment: &backend-environment
+      AUTH_COOKIE_SECURE: "${AUTH_COOKIE_SECURE:-true}"
       AUTH_SESSION_SECONDS: ${AUTH_SESSION_SECONDS:-3600}
       AUTH_LOGIN_MAX_REQUESTS: ${AUTH_LOGIN_MAX_REQUESTS:-20}
       AUTH_LOGIN_WINDOW_SECONDS: ${AUTH_LOGIN_WINDOW_SECONDS:-300}

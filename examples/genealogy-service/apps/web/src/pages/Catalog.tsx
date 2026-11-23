@@ -5,8 +5,15 @@ import type { Document, DocumentList, Kind, Summary } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { ArchiveLine, date, ErrorBox, kinds } from '../components/common';
 import { Jobs } from '../components/Jobs';
+import { DeleteDocumentDialog } from '../components/DeleteDocumentDialog';
 
-function DocumentRow({ document }: { document: Summary }) {
+function DocumentRow({
+  document,
+  onDelete,
+}: {
+  document: Summary;
+  onDelete?: (document: Summary) => void;
+}) {
   const [detail, setDetail] = useState<Document | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -47,18 +54,31 @@ function DocumentRow({ document }: { document: Summary }) {
       </td>
       <td>
         <Link
-          aria-label={'Открыть: ' + document.title}
+          aria-label={'Просмотреть распознанный текст: ' + document.title}
+          title="Просмотреть распознанный текст"
           className="row-arrow"
-          to={'/documents/' + encodeURIComponent(document.id)}
+          to={'/documents/' + encodeURIComponent(document.id) + '#ocr'}
         >
           ↗
         </Link>
+        {onDelete && (
+          <button
+            type="button"
+            className="danger-button"
+            aria-label={'Удалить: ' + document.title}
+            onClick={() => onDelete(document)}
+          >
+            Удалить
+          </button>
+        )}
       </td>
     </tr>
   );
 }
 export function Catalog() {
   const { user } = useAuth();
+  const [deleting, setDeleting] = useState<Summary | null>(null);
+  const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
   const rawKind = params.get('kind') || '';
   const kind: Kind | '' = Object.hasOwn(kinds, rawKind) ? (rawKind as Kind) : '';
@@ -103,6 +123,11 @@ export function Catalog() {
           </Link>
         )}
       </header>
+      {notice && (
+        <p role="status" className="notice">
+          {notice}
+        </p>
+      )}
       <section className="panel">
         <div className="catalog-toolbar">
           <div>
@@ -163,7 +188,11 @@ export function Catalog() {
               </thead>
               <tbody>
                 {data.items.map((document) => (
-                  <DocumentRow key={document.id} document={document} />
+                  <DocumentRow
+                    key={document.id}
+                    document={document}
+                    onDelete={user?.role === 'researcher' ? setDeleting : undefined}
+                  />
                 ))}
               </tbody>
             </table>
@@ -195,6 +224,22 @@ export function Catalog() {
           </div>
         </footer>
       </section>
+      {deleting && user?.role === 'researcher' && (
+        <DeleteDocumentDialog
+          document={deleting}
+          onCancel={() => setDeleting(null)}
+          onDeleted={(result) => {
+            setDeleting(null);
+            setNotice(
+              result.cleanup_pending
+                ? 'Документ удалён. Очистка файлов ожидает повторной попытки.'
+                : 'Документ удалён.',
+            );
+            if (offset && data?.items.length === 1) change(kind, Math.max(0, offset - 10));
+            else setRetry((value) => value + 1);
+          }}
+        />
+      )}
       <p className="footnote">
         Завершение отдельного этапа не означает завершения генеалогического исследования.
       </p>

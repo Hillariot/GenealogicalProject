@@ -1,0 +1,36 @@
+{
+  "id": "FIX-02",
+  "title": "Safe document deletion and OCR catalogue navigation",
+  "description": "User requested scoped document deletion with worker fencing and storage cleanup, existing OCR navigation, regression tests and reports. Preserve FIX-01 and current branch; no production or Git publication.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Delete only selected document data with authenticated researcher and CSRF checks",
+    "Fence active jobs and retry exact unreferenced file cleanup",
+    "Keep unrelated genealogy data and use existing OCR view",
+    "Run available FIX-01/FIX-02 tests and report limits"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-23T16:57:54.100618+00:00"
+    }
+  ],
+  "updated_at": "2026-11-23T16:58:00.549318+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

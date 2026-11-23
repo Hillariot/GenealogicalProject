@@ -18,7 +18,7 @@ import { Login } from './pages/Login';
 import { DraftGuardProvider, useDraftGuard } from './navigation/DraftGuard';
 
 function Layout() {
-  const { user, logout } = useAuth();
+  const { user, notice, logout } = useAuth();
   const guard = useDraftGuard();
   if (!user) return <Navigate to="/login" replace />;
   return (
@@ -82,6 +82,11 @@ function Layout() {
           <span className="private-label">◈ Личный архив</span>
         </div>
         <main id="content" tabIndex={-1} className="main-content">
+          {notice && (
+            <p className="notice" role="alert">
+              {notice}
+            </p>
+          )}
           <Outlet />
         </main>
         <footer className="app-footer">

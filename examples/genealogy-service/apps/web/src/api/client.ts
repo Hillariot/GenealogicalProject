@@ -10,10 +10,11 @@ import type {
   MentionList,
   Document,
   DocumentList,
+  DocumentDeletion,
   Job,
   Kind,
   Page,
-  TokenRead,
+  SessionRead,
   User,
   Artifact,
   ResultList,
@@ -39,7 +40,7 @@ const messages: Record<number, string> = {
   408: 'Время загрузки истекло. Проверьте каталог перед повторной отправкой.',
   409: 'Конфликт данных. Проверьте выбранную версию или номер страницы.',
   413: 'Превышен допустимый размер файла или изображения.',
-  415: 'Нужен JPEG, PNG или одностраничный TIFF. Анимированные изображения не поддерживаются.',
+  415: 'Неподдерживаемый формат файла',
   422: 'Проверьте поля формы и целостность изображения.',
   429: 'Слишком много попыток. Попробуйте позже.',
   503: 'Сервис временно недоступен.',
@@ -58,14 +59,14 @@ export const isAbort = (error: unknown) =>
   (error instanceof Error || error instanceof DOMException) && error.name === 'AbortError';
 
 export class ApiClient {
-  private token: string | null = null;
+  private csrfToken: string | null = null;
   private session = new AbortController();
   onExpired: (() => void) | undefined;
   onForbidden: (() => void) | undefined;
 
   constructor(private fetcher: typeof fetch = (...args) => fetch(...args)) {}
   clearSession() {
-    this.token = null;
+    this.csrfToken = null;
     this.session.abort();
     this.session = new AbortController();
   }
@@ -76,11 +77,12 @@ export class ApiClient {
     authenticated = true,
     format: 'json' | 'blob' = 'json',
   ): Promise<T> {
-    const token = authenticated ? this.token : null;
-    if (authenticated && !token) throw new ApiError(401);
+    const csrf = authenticated ? this.csrfToken : null;
+    if (authenticated && !csrf) throw new ApiError(401);
     const session = this.session;
     const headers = new Headers(init.headers);
-    if (token) headers.set('Authorization', 'Bearer ' + token);
+    if (csrf && !['GET', 'HEAD', 'OPTIONS'].includes(init.method || 'GET'))
+      headers.set('X-CSRF-Token', csrf);
     const signals = [session.signal, ...(init.signal ? [init.signal] : [])];
     const signal = AbortSignal.any(signals);
     let response: Response;
@@ -90,7 +92,7 @@ export class ApiClient {
         headers,
         signal,
         cache: 'no-store',
-        credentials: 'omit',
+        credentials: 'same-origin',
         redirect: 'error',
       });
     } catch (error) {
@@ -99,18 +101,37 @@ export class ApiClient {
     }
     if (signal.aborted) throw new DOMException('Session changed', 'AbortError');
     if (!response.ok) {
+      if (response.status === 401 && authenticated && csrf !== this.csrfToken && this.csrfToken) {
+        // A request started before another tab replaced the cookie must not expire the new session.
+        throw new ApiError(409, 'Сессия изменилась. Повторите запрос.');
+      }
       if (response.status === 401 && authenticated) {
         this.clearSession();
         this.onExpired?.();
       }
       if (response.status === 403 && authenticated && path !== '/auth/me') this.onForbidden?.();
+      let uploadError: string | undefined;
+      if ([409, 415, 422].includes(response.status) && path.startsWith('/documents')) {
+        const allowed = [
+          'Неподдерживаемый формат файла',
+          'Документ используется общими генеалогическими свидетельствами. Сначала разрешите связанные записи.',
+          'Связанные данные изменились или используются другими записями. Обновите список и повторите удаление.',
+          'История документа содержит неоднозначные зависимости; удаление отменено.',
+          'Файл пустой',
+          'Файл повреждён или не является корректным изображением',
+          'Формат содержимого файла не соответствует расширению',
+          'Загружайте по одному изображению на страницу документа',
+        ];
+        const body = await response.json().catch(() => ({}));
+        if (allowed.includes(body.error)) uploadError = body.error;
+      }
       throw new ApiError(
         response.status,
-        !authenticated && response.status === 401
+        path === '/auth/login' && response.status === 401
           ? 'Неверный логин или пароль.'
           : response.status === 422 && path.startsWith('/relationships')
             ? 'Проверьте участников, поля и даты. Для большого списка или анализа сузьте фильтры и область документа.'
-            : undefined,
+            : uploadError,
       );
     }
     if (response.status === 204) return undefined as T;
@@ -120,17 +141,17 @@ export class ApiClient {
   }
 
   async login(login: string, password: string) {
-    const result = await this.request<TokenRead>(
+    const result = await this.request<SessionRead>(
       '/auth/login',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Session-Mode': 'cookie' },
         body: JSON.stringify({ login, password }),
       },
       false,
     );
     this.clearSession();
-    this.token = result.access_token;
+    this.csrfToken = result.csrf_token;
     try {
       const user = await this.me();
       return { user, expiresAt: result.expires_at };
@@ -139,19 +160,31 @@ export class ApiClient {
       throw error;
     }
   }
+  async restore(signal?: AbortSignal) {
+    try {
+      const result = await this.request<SessionRead>('/auth/session', { signal }, false);
+      this.csrfToken = result.csrf_token;
+      return { user: result.user, expiresAt: result.expires_at };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401 && this.csrfToken) {
+        this.clearSession();
+        this.onExpired?.();
+      }
+      throw error;
+    }
+  }
   me(signal?: AbortSignal) {
     return this.request<User>('/auth/me', { signal });
   }
   async logout() {
-    const token = this.token;
-    this.clearSession();
-    if (!token) return;
+    const csrf = this.csrfToken;
+    if (!csrf) return;
     let response: Response;
     try {
       response = await this.fetcher('/api/v1/auth/logout', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + token },
-        credentials: 'omit',
+        headers: { 'X-CSRF-Token': csrf },
+        credentials: 'same-origin',
         cache: 'no-store',
         redirect: 'error',
         signal: AbortSignal.timeout(15000),
@@ -159,7 +192,14 @@ export class ApiClient {
     } catch {
       throw new ApiError(0, 'Нет связи с API.');
     }
-    if (!response.ok) throw new ApiError(response.status);
+    if (!response.ok && response.status !== 401) throw new ApiError(response.status);
+    this.clearSession();
+  }
+  deleteDocument(id: string, signal?: AbortSignal) {
+    return this.request<DocumentDeletion>('/documents/' + encodeURIComponent(id), {
+      method: 'DELETE',
+      signal: AbortSignal.any([AbortSignal.timeout(30000), ...(signal ? [signal] : [])]),
+    });
   }
   relationships(params: URLSearchParams, signal?: AbortSignal) {
     return this.request<RelationList>('/relationships?' + params, { signal });

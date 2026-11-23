@@ -669,3 +669,7 @@ class SearchBackfill(Identity, Created, Base):
     scanned: Mapped[int] = mapped_column(Integer)
     changed: Mapped[int] = mapped_column(Integer)
     failed: Mapped[int] = mapped_column(Integer)
+
+
+# Register deletion bookkeeping in the same metadata without changing genealogy models.
+from genealogy_api import deletion_models as deletion_models  # noqa: E402

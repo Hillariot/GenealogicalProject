@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from genealogy_api.models import Document, JobOutbox, ProcessingJob, ProcessingJobAttempt
+from genealogy_api.models import JobOutbox, ProcessingJob, ProcessingJobAttempt
 
 
 def aware(value: datetime) -> datetime:
@@ -20,10 +20,9 @@ class QueueRepository:
         return datetime.now(UTC)
 
     async def lock_document(self, document_id):
-        document = await self.session.scalar(
-            select(Document).where(Document.id == document_id).with_for_update()
-        )
-        return document
+        from genealogy_api.repositories.documents import DocumentRepository
+
+        return await DocumentRepository(self.session).lock_document(document_id)
 
     async def lock_job(self, job_id):
         document_id = await self.session.scalar(
@@ -31,7 +30,8 @@ class QueueRepository:
         )
         if document_id is None:
             return None
-        await self.lock_document(document_id)
+        if await self.lock_document(document_id) is None:
+            return None
         return await self.job_for_update(job_id)
 
     async def active(self, document_id):

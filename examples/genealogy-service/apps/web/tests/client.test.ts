@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, ApiError } from '../src/api/client';
 import { document, json, researcher } from './fixtures';
 const token = {
-  access_token: 'test-bearer-never-persist',
+  csrf_token: 'test-bearer-never-persist',
   expires_at: '2026-11-09T00:00:00Z',
   token_type: 'bearer',
   user: researcher,
@@ -18,15 +18,19 @@ describe('API client', () => {
     transport.mockResolvedValueOnce(json(token)).mockResolvedValueOnce(json(researcher));
     await client.login('researcher', 'password');
   }
-  it('uses JSON login, verifies /me and keeps token out of URL, cookies and browser storage', async () => {
+  it('uses JSON login, verifies /me and uses browser cookies and keeps credentials out of headers and browser storage', async () => {
     const local = vi.spyOn(Storage.prototype, 'setItem');
     await login();
     transport.mockResolvedValueOnce(json({ items: [], total: 0, offset: 20, limit: 10 }));
     await client.documents('metric_book', 20);
     const [url, init] = transport.mock.calls[2];
     expect(url).toBe('/api/v1/documents?limit=10&offset=20&kind=metric_book');
-    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer ' + token.access_token);
-    expect(init).toMatchObject({ credentials: 'omit', cache: 'no-store', redirect: 'error' });
+    expect(new Headers(init?.headers).has('Authorization')).toBe(false);
+    expect(init).toMatchObject({
+      credentials: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
+    });
     expect(new Headers(transport.mock.calls[0][1]?.headers).has('Authorization')).toBe(false);
     expect(local).not.toHaveBeenCalled();
     local.mockRestore();
@@ -71,14 +75,14 @@ describe('API client', () => {
       await expect(client.upload(new FormData())).rejects.toMatchObject({ status });
     },
   );
-  it('logs out with captured bearer, clears local state immediately, accepts 204', async () => {
+  it('logs out with CSRF and clears local state after server acknowledgement', async () => {
     await login();
     transport.mockResolvedValueOnce(new Response(null, { status: 204 }));
     const logout = client.logout();
-    await expect(client.me()).rejects.toMatchObject({ status: 401 });
     await logout;
-    expect(new Headers(transport.mock.calls[2][1]?.headers).get('Authorization')).toBe(
-      'Bearer ' + token.access_token,
+    await expect(client.me()).rejects.toMatchObject({ status: 401 });
+    expect(new Headers(transport.mock.calls[2][1]?.headers).get('X-CSRF-Token')).toBe(
+      token.csrf_token,
     );
   });
   it('cancels outstanding data requests when session is cleared', async () => {
@@ -106,7 +110,7 @@ describe('OCR history pagination', () => {
     transport
       .mockResolvedValueOnce(
         json({
-          access_token: 'temporary',
+          csrf_token: 'temporary',
           expires_at: '2099-01-01T00:00:00Z',
           token_type: 'bearer',
           user: researcher,
@@ -122,8 +126,89 @@ describe('OCR history pagination', () => {
     expect(await client.allResults('doc/1')).toEqual([one, two]);
     expect(transport.mock.calls[2][0]).toBe('/api/v1/documents/doc%2F1/results?limit=100&offset=0');
     expect(transport.mock.calls[3][0]).toBe('/api/v1/documents/doc%2F1/results?limit=100&offset=1');
-    expect(new Headers(transport.mock.calls[3][1]?.headers).get('Authorization')).toBe(
-      'Bearer temporary',
-    );
+    expect(new Headers(transport.mock.calls[3][1]?.headers).has('Authorization')).toBe(false);
   });
+});
+
+it('restores a cookie session in a fresh API client and sends its CSRF token on uploads', async () => {
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      json({ user: researcher, csrf_token: 'restored-csrf', expires_at: '2099-01-01' }),
+    )
+    .mockResolvedValueOnce(json(document));
+  const client = new ApiClient(transport);
+  await client.restore();
+  await client.upload(new FormData());
+  expect(transport.mock.calls[0][0]).toBe('/api/v1/auth/session');
+  expect(transport.mock.calls[0][1]?.credentials).toBe('same-origin');
+  expect(new Headers(transport.mock.calls[1][1]?.headers).get('X-CSRF-Token')).toBe(
+    'restored-csrf',
+  );
+  expect(new Headers(transport.mock.calls[1][1]?.headers).has('Authorization')).toBe(false);
+});
+
+it('clears an expired restored session and notifies the active UI', async () => {
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      json({ user: researcher, csrf_token: 'old-csrf', expires_at: '2099-01-01' }),
+    )
+    .mockResolvedValueOnce(json({}, 401));
+  const client = new ApiClient(transport);
+  await client.restore();
+  const expired = vi.fn();
+  client.onExpired = expired;
+  await expect(client.restore()).rejects.toMatchObject({ status: 401 });
+  expect(expired).toHaveBeenCalledOnce();
+  await expect(client.me()).rejects.toMatchObject({ status: 401 });
+  expect(transport).toHaveBeenCalledTimes(2);
+});
+
+it('ignores a stale response from the session replaced in another tab', async () => {
+  let finish!: (value: Response) => void;
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(json({ user: researcher, csrf_token: 'old', expires_at: '2099-01-01' }))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(json({ user: researcher, csrf_token: 'new', expires_at: '2099-01-02' }));
+  const client = new ApiClient(transport);
+  await client.restore();
+  const expired = vi.fn();
+  client.onExpired = expired;
+  const pending = client.document('previous-session-document');
+  const rejected = expect(pending).rejects.toMatchObject({
+    status: 409,
+    message: 'Сессия изменилась. Повторите запрос.',
+  });
+  await client.restore();
+  finish(json({}, 401));
+  await rejected;
+  expect(expired).not.toHaveBeenCalled();
+});
+
+it('deletes only the escaped document ID using cookie credentials and CSRF', async () => {
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      json({ user: researcher, csrf_token: 'delete-csrf', expires_at: '2099-01-01' }),
+    )
+    .mockResolvedValueOnce(
+      json({ document_id: 'id/space', deleted: true, cleanup_pending: false }),
+    );
+  const client = new ApiClient(transport);
+  await client.restore();
+  await client.deleteDocument('id/space');
+  expect(transport.mock.calls[1][0]).toBe('/api/v1/documents/id%2Fspace');
+  expect(transport.mock.calls[1][1]).toMatchObject({
+    method: 'DELETE',
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+  expect(new Headers(transport.mock.calls[1][1]?.headers).get('X-CSRF-Token')).toBe('delete-csrf');
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { api, errorText, isAbort } from '../api/client';
 import type { Document as DocumentData } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
@@ -43,6 +43,14 @@ export function DocumentPage() {
   const [document, setDocument] = useState<DocumentData | null>(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (document && hash === '#ocr') {
+      const section = window.document.getElementById('ocr');
+      section?.scrollIntoView?.({ block: 'start' });
+      section?.focus({ preventScroll: true });
+    }
+  }, [document, hash]);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     const controller = new AbortController();

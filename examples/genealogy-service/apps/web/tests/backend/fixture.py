@@ -138,6 +138,8 @@ async def seed_ocr(root: Path, document_id: str, relationships=False) -> list[st
 
     db = database(root)
     settings = Settings(
+        auth_cookie_secure=False,
+        auto_relationship_inference=False,  # Synthetic workflows exercise explicit manual recompute.
         _env_file=None,
         postgres_password="unused-test-only",
         file_storage_root=root / "originals",
@@ -322,6 +324,8 @@ async def extract_job(root: Path, job_id: str):
 
     db = database(root)
     settings = Settings(
+        auth_cookie_secure=False,
+        auto_relationship_inference=False,  # Synthetic workflows exercise explicit manual recompute.
         _env_file=None,
         postgres_password="unused-test-only",
         file_storage_root=root / "originals",
@@ -431,6 +435,8 @@ def main() -> None:
         parser.error("GENEALOGY_WEB_TEST_PASSWORD is required")
     prepare(root)
     settings = Settings(
+        auth_cookie_secure=False,
+        auto_relationship_inference=False,  # Synthetic workflows exercise explicit manual recompute.
         _env_file=None,
         postgres_password="unused-test-only",
         file_storage_root=root / "originals",

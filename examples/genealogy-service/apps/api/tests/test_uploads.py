@@ -131,7 +131,12 @@ def test_original_and_metadata_round_trip(api, format, mime):
         "scan_number": "scan-A",
         "source_description": "Handwritten source",
     }
-    result = upload(api, content=payload, fields=fields, filename="../../unsafe-name.exe")
+    result = upload(
+        api,
+        content=payload,
+        fields=fields,
+        filename="../../unsafe-name." + {"PNG": "png", "JPEG": "jpg", "TIFF": "tiff"}[format],
+    )
     assert result.status_code == 201, result.text
     doc = result.json()
     assert doc["title"] == fields["title"]

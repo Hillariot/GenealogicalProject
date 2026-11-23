@@ -73,6 +73,7 @@ beforeAll(async () => {
   URL.createObjectURL = vi.fn().mockReturnValue('blob:workflow');
   URL.revokeObjectURL = vi.fn();
   // JSDOM files use FileReader. Serialize test multipart for the real native HTTP transport.
+  let cookie = '';
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     let body = init?.body;
     const headers = new Headers(init?.headers);
@@ -118,7 +119,11 @@ beforeAll(async () => {
       body = joined;
       headers.set('Content-Type', 'multipart/form-data; boundary=' + boundary);
     }
-    return nativeFetch(origin + String(input), { ...init, headers, body });
+    if (cookie) headers.set('Cookie', cookie);
+    const response = await nativeFetch(origin + String(input), { ...init, headers, body });
+    const value = response.headers.get('set-cookie');
+    if (value) cookie = value.split(';')[0];
+    return response;
   });
 }, 240000);
 afterAll(() => {
@@ -145,6 +150,7 @@ function mount(path = '/documents') {
   );
 }
 async function login(role = 'researcher') {
+  await screen.findByLabelText('Логин');
   await userEvent.type(screen.getByLabelText('Логин'), 'web-test-' + role);
   await userEvent.type(screen.getByLabelText('Пароль'), password);
   await userEvent.click(screen.getByRole('button', { name: /Войти в пространство/ }));
@@ -226,8 +232,8 @@ it('uploads, corrects OCR, re-extracts frozen text, edits one fact and reopens p
   cleanup();
   api.clearSession();
   mount('/documents/' + id);
-  await login();
-  await userEvent.click(await screen.findByRole('link', { name: 'Сквозной тест источника' }));
+  // The existing cookie restores this protected deep link after a full UI remount.
+  await screen.findByRole('heading', { name: 'Сквозной тест источника' });
   expect(await screen.findByText('1862', { selector: '.fact-value' })).toBeVisible();
   expect(await screen.findByRole('textbox', { name: 'Текст страницы' })).toHaveValue(text);
   expect(screen.getByRole('textbox', { name: 'Текст страницы' })).toHaveAttribute('readonly');
@@ -239,7 +245,7 @@ it('reviews persistent relationships, follows a source and retains a reviewed re
   cleanup();
   api.clearSession();
   mount();
-  await login();
+  await screen.findByRole('heading', { name: 'Архив документов' });
   await userEvent.click(screen.getAllByRole('link', { name: /Загрузить документ/ }).at(-1)!);
   const bytes = Uint8Array.from(
     atob(
@@ -302,3 +308,55 @@ it('reviews persistent relationships, follows a source and retains a reviewed re
   await userEvent.click(screen.getByRole('button', { name: 'История решений и ревизий' }));
   await screen.findByText('Ревизий: 2; решений: 1');
 }, 360000);
+
+it('restores a cookie session, follows the OCR arrow, cancels and confirms deletion, then logs out', async () => {
+  cleanup();
+  await api.login('web-test-researcher', password);
+  const bytes = Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+    ),
+    (c) => c.charCodeAt(0),
+  );
+  const form = new FormData();
+  form.set('file', new File([bytes], 'delete-ui.png', { type: 'image/png' }));
+  form.set('kind', 'metric_book');
+  form.set('title', 'FIX-02 временный документ');
+  const doc = await api.upload(form);
+  api.clearSession();
+  mount();
+  await screen.findByRole('heading', { name: 'Архив документов' });
+  await userEvent.click(
+    await screen.findByRole('link', {
+      name: 'Просмотреть распознанный текст: FIX-02 временный документ',
+    }),
+  );
+  await screen.findByRole('heading', { name: 'FIX-02 временный документ' });
+  await screen.findByText('Для этой страницы пока нет OCR');
+  await userEvent.click(screen.getByRole('link', { name: '← В каталог' }));
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Удалить: FIX-02 временный документ' }),
+  );
+  await screen.findByRole('dialog', { name: 'Удалить документ?' });
+  await userEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+  expect((await api.document(doc.id)).id).toBe(doc.id);
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить: FIX-02 временный документ' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить документ' }));
+  await screen.findByText('Документ удалён.');
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('link', { name: 'FIX-02 временный документ' }),
+    ).not.toBeInTheDocument(),
+  );
+  await expect(api.document(doc.id)).rejects.toMatchObject({ status: 404 });
+  await userEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+  await screen.findByRole('heading', { name: 'Вход в архив' });
+  expect(screen.getByRole('link', { name: 'support@barbarisnetwork.com' })).toHaveAttribute(
+    'href',
+    'mailto:support@barbarisnetwork.com',
+  );
+  cleanup();
+  api.clearSession();
+  mount();
+  await screen.findByRole('heading', { name: 'Вход в архив' });
+});

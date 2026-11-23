@@ -5,7 +5,7 @@ it('reuses authenticated transport for catalogue, matching and saved candidates'
   const fetcher = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(
-      new Response(JSON.stringify({ access_token: 'test-only', expires_at: '2099-01-01' })),
+      new Response(JSON.stringify({ csrf_token: 'test-only', expires_at: '2099-01-01' })),
     )
     .mockResolvedValueOnce(
       new Response(JSON.stringify({ id: 'u', role: 'researcher', login: 'test' })),
@@ -34,7 +34,7 @@ it('reuses authenticated transport for catalogue, matching and saved candidates'
   const [url, init] = fetcher.mock.calls.at(-1)!;
   expect(url).toBe('/api/v1/matches/search');
   expect(init?.method).toBe('POST');
-  expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer test-only');
+  expect(new Headers(init?.headers).has('Authorization')).toBe(false);
   expect(JSON.parse(String(init?.body))).toEqual({
     name: 'Петров',
     min_score: 0,

@@ -33,9 +33,12 @@ archive_file (archival case number, distinct from multipart file), archive_sheet
 source_description. Archive fields retain textual notations; omitted fields may be NULL. Title is
 limited to 1000 characters; descriptions and archival fields to 4000. Unknown/duplicate fields
 are rejected. Original bytes and Unicode metadata, including prereform characters, are retained.
-User filenames and declared MIME are ignored for storage and download names. Actual format is
-identified from signature and decoded by Pillow. JPEG, PNG and single-frame classic TIFF are
-accepted. Multi-frame TIFF/APNG are rejected; upload separate scans as separate pages. No image
+User filenames are checked for an allowed extension but never used for storage paths or download
+names. Declared MIME is untrusted. Allowed extensions: .png, .jpg, .jpeg, .tif, .tiff, .webp, .bmp
+(case insensitive). Signature, Pillow verify and full load must succeed, and decoded format must
+match the extension (jpg/jpeg and tif/tiff are aliases). JPEG, PNG, single-frame classic TIFF,
+WebP and BMP are accepted. Empty, damaged, undecodable and renamed files receive Russian errors
+and leave no document/page/file metadata or OCR jobs. Temporary staged bytes are discarded on rejection. Multi-frame TIFF/APNG are rejected; upload separate scans as separate pages. No image
 is rotated, normalized, converted or re-encoded. GET returns exact bytes including original metadata.
 
 Errors use the existing JSON error envelope. 400: malformed multipart; 404: missing document/page
@@ -69,11 +72,10 @@ FileStorage is independent of SQLAlchemy/B/C. LocalFileStorage implements stage,
 discard and verified open. Keys are opaque 32-digit lowercase hex, unrelated to user filenames.
 Paths, separators, drives, symlinks and junctions are rejected; only regular files are served.
 The storage root and its ancestors must not be symlinks/junctions and must not have untrusted local
-OS writers. Original files are created with private permissions where supported. No public delete
-or overwrite API exists. Process/user filesystem access remains an OS administration responsibility.
+OS writers. Original files are created with private permissions where supported. No anonymous deletion or overwrite API exists. Researcher-only document deletion is described below. Process/user filesystem access remains an OS administration responsibility.
 
 1. Copy into an exclusive .staging file on the same filesystem, enforce size, fsync and fully
-   validate JPEG/PNG/TIFF without changing bytes. Re-read saved bytes to calculate size/SHA-256 and compare them with a streaming input digest.
+   validate JPEG/PNG/TIFF/WebP/BMP without changing bytes. Re-read saved bytes to calculate size/SHA-256 and compare them with a streaming input digest.
 2. Persist an atomic, fsynced .pending intent containing the generated file ID and checksum.
 3. Begin a DB transaction, acquire a PostgreSQL per-upload advisory transaction lock, insert
    metadata/page/document/archive. Existing-document page additions also lock the parent row.
@@ -127,3 +129,10 @@ A fresh storage/app instance is tested against retained data, not a Docker/conta
 
 Reference behavior: Pillow Image.open/verify/load and decompression limits:
 https://pillow.readthedocs.io/en/stable/reference/Image.html.
+
+
+## FIX-02 deletion
+
+Researcher-only DELETE /api/v1/documents/{id} removes an explicitly confirmed document and its
+scoped data, fences background work, and durably retries eligible file cleanup. Cookie clients
+require X-CSRF-Token. See [deletion semantics and migration](document-deletion.md).

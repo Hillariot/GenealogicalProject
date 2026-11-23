@@ -28,7 +28,14 @@ async def run(settings, *, once=False):
     service = JobQueueService(database, local_storage(settings), settings)
     try:
         while not stop.is_set():
-            iteration = asyncio.create_task(service.dispatch_once(transport))
+
+            async def dispatch_and_clean():
+                from genealogy_api.services.document_deletion import DocumentDeletionService
+
+                await DocumentDeletionService(database, service.storage, settings).cleanup()
+                return await service.dispatch_once(transport)
+
+            iteration = asyncio.create_task(dispatch_and_clean())
             stopping = asyncio.create_task(stop.wait())
             try:
                 done, _ = await asyncio.wait(

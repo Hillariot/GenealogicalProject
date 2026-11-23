@@ -127,6 +127,7 @@ def document(r, count=1, *, replay=True, kind="newspaper"):
         content=(ROOT / "tests/ocr_benchmark/images/newspaper_01.jpg").read_bytes()
         if replay
         else None,
+        filename="scan.jpg" if replay else "scan.png",
         fields={
             "kind": kind,
             "title": "Existing control source",
@@ -148,6 +149,7 @@ def document(r, count=1, *, replay=True, kind="newspaper"):
             content=(ROOT / f"tests/ocr_benchmark/images/newspaper_{number:02d}.jpg").read_bytes()
             if replay
             else None,
+            filename="scan.jpg" if replay else "scan.png",
             url=f"/api/v1/documents/{doc['id']}/pages",
             fields={
                 "page_number": str(number),

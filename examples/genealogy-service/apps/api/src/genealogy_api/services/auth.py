@@ -3,7 +3,7 @@
 import hashlib
 import secrets
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import anyio
 from argon2 import PasswordHasher
@@ -49,6 +49,7 @@ class Principal:
     login: str
     role: str
     token_hash: str
+    expires_at: datetime | None = None
 
 
 class AuthService:
@@ -136,7 +137,7 @@ class AuthService:
             )
 
     async def authenticate(self, token):
-        # Reject malformed credentials before any DB lookup. No URL/cookie token support.
+        # Reject malformed credentials before any DB lookup; transport is handled by dependencies.
         import re
 
         if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
@@ -162,7 +163,11 @@ class AuthService:
             ):
                 raise unauthorized()
             return Principal(
-                found.User.id, found.User.login, found.User.role, found.AuthSession.token_hash
+                found.User.id,
+                found.User.login,
+                found.User.role,
+                found.AuthSession.token_hash,
+                aware(found.AuthSession.expires_at),
             )
 
     async def logout(self, principal):

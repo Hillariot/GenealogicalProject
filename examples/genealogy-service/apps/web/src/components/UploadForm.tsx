@@ -9,14 +9,11 @@ const configuredLimit = Number(import.meta.env.VITE_MAX_UPLOAD_BYTES);
 export const MAX_UPLOAD_BYTES =
   Number.isFinite(configuredLimit) && configuredLimit > 0 ? configuredLimit : 33554432;
 export function validateFile(file: File | undefined) {
-  if (!file || !file.size) return 'Выберите непустое изображение.';
+  if (!file) return 'Выберите изображение.';
+  if (!file.size) return 'Файл пустой';
   if (file.size > MAX_UPLOAD_BYTES)
     return 'Файл превышает лимит ' + Math.round(MAX_UPLOAD_BYTES / 1048576) + ' МиБ.';
-  if (
-    !['image/jpeg', 'image/png', 'image/tiff', 'image/x-tiff'].includes(file.type) &&
-    !/\.(jpe?g|png|tiff?)$/i.test(file.name)
-  )
-    return 'Поддерживаются JPEG, PNG и одностраничный TIFF.';
+  if (!/\.(jpe?g|png|tiff?|webp|bmp)$/i.test(file.name)) return 'Неподдерживаемый формат файла';
   return '';
 }
 export function UploadForm({
@@ -108,7 +105,7 @@ export function UploadForm({
               className="file-input"
               name="file"
               type="file"
-              accept=".jpg,.jpeg,.png,.tif,.tiff,image/jpeg,image/png,image/tiff"
+              accept=".png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp"
               required
               onChange={(event) => setFileName(event.target.files?.[0]?.name || '')}
             />
@@ -120,7 +117,7 @@ export function UploadForm({
             {fileName || 'Файл не выбран'}
           </span>
           <small>
-            JPEG, PNG, одностраничный TIFF · до {Math.round(MAX_UPLOAD_BYTES / 1048576)} МиБ
+            JPEG, PNG, TIFF, WebP, BMP · до {Math.round(MAX_UPLOAD_BYTES / 1048576)} МиБ
           </small>
         </div>
         <p className="muted">

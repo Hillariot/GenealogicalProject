@@ -70,6 +70,26 @@ class JsonStorage:
             if temporary:
                 temporary.unlink(missing_ok=True)
 
+    def remove(self, key, size, sha256):
+        path = self.path(key)
+        if not self.root.is_dir():
+            raise ServiceError(503, "Result storage unavailable")
+        if not path.exists():
+            return
+        data = self.read_bytes(key)
+        if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:
+            raise ServiceError(503, "Result integrity check failed")
+        try:
+            path.unlink()
+            if os.name != "nt":
+                fd = os.open(self.root, os.O_RDONLY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+        except OSError as exc:
+            raise ServiceError(503, "Result storage unavailable") from exc
+
     def read_bytes(self, key):
         try:
             p = self.path(key)

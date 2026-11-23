@@ -16,6 +16,12 @@ class UserRead(BaseModel):
     role: Literal["viewer", "researcher"]
 
 
+class SessionRead(BaseModel):
+    expires_at: datetime
+    csrf_token: str
+    user: UserRead
+
+
 class TokenRead(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"

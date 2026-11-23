@@ -2,6 +2,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from genealogy_api.services.auth import AuthService, Principal, unauthorized
+from genealogy_api.session_cookies import check_csrf, cookie_name
 
 bearer = HTTPBearer(
     auto_error=False, description="Expiring opaque token from POST /api/v1/auth/login"
@@ -11,11 +12,16 @@ bearer = HTTPBearer(
 async def current_user(
     request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)
 ) -> Principal:
-    if credentials is None or credentials.scheme.lower() != "bearer":
+    settings = request.app.state.settings
+    cookie = request.cookies.get(cookie_name(settings))
+    using_cookie = credentials is None
+    token = cookie if using_cookie else credentials.credentials
+    if not token or (credentials is not None and credentials.scheme.lower() != "bearer"):
         raise unauthorized()
-    return await AuthService(request.app.state.database, request.app.state.settings).authenticate(
-        credentials.credentials
-    )
+    user = await AuthService(request.app.state.database, settings).authenticate(token)
+    if using_cookie and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        check_csrf(request, user.token_hash)
+    return user
 
 
 async def researcher(user: Principal = Depends(current_user)) -> Principal:

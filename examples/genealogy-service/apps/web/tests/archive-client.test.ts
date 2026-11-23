@@ -7,7 +7,7 @@ it('sends the C-03.6 POST through ApiClient with Bearer only in the header', asy
   const fetcher = vi
     .fn()
     .mockResolvedValueOnce(
-      json({ access_token: 'private-session', expires_at: '2099-01-01T00:00:00Z' }),
+      json({ csrf_token: 'private-session', expires_at: '2099-01-01T00:00:00Z' }),
     )
     .mockResolvedValueOnce(json(researcher))
     .mockResolvedValue(json(archiveResponse));
@@ -21,16 +21,16 @@ it('sends the C-03.6 POST through ApiClient with Bearer only in the header', asy
   expect(url).toBe('/api/v1/archive-search');
   expect(url).not.toContain('private-session');
   expect(init.method).toBe('POST');
-  expect(new Headers(init.headers).get('Authorization')).toBe('Bearer private-session');
+  expect(new Headers(init.headers).has('Authorization')).toBe(false);
   expect(JSON.parse(init.body)).toEqual(body);
-  expect(init).toMatchObject({ cache: 'no-store', credentials: 'omit', redirect: 'error' });
+  expect(init).toMatchObject({ cache: 'no-store', credentials: 'same-origin', redirect: 'error' });
 });
 it.each([401, 403, 409, 422, 503])(
   'propagates search status %s without fabricating a successful response',
   async (status) => {
     const f = vi
       .fn()
-      .mockResolvedValueOnce(json({ access_token: 'session', expires_at: '2099-01-01T00:00:00Z' }))
+      .mockResolvedValueOnce(json({ csrf_token: 'session', expires_at: '2099-01-01T00:00:00Z' }))
       .mockResolvedValueOnce(json(researcher))
       .mockResolvedValue(json({ error: 'internal SQL and secrets must not be displayed' }, status));
     const c = new ApiClient(f);
@@ -49,7 +49,7 @@ it.each([401, 403, 409, 422, 503])(
 it('reports network failures and aborts a pending search on session change', async () => {
   const f = vi
     .fn()
-    .mockResolvedValueOnce(json({ access_token: 'session', expires_at: '2099-01-01T00:00:00Z' }))
+    .mockResolvedValueOnce(json({ csrf_token: 'session', expires_at: '2099-01-01T00:00:00Z' }))
     .mockResolvedValueOnce(json(researcher))
     .mockRejectedValueOnce(new TypeError('fetch failed'));
   const c = new ApiClient(f);

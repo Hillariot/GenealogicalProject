@@ -13,6 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [expiresAt, setExpiresAt] = useState('');
   const [notice, setNotice] = useState('');
+  const [restoring, setRestoring] = useState(true);
   const expire = useCallback(() => {
     api.clearSession();
     setUser(null);
@@ -23,8 +24,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api.onExpired = expire;
     api.onForbidden = () => {
       void api
-        .me()
-        .then(setUser)
+        .restore()
+        .then((session) => {
+          setUser(session.user);
+          setExpiresAt(session.expiresAt);
+        })
         .catch((error) => {
           if (!isAbort(error)) setNotice(errorText(error));
         });
@@ -35,6 +39,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [expire]);
   useEffect(() => {
+    const controller = new AbortController();
+    void api
+      .restore(controller.signal)
+      .then((session) => {
+        setUser(session.user);
+        setExpiresAt(session.expiresAt);
+      })
+      .catch((error) => {
+        if (!isAbort(error)) setNotice(errorText(error));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRestoring(false);
+      });
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
     if (!user) return;
     const timeout = window.setTimeout(
       expire,
@@ -43,8 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     const refresh = () => {
       void api
-        .me(controller.signal)
-        .then(setUser)
+        .restore(controller.signal)
+        .then((session) => {
+          setUser(session.user);
+          setExpiresAt(session.expiresAt);
+        })
         .catch((error) => {
           if (!isAbort(error)) setNotice(errorText(error));
         });
@@ -63,18 +86,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setNotice('');
   };
   const logout = async () => {
-    setUser(null);
-    setExpiresAt('');
-    setNotice('');
     try {
       await api.logout();
+      setUser(null);
+      setExpiresAt('');
+      setNotice('');
     } catch (error) {
       if (!isAbort(error))
-        setNotice(
-          'Вы вышли на этом устройстве. Сервер не подтвердил отзыв сессии: ' + errorText(error),
-        );
+        setNotice('Не удалось завершить сессию. Повторите выход: ' + errorText(error));
     }
   };
+  if (restoring) return <main role="status">Проверяем сессию…</main>;
   return <Context.Provider value={{ user, notice, login, logout }}>{children}</Context.Provider>;
 }
 export function useAuth() {

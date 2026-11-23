@@ -75,6 +75,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/session': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Session */
+    get: operations['session_api_v1_auth_session_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/documents': {
     parameters: {
       query?: never;
@@ -104,7 +121,8 @@ export interface paths {
     get: operations['get_document_api_v1_documents__document_id__get'];
     put?: never;
     post?: never;
-    delete?: never;
+    /** Delete Document */
+    delete: operations['delete_document_api_v1_documents__document_id__delete'];
     options?: never;
     head?: never;
     patch?: never;
@@ -917,6 +935,18 @@ export interface components {
       reason?: string | null;
       /** Revision Id */
       revision_id: string;
+    };
+    /** DocumentDeletionRead */
+    DocumentDeletionRead: {
+      /** Cleanup Pending */
+      cleanup_pending: boolean;
+      /**
+       * Deleted
+       * @constant
+       */
+      deleted: true;
+      /** Document Id */
+      document_id: string;
     };
     /** DocumentList */
     DocumentList: {
@@ -1913,6 +1943,17 @@ export interface components {
       /** Text Url */
       text_url: string;
     };
+    /** SessionRead */
+    SessionRead: {
+      /** Csrf Token */
+      csrf_token: string;
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
+      user: components['schemas']['UserRead'];
+    };
     /** SourceCriterion */
     SourceCriterion: {
       /** Archive Key */
@@ -2339,7 +2380,8 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['TokenRead'];
+          'application/json':
+            components['schemas']['TokenRead'] | components['schemas']['SessionRead'];
         };
       };
       /** @description Unprocessable Entity */
@@ -2414,6 +2456,44 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['UserRead'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  session_api_v1_auth_session_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionRead'];
         };
       };
       /** @description Unprocessable Entity */
@@ -2695,6 +2775,109 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DocumentRead'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Request Timeout */
+      408: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unsupported Media Type */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_document_api_v1_documents__document_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentDeletionRead'];
         };
       };
       /** @description Bad Request */
@@ -3124,9 +3307,11 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
+          'image/bmp': string;
           'image/jpeg': string;
           'image/png': string;
           'image/tiff': string;
+          'image/webp': string;
         };
       };
       /** @description Bad Request */
