@@ -168,6 +168,9 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
                 fragment_id=fragment_id,
                 review_status=reviews.get(fragment_id),
                 parent_id=_layout_id(observation.get("parent_id")),
+                role=observation.get("role")
+                if observation.get("role") in ("heading", "heading_candidate")
+                else None,
                 bbox=region.bbox if region else None,
                 confidence=confidence,
             )

@@ -1,0 +1,27 @@
+{
+  "id": "OCR-04-COLUMNS",
+  "title": "Newspaper column reading order",
+  "description": "Detect columns and spanning headings using local OCR line geometry.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "ready",
+  "dependencies": [
+    "OCR-04"
+  ],
+  "allowed_paths": [
+    "services/recognition"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Column ordering and original-image coordinates covered by local regression tests"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-25T14:10:11.989456+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}
