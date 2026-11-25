@@ -22,8 +22,8 @@ name. MatchingMention anchors cards; MatchingRecord holds immutable version-spec
 
 ## Routes and permissions
 
-All routes require an active Bearer session from the existing auth API. Catalog visibility is
-shared across authenticated viewers/researchers, matching the current backend access policy.
+All routes require an active session from the existing auth API. Clients use a Bearer token or
+the browser session cookie with CSRF for POST. Viewers and researchers share catalog visibility.
 
 | Method / path | Viewer | Researcher | Behavior |
 |---|---|---|---|
@@ -32,7 +32,7 @@ shared across authenticated viewers/researchers, matching the current backend ac
 | GET /api/v1/matches/{id} | yes | yes | Two versioned cards, explanations, contradictions, decision history |
 | GET /api/v1/matches/{id}/revisions | yes | yes | Immutable algorithm history, paginated |
 | POST /api/v1/matches/index | no | yes | Explicit idempotent backfill, max 100 pages per call |
-| POST /api/v1/matches/search | no | yes | Search all current indexed documents, max 200 detailed comparisons |
+| POST /api/v1/matches/search | yes | yes | Read-only search of current indexed documents, max 200 detailed comparisons |
 | POST /api/v1/mentions/{mention_id}/matches | no | yes | Explicit computation/persistence of archive-to-archive proposals |
 | POST /api/v1/matches/{id}/decision | no | yes | confirm/reject the reviewed revision; no merge |
 
@@ -42,7 +42,7 @@ parses saved, integrity-checked B-03 extraction artifacts, including pages with 
 Search refuses an incomplete pre-existing catalog with HTTP 409. New ResultService publication
 updates the page's matching projection in the same transaction. Ordinary GET never ranks/rebuilds.
 
-Free search input example (researcher token in the Authorization header):
+Example input for an authenticated search:
 
 ~~~json
 {"name":"Петров Иван Петрович","variants":["Петровъ Иванъ Петровичъ"],"parts":{"surname":"Петров","given_name":"Иван","patronymic":"Петрович"},"facts":[{"predicate":"birth_date","value":{"precision":"range","earliest":"1858","latest":"1862"}},{"predicate":"birth_place","value":{"precision":"exact","value":"Тула"}},{"predicate":"father","value":{"precision":"exact","value":"Петров Петр Иванович"}}],"limit":20,"offset":0,"min_score":0}

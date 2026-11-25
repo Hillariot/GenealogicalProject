@@ -7,13 +7,7 @@ import { Persons } from '../src/pages/Persons';
 import { PersonMatches } from '../src/pages/PersonMatches';
 import { PersonSearch } from '../src/pages/PersonSearch';
 import { catalogueParams } from '../src/persons/catalogue';
-import { researcher, viewer } from './fixtures';
-let user = researcher;
-vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user }) }));
-afterEach(() => {
-  vi.restoreAllMocks();
-  user = researcher;
-});
+afterEach(() => vi.restoreAllMocks());
 const row: CataloguePerson = {
   mention_id: 'mention-1',
   document_id: 'doc-1',
@@ -62,6 +56,10 @@ it('searches globally with all filters, groups, paginates and links to A-03 sect
   expect(await screen.findByRole('link', { name: 'Петров Иван' })).toHaveAttribute(
     'href',
     '/persons/mention-1',
+  );
+  expect(screen.getByRole('link', { name: 'Генеалогический поиск' })).toHaveAttribute(
+    'href',
+    '/persons/search',
   );
   expect(screen.getByRole('link', { name: 'Генеалогическое дерево' })).toHaveAttribute(
     'href',
@@ -214,14 +212,6 @@ it('uses existing Backend matching only on an explicit submitted query and prese
   fireEvent.click(screen.getByRole('button', { name: 'Найти соответствия' }));
   await waitFor(() => expect(search).toHaveBeenCalledTimes(2));
 });
-it('restricts matching execution to researchers while viewers can browse the catalogue', async () => {
-  user = viewer;
-  const search = vi.spyOn(api, 'searchPersons');
-  setup(<PersonSearch />, '/persons/search?name=Петров');
-  expect(screen.getByText(/Запуск сопоставления доступен исследователю/)).toBeVisible();
-  expect(search).not.toHaveBeenCalled();
-});
-
 it('shows matching request errors and allows an explicit retry', async () => {
   const search = vi
     .spyOn(api, 'searchPersons')

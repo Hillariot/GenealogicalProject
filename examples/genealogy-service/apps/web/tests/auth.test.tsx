@@ -4,6 +4,7 @@ import { Link, createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { api } from '../src/api/client';
+import { archiveResponse } from './archive-fixtures';
 import { document, json, researcher, viewer } from './fixtures';
 import type { User } from '../src/api/types';
 afterEach(() => {
@@ -38,6 +39,18 @@ function transportFor(user: User, expiresIn = 3600000) {
       signedIn = false;
       return new Response(null, { status: 204 });
     }
+    if (path.endsWith('/archive-search')) return json(archiveResponse);
+    if (path.endsWith('/matches/search'))
+      return json({
+        items: [],
+        total: 0,
+        limit: 20,
+        offset: 0,
+        checked_candidates: 0,
+        truncated: false,
+        query_is_archive_record: false,
+      });
+    if (path.includes('/mentions?')) return json({ items: [], total: 0, offset: 0, limit: 20 });
     if (path.includes('/jobs')) return json([]);
     if (path.includes('/documents?')) return json({ items: [], total: 0, offset: 0, limit: 10 });
     if (path.endsWith('/documents') && init?.method === 'POST') return json(document, 201);
@@ -76,10 +89,32 @@ it('protects direct links and denies a viewer upload route after login', async (
   expect(await screen.findByRole('heading', { name: 'Вход в архив' })).toBeVisible();
   await signIn();
   expect(await screen.findByText('Начните с первого документа')).toBeVisible();
-  expect(screen.getByText('Наблюдатель')).toBeVisible();
+  expect(screen.getByText('Просмотр')).toBeVisible();
   await userEvent.click(screen.getByRole('link', { name: 'Проверить доступ' }));
   expect(screen.getByRole('heading', { name: 'Просмотр без загрузки' })).toBeVisible();
   expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Загрузить документ/ })).not.toBeInTheDocument();
+});
+it('uses the restored viewer session for both searches with CSRF', async () => {
+  const transport = transportFor(viewer);
+  const initial = start();
+  await signIn();
+  await screen.findByRole('heading', { name: 'Архив документов' });
+  initial.unmount();
+  api.clearSession();
+  start('/search?text=Петров');
+  await userEvent.click(await screen.findByRole('button', { name: 'Найти в архиве' }));
+  expect(await screen.findByText('Петровъ Иванъ')).toBeVisible();
+  await userEvent.click(screen.getByRole('link', { name: /Каталог персон/ }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Генеалогический поиск' }));
+  await userEvent.type(screen.getByLabelText('ФИО для сопоставления'), 'Петров Иван');
+  await userEvent.click(screen.getByRole('button', { name: 'Найти соответствия' }));
+  expect(await screen.findByText('Совпадения не найдены')).toBeVisible();
+  for (const endpoint of ['/archive-search', '/matches/search']) {
+    const call = transport.mock.calls.find(([url]) => String(url).endsWith(endpoint));
+    expect(call?.[1]).toMatchObject({ method: 'POST', credentials: 'same-origin' });
+    expect(new Headers(call?.[1]?.headers).get('X-CSRF-Token')).toBe('csrf-session');
+  }
   expect(screen.queryByRole('link', { name: /Загрузить документ/ })).not.toBeInTheDocument();
 });
 it('researcher can upload through client and reach the saved document card', async () => {

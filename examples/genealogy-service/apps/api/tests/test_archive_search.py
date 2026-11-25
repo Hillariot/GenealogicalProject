@@ -88,16 +88,15 @@ def test_auth_researcher_viewer_anonymous_revoked_no_url_token(api, monkeypatch)
         == 401
     )
     api.client.headers["Authorization"] = authorization
-    with api.engine.begin() as conn:
-        conn.execute(update(User).values(role="viewer"))
-    assert api.client.post(PATH, json=NAME).status_code == 403
-    with api.engine.begin() as conn:
-        conn.execute(update(User).values(role="researcher"))
     monkeypatch.setattr(route, "service", original)
-    response = api.client.post(PATH, json=NAME)
-    assert response.status_code == (200 if api.engine.dialect.name == "postgresql" else 503)
+    for role in ("viewer", "researcher"):
+        with api.engine.begin() as conn:
+            conn.execute(update(User).values(role=role))
+        response = api.client.post(PATH, json=NAME)
+        assert response.status_code == (200 if api.engine.dialect.name == "postgresql" else 503)
     with api.engine.begin() as conn:
         conn.execute(update(User).values(is_active=False))
+    monkeypatch.setattr(route, "service", lambda *a: pytest.fail("Denied request reached search"))
     assert api.client.post(PATH, json=NAME).status_code == 401
 
 

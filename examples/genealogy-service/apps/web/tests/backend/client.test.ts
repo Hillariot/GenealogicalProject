@@ -291,9 +291,9 @@ it.runIf(Boolean(process.env.GENEALOGY_WEB_TEST_POSTGRES_URL))(
       }),
       limit: 1,
     };
-    await expect(viewer.archiveSearch(body)).rejects.toMatchObject({ status: 403 });
     await expect(makeClient().archiveSearch(body)).rejects.toMatchObject({ status: 401 });
     const firstPage = await researcher.archiveSearch(body);
+    expect((await viewer.archiveSearch(body)).items).toEqual(firstPage.items);
     expect(firstPage.items).toHaveLength(1);
     expect(firstPage.has_more).toBe(true);
     expect(firstPage.items[0].match_review.can_decide_hit).toBe(false);

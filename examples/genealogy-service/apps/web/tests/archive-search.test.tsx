@@ -276,11 +276,18 @@ it('locks repeated submit and cancels on leaving the page', async () => {
   expect(signal?.aborted).toBe(true);
   resolve(archiveResponse);
 });
-it('denies viewer search without invoking Backend and limits restored values', () => {
+it('lets a viewer search and return from the cited source to the same results', async () => {
   user = viewer;
   mount('/search?text=Петров');
-  expect(screen.queryByRole('button', { name: 'Найти в архиве' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Текст документа')).toHaveValue('Петров');
   expect(api.archiveSearch).not.toHaveBeenCalled();
+  submit();
+  fireEvent.click(await screen.findByRole('link', { name: 'Открыть документ и цитируемый OCR' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Назад к поиску' }));
+  expect(await screen.findByText('Петровъ Иванъ')).toBeVisible();
+  expect(api.archiveSearch).toHaveBeenCalledOnce();
+});
+it('limits restored filter values', () => {
   expect(restoreFilters(new URLSearchParams({ surname: 'а'.repeat(100) })).surname).toHaveLength(
     64,
   );

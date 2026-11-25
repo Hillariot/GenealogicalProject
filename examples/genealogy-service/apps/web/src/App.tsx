@@ -65,7 +65,7 @@ function Layout() {
           <span className="avatar">{user.login[0]?.toUpperCase()}</span>
           <div>
             <strong>{user.login}</strong>
-            <small>{user.role === 'researcher' ? 'Исследователь' : 'Наблюдатель'}</small>
+            <small>{user.role === 'researcher' ? 'Исследователь' : 'Просмотр'}</small>
           </div>
           <button
             aria-label="Выйти"

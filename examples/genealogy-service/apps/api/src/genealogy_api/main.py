@@ -114,6 +114,7 @@ def create_app(
     app.include_router(v1.router)
     app.include_router(auth.router)
     app.include_router(archive_search.router)
+    app.include_router(matches.search_router)
     app.include_router(openlist.router)
     for router in (
         documents.router,

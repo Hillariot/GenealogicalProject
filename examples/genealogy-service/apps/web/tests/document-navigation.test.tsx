@@ -5,13 +5,17 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Catalog } from '../src/pages/Catalog';
 import { DocumentPage } from '../src/pages/Document';
 import { api, ApiError } from '../src/api/client';
-import { document, researcher } from './fixtures';
+import { document, researcher, viewer } from './fixtures';
 import { page1 as page, ocr1 as recognition, structured } from './ocr-fixtures';
 import { DraftGuardProvider } from '../src/navigation/DraftGuard';
 
-vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user: researcher }) }));
+let user = researcher;
+vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user }) }));
 vi.mock('../src/components/ScanViewer', () => ({ ScanViewer: () => <div>Оригинальный скан</div> }));
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  user = researcher;
+  vi.restoreAllMocks();
+});
 function start(done: boolean, missing = false) {
   const doc = { ...document, pages: [page] };
   vi.spyOn(api, 'documents').mockResolvedValue({ items: [doc], total: 1, offset: 0, limit: 10 });
@@ -62,6 +66,18 @@ it('opens the document card with its existing not-yet-recognized state', async (
   await click();
   expect(await screen.findByRole('heading', { name: document.title })).toBeVisible();
   expect(await screen.findByText(/Для этой страницы пока нет OCR/)).toBeVisible();
+});
+it('lets a viewer search within a document and hides upload and processing', async () => {
+  user = viewer;
+  const click = start(false);
+  await click();
+  expect(await screen.findByRole('link', { name: 'Поиск в этом документе' })).toHaveAttribute(
+    'href',
+    '/search?document=doc-1',
+  );
+  await screen.findByText(/Для этой страницы пока нет OCR/);
+  expect(screen.queryByText('Добавить страницу', { selector: 'summary' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Обработать документ' })).not.toBeInTheDocument();
 });
 it('uses the existing missing-document error instead of another viewer route', async () => {
   const click = start(false, true);

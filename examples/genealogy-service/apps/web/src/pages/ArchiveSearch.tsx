@@ -127,7 +127,8 @@ export function ArchiveSearch() {
   const [filters, setFilters] = useState(() =>
     restoreFilters(new URLSearchParams(location.search)),
   );
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [savedSnapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const snapshot = savedSnapshot?.owner === user?.id ? savedSnapshot : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
@@ -147,8 +148,8 @@ export function ArchiveSearch() {
     setConflict(false);
     setFilters(restoreFilters(new URLSearchParams(location.search)));
     const stored = location.state?.archiveSearch as Snapshot | undefined;
-    setSnapshot(stored && stored.owner === user?.id && user?.role === 'researcher' ? stored : null);
-  }, [location.key, user?.id, user?.role]);
+    setSnapshot(stored && stored.owner === user?.id ? stored : null);
+  }, [location.key, user?.id]);
   useEffect(() => () => pending.current?.abort(), []);
   const field = (key: keyof SearchFilters, label: string, maxLength = 512) => (
     <label>
@@ -185,7 +186,7 @@ export function ArchiveSearch() {
     page = 0,
     submittedFilters = filters,
   ) {
-    if (lock.current || user?.role !== 'researcher') return;
+    if (lock.current || !user) return;
     lock.current = true;
     const controller = new AbortController();
     pending.current = controller;
@@ -237,17 +238,7 @@ export function ArchiveSearch() {
       }
     }
   }
-  if (user?.role !== 'researcher')
-    return (
-      <>
-        <h1>Поиск по историческим документам</h1>
-        <p>
-          Поиск доступен исследователю согласно правам доступа. Наблюдатель может просматривать
-          документы и сохранённые соответствия.
-        </p>
-        <Link to="/documents">Открыть каталог документов</Link>
-      </>
-    );
+  if (!user) return null;
   return (
     <>
       <header className="page-heading">

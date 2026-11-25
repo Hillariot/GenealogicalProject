@@ -280,26 +280,28 @@ try {
   await viewer.goto(base + '/login');
   await login(viewer, 'viewer');
   await viewer.getByRole('link', { name: /Поиск по документам/ }).click();
-  await viewer.getByText(/Поиск доступен исследователю/).waitFor();
-  assert.equal(await viewer.getByRole('button', { name: 'Найти в архиве' }).count(), 0);
+  await viewer.getByLabel('Текст документа').fill('Петров');
+  await viewer.getByRole('button', { name: 'Найти в архиве' }).click();
+  await viewer.getByRole('link', { name: 'Открыть документ и цитируемый OCR' }).first().waitFor();
   const viewerAuth = await fetch(origin + '/api/v1/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ login: 'web-test-viewer', password }),
   });
   const viewerSession = await viewerAuth.json();
+  const viewerHeaders = {
+    Authorization: 'Bearer ' + viewerSession.access_token,
+    'Content-Type': 'application/json',
+  };
   assert.equal(
     (
       await fetch(origin + '/api/v1/archive-search', {
         method: 'POST',
-        headers: {
-          Authorization: 'Bearer ' + viewerSession.access_token,
-          'Content-Type': 'application/json',
-        },
+        headers: viewerHeaders,
         body: JSON.stringify({ text: { text: 'Петров' } }),
       })
     ).status,
-    403,
+    200,
   );
   assert.equal(
     (
@@ -311,7 +313,12 @@ try {
     ).status,
     401,
   );
-  checks.push('viewer UI restriction and real 401/403 enforcement');
+  assert.equal(
+    (await fetch(origin + '/api/v1/matches/index', { method: 'POST', headers: viewerHeaders }))
+      .status,
+    403,
+  );
+  checks.push('viewer can search; anonymous search and viewer index writes are denied');
   assert(!urls.some((url) => /bearer|access_token|token=/i.test(url)));
   assert.deepEqual(errors, []);
   const report = {

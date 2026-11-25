@@ -1,7 +1,6 @@
 import { Fragment } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import { useAuth } from '../auth/AuthProvider';
 import { ErrorBox } from '../components/common';
 import { catalogueParams, groups } from '../persons/catalogue';
 import { Pagination, PersonResult } from '../persons/PersonResult';
@@ -9,7 +8,6 @@ import { useRequest } from '../persons/useRequest';
 
 export function Persons() {
   const [params, setParams] = useSearchParams();
-  const { user } = useAuth();
   const query = catalogueParams(params);
   const key = query.toString();
   const offset = Number(query.get('offset'));
@@ -32,11 +30,9 @@ export function Persons() {
             Отдельные упоминания людей в документах. Совпадения требуют проверки исследователем.
           </p>
         </div>
-        {user?.role === 'researcher' && (
-          <Link className="primary button" to="/persons/search">
-            Генеалогический поиск
-          </Link>
-        )}
+        <Link className="primary button" to="/persons/search">
+          Генеалогический поиск
+        </Link>
       </header>
       <form
         key={key}

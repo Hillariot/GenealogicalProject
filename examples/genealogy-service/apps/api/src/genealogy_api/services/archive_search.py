@@ -1,4 +1,4 @@
-"""Researcher-authorized read-only bridge to the existing archive search engine."""
+"""Authenticated read-only bridge to the existing archive search engine."""
 
 from genealogy_ocr.api import PageOutcome
 from genealogy_search import (

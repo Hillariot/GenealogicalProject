@@ -14,7 +14,7 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Search processed archive documents (researcher only)
+     * Search processed archive documents (authenticated read access)
      * @description Read-only C-03.5 search over existing C-03 indexes. No OCR, indexing, pair creation or decisions. Names: exact/normal/fuzzy; text: exact/normal. Dates/places/relatives default to preferred; use requirement=required for strict filters. Confirmed current C-02 relations by default; include_proposed_relationships is explicit opt-in, rejected/stale relations never prove kinship. Only score_desc is supported, with deterministic source/version tie breakers. Counts and ordering apply to the disclosed bounded pool; truncated signals incomplete coverage. Cursor continues that pool, and changed snapshots return 409. Use existing protected source endpoints with the Authorization header.
      */
     post: operations['archive_search_api_v1_archive_search_post'];
@@ -4034,6 +4034,24 @@ export interface operations {
         };
         content: {
           'application/json': unknown;
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
         };
       };
       /** @description Unprocessable Entity */

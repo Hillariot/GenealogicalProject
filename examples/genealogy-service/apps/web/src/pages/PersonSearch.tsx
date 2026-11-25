@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import { useAuth } from '../auth/AuthProvider';
 import { ErrorBox } from '../components/common';
 import { Comparison } from './PersonMatches';
 import { Pagination, PersonResult } from '../persons/PersonResult';
@@ -81,7 +80,6 @@ function SearchResults({
   );
 }
 export function PersonSearch() {
-  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const name = params.get('name')?.trim().slice(0, 512) || '';
   const place = params.get('place')?.trim().slice(0, 512) || '';
@@ -90,17 +88,6 @@ export function PersonSearch() {
     Number.isSafeInteger(raw) && raw >= 0 && raw <= 180 ? Math.floor(raw / 20) * 20 : 0;
   const [notice, setNotice] = useState('');
   const [requestId, setRequestId] = useState(0);
-  if (user?.role !== 'researcher')
-    return (
-      <>
-        <h1>Генеалогический поиск</h1>
-        <p>
-          Запуск сопоставления доступен исследователю. Каталог и сохранённые совпадения доступны для
-          просмотра.
-        </p>
-        <Link to="/persons">Каталог персон</Link>
-      </>
-    );
   return (
     <>
       <Link className="back-link" to="/persons">

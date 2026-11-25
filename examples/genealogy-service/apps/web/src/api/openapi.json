@@ -4641,7 +4641,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Search processed archive documents (researcher only)",
+        "summary": "Search processed archive documents (authenticated read access)",
         "tags": [
           "archive-search"
         ]
@@ -7092,6 +7092,26 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "422": {
             "content": {

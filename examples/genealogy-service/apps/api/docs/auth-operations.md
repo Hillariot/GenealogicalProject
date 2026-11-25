@@ -84,14 +84,19 @@ deploy an additional edge rate policy if needed. This is not a distributed anti-
 | GET documents/pages/original image | 401 | Read | Read |
 | GET results/version history/structured | 401 | Read | Read |
 | GET jobs/status/document jobs | 401 | Read | Read |
+| GET mentions, saved matches and relationships | 401 | Read | Read |
+| POST `/api/v1/archive-search`, `/api/v1/matches/search` | 401 | Read-only search | Read-only search |
 | POST document/page uploads | 401 | 403 | Create |
 | DELETE document | 401 | 403 | Scoped deletion with CSRF for cookies |
 | POST process/retry/reprocess | 401 | 403 | Execute configured stages |
 | POST corrections | 401 | 403 | Append version as authenticated author |
+| POST matching index, proposal refresh, match/relationship decisions, relationship inference and manual links | 401 | 403 | Write or run analysis |
+| POST `/api/v1/openlist/search` | 401 | 403 | Query configured external provider |
 
-All existing data routers have a shared dependency before endpoint/upload parsing; missing or invalid
-credentials get 401 plus WWW-Authenticate: Bearer. Valid viewers get 403 on mutations. No static file
-mounts or bearer-in-image-URL workaround exist; web clients fetch image bytes with Authorization.
+Data routers authenticate before handling protected data. Missing, expired or invalid credentials
+get 401 plus WWW-Authenticate: Bearer. Viewers get 403 on mutations. Cookie-authenticated POST
+searches also use the existing CSRF check and return 403 if it fails. No static file
+mounts or bearer-in-image-URL workaround exist; web clients fetch image bytes with session credentials.
 There was no archive-metadata update route before this task; none was invented. Existing archive
 metadata in uploads is researcher-only. Document deletion is researcher-only with cookie CSRF checks; see [FIX-02 deletion](document-deletion.md). No public registration/user-list API is added.
 

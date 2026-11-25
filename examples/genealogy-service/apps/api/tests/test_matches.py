@@ -306,7 +306,6 @@ def test_auth_roles_and_author_spoofing(matching):
     a, b, pid = pair(m)
     d = detail(m, pid)
     write_paths = [
-        ("/api/v1/matches/search", {"name": "Петров"}),
         ("/api/v1/matches/index", {}),
         (f"/api/v1/mentions/{a['mention_id']}/matches", {}),
         (f"/api/v1/matches/{pid}/decision", {"action": "confirm", "revision_id": d["revision_id"]}),
@@ -318,6 +317,8 @@ def test_auth_roles_and_author_spoofing(matching):
         f"/api/v1/matches/{pid}/revisions",
     ]
     token = m.client.headers.pop("Authorization")
+    query = {"name": "Петров Иван Петрович", "document_id": a["document_id"]}
+    assert m.client.post("/api/v1/matches/search", json=query).status_code == 401
     for path in reads:
         assert m.client.get(path).status_code == 401
     for path, body in write_paths:
@@ -332,6 +333,9 @@ def test_auth_roles_and_author_spoofing(matching):
     )
     with m.engine.begin() as c:
         c.execute(update(User).where(User.id == "api-researcher").values(role="viewer"))
+    found = search(m, **query)
+    assert [item["candidate"]["mention_id"] for item in found["items"]] == [a["mention_id"]]
+    assert all(item["match_id"] is None for item in found["items"])
     for path in reads:
         assert m.client.get(path).status_code == 200
     for path, body in write_paths:

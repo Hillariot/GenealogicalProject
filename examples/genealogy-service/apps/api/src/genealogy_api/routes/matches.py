@@ -4,12 +4,15 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from genealogy_api.auth import researcher
+from genealogy_api.auth import current_user, researcher
+from genealogy_api.schemas.health import ErrorResponse
 from genealogy_api.schemas.matches import DecisionRequest, MatchSearch, RefreshMatches
 from genealogy_api.services.auth import Principal
 from genealogy_api.services.matches import MatchingService
 
 router = APIRouter(prefix="/api/v1", tags=["matching"])
+# This POST is a read-only ranked query. The matching router retains the write gate.
+search_router = APIRouter(prefix="/api/v1", tags=["matching"])
 
 
 def service(request):
@@ -26,8 +29,12 @@ async def index(
     return await service(request).index(after_page_id, limit)
 
 
-@router.post("/matches/search")
-async def search(body: MatchSearch, request: Request, user: Principal = Depends(researcher)):
+@search_router.post(
+    "/matches/search",
+    dependencies=[Depends(current_user)],
+    responses={401: {"model": ErrorResponse}, 403: {"model": ErrorResponse}},
+)
+async def search(body: MatchSearch, request: Request):
     return await service(request).search(body)
 
 

@@ -1,16 +1,15 @@
 # Archive search API (C-03.6)
 
 `POST /api/v1/archive-search` is the only archive search HTTP entry point.
-It uses the existing FastAPI application, opaque Bearer sessions, `researcher`
-dependency, immutable ResultService and C-03.5 PostgreSQL adapter. Viewer requests
-receive 403, anonymous/expired/revoked sessions receive 401. No token is accepted
-through a URL, cookie or search field. Catalog access follows the existing shared
-catalog policy; this endpoint does not introduce ownership ACLs.
+It uses the existing FastAPI application, immutable ResultService and C-03.5
+PostgreSQL adapter. Active viewers and researchers share read access to the archive.
+Anonymous, expired or revoked sessions receive 401.
 
 ## Request
 
-Send JSON with `Content-Type: application/json` and the existing Authorization
-header. Tokens must not be placed in source links.
+Send JSON with `Content-Type: application/json` and either the Bearer Authorization
+header or the existing browser session cookie and `X-CSRF-Token` header. Source
+links contain resource identifiers.
 
 ```json
 {
@@ -133,7 +132,7 @@ C-01 data explicitly before deciding.
 ## Errors and budgets
 
 All errors retain the existing `{ "error": "..." }` envelope. HTTP 400: malformed
-Content-Length; 401: invalid session; 403: viewer; 404: explicit resource missing;
+Content-Length; 401: invalid session; 403: failed cookie CSRF check; 404: explicit resource missing;
 409: changed snapshot or inconsistent indexed evidence; 413: body above 65,536
 actual bytes (including chunked requests); 422: invalid criteria/cursor or exceeded
 search analysis budget; 503: unavailable/unmigrated PostgreSQL, SQL timeout or
