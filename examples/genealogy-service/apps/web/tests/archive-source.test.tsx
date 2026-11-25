@@ -1,10 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { ArchiveSearch } from '../src/pages/ArchiveSearch';
 import { ArchiveSource } from '../src/pages/ArchiveSource';
 import { api, ApiError } from '../src/api/client';
 import { multipage, ocr2 } from './ocr-fixtures';
-import { archiveHit } from './archive-fixtures';
+import { archiveHit, archiveResponse } from './archive-fixtures';
+import { researcher } from './fixtures';
+vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user: researcher }) }));
 vi.mock('../src/components/ScanViewer', () => ({
   ScanViewer: ({ page }: { page: { id: string } }) => <p>Защищённый скан {page.id}</p>,
 }));
@@ -38,6 +41,28 @@ it('loads the exact page and version, preserves original text and highlights onl
   expect(document.querySelector('pre')?.textContent).toBe('😀 Петровъ Иванъ');
   expect(screen.getByText(/Показан именно его исторический текст/)).toBeVisible();
   expect(screen.getByText(/Государственный архив/)).toBeVisible();
+});
+it('opens the cited scan and OCR directly from a document-scoped search', async () => {
+  const search = vi.spyOn(api, 'archiveSearch').mockResolvedValue(archiveResponse);
+  render(
+    <MemoryRouter initialEntries={['/search?document=doc-1']}>
+      <Routes>
+        <Route path="/search" element={<ArchiveSearch />} />
+        <Route path="/documents/:id/source" element={<ArchiveSource />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Найти в архиве' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'Открыть документ и цитируемый OCR' }));
+  expect(search).toHaveBeenCalledWith(
+    expect.objectContaining({
+      sources: [{ field: 'document_id', value: 'doc-1', requirement: 'required' }],
+    }),
+    expect.any(AbortSignal),
+  );
+  expect(await screen.findByText('Защищённый скан page-2')).toBeVisible();
+  expect(api.result).toHaveBeenCalledWith('doc-1', 'ocr-2', expect.any(AbortSignal));
+  expect(document.querySelector('mark')).toHaveTextContent('Петровъ Иванъ');
 });
 it('does not highlight incorrect spans or borrowed evidence from another version', async () => {
   mount({ ...archiveHit.evidence, start: 0, end: 12 });

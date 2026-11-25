@@ -22,12 +22,14 @@ from genealogy_api.routes import (
     health,
     jobs,
     matches,
+    openlist,
     relationships,
     results,
     v1,
 )
 from genealogy_api.schemas.health import ErrorResponse
 from genealogy_api.services.health import HealthService, Probe
+from genealogy_api.services.openlist import OpenListProvider
 from genealogy_api.upload_limits import UploadSizeLimitMiddleware
 
 logger = logging.getLogger(__name__)
@@ -38,6 +40,8 @@ def create_app(
     probes: Mapping[str, Probe] | None = None,
     database: Database | None = None,
     file_storage: FileStorage | None = None,
+    *,
+    openlist_provider: OpenListProvider | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     logging.basicConfig(
@@ -92,6 +96,7 @@ def create_app(
         swagger_ui_oauth2_redirect_url=None,
         responses={422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}},
     )
+    app.state.openlist_provider = openlist_provider
     install_handlers(app)
 
     app.add_middleware(RequestLoggingMiddleware, error_handler=app.exception_handlers[Exception])
@@ -109,6 +114,7 @@ def create_app(
     app.include_router(v1.router)
     app.include_router(auth.router)
     app.include_router(archive_search.router)
+    app.include_router(openlist.router)
     for router in (
         documents.router,
         jobs.router,

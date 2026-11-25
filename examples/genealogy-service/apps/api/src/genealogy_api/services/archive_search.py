@@ -113,13 +113,13 @@ class ArchiveSearchService:
             await self.references(query)
             try:
                 result = await self.engine.search(query, cursor=body.cursor)
+                regions = await self.coordinates(result) if result.items else {}
             except ServiceError as exc:
                 if exc.status_code == 404:
                     raise ServiceError(
                         409, "Indexed evidence no longer resolves to its cited document"
                     ) from exc
                 raise
-            regions = await self.coordinates(result) if result.items else {}
             items = []
             for item in result.items:
                 hit = item.evidence

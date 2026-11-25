@@ -87,7 +87,11 @@ class JobQueueService:
         if active:
             if not automatic:
                 raise ServiceError(409, "Document already has an active processing job")
-            if active.status == "running" or active.ocr_page_id is not None:
+            if (
+                active.status == "running"
+                or active.ocr_page_id is not None
+                or (kind == "integration" and active.kind in {"extraction", "genealogy"})
+            ):
                 active.rerun_requested = True
             else:
                 if self.settings.auto_relationship_inference and kind == "extraction":
@@ -332,6 +336,42 @@ class JobQueueService:
                     raise ValueError("Unsupported stage")
                 job.stage = attempt.stage = stage
 
+    async def _followup_kind(self, session, job):
+        from genealogy_api.models import ArtifactVersion, DocumentPage, MatchingPage
+
+        built_in = self.settings.processing_handler == "genealogy_api.pipeline:process"
+        if self.settings.auto_process_uploads:
+            if job.ocr_page_id is not None:
+                return None  # Use the same default as an automatic upload.
+            if built_in:
+                missing_text = await session.scalar(
+                    select(DocumentPage.id)
+                    .outerjoin(MatchingPage, MatchingPage.page_id == DocumentPage.id)
+                    .where(
+                        DocumentPage.document_id == job.document_id, MatchingPage.text_id.is_(None)
+                    )
+                    .limit(1)
+                )
+                if missing_text is not None:
+                    # Extraction freezes usable text only. New scans need an OCR pass first.
+                    return "integration"
+        if self.settings.auto_relationship_inference:
+            stale = await session.scalar(
+                select(DocumentPage.id)
+                .outerjoin(MatchingPage, MatchingPage.page_id == DocumentPage.id)
+                .outerjoin(ArtifactVersion, ArtifactVersion.id == MatchingPage.extraction_id)
+                .where(
+                    DocumentPage.document_id == job.document_id,
+                    or_(
+                        MatchingPage.extraction_id.is_(None),
+                        ArtifactVersion.parent_version_id != MatchingPage.text_id,
+                    ),
+                )
+                .limit(1)
+            )
+            return "extraction" if stale else "genealogy"
+        return "integration" if built_in else job.kind
+
     async def finish(self, job_id, token, *, result=None, failure_code=None, transient=False):
         async with self.database.transaction() as session:
             try:
@@ -354,30 +394,7 @@ class JobQueueService:
                 await (
                     session.flush()
                 )  # Retire the active unique-index entry before follow-up creation.
-                followup = job.kind
-                if job.ocr_page_id is not None and self.settings.auto_process_uploads:
-                    followup = None  # Resolve the normal automatic-upload job kind.
-                elif self.settings.auto_relationship_inference:
-                    from genealogy_api.models import ArtifactVersion, DocumentPage, MatchingPage
-
-                    stale = await session.scalar(
-                        select(DocumentPage.id)
-                        .outerjoin(MatchingPage, MatchingPage.page_id == DocumentPage.id)
-                        .outerjoin(
-                            ArtifactVersion, ArtifactVersion.id == MatchingPage.extraction_id
-                        )
-                        .where(
-                            DocumentPage.document_id == job.document_id,
-                            or_(
-                                MatchingPage.extraction_id.is_(None),
-                                ArtifactVersion.parent_version_id != MatchingPage.text_id,
-                            ),
-                        )
-                        .limit(1)
-                    )
-                    followup = "extraction" if stale else "genealogy"
-                elif self.settings.processing_handler == "genealogy_api.pipeline:process":
-                    followup = "integration"
+                followup = await self._followup_kind(session, job)
                 await self.create_in_session(session, job.document_id, followup, automatic=True)
             logger.info("Processing outcome job=%s code=%s", job.id, failure_code or "completed")
             return True

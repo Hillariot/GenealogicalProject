@@ -27,13 +27,7 @@ def main():
                 "/api/v1/matches",
             )
         )
-        and not any(
-            part in path
-            for part in (
-                "/process",
-                "/retry",
-            )
-        )
+        and not path.endswith("/retry")
     }
     # Retain only components transitively referenced by this frontend's paths.
     references = set()

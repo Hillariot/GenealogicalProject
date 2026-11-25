@@ -1,0 +1,34 @@
+{
+  "id": "A-04-1",
+  "title": "A-04.1 — интеграция основных модулей",
+  "description": "Локальная интеграция OCR, извлечения, генеалогии, архивного поиска и границы адаптера «Открытого списка».",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Сквозной API и ссылки на первоисточники",
+    "Локальные интеграционные проверки без сети"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-25T09:17:57.414741+00:00"
+    }
+  ],
+  "updated_at": "2026-11-25T09:18:14.128409+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

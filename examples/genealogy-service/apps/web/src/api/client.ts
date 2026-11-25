@@ -386,6 +386,14 @@ export class ApiClient {
       },
     );
   }
+  processDocument(documentId: string, signal?: AbortSignal) {
+    return this.request<Job>('/documents/' + encodeURIComponent(documentId) + '/process', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'integration' }),
+      signal,
+    });
+  }
   reprocess(documentId: string, inputVersionIds: string[], signal?: AbortSignal) {
     return this.request<Job>('/documents/' + encodeURIComponent(documentId) + '/reprocess', {
       method: 'POST',

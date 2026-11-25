@@ -51,6 +51,18 @@ async function edit() {
   expect(textarea).not.toHaveAttribute('readonly');
   return textarea;
 }
+it('starts one integration job for a newly uploaded document without text', async () => {
+  vi.mocked(api.allResults).mockResolvedValue([]);
+  const queued = { ...job, kind: 'integration' as const };
+  const process = vi.spyOn(api, 'processDocument').mockResolvedValue(queued);
+  show();
+  const start = await screen.findByRole('button', { name: 'Обработать документ' });
+  await waitFor(() => expect(start).toBeEnabled());
+  await userEvent.click(start);
+  expect(await screen.findByText('Обработка документа поставлена в очередь.')).toBeVisible();
+  expect(start).toBeDisabled();
+  expect(process).toHaveBeenCalledExactlyOnceWith(multipage.id, expect.any(AbortSignal));
+});
 it('pairs the correct scan/text on multiple pages, retains Unicode and shows partial OCR', async () => {
   show();
   expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);
@@ -74,6 +86,7 @@ it('viewer can read history but cannot edit, save or reprocess', async () => {
   show();
   expect(await ready()).toHaveAttribute('readonly');
   expect(screen.queryByRole('button', { name: 'Вписать текст' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Обработать документ' })).not.toBeInTheDocument();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'История версий' }), ocr1.id);
   expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);
   expect(screen.queryByRole('button', { name: 'Сохранить новую версию' })).not.toBeInTheDocument();

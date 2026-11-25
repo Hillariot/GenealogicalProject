@@ -2371,6 +2371,24 @@
         "title": "PlaceCriterion",
         "type": "object"
       },
+      "ProcessRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "default": "recognition",
+            "enum": [
+              "recognition",
+              "extraction",
+              "genealogy",
+              "integration"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "ProcessRequest",
+        "type": "object"
+      },
       "ProvenanceRef": {
         "additionalProperties": false,
         "properties": {
@@ -6281,6 +6299,110 @@
           }
         ],
         "summary": "Reprocess Page",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/process": {
+      "post": {
+        "operationId": "process_api_v1_documents__document_id__process_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ProcessRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Process",
         "tags": [
           "processing"
         ]

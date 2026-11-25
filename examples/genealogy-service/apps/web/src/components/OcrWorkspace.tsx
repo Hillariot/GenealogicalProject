@@ -37,7 +37,20 @@ export function OcrWorkspace({ document }: { document: Document }) {
     (value) => value.artifact.id === selected[page?.id || ''],
   )?.artifact;
   const inputIds = reprocessInputs(pages, versions, selected);
-  const activeJobs = jobs?.some((job) => ['queued', 'running'].includes(job.status)) || false;
+  const displayedJob = jobs?.find((job) => job.id === submittedJob?.id) || submittedJob;
+  const activeJobs =
+    jobs?.some((job) => ['queued', 'running'].includes(job.status)) ||
+    (displayedJob && ['queued', 'running'].includes(displayedJob.status));
+  const canStart =
+    jobs !== null &&
+    !jobsError &&
+    !activeJobs &&
+    !guard.dirty &&
+    !reprocessing &&
+    !loading &&
+    !historyError;
+  const missingText =
+    !loading && !historyError && pages.some((page) => !currentTextVersion(versions, page.id));
   const reload = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
     const request = new AbortController();
@@ -99,28 +112,39 @@ export function OcrWorkspace({ document }: { document: Document }) {
     if (targetPage === page?.id && version !== current?.id) guard.request(action);
     else action();
   };
-  async function reprocess() {
-    if (!inputIds || guard.dirty || processLock.current || user?.role !== 'researcher') return;
+  async function startProcessing(kind: 'integration' | 'extraction') {
+    if (!canStart || processLock.current || user?.role !== 'researcher') return;
+    if (kind === 'extraction' && !inputIds) return;
     processLock.current = true;
     setReprocessing(true);
     setProcessError('');
+    setNotice('');
     setSubmittedJob(null);
-    processController.current = new AbortController();
+    const controller = new AbortController();
+    processController.current = controller;
+    const { signal } = controller;
     try {
-      // Refresh document + history before enqueue to detect pages added elsewhere.
-      const fresh = await api.document(document.id, processController.current.signal);
-      const freshHistory = await api.allResults(document.id, processController.current.signal);
-      const checked = reprocessInputs(fresh.pages, freshHistory, selected);
-      if (!checked || fresh.pages.length !== pages.length)
-        throw new ApiError(
-          409,
-          'Состав страниц изменился или текст недоступен. Обновите карточку и выберите версии для всех страниц.',
-        );
-      const job = await api.reprocess(document.id, checked, processController.current.signal);
-      if (processController.current.signal.aborted) return;
+      let job: Job;
+      if (kind === 'integration') {
+        job = await api.processDocument(document.id, signal);
+      } else {
+        // Refresh document + history before enqueue to detect pages added elsewhere.
+        const fresh = await api.document(document.id, signal);
+        const freshHistory = await api.allResults(document.id, signal);
+        const checked = reprocessInputs(fresh.pages, freshHistory, selected);
+        if (!checked || fresh.pages.length !== pages.length)
+          throw new ApiError(
+            409,
+            'Состав страниц изменился или текст недоступен. Обновите карточку и выберите версии для всех страниц.',
+          );
+        job = await api.reprocess(document.id, checked, signal);
+      }
+      if (signal.aborted) return;
       setSubmittedJob(job);
       setNotice(
-        'Повторное извлечение поставлено в очередь. Входные версии зафиксированы сервером.',
+        kind === 'integration'
+          ? 'Обработка документа поставлена в очередь.'
+          : 'Повторное извлечение поставлено в очередь. Входные версии зафиксированы сервером.',
       );
       setStructured(null);
       reload();
@@ -150,7 +174,6 @@ export function OcrWorkspace({ document }: { document: Document }) {
       extracted.input_version_id === current?.id
         ? 'Извлечение соответствует выбранной сохранённой версии.'
         : 'Извлечение относится к другой версии текста.';
-  const displayedJob = jobs?.find((job) => job.id === submittedJob?.id) || submittedJob;
   return (
     <section id="ocr" tabIndex={-1} className="ocr-workspace" aria-label="Проверка OCR">
       <div className="review-heading">
@@ -299,6 +322,15 @@ export function OcrWorkspace({ document }: { document: Document }) {
         </p>
       )}
       <section className="panel reprocess-panel">
+        {missingText && document.kind !== 'other' && user?.role === 'researcher' && (
+          <button
+            className="primary"
+            onClick={() => void startProcessing('integration')}
+            disabled={!canStart}
+          >
+            Обработать документ
+          </button>
+        )}
         <h2>Повторное извлечение сведений</h2>
         <p className="muted">
           Выберите сохранённый текст для каждой страницы. Повторное извлечение использует эти версии
@@ -355,27 +387,14 @@ export function OcrWorkspace({ document }: { document: Document }) {
         {user?.role === 'researcher' ? (
           <button
             className="primary"
-            onClick={() => void reprocess()}
-            disabled={
-              !inputIds ||
-              guard.dirty ||
-              loading ||
-              !!historyError ||
-              !jobs ||
-              !!jobsError ||
-              activeJobs ||
-              reprocessing
-            }
+            onClick={() => void startProcessing('extraction')}
+            disabled={!inputIds || !canStart}
           >
             {reprocessing ? 'Ставим в очередь…' : 'Повторно извлечь сведения'}
           </button>
         ) : (
           <p className="muted">Запуск повторного извлечения доступен исследователю.</p>
         )}
-        <p className="footnote">
-          Завершение задания — завершение отдельного этапа. Полный генеалогический цикл ещё не
-          завершён.
-        </p>
       </section>
     </section>
   );

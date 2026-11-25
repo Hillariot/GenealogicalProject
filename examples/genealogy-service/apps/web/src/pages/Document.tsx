@@ -110,6 +110,11 @@ export function DocumentPage() {
         <Link className="text-button" to={'/relationships?document_id=' + encodeURIComponent(id)}>
           Родственные связи этого документа
         </Link>
+        {user?.role === 'researcher' && (
+          <Link className="text-button" to={'/search?' + new URLSearchParams({ document: id })}>
+            Поиск в этом документе
+          </Link>
+        )}
       </p>
       <OcrWorkspace key={id} document={document} />
       {notice && (
