@@ -144,15 +144,21 @@ has SHA-256 `cac59e7e4b8e29de87a1ab8c831c8abff5bfc4492f137adc3bd31ec9e8bf2a13`.
 Retain the author's attribution and Apache-2.0 license if redistributing it.
 
 Set `model` in the page request, or `OCR_PROFILE` in Backend, to the chosen profile.
-The profiles use automatic page segmentation (PSM 3). Use PSM 4 only for a
-known single-column page. A dedicated profile for a degraded scan can set
+For newspaper pages, Tesseract PSM 3 and RapidOCR look for gutters in their
+detected text geometry. They read each column top to bottom, left to right,
+and emit spanning text separately. Disjoint regions are recognized with the
+same engine. When a crop fails or misses text geometry from the whole-page
+pass, that region retains its whole-page fragments in the inferred order.
+Use PSM 4 for a known single-column Tesseract input.
+A dedicated profile for a degraded scan can set
 `newspaper.enhance_contrast` to true and `newspaper.deskew_degrees` to a measured
 correction angle (positive counterclockwise). Both are opt-in and the reported
 boxes use the original image's pixels.
 
 Run the CLI with `--normalized` to export linked blocks, lines and words with
-native reading order. A fragment role of `heading_candidate` denotes a typography
-hint. See [OCR-04 report](OCR-04-report.md) for the benchmark and test limitations.
+original-image coordinates. The `heading_candidate` role marks a typographic
+hint or text spanning an inferred gutter. See [OCR-04 report](OCR-04-report.md)
+for the original Tesseract benchmark.
 
 ## Engines and source safety
 

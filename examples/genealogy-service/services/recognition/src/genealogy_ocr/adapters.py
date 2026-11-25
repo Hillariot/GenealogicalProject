@@ -28,6 +28,7 @@ from genealogy_ocr.data import (
 )
 from genealogy_ocr.local import LocalStorage, Model, relative_path, safe_path
 from genealogy_ocr.newspaper import NewspaperSettings, prepare_raster, restore_geometry
+from genealogy_ocr.newspaper_columns import recognize_columns
 
 LOGGER = logging.getLogger(__name__)
 MODEL_IDS = {
@@ -78,9 +79,14 @@ class EngineConfig(Model):
     @model_validator(mode="after")
     def cpu_tesseract(self):
         if self.newspaper is not None and (
-            self.engine != "tesseract" or self.psm not in {3, 4} or self.input_scope != "page"
+            self.input_scope != "page"
+            or self.engine not in {"tesseract", "rapidocr"}
+            or (self.engine == "tesseract" and self.psm not in {3, 4})
+            or (self.engine == "rapidocr" and self.newspaper.language != "rus")
         ):
-            raise ValueError("Newspaper mode requires page-level Tesseract PSM 3 or 4")
+            raise ValueError(
+                "Newspaper mode requires page-level Tesseract PSM 3 or 4 or RapidOCR rus"
+            )
         if self.engine == "trocr-ru" and self.input_scope != "line":
             raise ValueError("TrOCR requires an explicitly registered single-line crop")
         if self.engine == "metric-htr" and self.input_scope != "page":
@@ -376,6 +382,8 @@ def fragments_to_regions(payload: dict, width: int, height: int) -> tuple[list, 
         }
         if fragment.get("parent_id"):
             observation["parent_id"] = fragment["parent_id"]
+        if fragment.get("role"):
+            observation["role"] = fragment["role"]
         if box is not None:
             x0, y0, x1, y1 = box
             bbox = [math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1)]
@@ -475,10 +483,8 @@ def run_ocr(
             if config.newspaper and sample.document_type != "newspaper":
                 raise ValueError("Newspaper profile requires a newspaper document")
             backend = tesseract if config.engine == "tesseract" else python_backend
+            deadline = time.monotonic() + config.timeout_seconds
             payload = backend(config, work / "input.png", weights, work)
-            if inverse is not None:
-                restore_geometry(payload, inverse, sample.image.width, sample.image.height)
-                configuration["effective_to_original_affine"] = list(inverse)
             if not isinstance(payload.get("text"), str) or not isinstance(
                 payload.get("fragments"), list
             ):
@@ -486,6 +492,37 @@ def run_ocr(
             if payload["device"] != config.device:
                 raise ValueError("Backend device differs from explicitly configured device")
             device_name = payload["device"]
+            if (
+                sample.document_type == "newspaper"
+                and config.input_scope == "page"
+                and (
+                    config.engine == "rapidocr"
+                    or (config.engine == "tesseract" and config.psm == 3)
+                )
+            ):
+
+                def recognize_region(crop):
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise subprocess.TimeoutExpired([config.engine], config.timeout_seconds)
+                    region_config = config.model_copy(
+                        update={"psm": 4, "timeout_seconds": remaining}
+                        if config.engine == "tesseract"
+                        else {"timeout_seconds": remaining}
+                    )
+                    with tempfile.TemporaryDirectory(dir=work, prefix="crop-") as directory:
+                        region_work = Path(directory)
+                        buffer = io.BytesIO()
+                        crop.save(buffer, format="PNG")
+                        LocalStorage(region_work).write_bytes("input.png", buffer.getvalue())
+                        return backend(
+                            region_config, region_work / "input.png", weights, region_work
+                        )
+
+                payload = recognize_columns(payload, raster, config.engine, recognize_region)
+            if inverse is not None:
+                restore_geometry(payload, inverse, sample.image.width, sample.image.height)
+                configuration["effective_to_original_affine"] = list(inverse)
             configuration.update(
                 {k: v for k, v in payload.items() if k not in {"text", "fragments"}}
             )
