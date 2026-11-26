@@ -18,7 +18,11 @@ from starlette.concurrency import run_in_threadpool
 
 from genealogy_api.models import ProcessingJob
 from genealogy_api.ocr_process import run_process
-from genealogy_api.processing import HandlerResult, PermanentProcessingError
+from genealogy_api.processing import (
+    HandlerResult,
+    PermanentProcessingError,
+    TransientProcessingError,
+)
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.services.results import current_text_version, stable_id, text_of
 
@@ -133,6 +137,7 @@ async def process(context):
             raise PermanentProcessingError("Profile is absent")
         failed = False
         partial = False
+        ocr_timeout = False
         for page_id in context.page_ids:
             await context.report_stage("recognition")
             old = await results.published(context, page_id, "recognition")
@@ -208,6 +213,11 @@ async def process(context):
             state = payload["data"]["status"]
             failed |= state == "failed"
             partial |= state == "partial"
+            if state != "completed":
+                ocr_timeout |= any(
+                    error["code"] == "timeout"
+                    for error in payload["data"]["attempts"][-1]["result"]["errors"]
+                )
             text, fragments = extraction_input(payload, pages[page_id])
             if text is not None:
                 texts[page_id] = (payload["artifact_version_id"], text, fragments)
@@ -223,6 +233,7 @@ async def process(context):
                         texts[page_id] = (current.id, text, fragments)
         # Preserve successful/partial page outputs and extract available text even if other pages fail.
     extraction_failed = False
+    extraction_temporary = False
     extracted_ids = []
     if context.kind in {"recognition", "integration", "extraction"}:
         await context.report_stage("extraction")
@@ -246,8 +257,11 @@ async def process(context):
             page_id = request.page_id
             version = request.input_version_id
             await context.report_stage("extraction")
-            existing = await results.published(context, page_id, "extraction")
-            if existing:
+            existing = await results.published(context, page_id, "extraction", parent_id=version)
+            # When an earlier page recovers, a continuation can acquire new evidence.
+            if existing and not any(
+                record["continued"] for record in existing["data"].get("records", [])
+            ):
                 previous = ExtractionResult.model_validate(existing["data"])
                 extracted_ids.append(page_id)
                 continue
@@ -258,11 +272,14 @@ async def process(context):
                 # NLP page cannot erase or prevent other immutable page results.
                 logger.warning("Extraction failed page=%s (%s)", page_id, type(exc).__name__)
                 extraction_failed = True
+                extraction_temporary |= isinstance(
+                    exc, (TransientProcessingError, TimeoutError, ConnectionError)
+                )
                 previous = None
                 continue
-            await results.publish(
-                context, page_id, "extraction", extracted.model_dump(mode="json"), parent_id=version
-            )
+            data = extracted.model_dump(mode="json")
+            if not existing or data != existing["data"]:
+                await results.publish(context, page_id, "extraction", data, parent_id=version)
             previous = extracted
             extracted_ids.append(page_id)
     relationship_result = None
@@ -273,10 +290,18 @@ async def process(context):
         relationship_result = await relationships(
             context, page_ids=extracted_ids if incomplete else None
         )
+    if extraction_temporary:
+        await context.report_stage("extraction")
+        raise TemporaryExtraction()
+    if context.kind != "extraction" and ocr_timeout:
+        await context.report_stage("recognition")
+        raise OCRTimeout()
     if extraction_failed:
+        await context.report_stage("extraction")
         raise IncompleteExtraction()
     if context.kind != "extraction" and (failed or partial):
         # Safe codes are mapped by Worker; outputs remain readable, full stage is failed for review.
+        await context.report_stage("recognition")
         raise IncompleteOCR("OCR_PARTIAL" if partial or texts else "OCR_FAILED")
     return relationship_result or HandlerResult(completed=True, stage="extraction")
 
@@ -288,6 +313,14 @@ class IncompleteOCR(PermanentProcessingError):
 
 class IncompleteExtraction(PermanentProcessingError):
     code = "EXTRACTION_PARTIAL"
+
+
+class TemporaryExtraction(TransientProcessingError):
+    code = "EXTRACTION_TEMPORARY"
+
+
+class OCRTimeout(TransientProcessingError):
+    code = "OCR_TIMEOUT"
 
 
 def check_configuration(settings):

@@ -16,6 +16,26 @@ const names = {
 export function JobBadge({ job }: { job: Job }) {
   return <span className={'badge ' + job.status}>{status[job.status]}</span>;
 }
+export function JobFeedback({ job }: { job: Job }) {
+  const active = job.status === 'queued' || job.status === 'running';
+  const lastFailure = job.attempts.filter((attempt) => attempt.status === 'failed').at(-1);
+  return (
+    <>
+      <small>
+        Попытки: {job.attempt_count} / {job.max_attempts}
+      </small>
+      {active && !job.processing_enabled && (
+        <p className="muted">Обработчик выключен на сервере.</p>
+      )}
+      {active && lastFailure?.error && (
+        <p className="muted">Сбой предыдущей попытки: {lastFailure.error}</p>
+      )}
+      {job.error && <ErrorBox message={job.error} />}
+      {job.dispatch_error && <ErrorBox message={'Доставка задания: ' + job.dispatch_error} />}
+      {job.rerun_requested && <p className="muted">Запланирована обработка новых данных.</p>}
+    </>
+  );
+}
 export function Jobs({
   documentId,
   revision = 0,
@@ -60,15 +80,7 @@ export function Jobs({
           <p>
             Текущий этап: <code>{job.stage}</code>
           </p>
-          <small>
-            Попытки: {job.attempt_count} / {job.max_attempts}
-          </small>
-          {!job.processing_enabled && ['queued', 'running'].includes(job.status) && (
-            <p className="muted">Обработчик выключен на сервере. Задание ожидает его включения.</p>
-          )}
-          {job.error && <ErrorBox message={job.error} />}
-          {job.dispatch_error && <ErrorBox message={'Доставка задания: ' + job.dispatch_error} />}
-          {job.rerun_requested && <p className="muted">Сервер запросил повторную обработку.</p>}
+          <JobFeedback job={job} />
         </article>
       ))}
       <button className="text-button" onClick={refresh}>

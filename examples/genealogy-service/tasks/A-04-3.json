@@ -1,0 +1,34 @@
+{
+  "id": "A-04-3",
+  "title": "A-04.3 — обработка ошибок и сквозное тестирование",
+  "description": "Проверить обработку сбоев и сквозные сценарии на локальных фикстурах поверх A-04.1 и A-04.2.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Ограниченные повторы, сохранение результатов и история ошибок",
+    "Сквозные проверки без сетевых подключений"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-26T12:14:02.494180+00:00"
+    }
+  ],
+  "updated_at": "2026-11-26T12:14:12.468731+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

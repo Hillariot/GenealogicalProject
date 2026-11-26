@@ -72,7 +72,9 @@ unhandled infrastructure failures return a sanitized 500 through the existing er
 exception text, traces, filesystem paths and credentials are never returned. Status includes job
 and document IDs, kind, stage, timestamps, error, processing_enabled, rerun_requested, dispatch_error,
 attempt_count, max_attempts and the ordered attempts (including safe failure codes).
-Document history returns at most the latest 100 jobs.
+Document history returns at most the latest 100 jobs and includes the same delivery errors as
+individual job status. The document page shows failed attempts and offers a researcher an immediate
+retry of a failed job that still has attempts available.
 
 ## Delivery, ownership and recovery
 
@@ -91,7 +93,9 @@ Document history returns at most the latest 100 jobs.
    OriginalImageService and an awaitable report_stage callback. Reads verify originals. Only a typed
    HandlerResult(completed=True, stage=...) acknowledges success. Returning None is a permanent error.
 6. A transient exception or timeout records a failed attempt and creates a new queued attempt/outbox
-   with bounded exponential backoff. A permanent/configuration error stays failed. Default total
+   with bounded exponential backoff. Recognized transient failures include OCR and extraction
+   timeouts, unavailable result storage and database operational errors. Invalid OCR output,
+   permanent extraction errors and result integrity errors stay failed for review. Default total
    attempts: 3, including the initial attempt; manual retry cannot bypass this limit. After exhaustion
    an explicit new process request creates a new job with its own preserved history.
 7. Dispatcher recovers expired managed leases as WORKER_INTERRUPTED, preserving the failed attempt
@@ -101,9 +105,14 @@ Document history returns at most the latest 100 jobs.
 States remain `queued -> running -> completed|failed`, and `failed -> queued` creates a new attempt.
 Automatic retries preserve the last phase on the failed attempt. The four ProcessingJob contract
 states are unchanged. RQ transport completion is not the application outcome; read PostgreSQL via
-GET status. Adding a page to a queued job coalesces into that job. Adding one while running records
-rerun_requested; successful completion plans a separate follow-up job. Permanent failures require
-an explicit retry/new request instead of unbounded automatic follow-ups.
+GET status. Adding a page to a queued job can coalesce into that job. Adding one while running records
+rerun_requested for a follow-up. A retry with frozen extraction inputs retains that follow-up so
+that a correction made during processing is included in subsequent analysis.
+
+Within the same job, a retry reuses completed OCR pages and committed extraction outputs for the
+same text version. It revisits failed or partial OCR and recalculates a continuation when earlier
+evidence becomes available. Previous results and their attempt IDs remain in the version history.
+Database writes stay inside the publication transaction and require a valid lease at commit.
 
 Delivery is at least once, not exactly once. Fencing protects platform state transitions. Future
 handlers must separately make artifact writes/external effects idempotent and enforce the execution

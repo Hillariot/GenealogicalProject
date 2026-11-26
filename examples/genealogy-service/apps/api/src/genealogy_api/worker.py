@@ -7,6 +7,8 @@ import sys
 
 from rq import Worker
 from rq.serializers import JSONSerializer
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from genealogy_api.config import Settings
 from genealogy_api.database import Database
@@ -20,7 +22,11 @@ from genealogy_api.processing import (
     load_handler,
 )
 from genealogy_api.queue_transport import RQTransport, redis_connection
-from genealogy_api.service_errors import ServiceError
+from genealogy_api.service_errors import (
+    ResultIntegrityError,
+    ResultStorageUnavailable,
+    ServiceError,
+)
 from genealogy_api.services.documents import OriginalImageService
 from genealogy_api.services.queue import JobQueueService
 
@@ -121,8 +127,19 @@ async def run_delivery(delivery_id, service, handler=None):
         await service.finish(job_id, token, failure_code=code)
     except TimeoutError:
         await service.finish(job_id, token, failure_code="HANDLER_TIMEOUT", transient=True)
-    except TransientProcessingError:
-        await service.finish(job_id, token, failure_code="HANDLER_TEMPORARY", transient=True)
+    except TransientProcessingError as exc:
+        code = (
+            exc.code if exc.code in {"OCR_TIMEOUT", "EXTRACTION_TEMPORARY"} else "HANDLER_TEMPORARY"
+        )
+        await service.finish(job_id, token, failure_code=code, transient=True)
+    except ResultStorageUnavailable:
+        await service.finish(
+            job_id, token, failure_code="RESULT_STORAGE_UNAVAILABLE", transient=True
+        )
+    except ResultIntegrityError:
+        await service.finish(job_id, token, failure_code="RESULT_INTEGRITY")
+    except (OperationalError, InterfaceError, PoolTimeout):
+        await service.finish(job_id, token, failure_code="DATABASE_UNAVAILABLE", transient=True)
     except ServiceError as exc:
         await service.finish(
             job_id,

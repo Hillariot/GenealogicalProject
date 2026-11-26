@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -36,8 +37,10 @@ async def search(
     try:
         async with asyncio.timeout(request.app.state.settings.dependency_timeout_seconds):
             items = await adapter.search(body)
+        if not isinstance(items, Sequence) or isinstance(items, (str, bytes)):
+            raise ServiceError(502, "Open List returned invalid source references")
         return OpenListResults(items=list(items[: body.limit]))
-    except (OpenListUnavailable, TimeoutError) as exc:
+    except (OpenListUnavailable, OSError) as exc:
         raise ServiceError(503, "Open List is temporarily unavailable") from exc
     except ValidationError as exc:
         raise ServiceError(502, "Open List returned invalid source references") from exc

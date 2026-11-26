@@ -3,10 +3,16 @@ import { api, ApiError, errorText, isAbort } from '../api/client';
 import type { Artifact, Document, Job, StructuredResult } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { useDraftGuard } from '../navigation/DraftGuard';
-import { currentTextVersion, pageVersions, reprocessInputs, versionLabel } from '../ocr/versions';
+import {
+  currentTextVersion,
+  pageVersions,
+  reprocessInputs,
+  textVersion,
+  versionLabel,
+} from '../ocr/versions';
 import { useJobs } from '../hooks/useJobs';
 import { ErrorBox } from './common';
-import { JobBadge } from './Jobs';
+import { JobBadge, JobFeedback } from './Jobs';
 import { ScanViewer } from './ScanViewer';
 import { OcrEditor } from './OcrEditor';
 import { StructuredReviewPanel } from './StructuredReviewPanel';
@@ -37,7 +43,11 @@ export function OcrWorkspace({ document }: { document: Document }) {
     (value) => value.artifact.id === selected[page?.id || ''],
   )?.artifact;
   const inputIds = reprocessInputs(pages, versions, selected);
-  const displayedJob = jobs?.find((job) => job.id === submittedJob?.id) || submittedJob;
+  const polledJob = jobs?.find((job) => job.id === submittedJob?.id);
+  const displayedJob =
+    polledJob && submittedJob && polledJob.attempt_count >= submittedJob.attempt_count
+      ? polledJob
+      : submittedJob;
   const activeJobs =
     jobs?.some((job) => ['queued', 'running'].includes(job.status)) ||
     (displayedJob && ['queued', 'running'].includes(displayedJob.status));
@@ -65,12 +75,16 @@ export function OcrWorkspace({ document }: { document: Document }) {
         setVersions(result);
         setSelected((previous) => {
           const next = { ...previous };
-          for (const page of document.pages)
-            if (!next[page.id])
+          for (const page of document.pages) {
+            const selected = result.find((version) => version.id === next[page.id]);
+            const usable = currentTextVersion(result, page.id);
+            if (
+              !selected ||
+              (selected.kind === 'recognition' && usable && textVersion(selected)?.text === null)
+            )
               next[page.id] =
-                currentTextVersion(result, page.id)?.artifact.id ||
-                pageVersions(result, page.id)[0]?.artifact.id ||
-                '';
+                usable?.artifact.id || pageVersions(result, page.id)[0]?.artifact.id || '';
+          }
           return next;
         });
       })
@@ -112,7 +126,8 @@ export function OcrWorkspace({ document }: { document: Document }) {
     if (targetPage === page?.id && version !== current?.id) guard.request(action);
     else action();
   };
-  async function startProcessing(kind: 'integration' | 'extraction') {
+  async function startProcessing(action: 'integration' | 'extraction' | { retryJobId: string }) {
+    const kind = typeof action === 'string' ? action : 'retry';
     if (!canStart || processLock.current || user?.role !== 'researcher') return;
     if (kind === 'extraction' && !inputIds) return;
     processLock.current = true;
@@ -125,7 +140,9 @@ export function OcrWorkspace({ document }: { document: Document }) {
     const { signal } = controller;
     try {
       let job: Job;
-      if (kind === 'integration') {
+      if (typeof action !== 'string') {
+        job = await api.retryJob(action.retryJobId, signal);
+      } else if (kind === 'integration') {
         job = await api.processDocument(document.id, signal);
       } else {
         // Refresh document + history before enqueue to detect pages added elsewhere.
@@ -141,11 +158,13 @@ export function OcrWorkspace({ document }: { document: Document }) {
       }
       if (signal.aborted) return;
       setSubmittedJob(job);
-      setNotice(
-        kind === 'integration'
-          ? 'Обработка документа поставлена в очередь.'
-          : 'Повторное извлечение поставлено в очередь. Входные версии зафиксированы сервером.',
-      );
+      const messages = {
+        integration: 'Обработка документа поставлена в очередь.',
+        extraction:
+          'Повторное извлечение поставлено в очередь. Входные версии зафиксированы сервером.',
+        retry: 'Новая попытка задания поставлена в очередь.',
+      };
+      setNotice(messages[kind]);
       setStructured(null);
       reload();
     } catch (error) {
@@ -371,16 +390,25 @@ export function OcrWorkspace({ document }: { document: Document }) {
               <span>
                 {job.kind} · {job.stage}
               </span>
-              {job.error && <ErrorBox message={job.error} />}
-              {!job.processing_enabled && ['queued', 'running'].includes(job.status) && (
-                <small>Обработчик выключен на сервере.</small>
-              )}
+              <JobFeedback job={job} />
+              {user?.role === 'researcher' &&
+                job.status === 'failed' &&
+                (job.attempt_count < job.max_attempts ? (
+                  <button
+                    disabled={!canStart}
+                    onClick={() => void startProcessing({ retryJobId: job.id })}
+                  >
+                    Повторить задание
+                  </button>
+                ) : (
+                  <small>Лимит попыток исчерпан.</small>
+                ))}
             </div>
           ))}
         </div>
         {displayedJob && (
           <p role="status">
-            Новое задание <code>{displayedJob.id}</code>: <JobBadge job={displayedJob} />
+            Задание <code>{displayedJob.id}</code>: <JobBadge job={displayedJob} />
           </p>
         )}
         {processError && <ErrorBox message={processError} />}
