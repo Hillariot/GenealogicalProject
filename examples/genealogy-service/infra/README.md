@@ -1,16 +1,18 @@
-# Local backend infrastructure
+# Infrastructure for «Истоки»
 
 See [API setup and configuration](../apps/api/README.md).
+For a future central/edge deployment, use the [deployment runbook](deployment.md).
 
-From this directory:
+For the local backend, copy `.env.example` to the ignored `.env` and set a disposable
+`POSTGRES_PASSWORD` before running these commands from this directory:
 
 ```powershell
-Copy-Item .env.example .env
-docker compose up --build -d
-docker compose exec api alembic upgrade head
+docker compose up --wait -d postgres redis
+docker compose run --rm --no-deps api alembic upgrade head
+docker compose up --build -d api dispatcher worker
 ```
 
-Compose starts API, PostgreSQL, Redis, Worker and dispatcher. Data is retained in named volumes.
+Base Compose starts API, PostgreSQL, Redis, Worker and dispatcher. Data is retained in named volumes.
 Processing is disabled by default until a trusted real handler is configured.
 This configuration is exclusively for local development; production infrastructure is unchanged.
 
@@ -30,6 +32,8 @@ A-01.6 requires migration 0004_a016 and an operator-created account before using
 The HTTPS ingress and frontend/API must share an origin. `AUTH_COOKIE_SECURE` is forwarded
 from `infra/.env` to the backend, defaulting to true even when Nginx uses an HTTP upstream.
 Only isolated loopback HTTP development may explicitly set `AUTH_COOKIE_SECURE=false`.
-No production Nginx configuration is included here; verify Cookie/Set-Cookie, custom CSRF/login
-headers, the /api prefix and private/no-store responses on the actual ingress before release.
+The deployment [edge template](nginx/edge.conf.example) and
+[central web configuration](../apps/web/nginx.conf.template) need operator review before use.
+Verify Cookie/Set-Cookie, custom CSRF/login headers, the /api prefix and private/no-store
+responses on the actual ingress before release.
 Do not use a Secure=false override in production. See the API auth operations guide.

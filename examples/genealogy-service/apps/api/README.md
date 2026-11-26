@@ -19,9 +19,11 @@ Requires Docker Engine / Docker Desktop with Linux containers and Compose v2.
 ```powershell
 cd examples/genealogy-service/infra
 Copy-Item .env.example .env
-docker compose up --build -d
+# Set a disposable POSTGRES_PASSWORD in .env before continuing.
+docker compose up -d --wait postgres redis
+docker compose run --rm --no-deps api alembic upgrade head
+docker compose up --build -d api dispatcher worker
 docker compose ps
-docker compose exec api alembic upgrade head
 Invoke-RestMethod http://localhost:8000/health/live
 Invoke-RestMethod http://localhost:8000/health/ready
 ```

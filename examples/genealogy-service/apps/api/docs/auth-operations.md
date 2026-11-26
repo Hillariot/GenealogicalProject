@@ -123,8 +123,8 @@ must explicitly use AUTH_COOKIE_SECURE=false; this exception must not be used fo
 Compose forwards AUTH_COOKIE_SECURE from infra/.env (default true) to the shared backend environment;
 the same setting can be passed directly to native Uvicorn. Vite development proxies /api on the
 same origin. Its static preview alone is not a replacement for a reverse proxy serving /api.
-No Nginx configuration is stored in this repository; the effective HTTPS ingress must be reviewed
-separately before release, without inferring its settings from the Docker backend configuration.
+The [deployment runbook](../../../infra/deployment.md) includes central and edge Nginx templates.
+Review the effective HTTPS ingress separately before release.
 
 Security rationale: [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
 

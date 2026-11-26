@@ -1,0 +1,56 @@
+# Include in the edge Nginx http context after replacing every __PLACEHOLDER__.
+# CENTRAL_PRIVATE_IP is the verified private IPv4 binding on the central host.
+# The connection between the hosts must already be protected by a private encrypted link.
+server {
+    listen 80;
+    server_name __PUBLIC_HOST__;
+    access_log off;
+    return 308 https://__PUBLIC_HOST__$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name __PUBLIC_HOST__;
+    ssl_certificate __TLS_FULLCHAIN_PATH__;
+    ssl_certificate_key __TLS_PRIVATE_KEY_PATH__;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    if ($host != __PUBLIC_HOST__) {
+        return 421;
+    }
+
+    server_tokens off;
+    access_log off;
+    client_max_body_size __MAX_BODY_BYTES__;
+    client_body_timeout __BODY_TIMEOUT__;
+    proxy_send_timeout __EDGE_PROXY_TIMEOUT__;
+    proxy_read_timeout __EDGE_PROXY_TIMEOUT__;
+    proxy_connect_timeout 5s;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Connection "";
+    proxy_cache off;
+    proxy_intercept_errors off;
+    proxy_next_upstream off;
+    proxy_request_buffering off;
+    proxy_pass_request_headers on;
+    proxy_pass_header Set-Cookie;
+    proxy_pass_header Cache-Control;
+    proxy_cookie_domain off;
+    proxy_cookie_path off;
+    proxy_cookie_flags off;
+
+    location = /health {
+        return 404;
+    }
+
+    location ^~ /health/ {
+        return 404;
+    }
+
+    location / {
+        proxy_pass http://__CENTRAL_PRIVATE_IP__:__CENTRAL_WEB_PORT__;
+    }
+}
