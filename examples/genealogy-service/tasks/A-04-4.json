@@ -1,0 +1,35 @@
+{
+  "id": "A-04-4",
+  "title": "A-04.4 — подготовка к развёртыванию",
+  "description": "Проверить конфигурации и подготовить локальные артефакты будущего развёртывания без запуска инфраструктуры.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web",
+    "infra"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Конфигурации контейнеров, окружения и маршрутизации проверены локально",
+    "Подготовлены инструкции запуска, обновления, отката и ручной проверки"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-26T12:36:29.467326+00:00"
+    }
+  ],
+  "updated_at": "2026-11-26T12:36:39.340026+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

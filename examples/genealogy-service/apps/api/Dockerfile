@@ -14,8 +14,11 @@ COPY services/recognition /opt/genealogy-ocr
 COPY services/extraction /opt/genealogy-extraction
 COPY services/genealogy /opt/genealogy-matching
 COPY services/search /opt/genealogy-search
-RUN python -m pip install --no-deps --no-build-isolation /opt/genealogy-ocr /opt/genealogy-extraction /opt/genealogy-matching /opt/genealogy-search
-RUN python -m pip install --no-deps --no-build-isolation . \
+# Resolve the declared NLP/search dependencies with the pinned base runtime.
+RUN python -m pip install --no-build-isolation -c requirements.lock \
+        /opt/genealogy-ocr /opt/genealogy-extraction /opt/genealogy-matching /opt/genealogy-search . \
+    && python -m pip check \
+    && python -c "from genealogy_api.main import create_app; from genealogy_api.pipeline import process" \
     && useradd --create-home --uid 10001 api \
     && mkdir -p /data/files /data/results && chown api:api /data/files /data/results \
     && chmod -R a+rX /app /opt/genealogy-ocr /opt/genealogy-extraction \

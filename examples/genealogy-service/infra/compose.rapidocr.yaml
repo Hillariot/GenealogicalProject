@@ -1,10 +1,14 @@
 # Optional overlay for the existing compose.yaml; does not start services by itself.
 # The worker image supports BOTH providers. OCR_PROFILE is an operator decision.
 services:
-  worker:
-    build:
-      target: rapidocr
-    environment:
+  api:
+    environment: &ocr-environment
       OCR_CATALOG_PATH: /opt/genealogy-ocr/profiles/ocr-02-cpu.json
       OCR_WEIGHTS_ROOT: /opt/ocr/weights
       OCR_PROFILE: ${OCR_PROFILE:-print-cpu-pilot}
+  worker:
+    build:
+      target: rapidocr
+    environment: *ocr-environment
+  dispatcher:
+    environment: *ocr-environment

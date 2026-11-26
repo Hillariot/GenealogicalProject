@@ -4,6 +4,7 @@ services:
     build: &api-build
       context: ..
       dockerfile: apps/api/Dockerfile
+      target: ${BACKEND_TARGET:-default}
     environment: &backend-environment
       AUTH_COOKIE_SECURE: "${AUTH_COOKIE_SECURE:-true}"
       AUTH_SESSION_SECONDS: ${AUTH_SESSION_SECONDS:-3600}
@@ -12,18 +13,17 @@ services:
       MAX_CONCURRENT_PASSWORD_CHECKS: ${MAX_CONCURRENT_PASSWORD_CHECKS:-2}
       APP_NAME: ${APP_NAME:-Genealogy API}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'
+      CORS_ORIGINS: "${CORS_ORIGINS:-[\"http://localhost:3000\"]}"
       POSTGRES_SCHEMA: ${POSTGRES_SCHEMA:-}
       POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
       POSTGRES_DB: ${POSTGRES_DB:-genealogy}
       POSTGRES_USER: ${POSTGRES_USER:-genealogy}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local environment file}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       FILE_STORAGE_ROOT: /data/files
       RESULT_STORAGE_ROOT: /data/results
       MAX_RESULT_BYTES: ${MAX_RESULT_BYTES:-16777216}
-      ENABLE_LOCAL_CORRECTIONS: "${ENABLE_LOCAL_CORRECTIONS:-false}"
       OCR_PYTHON: python
       OCR_CATALOG_PATH: ${OCR_CATALOG_PATH:-}
       OCR_WEIGHTS_ROOT: ${OCR_WEIGHTS_ROOT:-}
@@ -57,7 +57,7 @@ services:
     volumes:
       - files_data:/data/files
       - results_data:/data/results
-      - ./ocr:/opt/ocr:ro
+      - "${OCR_ASSETS_DIR:-./ocr}:/opt/ocr:ro"
     depends_on:
       postgres:
         condition: service_healthy
@@ -76,7 +76,7 @@ services:
     volumes:
       - files_data:/data/files:ro
       - results_data:/data/results
-      - ./ocr:/opt/ocr:ro
+      - "${OCR_ASSETS_DIR:-./ocr}:/opt/ocr:ro"
     depends_on:
       postgres:
         condition: service_healthy
@@ -89,9 +89,8 @@ services:
     environment: *backend-environment
     command: ["python", "-m", "genealogy_api.dispatcher"]
     volumes:
-      - files_data:/data/files:ro
+      - files_data:/data/files
       - results_data:/data/results
-      - ./ocr:/opt/ocr:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,7 +103,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-genealogy}
       POSTGRES_USER: ${POSTGRES_USER:-genealogy}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local environment file}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

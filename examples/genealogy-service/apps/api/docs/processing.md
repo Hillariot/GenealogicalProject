@@ -11,8 +11,10 @@ From `examples/genealogy-service/infra`:
 
 ```powershell
 Copy-Item .env.example .env
-docker compose up --build -d
-docker compose exec api alembic upgrade head
+# Set a disposable POSTGRES_PASSWORD in .env before continuing.
+docker compose up -d --wait postgres redis
+docker compose run --rm --no-deps api alembic upgrade head
+docker compose up --build -d api dispatcher worker
 docker compose exec api alembic current
 docker compose exec api alembic check
 docker compose logs -f api dispatcher worker
@@ -118,7 +120,8 @@ Delivery is at least once, not exactly once. Fencing protects platform state tra
 handlers must separately make artifact writes/external effects idempotent and enforce the execution
 token at publication; the platform cannot undo an arbitrary external side effect. CPU-bound B/C work
 must not block the asyncio heartbeat. No artifact version is overwritten or deleted by this layer.
-Worker and dispatcher mount originals read-only in Compose.
+The Worker mounts originals read-only. The dispatcher can write the original and result
+volumes to complete durable file deletion intents.
 
 ## Settings added in A-01.4
 
