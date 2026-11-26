@@ -394,6 +394,12 @@ export class ApiClient {
       signal,
     });
   }
+  retryJob(jobId: string, signal?: AbortSignal) {
+    return this.request<Job>('/jobs/' + encodeURIComponent(jobId) + '/retry', {
+      method: 'POST',
+      signal,
+    });
+  }
   reprocess(documentId: string, inputVersionIds: string[], signal?: AbortSignal) {
     return this.request<Job>('/documents/' + encodeURIComponent(documentId) + '/reprocess', {
       method: 'POST',

@@ -3,6 +3,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from sqlalchemy import or_, select
+from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
 
 from genealogy_api.file_storage import FileMetadata
@@ -207,21 +208,40 @@ class JobQueueService:
         async with self.database.transaction() as session:
             if await session.get(Document, document_id) is None:
                 raise ServiceError(404, "Document not found")
-            ids = list(
+            jobs = list(
                 await session.scalars(
-                    select(ProcessingJob.id)
+                    select(ProcessingJob)
                     .where(ProcessingJob.document_id == document_id)
                     .order_by(ProcessingJob.created_at.desc(), ProcessingJob.id)
                     .limit(100)
+                    .options(selectinload(ProcessingJob.attempts))
                 )
             )
-            return [self._dto(await QueueRepository(session).job(job_id)) for job_id in ids]
+            latest_attempt_ids = [job.attempts[-1].id for job in jobs if job.attempts]
+            errors = dict(
+                (
+                    await session.execute(
+                        select(JobOutbox.attempt_id, JobOutbox.error_code).where(
+                            JobOutbox.attempt_id.in_(latest_attempt_ids),
+                            JobOutbox.error_code.is_not(None),
+                        )
+                    )
+                ).all()
+            )
+            return [
+                self._dto(
+                    job,
+                    errors.get(job.attempts[-1].id) if job.attempts else "JOB_HISTORY_INCOMPLETE",
+                )
+                for job in jobs
+            ]
 
     async def _retry(self, session, job, now, *, delayed=True):
         await ProcessingJobService(session).retry(job.id)
         job, attempt = await ProcessingJobService(session)._locked(job.id)
         attempt.created_at = now
-        if job.ocr_page_id is None:
+        if job.kind in {"recognition", "integration"} and job.ocr_page_id is None:
+            # These attempts read all available pages and current corrections again.
             job.rerun_requested = False
         job.stage = attempt.stage = (
             "pending" if self.settings.processing_enabled else "awaiting_handler"

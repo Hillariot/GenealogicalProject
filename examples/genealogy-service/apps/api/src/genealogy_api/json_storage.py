@@ -2,12 +2,19 @@
 
 import hashlib
 import json
+import logging
 import os
 import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from genealogy_api.service_errors import ServiceError
+from genealogy_api.service_errors import (
+    ResultIntegrityError,
+    ResultStorageUnavailable,
+    ServiceError,
+)
+
+logger = logging.getLogger(__name__)
 
 
 class JsonStorage:
@@ -25,25 +32,25 @@ class JsonStorage:
 
     def path(self, key):
         if not re.fullmatch(r"json_[0-9a-f]{64}", key):
-            raise ServiceError(503, "Result storage unavailable")
+            raise ResultStorageUnavailable()
         if self.root.resolve() != self.root or self.root.is_symlink() or self.root.is_junction():
-            raise ServiceError(503, "Result storage unavailable")
+            raise ResultStorageUnavailable()
         p = self.root / key
         if p.is_symlink() or p.is_junction():
-            raise ServiceError(503, "Result storage unavailable")
+            raise ResultStorageUnavailable()
         return p
 
     def put(self, payload):
         data = self.encode(payload)
         sha = hashlib.sha256(data).hexdigest()
         key = "json_" + sha
-        p = self.path(key)
-        self.root.mkdir(parents=True, exist_ok=True)
         temporary = None
         try:
+            p = self.path(key)
+            self.root.mkdir(parents=True, exist_ok=True)
             if p.exists():
                 if self.read_bytes(key) != data:
-                    raise ServiceError(503, "Result integrity check failed")
+                    raise ResultIntegrityError()
                 return key, len(data), sha
             with NamedTemporaryFile(
                 "wb", dir=self.root, prefix=".json-", suffix=".tmp", delete=False
@@ -56,7 +63,7 @@ class JsonStorage:
                 os.link(temporary, p)
             except FileExistsError:
                 if self.read_bytes(key) != data:
-                    raise ServiceError(503, "Result integrity check failed") from None
+                    raise ResultIntegrityError() from None
             if os.name != "nt":
                 fd = os.open(self.root, os.O_RDONLY)
                 try:
@@ -65,20 +72,23 @@ class JsonStorage:
                     os.close(fd)
             return key, len(data), sha
         except OSError as exc:
-            raise ServiceError(503, "Result storage unavailable") from exc
+            raise ResultStorageUnavailable() from exc
         finally:
             if temporary:
-                temporary.unlink(missing_ok=True)
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("Could not remove temporary result file")
 
     def remove(self, key, size, sha256):
         path = self.path(key)
         if not self.root.is_dir():
-            raise ServiceError(503, "Result storage unavailable")
+            raise ResultStorageUnavailable()
         if not path.exists():
             return
         data = self.read_bytes(key)
         if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:
-            raise ServiceError(503, "Result integrity check failed")
+            raise ResultIntegrityError()
         try:
             path.unlink()
             if os.name != "nt":
@@ -88,16 +98,16 @@ class JsonStorage:
                 finally:
                     os.close(fd)
         except OSError as exc:
-            raise ServiceError(503, "Result storage unavailable") from exc
+            raise ResultStorageUnavailable() from exc
 
     def read_bytes(self, key):
         try:
             p = self.path(key)
             if p.stat().st_size > self.max_bytes:
-                raise ServiceError(503, "Result integrity check failed")
+                raise ResultIntegrityError()
             data = p.read_bytes()
             if hashlib.sha256(data).hexdigest() != key.removeprefix("json_"):
-                raise ServiceError(503, "Result integrity check failed")
+                raise ResultIntegrityError()
             return data
         except OSError as exc:
-            raise ServiceError(503, "Result storage unavailable") from exc
+            raise ResultStorageUnavailable() from exc

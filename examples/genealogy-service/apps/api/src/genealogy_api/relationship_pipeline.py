@@ -43,6 +43,10 @@ async def process(context, *, page_ids=None):
                 # complete-page scopes; they never become an unbounded tree pass.
         page_ids = ready
         if not page_ids:
+            if context.kind == "extraction":
+                # An explicit extraction may finish against a historical input.
+                # Relationships require the current text version and its extraction.
+                return HandlerResult(completed=True, stage="extraction")
             raise ServiceError(409, "No current extracted pages are available")
     if page_ids:
         # Existing mention scopes select complete successful pages. Partial documents

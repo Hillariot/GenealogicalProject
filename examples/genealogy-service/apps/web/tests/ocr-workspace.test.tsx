@@ -63,6 +63,64 @@ it('starts one integration job for a newly uploaded document without text', asyn
   expect(start).toBeDisabled();
   expect(process).toHaveBeenCalledExactlyOnceWith(multipage.id, expect.any(AbortSignal));
 });
+const failedJob = {
+  ...job,
+  status: 'failed' as const,
+  stage: 'extraction',
+  error: 'Some pages could not be extracted',
+  processing_enabled: true,
+};
+it('retries a failed job, keeps its error until submission and refreshes the document', async () => {
+  const queued = {
+    ...failedJob,
+    status: 'queued' as const,
+    attempt_count: 2,
+    error: null,
+    dispatch_error: 'Queue is temporarily unavailable',
+    attempts: [
+      {
+        id: 'attempt-1',
+        attempt_number: 1,
+        status: 'failed' as const,
+        stage: 'extraction',
+        error: failedJob.error,
+        failure_code: 'EXTRACTION_PARTIAL',
+        created_at: job.created_at,
+        started_at: null,
+        finished_at: null,
+      },
+    ],
+  };
+  vi.mocked(api.jobs).mockResolvedValue([failedJob]);
+  const retry = vi.spyOn(api, 'retryJob').mockImplementation(async () => {
+    vi.mocked(api.jobs).mockResolvedValue([queued]);
+    return queued;
+  });
+  show();
+  expect(await screen.findByText(failedJob.error)).toBeVisible();
+  const button = screen.getByRole('button', { name: 'Повторить задание' });
+  await waitFor(() => expect(button).toBeEnabled());
+  await userEvent.click(button);
+  expect(await screen.findByText('Новая попытка задания поставлена в очередь.')).toBeVisible();
+  expect(await screen.findByText('Попытки: 2 / 3')).toBeVisible();
+  expect(screen.getByText('Доставка задания: Queue is temporarily unavailable')).toBeVisible();
+  expect(screen.getByText('Сбой предыдущей попытки: ' + failedJob.error)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Повторить задание' })).not.toBeInTheDocument();
+  expect(retry).toHaveBeenCalledExactlyOnceWith(failedJob.id, expect.any(AbortSignal));
+});
+it('shows errors to a viewer but offers no retry action', async () => {
+  user = viewer;
+  vi.mocked(api.jobs).mockResolvedValue([failedJob]);
+  show();
+  expect(await screen.findByText(failedJob.error)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Повторить задание' })).not.toBeInTheDocument();
+});
+it('shows when a failed job has exhausted its attempts', async () => {
+  vi.mocked(api.jobs).mockResolvedValue([{ ...failedJob, attempt_count: failedJob.max_attempts }]);
+  show();
+  expect(await screen.findByText('Лимит попыток исчерпан.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Повторить задание' })).not.toBeInTheDocument();
+});
 it('pairs the correct scan/text on multiple pages, retains Unicode and shows partial OCR', async () => {
   show();
   expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);

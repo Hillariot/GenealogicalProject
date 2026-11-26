@@ -13,6 +13,11 @@ from genealogy_api.services.documents import OriginalImageService
 SAFE_ERRORS = {
     "OCR_PARTIAL": "Some pages require review; full pipeline did not complete",
     "OCR_FAILED": "One or more pages could not be recognized",
+    "OCR_TIMEOUT": "Page recognition exceeded its time limit",
+    "EXTRACTION_TEMPORARY": "Page extraction is temporarily unavailable",
+    "RESULT_STORAGE_UNAVAILABLE": "Result storage is temporarily unavailable",
+    "RESULT_INTEGRITY": "Stored results failed integrity verification",
+    "DATABASE_UNAVAILABLE": "Processing database is temporarily unavailable",
     "EXTRACTION_PARTIAL": "Some pages could not be extracted; successful results were preserved",
     "RELATIONSHIPS_PARTIAL": "Some relationship scopes exceeded the analysis limits; available results were preserved",
     "UNSUPPORTED_STAGE": "This processing stage is not implemented",
@@ -26,7 +31,7 @@ SAFE_ERRORS = {
 
 
 class TransientProcessingError(Exception):
-    pass
+    code = "HANDLER_TEMPORARY"
 
 
 class PermanentProcessingError(Exception):

@@ -14,6 +14,7 @@ from genealogy_api.models import (
     ArtifactVersion,
     Document,
     DocumentPage,
+    ProcessingJobAttempt,
     StoredFile,
     User,
 )
@@ -21,7 +22,7 @@ from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.repositories.queue import QueueRepository, aware
 from genealogy_api.schemas.documents import ArchiveRead
 from genealogy_api.schemas.results import ArtifactRead, OCRDocumentRead, OCRPageRead, ResultList
-from genealogy_api.service_errors import ServiceError
+from genealogy_api.service_errors import ResultIntegrityError, ServiceError
 from genealogy_api.services.documents import page_read
 
 PUBLIC_OCR_ERRORS = {
@@ -139,10 +140,10 @@ class ResultService:
             raise ServiceError(409, "Legacy artifact has no structured result payload")
         data = await run_in_threadpool(self.storage.read_bytes, file.storage_key)
         if hashlib.sha256(data).hexdigest() != file.sha256 or len(data) != file.size_bytes:
-            raise ServiceError(503, "Result integrity check failed")
+            raise ResultIntegrityError()
         payload = json.loads(data)
         if payload != row.payload:
-            raise ServiceError(503, "Result metadata integrity check failed")
+            raise ResultIntegrityError("Result metadata integrity check failed")
         return v, file, payload
 
     async def dto(self, session, version_id, document_id=None):
@@ -353,11 +354,39 @@ class ResultService:
             )
         return version
 
-    async def published(self, context, page_id, stage):
-        id = stable_id(context.attempt_id, page_id, stage)
+    def _job_versions(self, context, page_id, stage):
+        return (
+            select(ArtifactVersion.id)
+            .join(ProcessingJobAttempt, ProcessingJobAttempt.id == ArtifactVersion.attempt_id)
+            .join(ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id)
+            .where(
+                ProcessingJobAttempt.job_id == context.job_id,
+                ArtifactVersion.document_id == context.document_id,
+                ArtifactVersion.page_id == page_id,
+                ArtifactVersion.artifact_kind == stage,
+            )
+            .order_by(
+                ProcessingJobAttempt.attempt_number.desc(),
+                ArtifactVersion.created_at.desc(),
+                ArtifactVersion.id,
+            )
+            .limit(1)
+        )
+
+    async def published(self, context, page_id, stage, *, parent_id=None):
+        query = self._job_versions(context, page_id, stage)
+        if parent_id is not None:
+            query = query.where(ArtifactVersion.parent_version_id == parent_id)
         async with self.database.transaction() as session:
-            if await session.get(ArtifactPayload, id):
-                return (await self._load(session, id, context.document_id))[2]
+            version_id = await session.scalar(query)
+            if version_id:
+                _, _, payload = await self._load(session, version_id, context.document_id)
+                if (
+                    stage != "recognition"
+                    or payload["worker_attempt_id"] == context.attempt_id
+                    or payload["data"]["status"] == "completed"
+                ):
+                    return payload
         return None
 
     async def publish(self, context, page_id, stage, data, parent_id=None):
@@ -435,7 +464,11 @@ class ResultService:
                         previous_page = continuation.source_ref.page_id
                         if previous_page not in context.page_ids:
                             raise ServiceError(409, "Continuation page is outside this job")
-                        previous_id = stable_id(context.attempt_id, previous_page, "extraction")
+                        previous_id = await session.scalar(
+                            self._job_versions(context, previous_page, "extraction")
+                        )
+                        if previous_id is None:
+                            raise ServiceError(409, "Continuation has no previous extraction")
                         _, _, prior = await self._load(session, previous_id, context.document_id)
                         from genealogy_extraction import ExtractionResult
 
@@ -470,8 +503,15 @@ class ResultService:
                 if (
                     stage == "extraction"
                     and job.kind in {"integration", "recognition"}
-                    and parent_id != stable_id(context.attempt_id, page_id, "recognition")
                     and parent.artifact_kind != "correction"
+                    and not (
+                        parent.artifact_kind == "recognition"
+                        and parent_payload["job_id"] == job.id
+                        and (
+                            parent.attempt_id == context.attempt_id
+                            or parent_payload["data"]["status"] == "completed"
+                        )
+                    )
                 ):
                     raise ServiceError(409, "Extraction input is not authorized by this job")
             document = await DocumentRepository(session).get(context.document_id)
