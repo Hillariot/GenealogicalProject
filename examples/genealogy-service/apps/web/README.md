@@ -438,4 +438,4 @@ extraction/recognition должны быть доступны в PYTHONPATH. С�
 Стрелка «Просмотреть распознанный текст» открывает существующий `/documents/{id}#ocr`,
 прокручивая к существующему OCR workspace. Ссылка названия документа остаётся прежней.
 Необработанная страница и 404 используют существующие состояния. Backend требует миграцию
-0009_fix02_deletion; подробности — `../api/docs/document-deletion.md`.
+0009_fix02_deletion или новее; подробности — `../api/docs/document-deletion.md`.

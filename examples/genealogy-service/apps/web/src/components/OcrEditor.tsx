@@ -3,15 +3,17 @@ import { api, ApiError, errorText, isAbort } from '../api/client';
 import type { Artifact } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { useDraftGuard } from '../navigation/DraftGuard';
-import { textVersion } from '../ocr/versions';
+import { textVersion, versionKind } from '../ocr/versions';
 import { ErrorBox } from './common';
 
 export function OcrEditor({
   version,
+  readOnly = false,
   onSaved,
   onRefresh,
 }: {
   version: Artifact;
+  readOnly?: boolean;
   onSaved: (version: Artifact) => void;
   onRefresh: () => void;
 }) {
@@ -28,7 +30,7 @@ export function OcrEditor({
   const [conflict, setConflict] = useState(false);
   const { user } = useAuth();
   const { setDirty, discardRevision, dirty: anyDirty } = useDraftGuard();
-  const writable = user?.role === 'researcher';
+  const writable = user?.role === 'researcher' && !readOnly;
   const dirty = text !== original;
   const lock = useRef(false);
   const attempt = useRef<{ version: string; text: string; id: string } | null>(null);
@@ -104,9 +106,9 @@ export function OcrEditor({
       )}
       <div className="version-meta">
         <span className={'badge ' + (version.kind === 'correction' ? 'completed' : 'neutral')}>
-          {version.kind === 'correction' ? 'Ручное исправление' : 'Автоматический OCR'}
+          {versionKind(version)}
         </span>
-        <span>Состояние OCR: {value.status}</span>
+        {version.kind !== 'source_text' && <span>Состояние OCR: {value.status}</span>}
         {value.quality && <span>Качество: {value.quality}</span>}
         <small>
           Версия: <code>{version.id}</code>

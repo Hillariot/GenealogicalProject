@@ -10,6 +10,9 @@ import type {
   MentionList,
   Document,
   DocumentList,
+  GedcomPreview,
+  TabularPreview,
+  TabularReview,
   DocumentDeletion,
   Job,
   Kind,
@@ -41,7 +44,7 @@ const messages: Record<number, string> = {
   409: 'Конфликт данных. Проверьте выбранную версию или номер страницы.',
   413: 'Превышен допустимый размер файла или изображения.',
   415: 'Неподдерживаемый формат файла',
-  422: 'Проверьте поля формы и целостность изображения.',
+  422: 'Проверьте поля формы и целостность файла.',
   429: 'Слишком много попыток. Попробуйте позже.',
   503: 'Сервис временно недоступен.',
 };
@@ -111,19 +114,69 @@ export class ApiClient {
       }
       if (response.status === 403 && authenticated && path !== '/auth/me') this.onForbidden?.();
       let uploadError: string | undefined;
-      if ([409, 415, 422].includes(response.status) && path.startsWith('/documents')) {
+      if ([409, 413, 415, 422].includes(response.status) && path.startsWith('/documents')) {
         const allowed = [
           'Неподдерживаемый формат файла',
           'Документ используется общими генеалогическими свидетельствами. Сначала разрешите связанные записи.',
           'Связанные данные изменились или используются другими записями. Обновите список и повторите удаление.',
           'История документа содержит неоднозначные зависимости; удаление отменено.',
           'Файл пустой',
+          'В файле нет текста или найдены недопустимые символы',
+          'Текст повреждён в указанной кодировке',
+          'Не удалось определить кодировку TXT. Сохраните файл в UTF-8',
+          'Содержимое файла не соответствует формату TXT',
+          'Файл повреждён или не является корректным DOCX',
+          'Распакованный DOCX превышает допустимый размер',
+          'DOCX содержит повторяющиеся записи или зашифрован',
+          'DOCX с макросами или активными вложениями не поддерживается',
+          'DOCX содержит неподдерживаемое активное содержимое',
+          'DOCX содержит запрещённые объявления XML',
+          'Требуется обычный документ DOCX без макросов',
+          'В DOCX отсутствует основной документ Word',
+          'В DOCX отсутствует основной текст',
+          'Файл изменился. Повторите предварительный просмотр GEDCOM',
+          'Этот импорт GEDCOM был удалён',
+          'Этот импорт был удалён',
+          'Импорт хранится отдельным документом',
+          'Сведения уже сохранены при подтверждении импорта',
+          'Исходный файл фиксируется при импорте',
+          'Используйте предварительный просмотр для импорта файла',
+          'Ошибка кодировки GEDCOM. Экспортируйте файл в UTF-8',
+          'Кодировка GEDCOM не поддерживается. Экспортируйте файл в UTF-8',
+          'Файл превышает допустимый размер',
+          'Текстовый файл превышает допустимый размер',
+          'Текст превышает лимит в 2 000 000 символов',
+          'В GEDCOM нет записей о людях',
+          'Поддерживаются GEDCOM 5.5, 5.5.1 и 7.0',
+          'Для GEDCOM 7 требуется UTF-8',
+          'Превышен лимит длины строки или числа строк GEDCOM',
+          'Импорт GEDCOM хранится отдельным документом',
+          'Сведения GEDCOM уже сохранены при подтверждении импорта',
+          'Для текстовой страницы распознавание скана не требуется',
+          'Обязательные записи HEAD и TRLR отсутствуют или повреждены',
+          'Недопустимый или повторный идентификатор GEDCOM',
+          'У записи INDI или FAM отсутствует идентификатор',
+          'За один раз можно импортировать до 500 человек и 500 семей',
+          'За один раз можно импортировать до 1500 семейных связей',
           'Файл повреждён или не является корректным изображением',
           'Формат содержимого файла не соответствует расширению',
           'Загружайте по одному изображению на страницу документа',
         ];
         const body = await response.json().catch(() => ({}));
-        if (allowed.includes(body.error)) uploadError = body.error;
+        const gedcomErrors = [
+          'Недопустимая строка GEDCOM ',
+          'Неверный уровень вложенности GEDCOM в строке ',
+          'Противоречивый состав семьи ',
+          'GEDCOM содержит ссылки на отсутствующие записи: ',
+        ];
+        if (
+          typeof body.error === 'string' &&
+          (allowed.includes(body.error) ||
+            (path.startsWith('/documents/gedcom/') &&
+              gedcomErrors.some((prefix) => body.error.startsWith(prefix))) ||
+            (path.startsWith('/documents/tabular/') && body.error.length <= 350))
+        )
+          uploadError = body.error;
       }
       throw new ApiError(
         response.status,
@@ -407,6 +460,37 @@ export class ApiClient {
       body: JSON.stringify({ input_version_ids: inputVersionIds }),
       signal,
     });
+  }
+  previewGedcom(file: File, signal?: AbortSignal) {
+    const body = new FormData();
+    body.set('file', file);
+    return this.request<GedcomPreview>('/documents/gedcom/preview', {
+      method: 'POST',
+      body,
+      signal,
+    });
+  }
+  confirmGedcom(body: FormData, signal?: AbortSignal) {
+    return this.request<Document>('/documents/gedcom/confirm', { method: 'POST', body, signal });
+  }
+  previewTabular(file: File, signal?: AbortSignal) {
+    const body = new FormData();
+    body.set('file', file);
+    return this.request<TabularPreview>('/documents/tabular/preview', {
+      method: 'POST',
+      body,
+      signal,
+    });
+  }
+  reviewTabular(body: FormData, signal?: AbortSignal) {
+    return this.request<TabularReview>('/documents/tabular/review', {
+      method: 'POST',
+      body,
+      signal,
+    });
+  }
+  confirmTabular(body: FormData, signal?: AbortSignal) {
+    return this.request<Document>('/documents/tabular/confirm', { method: 'POST', body, signal });
   }
   upload(data: FormData, documentId?: string, signal?: AbortSignal) {
     return this.request<Document | Page>(

@@ -65,7 +65,7 @@ class PageRead(BaseModel):
     archive_sheet: str | None
     scan_number: str | None
     original_file: FileRead
-    image_url: str
+    image_url: str | None
 
 
 class DocumentRead(BaseModel):

@@ -2075,3 +2075,20 @@ mark {
     transition: none;
   }
 }
+
+.import-table-scroll {
+  overflow-x: auto;
+  margin-block: 1rem;
+}
+
+.import-table-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.import-table-scroll :is(th, td) {
+  padding: 0.5rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+}

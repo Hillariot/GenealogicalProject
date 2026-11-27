@@ -259,7 +259,7 @@ class ArtifactVersion(Identity, Created, Base):
         ),
         CheckConstraint("origin IN ('automatic', 'researcher')", name="origin"),
         CheckConstraint(
-            "(origin = 'automatic' AND attempt_id IS NOT NULL AND author_id IS NULL) OR (origin = 'researcher' AND author_id IS NOT NULL AND parent_version_id IS NOT NULL)",
+            "(origin = 'automatic' AND attempt_id IS NOT NULL AND author_id IS NULL) OR (origin = 'researcher' AND author_id IS NOT NULL AND (parent_version_id IS NOT NULL OR (artifact_kind = 'source_text' AND page_id IS NOT NULL AND attempt_id IS NULL)))",
             name="provenance",
         ),
         CheckConstraint(

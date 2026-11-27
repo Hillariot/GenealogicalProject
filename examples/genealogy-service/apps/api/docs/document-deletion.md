@@ -61,7 +61,7 @@ they are not evidence of completed physical erasure.
 
 No production action was performed. Before deploying this version, take a coordinated verified
 backup and stop API/worker/dispatcher writers. Apply `alembic upgrade head` in the target backend
-environment; required head is 0009_fix02_deletion. Downgrade is disabled because deletion cannot
+environment; document deletion requires 0009_fix02_deletion or a later revision. Downgrade is disabled because deletion cannot
 be reversed safely. Start mutually compatible API/worker/dispatcher and frontend versions.
 Readiness compares the deployed head. Verify the application DB role can use the new bookkeeping
 tables and trigger function if deployment uses a separate migration role.

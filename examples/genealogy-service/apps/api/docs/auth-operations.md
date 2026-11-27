@@ -163,7 +163,7 @@ Existing researchers can use set-password instead of creating a new ID. Other of
 There is no in-application admin role. The OS/database operator is trusted. Pruning rate windows
 resets throttling, so perform it as controlled maintenance. CLI error output hides SQL/DSN/passwords.
 
-Migration head is 0009_fix02_deletion, after 0008_c032_search, 0007_ocr03_page_scope, 0006_c025_relationships and 0005_c015. The earlier chain 0001_a012 → 0002_a014 → 0003_a015 → 0004_a016 is unchanged. Apply the new migration with writers stopped before using document deletion; see [FIX-02 operations](document-deletion.md).
+Migration head is 0010_imp01_source_text, after 0009_fix02_deletion, 0008_c032_search, 0007_ocr03_page_scope, 0006_c025_relationships and 0005_c015. The earlier chain 0001_a012 → 0002_a014 → 0003_a015 → 0004_a016 is unchanged. Apply the new migration with writers stopped before using document deletion; see [FIX-02 operations](document-deletion.md).
 0004 adds session verifiers/rate windows; 0005 adds matching evidence/history without rewriting
 users, documents, jobs or artifacts. See [matching API](matching.md). Matching-history downgrade is disabled.
 Downgrade 0004 → 0003 removes only authentication state; it must never be used to run an older

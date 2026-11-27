@@ -14,6 +14,16 @@ from uuid import uuid4
 
 from PIL import Image
 
+from genealogy_api.document_text import (
+    DOCX,
+    IMPORT_MIMES,
+    MAX_TEXT_BYTES,
+    SOURCE_EXTENSIONS,
+    TXT,
+    decode_txt,
+    extract_docx,
+    read_bounded,
+)
 from genealogy_api.service_errors import ServiceError
 
 CHUNK_SIZE = 65536
@@ -37,7 +47,10 @@ EXTENSIONS = {
 
 
 def filename_mime(filename: str) -> str:
-    image_format = EXTENSIONS.get(Path(filename).suffix.lower())
+    extension = Path(filename).suffix.lower()
+    if extension in SOURCE_EXTENSIONS:
+        return SOURCE_EXTENSIONS[extension]
+    image_format = EXTENSIONS.get(extension)
     if image_format is None:
         raise ServiceError(415, "Неподдерживаемый формат файла")
     return MIMES[image_format]
@@ -58,11 +71,12 @@ class FileMetadata:
 class StagedFile:
     metadata: FileMetadata
     published: bool = False
+    text: str | None = None
 
 
 class FileStorage(Protocol):
     def is_finalized(self, metadata: FileMetadata) -> bool: ...
-    def stage(self, source: BinaryIO) -> StagedFile: ...
+    def stage(self, source: BinaryIO, *, text_mime: str | None = None) -> StagedFile: ...
     def publish(self, staged: StagedFile) -> None: ...
     def discard(self, staged: StagedFile) -> None: ...
     def complete(self, staged: StagedFile) -> None: ...
@@ -161,8 +175,9 @@ class LocalFileStorage:
             ) from exc
         return MIMES[expected]
 
-    def stage(self, source: BinaryIO) -> StagedFile:
+    def stage(self, source: BinaryIO, *, text_mime: str | None = None) -> StagedFile:
         key, created = uuid4().hex, False
+        limit = min(self.max_bytes, MAX_TEXT_BYTES) if text_mime else self.max_bytes
         try:
             for directory in (self.root, self.root / ".staging", self.root / ".pending"):
                 self._directory(directory)
@@ -176,13 +191,29 @@ class LocalFileStorage:
                 incoming_digest = hashlib.sha256()
                 while chunk := source.read(CHUNK_SIZE):
                     size += len(chunk)
-                    if size > self.max_bytes:
-                        raise ServiceError(413, "Image exceeds the configured byte limit")
+                    if size > limit:
+                        raise ServiceError(
+                            413,
+                            "Файл превышает допустимый размер"
+                            if text_mime
+                            else "Image exceeds the configured byte limit",
+                        )
                     incoming_digest.update(chunk)
                     target.write(chunk)
                 target.flush()
                 os.fsync(target.fileno())
-            mime = self._validate_image(path)
+            text = None
+            if text_mime is None:
+                mime = self._validate_image(path)
+            else:
+                mime = text_mime
+                with path.open("rb") as stream:
+                    if mime == DOCX:
+                        text = extract_docx(stream)
+                    elif mime == TXT:
+                        text = decode_txt(read_bounded(stream))
+                    elif mime not in IMPORT_MIMES:
+                        raise ServiceError(415, "Неподдерживаемый формат файла")
             digest, saved_size = hashlib.sha256(), 0
             with path.open("rb") as saved:
                 while chunk := saved.read(CHUNK_SIZE):
@@ -211,7 +242,7 @@ class LocalFileStorage:
             os.link(intent, journal)
             intent.unlink()
             self._sync_directory(journal.parent)
-            return StagedFile(metadata)
+            return StagedFile(metadata, text=text)
         except BaseException as exc:
             if created:
                 for area in (".staging", ".pending"):
@@ -276,7 +307,7 @@ class LocalFileStorage:
         handle = None
         try:
             if (
-                metadata.mime_type not in MIMES.values()
+                metadata.mime_type not in {*MIMES.values(), *SOURCE_EXTENSIONS.values()}
                 or metadata.size < 0
                 or not re.fullmatch(r"[0-9a-f]{64}", metadata.sha256)
             ):

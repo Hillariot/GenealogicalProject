@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useDraftGuard } from '../navigation/DraftGuard';
 import {
   currentTextVersion,
+  isStructuredImport,
   pageVersions,
   reprocessInputs,
   textVersion,
@@ -38,6 +39,9 @@ export function OcrWorkspace({ document }: { document: Document }) {
   const guard = useDraftGuard();
   const { jobs, error: jobsError, refresh: refreshJobs } = useJobs(document.id, revision);
   const page = pages.find((value) => value.id === pageId) || pages[0];
+  const isText = page && !page.original_file.mime_type.startsWith('image/');
+  const imported = isStructuredImport(page?.original_file.mime_type);
+  const missingExtraction = structured?.pages.some((item) => item.status !== 'available');
   const available = pageVersions(versions, page?.id || '');
   const current = available.find(
     (value) => value.artifact.id === selected[page?.id || ''],
@@ -194,11 +198,16 @@ export function OcrWorkspace({ document }: { document: Document }) {
         ? 'Извлечение соответствует выбранной сохранённой версии.'
         : 'Извлечение относится к другой версии текста.';
   return (
-    <section id="ocr" tabIndex={-1} className="ocr-workspace" aria-label="Проверка OCR">
+    <section
+      id="ocr"
+      tabIndex={-1}
+      className="ocr-workspace"
+      aria-label={isText ? 'Проверка текста' : 'Проверка OCR'}
+    >
       <div className="review-heading">
         <div>
           <p className="eyebrow">ПРОВЕРКА ПЕРВОИСТОЧНИКА</p>
-          <h2>Скан и текст</h2>
+          <h2>{isText ? 'Файл и текст' : 'Скан и текст'}</h2>
         </div>
         <span className="muted">
           Страниц с текстом:{' '}
@@ -250,18 +259,39 @@ export function OcrWorkspace({ document }: { document: Document }) {
         </button>
       </nav>
       <div className="review-columns">
-        <ScanViewer key={page.id} page={page} />
-        <section className="panel text-panel" aria-label="Распознанный текст">
+        {isText ? (
+          <section className="panel scan-viewport" tabIndex={-1}>
+            <h2>Исходный файл</h2>
+            <a
+              href={
+                '/api/v1/documents/' +
+                encodeURIComponent(document.id) +
+                '/pages/' +
+                encodeURIComponent(page.id) +
+                '/original'
+              }
+              download
+            >
+              Скачать оригинал
+            </a>
+          </section>
+        ) : (
+          <ScanViewer key={page.id} page={page} />
+        )}
+        <section
+          className="panel text-panel"
+          aria-label={isText ? 'Текст файла' : 'Распознанный текст'}
+        >
           <div className="text-toolbar">
-            <h2>Распознанный текст</h2>
+            <h2>{isText ? 'Текст файла' : 'Распознанный текст'}</h2>
             <button className="text-button" disabled={loading} onClick={reload}>
               Обновить историю
             </button>
           </div>
-          {historyError && <ErrorBox message={'История OCR: ' + historyError} retry={reload} />}
+          {historyError && <ErrorBox message={'История текста: ' + historyError} retry={reload} />}
           {loading && (
             <p role="status" className="muted">
-              Загружаем версии OCR…
+              Загружаем версии текста…
             </p>
           )}
           {!!available.length && (
@@ -283,12 +313,17 @@ export function OcrWorkspace({ document }: { document: Document }) {
             <OcrEditor
               key={page.id + ':' + current.id}
               version={current}
+              readOnly={imported}
               onRefresh={reload}
               onSaved={(saved) => {
                 setVersions((value) => [saved, ...value.filter((item) => item.id !== saved.id)]);
                 setSelected((value) => ({ ...value, [page.id]: saved.id }));
                 setStructured(null);
-                setNotice('Исправление сохранено новой версией. Исходный OCR доступен в истории.');
+                setNotice(
+                  isText
+                    ? 'Исправление сохранено новой версией. Исходный текст доступен в истории.'
+                    : 'Исправление сохранено новой версией. Исходный OCR доступен в истории.',
+                );
                 reload();
               }}
             />
@@ -340,90 +375,98 @@ export function OcrWorkspace({ document }: { document: Document }) {
           {notice}
         </p>
       )}
-      <section className="panel reprocess-panel">
-        {missingText && document.kind !== 'other' && user?.role === 'researcher' && (
-          <button
-            className="primary"
-            onClick={() => void startProcessing('integration')}
-            disabled={!canStart}
-          >
-            Обработать документ
-          </button>
-        )}
-        <h2>Повторное извлечение сведений</h2>
-        <p className="muted">
-          Выберите сохранённый текст для каждой страницы. Повторное извлечение использует эти версии
-          и не запускает новое распознавание сканов.
-        </p>
-        <div className="reprocess-inputs">
-          {pages.map((item) => (
-            <label key={item.id}>
-              Текст страницы {item.page_number}
-              <select
-                aria-label={'Версия для страницы ' + item.page_number}
-                value={selected[item.id] || ''}
-                onChange={(event) => choose(item.id, event.target.value)}
-                disabled={reprocessing}
-              >
-                {!selected[item.id] && <option value="">Нет выбранного текста</option>}
-                {pageVersions(versions, item.id).map((value) => (
-                  <option key={value.artifact.id} value={value.artifact.id}>
-                    {versionLabel(value.artifact)}
-                    {value.text === null ? ' · нет текста' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
-        {!inputIds && (
-          <p className="warning">Для запуска нужна одна версия с текстом для каждой страницы.</p>
-        )}
-        {guard.dirty && (
-          <p className="warning">Сначала сохраните правки или явно откажитесь от них.</p>
-        )}
-        {jobsError && <ErrorBox message={'Задания: ' + jobsError} retry={refreshJobs} />}
-        <div className="job-summary">
-          {jobs?.map((job) => (
-            <div key={job.id}>
-              <JobBadge job={job} />
-              <span>
-                {job.kind} · {job.stage}
-              </span>
-              <JobFeedback job={job} />
-              {user?.role === 'researcher' &&
-                job.status === 'failed' &&
-                (job.attempt_count < job.max_attempts ? (
-                  <button
-                    disabled={!canStart}
-                    onClick={() => void startProcessing({ retryJobId: job.id })}
-                  >
-                    Повторить задание
-                  </button>
-                ) : (
-                  <small>Лимит попыток исчерпан.</small>
-                ))}
-            </div>
-          ))}
-        </div>
-        {displayedJob && (
-          <p role="status">
-            Задание <code>{displayedJob.id}</code>: <JobBadge job={displayedJob} />
+      {!imported && (
+        <section className="panel reprocess-panel">
+          {missingText && document.kind !== 'other' && user?.role === 'researcher' && (
+            <button
+              className="primary"
+              onClick={() => void startProcessing('integration')}
+              disabled={!canStart}
+            >
+              Обработать документ
+            </button>
+          )}
+          <h2>
+            {isText && missingExtraction ? 'Извлечение сведений' : 'Повторное извлечение сведений'}
+          </h2>
+          <p className="muted">
+            Выберите сохранённый текст для каждой страницы. Повторное извлечение использует эти
+            версии и не запускает новое распознавание сканов.
           </p>
-        )}
-        {processError && <ErrorBox message={processError} />}
-        {user?.role === 'researcher' ? (
-          <button
-            className="primary"
-            onClick={() => void startProcessing('extraction')}
-            disabled={!inputIds || !canStart}
-          >
-            {reprocessing ? 'Ставим в очередь…' : 'Повторно извлечь сведения'}
-          </button>
-        ) : (
-          <p className="muted">Запуск повторного извлечения доступен исследователю.</p>
-        )}
-      </section>
+          <div className="reprocess-inputs">
+            {pages.map((item) => (
+              <label key={item.id}>
+                Текст страницы {item.page_number}
+                <select
+                  aria-label={'Версия для страницы ' + item.page_number}
+                  value={selected[item.id] || ''}
+                  onChange={(event) => choose(item.id, event.target.value)}
+                  disabled={reprocessing}
+                >
+                  {!selected[item.id] && <option value="">Нет выбранного текста</option>}
+                  {pageVersions(versions, item.id).map((value) => (
+                    <option key={value.artifact.id} value={value.artifact.id}>
+                      {versionLabel(value.artifact)}
+                      {value.text === null ? ' · нет текста' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          {!inputIds && (
+            <p className="warning">Для запуска нужна одна версия с текстом для каждой страницы.</p>
+          )}
+          {guard.dirty && (
+            <p className="warning">Сначала сохраните правки или явно откажитесь от них.</p>
+          )}
+          {jobsError && <ErrorBox message={'Задания: ' + jobsError} retry={refreshJobs} />}
+          <div className="job-summary">
+            {jobs?.map((job) => (
+              <div key={job.id}>
+                <JobBadge job={job} />
+                <span>
+                  {job.kind} · {job.stage}
+                </span>
+                <JobFeedback job={job} />
+                {user?.role === 'researcher' &&
+                  job.status === 'failed' &&
+                  (job.attempt_count < job.max_attempts ? (
+                    <button
+                      disabled={!canStart}
+                      onClick={() => void startProcessing({ retryJobId: job.id })}
+                    >
+                      Повторить задание
+                    </button>
+                  ) : (
+                    <small>Лимит попыток исчерпан.</small>
+                  ))}
+              </div>
+            ))}
+          </div>
+          {displayedJob && (
+            <p role="status">
+              Задание <code>{displayedJob.id}</code>: <JobBadge job={displayedJob} />
+            </p>
+          )}
+          {processError && <ErrorBox message={processError} />}
+          {user?.role === 'researcher' ? (
+            <button
+              className="primary"
+              onClick={() => void startProcessing('extraction')}
+              disabled={!inputIds || !canStart}
+            >
+              {reprocessing
+                ? 'Ставим в очередь…'
+                : isText && missingExtraction
+                  ? 'Извлечь сведения'
+                  : 'Повторно извлечь сведения'}
+            </button>
+          ) : (
+            <p className="muted">Запуск повторного извлечения доступен исследователю.</p>
+          )}
+        </section>
+      )}
     </section>
   );
 }
