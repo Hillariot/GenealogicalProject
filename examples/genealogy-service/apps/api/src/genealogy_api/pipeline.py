@@ -23,6 +23,7 @@ from genealogy_api.processing import (
     PermanentProcessingError,
     TransientProcessingError,
 )
+from genealogy_api.remote_ocr import REMOTE_PROFILE, node_token, recognize_remote_page
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.services.results import current_text_version, stable_id, text_of
 
@@ -51,6 +52,9 @@ def extract_pages(requests):
 
 
 async def recognize_page(args, work, settings, page, catalog):
+    if settings.ocr_node_url:
+        return await recognize_remote_page(settings, page, work)
+
     started = monotonic()
     try:
         exit_code = await run_process(args, work, settings.ocr_page_timeout_seconds)
@@ -120,24 +124,28 @@ async def process(context):
         if set(texts) != set(context.page_ids):
             raise PermanentProcessingError("Incomplete frozen inputs")
     else:
-        if (
-            not settings.ocr_catalog_path
-            or not settings.ocr_weights_root
-            or not settings.ocr_profile
-        ):
-            raise PermanentProcessingError("OCR not configured")
-        catalog = json.loads(settings.ocr_catalog_path.read_text(encoding="utf-8"))
-        # Resolve executable now, before using an isolated cwd. No client-controlled paths.
-        for entry in catalog.values():
-            profile = Profile.model_validate(entry)
-            exe = profile.adapter.executable
-            if "/" in exe or chr(92) in exe:
-                entry["adapter"]["executable"] = str(Path(exe).resolve())
-        if settings.ocr_profile not in catalog:
-            raise PermanentProcessingError("Profile is absent")
+        catalog = {}
+        profile_name = REMOTE_PROFILE
+        if not settings.ocr_node_url:
+            if (
+                not settings.ocr_catalog_path
+                or not settings.ocr_weights_root
+                or not settings.ocr_profile
+            ):
+                raise PermanentProcessingError("OCR not configured")
+            profile_name = settings.ocr_profile
+            catalog = json.loads(settings.ocr_catalog_path.read_text(encoding="utf-8"))
+            # Resolve executable before using an isolated cwd. Only trusted paths are used.
+            for entry in catalog.values():
+                profile = Profile.model_validate(entry)
+                exe = profile.adapter.executable
+                if "/" in exe or chr(92) in exe:
+                    entry["adapter"]["executable"] = str(Path(exe).resolve())
+            if profile_name not in catalog:
+                raise PermanentProcessingError("Profile is absent")
         failed = False
         partial = False
-        ocr_timeout = False
+        ocr_errors = set()
         for page_id in context.page_ids:
             await context.report_stage("recognition")
             old = await results.published(context, page_id, "recognition")
@@ -149,10 +157,9 @@ async def process(context):
                     with TemporaryDirectory(prefix="genealogy-ocr-page-") as temp:
                         # Windows TEMP may use an 8.3 alias; storage requires a canonical root.
                         work = Path(temp).resolve()
-                        store = LocalStorage(work)
 
-                        # File is a temporary verified copy; child never receives access to originals root.
-                        def prepare(work=work, opened=opened, page_id=page_id, store=store):
+                        # Only the temporary copy is accessible to the OCR adapter.
+                        def prepare(work=work, opened=opened, page_id=page_id):
                             with (work / "image").open("xb") as dest:
                                 while block := opened.stream.read(65536):
                                     dest.write(block)
@@ -181,29 +188,33 @@ async def process(context):
                                 language="ru",
                                 script="unknown",
                                 orthography="unknown",
-                                model=settings.ocr_profile,
+                                model=profile_name,
                             )
-                            store.write("request.json", request.model_dump(mode="json"))
-                            store.write("catalog.json", catalog)
+                            if not settings.ocr_node_url:
+                                store = LocalStorage(work)
+                                store.write("request.json", request.model_dump(mode="json"))
+                                store.write("catalog.json", catalog)
                             return request
 
                         page = await run_in_threadpool(prepare)
-                        args = [
-                            settings.ocr_python,
-                            "-I",
-                            "-m",
-                            "genealogy_ocr",
-                            "--request",
-                            str(work / "request.json"),
-                            "--catalog",
-                            str(work / "catalog.json"),
-                            "--image-root",
-                            str(work),
-                            "--weights-root",
-                            str(settings.ocr_weights_root.resolve()),
-                            "--output",
-                            str(work / "out"),
-                        ]
+                        args = None
+                        if not settings.ocr_node_url:
+                            args = [
+                                settings.ocr_python,
+                                "-I",
+                                "-m",
+                                "genealogy_ocr",
+                                "--request",
+                                str(work / "request.json"),
+                                "--catalog",
+                                str(work / "catalog.json"),
+                                "--image-root",
+                                str(work),
+                                "--weights-root",
+                                str(settings.ocr_weights_root.resolve()),
+                                "--output",
+                                str(work / "out"),
+                            ]
                         outcome = await recognize_page(args, work, settings, page, catalog)
                         payload = await results.publish(
                             context, page_id, "recognition", outcome.model_dump(mode="json")
@@ -214,9 +225,8 @@ async def process(context):
             failed |= state == "failed"
             partial |= state == "partial"
             if state != "completed":
-                ocr_timeout |= any(
-                    error["code"] == "timeout"
-                    for error in payload["data"]["attempts"][-1]["result"]["errors"]
+                ocr_errors.update(
+                    error["code"] for error in payload["data"]["attempts"][-1]["result"]["errors"]
                 )
             text, fragments = extraction_input(payload, pages[page_id])
             if text is not None:
@@ -293,9 +303,13 @@ async def process(context):
     if extraction_temporary:
         await context.report_stage("extraction")
         raise TemporaryExtraction()
-    if context.kind != "extraction" and ocr_timeout:
+    if context.kind != "extraction" and (
+        "timeout" in ocr_errors or "OCR_NODE_UNAVAILABLE" in ocr_errors
+    ):
         await context.report_stage("recognition")
-        raise OCRTimeout()
+        if "timeout" in ocr_errors:
+            raise OCRTimeout()
+        raise OCRNodeUnavailable()
     if extraction_failed:
         await context.report_stage("extraction")
         raise IncompleteExtraction()
@@ -323,12 +337,19 @@ class OCRTimeout(TransientProcessingError):
     code = "OCR_TIMEOUT"
 
 
+class OCRNodeUnavailable(TransientProcessingError):
+    code = "OCR_NODE_UNAVAILABLE"
+
+
 def check_configuration(settings):
     """Worker startup gate, no inference, downloads or implicit profile choice."""
     import shutil
 
     from genealogy_ocr.adapters import weight_inventory
 
+    if settings.ocr_node_url:
+        node_token(settings)
+        return
     if not settings.ocr_catalog_path or not settings.ocr_weights_root or not settings.ocr_profile:
         raise ValueError("OCR configuration is incomplete")
     catalog = json.loads(settings.ocr_catalog_path.read_text(encoding="utf-8"))

@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, RedisDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -7,7 +8,9 @@ from sqlalchemy import URL
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     auth_cookie_secure: bool = True
     auth_session_seconds: int = Field(default=3600, ge=60, le=86400)
@@ -38,6 +41,9 @@ class Settings(BaseSettings):
     result_storage_root: Path = Path("/data/results")
     enable_local_corrections: bool = Field(default=False, deprecated=True)
     max_result_bytes: int = Field(default=16777216, ge=1024, le=67108864)
+    ocr_node_url: str | None = None
+    ocr_node_token: SecretStr | None = Field(default=None, repr=False)
+    ocr_node_engine: Literal["manuscript"] = "manuscript"
     ocr_python: str = "python"
     ocr_catalog_path: Path | None = None
     ocr_weights_root: Path | None = None
@@ -74,17 +80,46 @@ class Settings(BaseSettings):
         "ocr_catalog_path",
         "ocr_weights_root",
         "ocr_profile",
+        "ocr_node_url",
+        "ocr_node_token",
         mode="before",
     )
     @classmethod
     def empty_configuration(cls, value):
         return value or None
 
+    @field_validator("ocr_node_url")
+    @classmethod
+    def validate_ocr_node_url(cls, value):
+        if value is None:
+            return None
+        try:
+            url = urlsplit(value)
+            if (
+                url.scheme != "http"
+                or not url.hostname
+                or url.port == 0
+                or url.username is not None
+                or url.path not in {"", "/"}
+                or any(char in value for char in "?#\\")
+                or not value.isascii()
+                or not value.isprintable()
+                or any(char.isspace() for char in value)
+            ):
+                raise ValueError
+        except ValueError:
+            raise ValueError("OCR_NODE_URL must be an internal HTTP origin") from None
+        return value.rstrip("/")
+
     @model_validator(mode="after")
     def processing_configuration(self):
         if self.processing_enabled and not self.processing_handler:
             raise ValueError("PROCESSING_HANDLER is required when processing is enabled")
-        if self.processing_enabled and self.processing_handler == "genealogy_api.pipeline:process":
+        if (
+            self.processing_enabled
+            and self.processing_handler == "genealogy_api.pipeline:process"
+            and not self.ocr_node_url
+        ):
             if not self.ocr_catalog_path or not self.ocr_weights_root or not self.ocr_profile:
                 raise ValueError(
                     "Built-in pipeline requires OCR_CATALOG_PATH, OCR_WEIGHTS_ROOT, OCR_PROFILE"

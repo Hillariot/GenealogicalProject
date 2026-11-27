@@ -34,6 +34,10 @@ PUBLIC_OCR_ERRORS = {
     "invalid_transcription_protocol",
     "OCR_PROCESS_FAILED",
     "OCR_INVALID_OUTPUT",
+    "OCR_NODE_AUTH",
+    "OCR_NODE_UNAVAILABLE",
+    "OCR_NODE_REJECTED",
+    "OCR_NODE_INVALID_OUTPUT",
 }
 
 

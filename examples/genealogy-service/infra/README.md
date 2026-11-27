@@ -2,6 +2,7 @@
 
 See [API setup and configuration](../apps/api/README.md).
 For a future central/edge deployment, use the [deployment runbook](deployment.md).
+The [GPU OCR Worker guide](gpu-ocr.md) describes the remote option and rollout order.
 
 For the local backend, copy `.env.example` to the ignored `.env` and set a disposable
 `POSTGRES_PASSWORD` before running these commands from this directory:
