@@ -52,8 +52,8 @@ def recognize_remote_page(settings, page, work: Path):
         raw = image.read_bytes()
         if hashlib.sha256(raw).hexdigest() != sample.image.sha256:
             raise ValueError("Remote OCR source SHA-256 mismatch")
-        if len(raw) > 20 * 1024 * 1024:
-            raise ValueError("GPU-node image limit 20 MiB")
+        if len(raw) > 32 * 1024 * 1024:
+            raise ValueError("GPU-node image limit 32 MiB")
         boundary = "istoki" + secrets.token_hex(18)
         body = (
             (
