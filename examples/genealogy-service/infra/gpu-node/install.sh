@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
 
 # Run as the normal owner of ~/Desktop/istoki-models (not as root).
 ROOT="${ISTOKI_MODELS_ROOT:-$HOME/Desktop/istoki-models}"
