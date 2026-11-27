@@ -118,6 +118,8 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
         "rapidocr": "line",
         "metric-htr": "line",
     }.get(result.engine, "fragment")
+    if result.configuration.get("line_segmentation"):
+        kind = "line"
     observations = result.configuration.get("observations")
     scale = result.configuration.get("confidence_scale")
     scales = {

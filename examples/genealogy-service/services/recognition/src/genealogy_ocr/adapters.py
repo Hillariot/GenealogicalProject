@@ -26,6 +26,7 @@ from genealogy_ocr.data import (
     digest_json,
     validate_result,
 )
+from genealogy_ocr.layout import LayoutUnavailable, detect_layout, recognize_lines
 from genealogy_ocr.local import LocalStorage, Model, relative_path, safe_path
 from genealogy_ocr.newspaper import NewspaperSettings, prepare_raster, restore_geometry
 from genealogy_ocr.newspaper_columns import recognize_columns
@@ -434,6 +435,7 @@ def run_ocr(
     weights_root: Path,
     *,
     expected_model_version: str | None = None,
+    segment_lines: bool = False,
 ) -> Result:
     """One image/engine per call. All failures use the canonical Result, never fake OCR."""
     started = time.perf_counter()
@@ -498,7 +500,32 @@ def run_ocr(
                 raise ValueError("Newspaper profile requires a newspaper document")
             backend = tesseract if config.engine == "tesseract" else python_backend
             deadline = time.monotonic() + config.timeout_seconds
-            payload = backend(config, work / "input.png", weights, work)
+
+            def recognize_region(crop, *, psm):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired([config.engine], config.timeout_seconds)
+                options = {"timeout_seconds": remaining}
+                if config.engine == "tesseract":
+                    options["psm"] = psm
+                region_config = config.model_copy(update=options)
+                with tempfile.TemporaryDirectory(dir=work, prefix="crop-") as directory:
+                    region_work = Path(directory).resolve()
+                    buffer = io.BytesIO()
+                    crop.save(buffer, format="PNG")
+                    LocalStorage(region_work).write_bytes("input.png", buffer.getvalue())
+                    return backend(region_config, region_work / "input.png", weights, region_work)
+
+            if segment_lines and config.input_scope == "line":
+                layout = detect_layout(raster, sample.document_type)
+                configuration["line_segmentation"] = layout.metadata()
+                if layout.status != "ready":
+                    raise LayoutUnavailable(layout.reason)
+                payload = recognize_lines(
+                    layout, raster, lambda crop: recognize_region(crop, psm=7), config.device
+                )
+            else:
+                payload = backend(config, work / "input.png", weights, work)
             if not isinstance(payload.get("text"), str) or not isinstance(
                 payload.get("fragments"), list
             ):
@@ -514,26 +541,9 @@ def run_ocr(
                     or (config.engine == "tesseract" and config.psm == 3)
                 )
             ):
-
-                def recognize_region(crop):
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise subprocess.TimeoutExpired([config.engine], config.timeout_seconds)
-                    region_config = config.model_copy(
-                        update={"psm": 4, "timeout_seconds": remaining}
-                        if config.engine == "tesseract"
-                        else {"timeout_seconds": remaining}
-                    )
-                    with tempfile.TemporaryDirectory(dir=work, prefix="crop-") as directory:
-                        region_work = Path(directory)
-                        buffer = io.BytesIO()
-                        crop.save(buffer, format="PNG")
-                        LocalStorage(region_work).write_bytes("input.png", buffer.getvalue())
-                        return backend(
-                            region_config, region_work / "input.png", weights, region_work
-                        )
-
-                payload = recognize_columns(payload, raster, config.engine, recognize_region)
+                payload = recognize_columns(
+                    payload, raster, config.engine, lambda crop: recognize_region(crop, psm=4)
+                )
             if inverse is not None:
                 restore_geometry(payload, inverse, sample.image.width, sample.image.height)
                 configuration["effective_to_original_affine"] = list(inverse)

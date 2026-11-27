@@ -20,6 +20,7 @@ TECHNICAL_CODES = frozenset(
     {
         "timeout",
         "OCR_NODE_UNAVAILABLE",
+        "LayoutUnavailable",
         "CalledProcessError",
         "RuntimeError",
         "FileNotFoundError",

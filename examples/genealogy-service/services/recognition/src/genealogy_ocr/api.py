@@ -120,9 +120,17 @@ class DocumentOutcome(Model):
 
 class OCRService:
     def __init__(
-        self, image_root: Path, weights_root: Path, catalog: dict[str, Profile], *, executor=None
+        self,
+        image_root: Path,
+        weights_root: Path,
+        catalog: dict[str, Profile],
+        *,
+        executor=None,
+        segment_lines: bool = False,
     ):
-        self.core = RecognitionService(image_root, weights_root, catalog, executor)
+        self.core = RecognitionService(
+            image_root, weights_root, catalog, executor, segment_lines=segment_lines
+        )
 
     def recognize_page(self, page: PageRequest) -> PageOutcome:
         page = PageRequest.model_validate_json(page.model_dump_json())
