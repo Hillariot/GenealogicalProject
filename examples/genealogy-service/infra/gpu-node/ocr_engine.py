@@ -34,7 +34,7 @@ def load_model():
 
         if "CUDAExecutionProvider" not in ort.get_available_providers():
             raise RuntimeError("ONNX CUDA provider missing")
-        detector = EAST(weights="east_50_g1", device="cuda", target_size=768)
+        detector = EAST(weights="east_50_g1", device="cuda", target_size=512)
         recognizer = TRBA(weights="trba_base_g1", device="cuda", batch_size=8)
         # Both ONNX models are lazy by default; preload them during service startup.
         # Fail startup instead of reporting healthy while silently using CPU.
