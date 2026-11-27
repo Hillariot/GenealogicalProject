@@ -27,7 +27,7 @@ packages and systemd. The bootstrap deliberately aborts if fewer than three
 GPUs are detected. Python 3.12 is installed by `uv`; a global CUDA toolkit
 or `nvcc` is **not** necessary.
 
-After installing a suitable driver and checking `nvidia-smi`, clone this
+After installing a suitable driver (see `DRIVER.md`) and checking `nvidia-smi`, clone this
 project's **feature/istoki-gpu-node** branch or a reviewed release:
 
 ```bash
@@ -35,6 +35,10 @@ git clone --branch feature/istoki-gpu-node --single-branch \
   https://github.com/Hillariot/GenealogicalProject.git "$HOME/istoki-gpu-code"
 cd "$HOME/istoki-gpu-code/examples/genealogy-service/infra/gpu-node"
 
+# Option A: one command to install all components (explicit opt-in):
+bash ./deploy-new-node.sh --confirm-new-node
+
+# Option B: do the same steps manually instead of Option A:
 # Install basic Ubuntu libraries and uv, but NOT NVIDIA drivers:
 bash ./bootstrap-prereqs.sh
 
