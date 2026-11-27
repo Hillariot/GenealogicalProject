@@ -13,6 +13,7 @@ if len(TOKEN) < 32:
 BACKENDS = {"manuscript": 8101, "crnn": 8102, "kansallis": 8103}
 MAX_SIZE = 20 * 1024 * 1024
 
+
 @asynccontextmanager
 async def lifespan(app):
     async with httpx.AsyncClient(
@@ -21,6 +22,7 @@ async def lifespan(app):
         app.state.client = client
         yield
 
+
 app = FastAPI(
     title="Istoki private GPU node",
     lifespan=lifespan,
@@ -28,6 +30,7 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
+
 
 def authorize(authorization: str | None):
     if not authorization or not authorization.startswith("Bearer "):
