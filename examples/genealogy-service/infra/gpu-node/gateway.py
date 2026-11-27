@@ -11,7 +11,7 @@ TOKEN = os.environ.get("ISTOKI_GPU_TOKEN", "")
 if len(TOKEN) < 32:
     raise RuntimeError("ISTOKI_GPU_TOKEN must be at least 32 characters")
 BACKENDS = {"manuscript": 8101, "crnn": 8102, "kansallis": 8103}
-MAX_SIZE = 20 * 1024 * 1024
+MAX_SIZE = 32 * 1024 * 1024
 
 
 @asynccontextmanager
@@ -68,7 +68,7 @@ async def ocr(
     # Read no more than the agreed page-size limit; do not log document contents.
     data = await file.read(MAX_SIZE + 1)
     if len(data) > MAX_SIZE:
-        raise HTTPException(413, "Document exceeds 20 MiB")
+        raise HTTPException(413, "Document exceeds 32 MiB")
     try:
         response = await app.state.client.post(
             f"http://127.0.0.1:{BACKENDS[engine]}/ocr",
