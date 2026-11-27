@@ -229,7 +229,7 @@ async def process(context):
             partial |= state == "partial"
             if state != "completed":
                 ocr_timeout |= any(
-                    error["code"] == "timeout"
+                    error["code"] in {"timeout", "TimeoutError", "ConnectionError"}
                     for error in payload["data"]["attempts"][-1]["result"]["errors"]
                 )
             text, fragments = extraction_input(payload, pages[page_id])
