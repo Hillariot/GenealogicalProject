@@ -2,6 +2,7 @@
 # Provision a NEW Ubuntu GPU node (GPU driver must already be installed).
 # Does NOT replace NVIDIA drivers, reboot the machine, configure SSH or touch Central.
 set -Eeuo pipefail
+export PATH="$HOME/.local/bin:$PATH"
 
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${ISTOKI_MODELS_ROOT:-$HOME/Desktop/istoki-models}"
