@@ -267,6 +267,9 @@ def build_graph(snapshot: GraphInput, config: GraphConfig | None = None) -> Grap
         **payload,
         input_fingerprint=fingerprint,
         snapshot_id=digest(payload),
+        input_current_flags=tuple(
+            (relation.relation_id, relation.current) for relation in relations
+        ),
         current=all(d.input_status != "stale" for d in datasets)
         and all(e.get("current", True) for e in snapshot.evidence)
         and all(n.current for n in nodes)

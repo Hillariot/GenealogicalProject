@@ -1,7 +1,7 @@
 {
   "id": "C-04",
-  "title": "C-04.1-C-04.4: graph, bounded traversal and scoped reanalysis",
-  "description": "User-authorized C-04 algorithm library: reuse C-01/C-02/C-03; bounded 1000-person traversal, dependency planning and C-02 reanalysis without Backend/schema/UI changes.",
+  "title": "C-04.1-C-04.5: genealogy graph, reanalysis and provenance history",
+  "description": "User-authorized C-04 offline library, bounded traversal, scoped C-02 reanalysis and immutable graph provenance/revision integration contracts; no Backend/schema/UI writes.",
   "assignee": "C",
   "direction": "genealogy",
   "priority": 2,
@@ -41,13 +41,15 @@
     "Offline tests, serialization, provenance and C-04.1-C-04.2-report.md",
     "Connected 1000-person traversal, deterministic continuation and resource limits",
     "Dependency planner and scoped C-02 reanalysis preserving researcher decisions/history",
-    "Reproducible synthetic benchmark and C-04.3-C-04.4-report.md"
+    "Reproducible synthetic benchmark and C-04.3-C-04.4-report.md",
+    "C-04.5 node/edge provenance, immutable graph revision envelopes and Backend handoff protocol",
+    "Existing C-01/C-02 history reconstruction, detailed provenance verification and storage proposal without migrations"
   ],
   "required_checks": [
     "stub-demo"
   ],
   "check_results": [],
-  "updated_at": "2026-11-27T00:50:54.417484+00:00",
+  "updated_at": "2026-11-27T01:59:04.902732+00:00",
   "cycle_id": null,
   "origin_task_id": null
 }

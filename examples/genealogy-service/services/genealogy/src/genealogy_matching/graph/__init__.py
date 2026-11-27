@@ -1,6 +1,18 @@
 """Offline C-04 graph API. Optional source adapters never connect to a backend."""
 
 from .builder import build_graph, dataset_fingerprint, validate_graph
+from .history import (
+    GraphChangeEvent,
+    GraphHistoryBackend,
+    GraphReadState,
+    GraphRevision,
+    RevisionPage,
+    SaveGraphRevision,
+    SaveReceipt,
+    create_graph_revision,
+    request_revision_save,
+    revision_from_update,
+)
 from .models import (
     GraphConfig,
     GraphDataProvider,
@@ -11,21 +23,21 @@ from .models import (
     GraphSnapshot,
     IdentityDecision,
 )
-
-__all__ = [
-    "build_graph",
-    "dataset_fingerprint",
-    "validate_graph",
-    "GraphConfig",
-    "GraphDataProvider",
-    "GraphEdge",
-    "GraphInput",
-    "GraphNode",
-    "GraphRelation",
-    "GraphSnapshot",
-    "IdentityDecision",
-]
-
+from .provenance import (
+    AssertionProvenance,
+    EdgeProvenance,
+    NodeProvenance,
+    ProvenanceIssue,
+    ProvenanceReader,
+    ProvenanceReport,
+    SourceRecord,
+    StoredReference,
+    edge_provenance,
+    from_relation_history,
+    node_provenance,
+    reconstruct_graph,
+    verify_graph_provenance,
+)
 from .traversal import (
     GraphTraversal,
     TraversalLimits,
@@ -44,6 +56,19 @@ from .updates import (
     reassess,
 )
 
+__all__ = [
+    "build_graph",
+    "dataset_fingerprint",
+    "validate_graph",
+    "GraphConfig",
+    "GraphDataProvider",
+    "GraphEdge",
+    "GraphInput",
+    "GraphNode",
+    "GraphRelation",
+    "GraphSnapshot",
+    "IdentityDecision",
+]
 __all__ += [
     "GraphTraversal",
     "TraversalOptions",
@@ -58,4 +83,29 @@ __all__ += [
     "reassess",
     "compare_graphs",
     "dependency_index",
+]
+__all__ += [
+    "StoredReference",
+    "NodeProvenance",
+    "EdgeProvenance",
+    "AssertionProvenance",
+    "ProvenanceIssue",
+    "ProvenanceReport",
+    "SourceRecord",
+    "ProvenanceReader",
+    "node_provenance",
+    "edge_provenance",
+    "verify_graph_provenance",
+    "from_relation_history",
+    "reconstruct_graph",
+    "GraphChangeEvent",
+    "GraphRevision",
+    "SaveGraphRevision",
+    "SaveReceipt",
+    "GraphReadState",
+    "RevisionPage",
+    "GraphHistoryBackend",
+    "create_graph_revision",
+    "revision_from_update",
+    "request_revision_save",
 ]

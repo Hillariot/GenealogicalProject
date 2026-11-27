@@ -100,6 +100,7 @@ class GraphSnapshot(Model):
     current: bool
     previous_snapshot_id: Digest | None = None
     update_basis: Digest | None = None
+    input_current_flags: tuple[tuple[Identifier, bool], ...] = ()
 
     @model_validator(mode="after")
     def references(self):
