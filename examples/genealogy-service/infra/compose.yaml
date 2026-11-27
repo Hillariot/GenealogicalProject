@@ -24,6 +24,9 @@ services:
       FILE_STORAGE_ROOT: /data/files
       RESULT_STORAGE_ROOT: /data/results
       MAX_RESULT_BYTES: ${MAX_RESULT_BYTES:-16777216}
+      OCR_NODE_URL: ${OCR_NODE_URL:-}
+      OCR_NODE_TOKEN: ${OCR_NODE_TOKEN:-}
+      OCR_NODE_ENGINE: ${OCR_NODE_ENGINE:-manuscript}
       OCR_PYTHON: python
       OCR_CATALOG_PATH: ${OCR_CATALOG_PATH:-}
       OCR_WEIGHTS_ROOT: ${OCR_WEIGHTS_ROOT:-}

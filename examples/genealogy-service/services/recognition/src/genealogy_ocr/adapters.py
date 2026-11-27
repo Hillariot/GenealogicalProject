@@ -37,6 +37,9 @@ MODEL_IDS = {
     "metric-htr": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
     "paddleocr": "PP-OCRv5_mobile_det+cyrillic_PP-OCRv5_mobile_rec",
     "easyocr": "craft_mlt_25k+cyrillic_g2",
+    "gpu-node-manuscript": "konstantinkozhin/manuscript-ocr",
+    "gpu-node-crnn": "achimrabus/crnn-ctc-russian",
+    "gpu-node-kansallis": "Kansallisarkisto/cyrillic-large-handwritten",
     "trocr-ru": "raxtemur/trocr-base-ru",
     "qwen3-vl-2b": "Qwen/Qwen3-VL-2B-Instruct",
 }
@@ -44,7 +47,16 @@ MODEL_IDS = {
 
 class EngineConfig(Model):
     engine: Literal[
-        "tesseract", "rapidocr", "paddleocr", "easyocr", "trocr-ru", "qwen3-vl-2b", "metric-htr"
+        "tesseract",
+        "rapidocr",
+        "paddleocr",
+        "easyocr",
+        "trocr-ru",
+        "qwen3-vl-2b",
+        "metric-htr",
+        "gpu-node-manuscript",
+        "gpu-node-crnn",
+        "gpu-node-kansallis",
     ]
     weights: str
     device: Annotated[str, Field(pattern=r"^(cpu|cuda:[0-9]+)$")] = "cpu"
@@ -87,6 +99,10 @@ class EngineConfig(Model):
             raise ValueError(
                 "Newspaper mode requires page-level Tesseract PSM 3 or 4 or RapidOCR rus"
             )
+        if self.engine in {"gpu-node-crnn", "gpu-node-kansallis"} and self.input_scope != "line":
+            raise ValueError("Remote line OCR requires an explicitly cropped line")
+        if self.engine == "gpu-node-manuscript" and self.input_scope != "page":
+            raise ValueError("Remote Manuscript OCR requires page input")
         if self.engine == "trocr-ru" and self.input_scope != "line":
             raise ValueError("TrOCR requires an explicitly registered single-line crop")
         if self.engine == "metric-htr" and self.input_scope != "page":
