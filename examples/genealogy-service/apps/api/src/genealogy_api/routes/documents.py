@@ -10,7 +10,16 @@ from starlette.datastructures import FormData, UploadFile
 from starlette.responses import StreamingResponse
 
 from genealogy_api.auth import researcher
-from genealogy_api.document_text import DOCX, GEDCOM, MAX_TEXT_BYTES, TXT, read_bounded
+from genealogy_api.document_text import (
+    CSV,
+    DOCX,
+    GEDCOM,
+    MAX_TEXT_BYTES,
+    SQLITE,
+    TABULAR_MIMES,
+    TXT,
+    read_bounded,
+)
 from genealogy_api.file_storage import filename_mime
 from genealogy_api.gedcom import parse_gedcom
 from genealogy_api.schemas.documents import (
@@ -23,10 +32,13 @@ from genealogy_api.schemas.documents import (
 )
 from genealogy_api.schemas.gedcom import GedcomPreview
 from genealogy_api.schemas.health import ErrorResponse
+from genealogy_api.schemas.tabular import TableMapping, TabularPreview, TabularReview
 from genealogy_api.service_errors import ServiceError
 from genealogy_api.services.auth import Principal
 from genealogy_api.services.document_deletion import DocumentDeletionService
 from genealogy_api.services.documents import DocumentService, OpenedOriginal, OriginalImageService
+from genealogy_api.tabular import prepare_import
+from genealogy_api.tabular_source import inspect_tables
 
 router = APIRouter(
     prefix="/api/v1/documents",
@@ -53,7 +65,7 @@ async def upload_form(request: Request) -> AsyncIterator[FormData]:
     async with request.app.state.upload_slots:
         try:
             with anyio.fail_after(request.app.state.settings.upload_timeout_seconds):
-                async with request.form(max_files=1, max_fields=12, max_part_size=16384) as form:
+                async with request.form(max_files=1, max_fields=14, max_part_size=16384) as form:
                     keys = [key for key, _ in form.multi_items()]
                     if len(keys) != len(set(keys)):
                         raise ServiceError(422, "Duplicate multipart fields are not allowed")
@@ -167,7 +179,88 @@ async def confirm_gedcom(
         raise ServiceError(409, "Файл изменился. Повторите предварительный просмотр GEDCOM")
     file = form["file"]
     await file.seek(0)
-    return await service(request).import_gedcom(file.file, body, parsed, user)
+    return await service(request).import_structured(
+        file.file, body, file.filename or "", parsed, user
+    )
+
+
+async def tabular_source(request: Request, form: FormData):
+    file = form["file"]
+    mime = filename_mime(file.filename or "")
+    if mime not in TABULAR_MIMES:
+        raise ServiceError(415, "Выберите файл CSV или SQLite")
+    limit = min(request.app.state.settings.max_upload_bytes, MAX_TEXT_BYTES)
+    return await run_in_threadpool(read_bounded, file.file, limit), mime
+
+
+def parse_mapping(value: str):
+    try:
+        return TableMapping.model_validate_json(value)
+    except ValidationError as exc:
+        reason = exc.errors(include_input=False)[0]["msg"]
+        raise ServiceError(422, f"Проверьте сопоставление полей: {reason}") from exc
+
+
+class ReviewMapping(BaseModel):
+    mapping: str = Field(min_length=2, max_length=8192)
+
+
+class ConfirmTabular(DocumentUpload, ReviewMapping):
+    kind: Literal["other"] = "other"
+    review_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+@router.post(
+    "/tabular/preview",
+    response_model=TabularPreview,
+    dependencies=[Depends(researcher)],
+    openapi_extra=multipart_schema(),
+)
+async def preview_tabular(
+    request: Request, form: FormData = Depends(upload_form, scope="function")
+):
+    if set(form) != {"file"}:
+        raise ServiceError(422, "Для просмотра нужен один файл")
+    content, mime = await tabular_source(request, form)
+    return await run_in_threadpool(inspect_tables, content, mime)
+
+
+@router.post(
+    "/tabular/review",
+    response_model=TabularReview,
+    dependencies=[Depends(researcher)],
+    openapi_extra=multipart_schema(ReviewMapping),
+)
+async def review_tabular(request: Request, form: FormData = Depends(upload_form, scope="function")):
+    body = metadata(form, ReviewMapping)
+    mapping = parse_mapping(body.mapping)
+    content, mime = await tabular_source(request, form)
+    plan = await run_in_threadpool(prepare_import, content, mime, mapping)
+    return plan.review()
+
+
+@router.post(
+    "/tabular/confirm",
+    status_code=201,
+    response_model=DocumentRead,
+    openapi_extra=multipart_schema(ConfirmTabular),
+)
+async def confirm_tabular(
+    request: Request,
+    form: FormData = Depends(upload_form, scope="function"),
+    user: Principal = Depends(researcher),
+):
+    body = metadata(form, ConfirmTabular)
+    mapping = parse_mapping(body.mapping)
+    content, mime = await tabular_source(request, form)
+    plan = await run_in_threadpool(prepare_import, content, mime, mapping)
+    if plan.review_sha256 != body.review_sha256:
+        raise ServiceError(409, "Файл или сопоставление изменились. Повторите проверку импорта")
+    file = form["file"]
+    await file.seek(0)
+    return await service(request).import_structured(
+        file.file, body, file.filename or "", plan, user
+    )
 
 
 class DocumentDeletionRead(BaseModel):
@@ -205,6 +298,8 @@ class OriginalResponse(StreamingResponse):
             "image/webp": "webp",
             "image/bmp": "bmp",
             TXT: "txt",
+            CSV: "csv",
+            SQLITE: "sqlite",
             GEDCOM: "ged",
             DOCX: "docx",
         }[opened.metadata.mime_type]

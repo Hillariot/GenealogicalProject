@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
-import type { GedcomPreview } from '../api/types';
+import type { GedcomPreview, TabularPreview } from '../api/types';
 import { GedcomPreviewPanel } from './GedcomPreview';
+import { TabularImportPanel } from './TabularImport';
 import { useAuth } from '../auth/AuthProvider';
 import { ErrorBox } from './common';
 import { kinds } from './common';
@@ -11,15 +12,21 @@ const configuredLimit = Number(import.meta.env.VITE_MAX_UPLOAD_BYTES);
 export const MAX_UPLOAD_BYTES =
   Number.isFinite(configuredLimit) && configuredLimit > 0 ? configuredLimit : 33554432;
 const isGedcom = (name: string) => /\.(ged|gedcom)$/i.test(name);
+const isTabular = (name: string) => /\.(csv|sqlite3?|db)$/i.test(name);
+const isImport = (name: string) => isGedcom(name) || isTabular(name);
+type Preview =
+  | { kind: 'gedcom'; value: GedcomPreview; data: FormData }
+  | { kind: 'tabular'; value: TabularPreview; data: FormData };
 
 export function validateFile(file: File | undefined, isNew = true) {
   if (!file) return 'Выберите файл.';
   if (!file.size) return 'Файл пустой';
-  const limit = /\.(docx|txt|ged|gedcom)$/i.test(file.name)
-    ? Math.min(MAX_UPLOAD_BYTES, 8 * 1048576)
-    : MAX_UPLOAD_BYTES;
+  const limit =
+    /\.(docx|txt)$/i.test(file.name) || isImport(file.name)
+      ? Math.min(MAX_UPLOAD_BYTES, 8 * 1048576)
+      : MAX_UPLOAD_BYTES;
   if (file.size > limit) return 'Файл превышает лимит ' + Math.round(limit / 1048576) + ' МиБ.';
-  if (!/\.(jpe?g|png|tiff?|webp|bmp|docx|txt)$/i.test(file.name) && !(isNew && isGedcom(file.name)))
+  if (!/\.(jpe?g|png|tiff?|webp|bmp|docx|txt)$/i.test(file.name) && !(isNew && isImport(file.name)))
     return 'Неподдерживаемый формат файла';
   return '';
 }
@@ -37,8 +44,8 @@ export function UploadForm({
   const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const [fileName, setFileName] = useState('');
-  const [preview, setPreview] = useState<{ value: GedcomPreview; data: FormData } | null>(null);
-  const gedcom = !documentId && isGedcom(fileName);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const structured = !documentId && isImport(fileName);
   const locked = useRef(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -80,7 +87,10 @@ export function UploadForm({
     try {
       if (isGedcom(file.name)) {
         const value = await api.previewGedcom(file, controller.current.signal);
-        if (!controller.current.signal.aborted) setPreview({ value, data });
+        if (!controller.current.signal.aborted) setPreview({ kind: 'gedcom', value, data });
+      } else if (isTabular(file.name)) {
+        const value = await api.previewTabular(file, controller.current.signal);
+        if (!controller.current.signal.aborted) setPreview({ kind: 'tabular', value, data });
       } else {
         const result = await api.upload(data, documentId, controller.current.signal);
         if (!controller.current.signal.aborted) {
@@ -92,7 +102,7 @@ export function UploadForm({
       if (!isAbort(error)) {
         setError(errorText(error));
         if (
-          !isGedcom(file.name) &&
+          !isImport(file.name) &&
           error instanceof ApiError &&
           (error.status === 0 || error.status === 408 || error.status >= 500)
         )
@@ -105,7 +115,7 @@ export function UploadForm({
   }
 
   async function confirm() {
-    if (!preview || locked.current) return;
+    if (preview?.kind !== 'gedcom' || locked.current) return;
     locked.current = true;
     setBusy(true);
     setError('');
@@ -145,7 +155,7 @@ export function UploadForm({
               type="file"
               accept={
                 '.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.docx,.txt' +
-                (documentId ? '' : ',.ged,.gedcom')
+                (documentId ? '' : ',.ged,.gedcom,.csv,.sqlite,.sqlite3,.db')
               }
               required
               onChange={(event) => setFileName(event.target.files?.[0]?.name || '')}
@@ -159,12 +169,13 @@ export function UploadForm({
           </span>
           <small>
             JPEG, PNG, TIFF, WebP, BMP · до {Math.round(MAX_UPLOAD_BYTES / 1048576)} МиБ. DOCX, TXT
-            {!documentId && ', GED, GEDCOM'} · до {Math.min(8, MAX_UPLOAD_BYTES / 1048576)} МиБ.
+            {!documentId && ', GEDCOM, CSV, SQLite'} · до {Math.min(8, MAX_UPLOAD_BYTES / 1048576)}{' '}
+            МиБ.
           </small>
         </div>
         <p className="muted">
           Каждый скан или текстовый файл загружается отдельной страницей
-          {!documentId && '. Для GEDCOM доступен предварительный просмотр'}.
+          {!documentId && '. Для GEDCOM, CSV и SQLite доступен предварительный просмотр'}.
         </p>
         {!documentId && (
           <div className="form-grid">
@@ -177,7 +188,7 @@ export function UploadForm({
                 placeholder="Например, метрическая книга села Ивановского за 1897 год"
               />
             </label>
-            {gedcom ? (
+            {structured ? (
               <input type="hidden" name="kind" value="other" />
             ) : (
               <label className="wide">
@@ -231,7 +242,18 @@ export function UploadForm({
           )}
         </div>
       </fieldset>
-      {preview && <GedcomPreviewPanel preview={preview.value} />}
+      {preview?.kind === 'gedcom' && <GedcomPreviewPanel preview={preview.value} />}
+      {preview?.kind === 'tabular' && (
+        <TabularImportPanel
+          preview={preview.value}
+          data={preview.data}
+          onSuccess={onSuccess}
+          onBack={() => {
+            setPreview(null);
+            setError('');
+          }}
+        />
+      )}
       {error && <ErrorBox message={error} />}
       {uncertain && (
         <div className="warning">
@@ -254,43 +276,45 @@ export function UploadForm({
           </label>
         </div>
       )}
-      <div className="form-footer">
-        <span className="muted">Оригинал сохраняется без изменения.</span>
-        {preview ? (
-          <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setPreview(null);
-                setError('');
-              }}
-            >
-              Вернуться к файлу
+      {preview?.kind !== 'tabular' && (
+        <div className="form-footer">
+          <span className="muted">Оригинал сохраняется без изменения.</span>
+          {preview ? (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setPreview(null);
+                  setError('');
+                }}
+              >
+                Вернуться к файлу
+              </button>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={() => void confirm()}
+              >
+                {busy ? 'Импортируем…' : 'Подтвердить импорт'}
+              </button>
+            </>
+          ) : (
+            <button className="primary" type="submit" disabled={busy || uncertain}>
+              {busy
+                ? structured
+                  ? 'Читаем файл…'
+                  : 'Сохраняем…'
+                : structured
+                  ? 'Предварительный просмотр'
+                  : documentId
+                    ? 'Добавить страницу'
+                    : 'Загрузить документ'}
             </button>
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => void confirm()}
-            >
-              {busy ? 'Импортируем…' : 'Подтвердить импорт'}
-            </button>
-          </>
-        ) : (
-          <button className="primary" type="submit" disabled={busy || uncertain}>
-            {busy
-              ? gedcom
-                ? 'Читаем файл…'
-                : 'Сохраняем…'
-              : gedcom
-                ? 'Предварительный просмотр'
-                : documentId
-                  ? 'Добавить страницу'
-                  : 'Загрузить документ'}
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </form>
   );
 }

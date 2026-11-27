@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from genealogy_api.database import Database
 from genealogy_api.deletion_models import DocumentDeletion
-from genealogy_api.document_text import GEDCOM, TEXT_EXTENSIONS
+from genealogy_api.document_text import CSV, GEDCOM, IMPORT_MIMES, SOURCE_EXTENSIONS, SQLITE
 from genealogy_api.file_storage import FileMetadata, FileStorage, StagedFile, filename_mime
 from genealogy_api.gedcom import Gedcom
 from genealogy_api.models import ArchiveReference, Document, DocumentPage, StoredFile
@@ -26,6 +26,7 @@ from genealogy_api.schemas.documents import (
 )
 from genealogy_api.service_errors import ServiceError
 from genealogy_api.services.auth import Principal
+from genealogy_api.tabular import TabularPlan
 
 logger = logging.getLogger(__name__)
 
@@ -114,28 +115,42 @@ class DocumentService:
         filename: str | None = None,
         *,
         author_id: str | None = None,
-        gedcom: Gedcom | None = None,
+        confirmed: Gedcom | TabularPlan | None = None,
         principal: Principal | None = None,
     ):
         from genealogy_api.services.results import ResultService, stable_id
 
         expected_mime = filename_mime(filename) if filename is not None else None
-        if expected_mime == GEDCOM and gedcom is None:
-            raise ServiceError(415, "Используйте предварительный просмотр для импорта GEDCOM")
-        text_upload = expected_mime in TEXT_EXTENSIONS.values()
-        if text_upload and (not author_id or self.settings is None):
+        if expected_mime in IMPORT_MIMES and confirmed is None:
+            raise ServiceError(415, "Используйте предварительный просмотр для импорта файла")
+        if confirmed:
+            actual = (
+                GEDCOM
+                if isinstance(confirmed, Gedcom)
+                else CSV
+                if confirmed.format == "csv"
+                else SQLITE
+            )
+            if expected_mime != actual or principal is None or principal.id != author_id:
+                raise ServiceError(409, "Параметры подтверждённого импорта изменились")
+        source_upload = expected_mime in SOURCE_EXTENSIONS.values()
+        if source_upload and (not author_id or self.settings is None):
             raise ServiceError(403, "Для загрузки текста требуется исследователь")
-        import_id = stable_id("gedcom-import", author_id, gedcom.digest) if gedcom else None
+        import_id = None
+        if isinstance(confirmed, Gedcom):
+            import_id = stable_id("gedcom-import", author_id, confirmed.digest)
+        elif confirmed:
+            import_id = stable_id("tabular-import", author_id, confirmed.review_sha256)
         staged = (
             await run_in_threadpool(self.storage.stage, source, text_mime=expected_mime)
-            if text_upload
+            if source_upload
             else await run_in_threadpool(self.storage.stage, source)
         )
         try:
             if expected_mime is not None and staged.metadata.mime_type != expected_mime:
                 raise ServiceError(415, "Формат содержимого файла не соответствует расширению")
-            if gedcom and staged.metadata.sha256 != gedcom.digest:
-                raise ServiceError(409, "Контрольная сумма оригинала GEDCOM изменилась")
+            if confirmed and staged.metadata.sha256 != confirmed.digest:
+                raise ServiceError(409, "Контрольная сумма исходного файла изменилась")
             async with self.database.transaction() as session:
                 repository = DocumentRepository(session)
                 if import_id:
@@ -144,7 +159,7 @@ class DocumentService:
                         await run_in_threadpool(self.storage.discard, staged)
                         return document_read(await repository.get(import_id))
                     if await session.get(DocumentDeletion, import_id) is not None:
-                        raise ServiceError(409, "Этот импорт GEDCOM был удалён")
+                        raise ServiceError(409, "Этот импорт был удалён")
                 await repository.lock_upload(staged.metadata.key)
                 if document_id is None:
                     assert isinstance(metadata, DocumentUpload)
@@ -172,8 +187,8 @@ class DocumentService:
                     if document is None:
                         raise ServiceError(404, "Document not found")
                     first = await repository.get(document_id)
-                    if any(p.original_file.mime_type == GEDCOM for p in first.pages):
-                        raise ServiceError(409, "Импорт GEDCOM хранится отдельным документом")
+                    if any(p.original_file.mime_type in IMPORT_MIMES for p in first.pages):
+                        raise ServiceError(409, "Импорт хранится отдельным документом")
                     if await repository.has_page_number(document_id, metadata.page_number):
                         raise ServiceError(409, "Page number already exists for this document")
                     document.updated_at = func.current_timestamp()
@@ -193,7 +208,7 @@ class DocumentService:
                 )
                 session.add(page)
                 await session.flush()
-                if text_upload:
+                if source_upload:
                     results = ResultService(self.database, self.settings)
                     if document.source_id is None:
                         document.source_id = stable_id("source", document.id)
@@ -202,12 +217,15 @@ class DocumentService:
                         session,
                         document,
                         page,
-                        gedcom.text if gedcom else staged.text,
+                        confirmed.text if confirmed else staged.text,
                         original,
                         author_id,
                     )
-                    if gedcom:
-                        from genealogy_api.services.gedcom_import import record_import
+                    if confirmed:
+                        if isinstance(confirmed, Gedcom):
+                            from genealogy_api.services.gedcom_import import record_import
+                        else:
+                            from genealogy_api.services.tabular_import import record_import
 
                         await record_import(
                             session,
@@ -216,7 +234,7 @@ class DocumentService:
                             page,
                             source_version,
                             snapshot,
-                            gedcom,
+                            confirmed,
                             principal,
                         )
                 if document_id is None:
@@ -226,7 +244,7 @@ class DocumentService:
                     result = page_read(page, original)
                 await run_in_threadpool(self.storage.publish, staged)
                 if (
-                    gedcom is None
+                    confirmed is None
                     and self.settings is not None
                     and self.settings.auto_process_uploads
                 ):
@@ -252,20 +270,21 @@ class DocumentService:
     ) -> DocumentRead:
         return await self._upload(source, metadata, None, filename, author_id=author_id)
 
-    async def import_gedcom(
+    async def import_structured(
         self,
         source: BinaryIO,
         metadata: DocumentUpload,
-        parsed: Gedcom,
+        filename: str,
+        parsed: Gedcom | TabularPlan,
         principal: Principal,
     ) -> DocumentRead:
         return await self._upload(
             source,
             metadata.model_copy(update={"kind": "other"}),
             None,
-            "import.ged",
+            filename,
             author_id=principal.id,
-            gedcom=parsed,
+            confirmed=parsed,
             principal=principal,
         )
 

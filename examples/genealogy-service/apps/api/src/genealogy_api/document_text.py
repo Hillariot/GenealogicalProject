@@ -12,7 +12,20 @@ from genealogy_api.service_errors import ServiceError
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 TXT = "text/plain"
 GEDCOM = "application/x-gedcom"
-TEXT_EXTENSIONS = {".docx": DOCX, ".txt": TXT, ".ged": GEDCOM, ".gedcom": GEDCOM}
+CSV = "text/csv"
+SQLITE = "application/vnd.sqlite3"
+TABULAR_MIMES = frozenset({CSV, SQLITE})
+IMPORT_MIMES = TABULAR_MIMES | {GEDCOM}
+SOURCE_EXTENSIONS = {
+    ".docx": DOCX,
+    ".txt": TXT,
+    ".ged": GEDCOM,
+    ".gedcom": GEDCOM,
+    ".csv": CSV,
+    ".sqlite": SQLITE,
+    ".sqlite3": SQLITE,
+    ".db": SQLITE,
+}
 MAX_TEXT_BYTES = 8 * 1024 * 1024
 MAX_TEXT_CHARS = 2_000_000
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useDraftGuard } from '../navigation/DraftGuard';
 import {
   currentTextVersion,
+  isStructuredImport,
   pageVersions,
   reprocessInputs,
   textVersion,
@@ -39,7 +40,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
   const { jobs, error: jobsError, refresh: refreshJobs } = useJobs(document.id, revision);
   const page = pages.find((value) => value.id === pageId) || pages[0];
   const isText = page && !page.original_file.mime_type.startsWith('image/');
-  const gedcom = page?.original_file.mime_type === 'application/x-gedcom';
+  const imported = isStructuredImport(page?.original_file.mime_type);
   const missingExtraction = structured?.pages.some((item) => item.status !== 'available');
   const available = pageVersions(versions, page?.id || '');
   const current = available.find(
@@ -312,7 +313,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
             <OcrEditor
               key={page.id + ':' + current.id}
               version={current}
-              readOnly={gedcom}
+              readOnly={imported}
               onRefresh={reload}
               onSaved={(saved) => {
                 setVersions((value) => [saved, ...value.filter((item) => item.id !== saved.id)]);
@@ -374,7 +375,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
           {notice}
         </p>
       )}
-      {!gedcom && (
+      {!imported && (
         <section className="panel reprocess-panel">
           {missingText && document.kind !== 'other' && user?.role === 'researcher' && (
             <button

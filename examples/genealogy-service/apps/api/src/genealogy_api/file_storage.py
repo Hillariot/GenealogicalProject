@@ -16,9 +16,9 @@ from PIL import Image
 
 from genealogy_api.document_text import (
     DOCX,
-    GEDCOM,
+    IMPORT_MIMES,
     MAX_TEXT_BYTES,
-    TEXT_EXTENSIONS,
+    SOURCE_EXTENSIONS,
     TXT,
     decode_txt,
     extract_docx,
@@ -48,8 +48,8 @@ EXTENSIONS = {
 
 def filename_mime(filename: str) -> str:
     extension = Path(filename).suffix.lower()
-    if extension in TEXT_EXTENSIONS:
-        return TEXT_EXTENSIONS[extension]
+    if extension in SOURCE_EXTENSIONS:
+        return SOURCE_EXTENSIONS[extension]
     image_format = EXTENSIONS.get(extension)
     if image_format is None:
         raise ServiceError(415, "Неподдерживаемый формат файла")
@@ -212,7 +212,7 @@ class LocalFileStorage:
                         text = extract_docx(stream)
                     elif mime == TXT:
                         text = decode_txt(read_bounded(stream))
-                    elif mime != GEDCOM:
+                    elif mime not in IMPORT_MIMES:
                         raise ServiceError(415, "Неподдерживаемый формат файла")
             digest, saved_size = hashlib.sha256(), 0
             with path.open("rb") as saved:
@@ -307,7 +307,7 @@ class LocalFileStorage:
         handle = None
         try:
             if (
-                metadata.mime_type not in {*MIMES.values(), *TEXT_EXTENSIONS.values()}
+                metadata.mime_type not in {*MIMES.values(), *SOURCE_EXTENSIONS.values()}
                 or metadata.size < 0
                 or not re.fullmatch(r"[0-9a-f]{64}", metadata.sha256)
             ):

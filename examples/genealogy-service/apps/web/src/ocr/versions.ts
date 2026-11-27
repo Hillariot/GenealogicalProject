@@ -1,4 +1,7 @@
 import type { Artifact, Page } from '../api/types';
+export const isStructuredImport = (mime?: string) =>
+  mime === 'application/x-gedcom' || mime === 'text/csv' || mime === 'application/vnd.sqlite3';
+
 export type TextVersion = {
   artifact: Artifact;
   text: string | null;

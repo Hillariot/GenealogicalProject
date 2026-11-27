@@ -146,6 +146,75 @@ it('previews GEDCOM before sending the confirmed file and its checksum', async (
   expect(upload).not.toHaveBeenCalled();
 });
 
+it('requires a mapped review before confirming SQLite import', async () => {
+  const onSuccess = vi.fn();
+  const inspected = vi.spyOn(api, 'previewTabular').mockResolvedValue({
+    format: 'sqlite',
+    tables: [
+      { name: 'edges', columns: ['from', 'to', 'kind'], rows: [['1', '2', 'parent']] },
+      {
+        name: 'people',
+        columns: ['id', 'name'],
+        rows: [
+          ['1', 'Anna'],
+          ['2', 'Lev'],
+        ],
+      },
+    ],
+  });
+  const sha256 = 'b'.repeat(64);
+  const review = vi.spyOn(api, 'reviewTabular').mockResolvedValue({
+    sha256,
+    person_count: 2,
+    relationship_count: 1,
+    people: [{ source_id: '1', name: 'Anna', facts: {} }],
+    relationships: [{ subject: '1', target: '2', kind: 'parent' }],
+    warnings: [],
+  });
+  const confirm = vi.spyOn(api, 'confirmTabular').mockResolvedValue(document);
+  const upload = vi.spyOn(api, 'upload');
+  renderForm({ onSuccess });
+  const file = new File(['example'], 'family.sqlite3');
+  fireEvent.change(screen.getByLabelText(/Скан документа/), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Название документа'), {
+    target: { value: 'Семейная база' },
+  });
+  fireEvent.submit(screen.getByRole('form'));
+  expect(inspected.mock.calls[0][0]).toBe(file);
+  await screen.findByRole('heading', { name: 'Сопоставление полей SQLite' });
+  expect(screen.getByRole('button', { name: 'Проверить сопоставление' })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Таблица людей'), { target: { value: 'people' } });
+  expect(screen.getByRole('cell', { name: 'Anna' })).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Полное имя'), { target: { value: 'name' } });
+  fireEvent.change(screen.getByLabelText('Идентификатор человека', { exact: true }), {
+    target: { value: 'id' },
+  });
+  fireEvent.change(screen.getByLabelText('Таблица связей'), { target: { value: 'edges' } });
+  fireEvent.change(screen.getByLabelText('Идентификатор первого человека'), {
+    target: { value: 'from' },
+  });
+  fireEvent.change(screen.getByLabelText('Идентификатор второго человека'), {
+    target: { value: 'to' },
+  });
+  fireEvent.change(screen.getByLabelText('Тип связи'), { target: { value: 'kind' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить сопоставление' }));
+  await screen.findByRole('heading', { name: 'Результат проверки' });
+  expect(review).toHaveBeenCalledOnce();
+  expect(confirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить импорт' }));
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(document.id));
+  const sent = confirm.mock.calls[0][0];
+  expect(sent.get('file')).toBe(file);
+  expect(sent.get('review_sha256')).toBe(sha256);
+  expect(JSON.parse(String(sent.get('mapping')))).toEqual({
+    people_table: 'people',
+    people: { name: 'name', id: 'id' },
+    relationships_table: 'edges',
+    relationships: { subject: 'from', target: 'to', kind: 'kind' },
+  });
+  expect(upload).not.toHaveBeenCalled();
+});
+
 it('does not send an invalid file or create an OCR request', () => {
   const upload = vi.spyOn(api, 'upload');
   renderForm();

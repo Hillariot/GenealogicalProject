@@ -1,0 +1,34 @@
+{
+  "id": "IMP-02",
+  "title": "Импорт CSV и SQLite",
+  "description": "Явное сопоставление полей, предпросмотр и импорт синтетических/локальных генеалогических данных.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "CSV и SQLite просматриваются и импортируются по явному сопоставлению",
+    "Источники и связи сохраняются без автоматического объединения людей"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-27T17:28:40.506117+00:00"
+    }
+  ],
+  "updated_at": "2026-11-27T17:28:43.718354+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

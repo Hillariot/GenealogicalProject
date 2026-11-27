@@ -11,6 +11,8 @@ import type {
   Document,
   DocumentList,
   GedcomPreview,
+  TabularPreview,
+  TabularReview,
   DocumentDeletion,
   Job,
   Kind,
@@ -134,6 +136,11 @@ export class ApiClient {
           'В DOCX отсутствует основной текст',
           'Файл изменился. Повторите предварительный просмотр GEDCOM',
           'Этот импорт GEDCOM был удалён',
+          'Этот импорт был удалён',
+          'Импорт хранится отдельным документом',
+          'Сведения уже сохранены при подтверждении импорта',
+          'Исходный файл фиксируется при импорте',
+          'Используйте предварительный просмотр для импорта файла',
           'Ошибка кодировки GEDCOM. Экспортируйте файл в UTF-8',
           'Кодировка GEDCOM не поддерживается. Экспортируйте файл в UTF-8',
           'Файл превышает допустимый размер',
@@ -166,7 +173,8 @@ export class ApiClient {
           typeof body.error === 'string' &&
           (allowed.includes(body.error) ||
             (path.startsWith('/documents/gedcom/') &&
-              gedcomErrors.some((prefix) => body.error.startsWith(prefix))))
+              gedcomErrors.some((prefix) => body.error.startsWith(prefix))) ||
+            (path.startsWith('/documents/tabular/') && body.error.length <= 350))
         )
           uploadError = body.error;
       }
@@ -464,6 +472,25 @@ export class ApiClient {
   }
   confirmGedcom(body: FormData, signal?: AbortSignal) {
     return this.request<Document>('/documents/gedcom/confirm', { method: 'POST', body, signal });
+  }
+  previewTabular(file: File, signal?: AbortSignal) {
+    const body = new FormData();
+    body.set('file', file);
+    return this.request<TabularPreview>('/documents/tabular/preview', {
+      method: 'POST',
+      body,
+      signal,
+    });
+  }
+  reviewTabular(body: FormData, signal?: AbortSignal) {
+    return this.request<TabularReview>('/documents/tabular/review', {
+      method: 'POST',
+      body,
+      signal,
+    });
+  }
+  confirmTabular(body: FormData, signal?: AbortSignal) {
+    return this.request<Document>('/documents/tabular/confirm', { method: 'POST', body, signal });
   }
   upload(data: FormData, documentId?: string, signal?: AbortSignal) {
     return this.request<Document | Page>(

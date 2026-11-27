@@ -8,7 +8,7 @@ from genealogy_ocr.result import OCRDocumentResult
 from sqlalchemy import case, func, select
 from starlette.concurrency import run_in_threadpool
 
-from genealogy_api.document_text import GEDCOM
+from genealogy_api.document_text import IMPORT_MIMES
 from genealogy_api.json_storage import JsonStorage
 from genealogy_api.models import (
     ArtifactPayload,
@@ -652,8 +652,8 @@ class ResultService:
                 raise ServiceError(404, "Document not found")
             parent, file, payload = await self._load(session, parent_id, document_id)
             text_of(payload)
-            if payload["data"].get("mime_type") == GEDCOM:
-                raise ServiceError(409, "Исходный GEDCOM фиксируется при импорте")
+            if payload["data"].get("mime_type") in IMPORT_MIMES:
+                raise ServiceError(409, "Исходный файл фиксируется при импорте")
             if file.sha256 != body.based_on_sha256:
                 raise ServiceError(409, "Correction base checksum differs")
             user = await session.get(User, authenticated_user_id)
