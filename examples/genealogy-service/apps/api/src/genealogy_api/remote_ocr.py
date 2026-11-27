@@ -7,10 +7,10 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from genealogy_ocr.api import OCRService
 from genealogy_ocr.adapters import EngineConfig
+from genealogy_ocr.api import OCRService
 from genealogy_ocr.contracts import Profile
-from genealogy_ocr.data import Result, digest_file
+from genealogy_ocr.data import Result
 
 ENGINE_IDS = {"manuscript": "gpu-node-manuscript", "crnn": "gpu-node-crnn", "kansallis": "gpu-node-kansallis"}
 
