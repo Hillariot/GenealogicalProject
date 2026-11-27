@@ -20,7 +20,6 @@ case "$ENGINE" in
    export CUDA_VISIBLE_DEVICES=2 OCR_ENGINE=kansallis
    exec "$ROOT/.venv-kansallis/bin/python" -m uvicorn ocr_engine:app --host 127.0.0.1 --port 8103 --workers 1 ;;
  gateway)
-   [[ -n "${GPU_NODE_BIND_IP:-}" ]] || { echo "GPU_NODE_BIND_IP is required" >&2; exit 1; }
-   exec "$ROOT/.venv-gpu-gateway/bin/python" -m uvicorn gateway:app --host "$GPU_NODE_BIND_IP" --port 8100 --workers 1 ;;
+   exec "$ROOT/.venv-gpu-gateway/bin/python" -m uvicorn gateway:app --host 127.0.0.1 --port 8100 --workers 1 ;;
  *) echo "Unknown engine" >&2; exit 2 ;;
 esac
