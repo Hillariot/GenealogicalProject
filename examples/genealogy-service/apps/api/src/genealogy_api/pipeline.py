@@ -54,6 +54,7 @@ async def recognize_page(args, work, settings, page, catalog):
     started = monotonic()
     if settings.ocr_node_url:
         from genealogy_api.remote_ocr import recognize_remote_page
+
         return await run_in_threadpool(recognize_remote_page, settings, page, work)
     try:
         exit_code = await run_process(args, work, settings.ocr_page_timeout_seconds)
@@ -125,9 +126,14 @@ async def process(context):
     else:
         if settings.ocr_node_url:
             from genealogy_api.remote_ocr import remote_catalog
+
             catalog = remote_catalog(settings)
         else:
-            if not settings.ocr_catalog_path or not settings.ocr_weights_root or not settings.ocr_profile:
+            if (
+                not settings.ocr_catalog_path
+                or not settings.ocr_weights_root
+                or not settings.ocr_profile
+            ):
                 raise PermanentProcessingError("OCR not configured")
             catalog = json.loads(settings.ocr_catalog_path.read_text(encoding="utf-8"))
         # Resolve executable now, before using an isolated cwd. No client-controlled paths.
@@ -136,7 +142,9 @@ async def process(context):
             exe = profile.adapter.executable
             if "/" in exe or chr(92) in exe:
                 entry["adapter"]["executable"] = str(Path(exe).resolve())
-        chosen_profile = "gpu-" + settings.ocr_node_engine if settings.ocr_node_url else settings.ocr_profile
+        chosen_profile = (
+            "gpu-" + settings.ocr_node_engine if settings.ocr_node_url else settings.ocr_profile
+        )
         if chosen_profile not in catalog:
             raise PermanentProcessingError("Profile is absent")
         failed = False
@@ -205,7 +213,8 @@ async def process(context):
                             str(work),
                             "--weights-root",
                             str(settings.ocr_weights_root.resolve())
-                            if settings.ocr_weights_root else str(work),
+                            if settings.ocr_weights_root
+                            else str(work),
                             "--output",
                             str(work / "out"),
                         ]
@@ -336,6 +345,7 @@ def check_configuration(settings):
 
     if settings.ocr_node_url:
         from genealogy_api.remote_ocr import remote_catalog
+
         remote_catalog(settings)
         return
     if not settings.ocr_catalog_path or not settings.ocr_weights_root or not settings.ocr_profile:
