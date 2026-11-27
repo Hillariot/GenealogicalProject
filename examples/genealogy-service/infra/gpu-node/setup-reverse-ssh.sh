@@ -33,6 +33,7 @@ Description=Istoki GPU reverse SSH tunnel to edge
 Wants=network-online.target
 After=network-online.target istoki-gpu-gateway.service
 Requires=istoki-gpu-gateway.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -41,7 +42,6 @@ WorkingDirectory=$NODE_HOME
 ExecStart=/usr/bin/ssh -N -T -p $SSH_PORT -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=3 -R 127.0.0.1:18101:127.0.0.1:8100 istoki-tunnel@$EDGE_HOST
 Restart=always
 RestartSec=10
-StartLimitIntervalSec=0
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
