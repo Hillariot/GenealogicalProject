@@ -58,8 +58,8 @@ Only full-page Manuscript OCR is wired into the central background worker; CRNN 
 
 ## Constraints / deployment gates
 
-- Source files were not exercised on the user's GPU host; startup may reveal version-specific OCR APIs (especially the CRNN inference method). Check `systemctl status` and `journalctl -u istoki-gpu-...` first.
-- 20 MiB image limit for the gateway; 2 MiB response maximum on central. Uploads above 20 MiB must be rejected explicitly until coordinated resizing is introduced.
+- Source files were not exercised on the user's GPU host; model-specific OCR inference and GPU session readiness must be verified before production use. Check `systemctl status` and `journalctl -u istoki-gpu-...` first.
+- 32 MiB image limit for the gateway; 2 MiB response maximum on central. Uploads above 32 MiB are rejected.
 - Edge/central private IPs are deliberately not invented, reverse SSH account and firewall provisioning are not fully automated, and no existing edge gateway configuration is changed in production.
 - Central's pre-existing `PROCESSING_TIMEOUT_SECONDS` / job lease/worker deadline may need tuning for slow GPU inference.
 - Model versions are reported as `gpu-node-unversioned` pending an immutable verified weights manifest; do not treat them as reproducible cryptographic model versions.
