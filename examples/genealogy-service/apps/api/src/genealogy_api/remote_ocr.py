@@ -1,4 +1,5 @@
 """Opt-in private GPU-node OCR transport, preserving the existing PageOutcome contract."""
+
 import hashlib
 import json
 import secrets
@@ -12,16 +13,26 @@ from genealogy_ocr.api import OCRService
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.data import Result
 
-ENGINE_IDS = {"manuscript": "gpu-node-manuscript", "crnn": "gpu-node-crnn", "kansallis": "gpu-node-kansallis"}
+ENGINE_IDS = {
+    "manuscript": "gpu-node-manuscript",
+    "crnn": "gpu-node-crnn",
+    "kansallis": "gpu-node-kansallis",
+}
 
 
 def remote_catalog(settings):
     engine = settings.ocr_node_engine
-    return {"gpu-" + engine: {"adapter": {
-        "engine": ENGINE_IDS[engine], "weights": "remote", "device": "cuda:0",
-        "input_scope": "page" if engine == "manuscript" else "line",
-        "timeout_seconds": settings.ocr_page_timeout_seconds,
-    }}}
+    return {
+        "gpu-" + engine: {
+            "adapter": {
+                "engine": ENGINE_IDS[engine],
+                "weights": "remote",
+                "device": "cuda:0",
+                "input_scope": "page" if engine == "manuscript" else "line",
+                "timeout_seconds": settings.ocr_page_timeout_seconds,
+            }
+        }
+    }
 
 
 def recognize_remote_page(settings, page, work: Path):
@@ -29,7 +40,9 @@ def recognize_remote_page(settings, page, work: Path):
     catalog = remote_catalog(settings)
     profile = Profile.model_validate(catalog[page.model])
     if settings.ocr_node_engine != "manuscript":
-        raise ValueError("Full-page pipeline supports only remote Manuscript; line OCR needs segmentation")
+        raise ValueError(
+            "Full-page pipeline supports only remote Manuscript; line OCR needs segmentation"
+        )
     token = settings.ocr_node_token.get_secret_value()
     origin = settings.ocr_node_url.rstrip("/")
     started = time.monotonic()
@@ -43,14 +56,18 @@ def recognize_remote_page(settings, page, work: Path):
             raise ValueError("GPU-node image limit 20 MiB")
         boundary = "istoki" + secrets.token_hex(18)
         body = (
-            ("--" + boundary + "\r\n"
-             'Content-Disposition: form-data; name="file"; filename="page.png"\r\n'
-             "Content-Type: application/octet-stream\r\n\r\n").encode()
-            + raw + ("\r\n--" + boundary + "--\r\n").encode()
+            (
+                "--" + boundary + "\r\n"
+                'Content-Disposition: form-data; name="file"; filename="page.png"\r\n'
+                "Content-Type: application/octet-stream\r\n\r\n"
+            ).encode()
+            + raw
+            + ("\r\n--" + boundary + "--\r\n").encode()
         )
         request = Request(
             origin + "/v1/ocr/manuscript",
-            data=body, method="POST",
+            data=body,
+            method="POST",
             headers={
                 "Authorization": "Bearer " + token,
                 "Content-Type": "multipart/form-data; boundary=" + boundary,
@@ -73,15 +90,25 @@ def recognize_remote_page(settings, page, work: Path):
         if not isinstance(recognized, str):
             raise ValueError("GPU-node response missing text")
         return Result(
-            schema_version="1.0", engine=config.engine, model_id=config.model_id,
+            schema_version="1.0",
+            engine=config.engine,
+            model_id=config.model_id,
             model_version=str(decoded.get("model_version") or "gpu-node-unversioned"),
-            image_id=sample.image_id, image_sha256=sample.image.sha256,
-            synthetic=sample.synthetic, recognized_text=recognized,
-            regions=[], runtime={"seconds": time.monotonic() - started, "includes_model_loading": False},
+            image_id=sample.image_id,
+            image_sha256=sample.image.sha256,
+            synthetic=sample.synthetic,
+            recognized_text=recognized,
+            regions=[],
+            runtime={"seconds": time.monotonic() - started, "includes_model_loading": False},
             device={"kind": "cuda", "name": config.device},
-            configuration={"transport": "private-gpu-node", "engine": "manuscript",
-                           "geometry": "not_provided", "remote_version": decoded.get("model_version")},
-            status="success", errors=[],
+            configuration={
+                "transport": "private-gpu-node",
+                "engine": "manuscript",
+                "geometry": "not_provided",
+                "remote_version": decoded.get("model_version"),
+            },
+            status="success",
+            errors=[],
         )
 
     return OCRService(work, work, {page.model: profile}, executor=executor).recognize_page(page)
