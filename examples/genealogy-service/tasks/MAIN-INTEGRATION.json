@@ -1,0 +1,35 @@
+{
+  "id": "MAIN-INTEGRATION",
+  "title": "Интеграция этапов «Истоков»",
+  "description": "Объединение согласованных Git-историй UI-03, C-04, OCR и импорта с локальными проверками совместимости.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web",
+    "infra"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Все доступные согласованные коммиты включены с историей",
+    "Целевые проверки интеграционной ветки и миграции выполнены"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-27T17:50:07.253520+00:00"
+    }
+  ],
+  "updated_at": "2026-11-27T17:50:09.317526+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}
