@@ -41,7 +41,12 @@ def load_model():
             raise RuntimeError("CRNN not placed on GPU")
     else:
         import torch
-        from transformers import AutoImageProcessor, AutoTokenizer, TrOCRProcessor, VisionEncoderDecoderModel
+        from transformers import (
+            AutoImageProcessor,
+            AutoTokenizer,
+            TrOCRProcessor,
+            VisionEncoderDecoderModel,
+        )
         if not torch.cuda.is_available():
             raise RuntimeError("CUDA missing")
         d = str(ROOT / "kansallisarkisto")
@@ -98,8 +103,8 @@ async def ocr(file: UploadFile = File(...)):
         with Image.open(io.BytesIO(raw)) as original:
             image = ImageOps.exif_transpose(original).convert("RGB")
             image.load()
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
-        raise HTTPException(400, "Invalid image")
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(400, "Invalid image") from exc
     try:
         with LOCK:
             text = infer(image)
