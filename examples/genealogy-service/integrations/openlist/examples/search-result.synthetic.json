@@ -1,0 +1,271 @@
+{
+  "schema_version": "b-04.5",
+  "plan": {
+    "request": {
+      "schema_version": "b-04.3",
+      "criteria": {
+        "schema_version": "c-03.1",
+        "text": null,
+        "surname": "Иванов",
+        "given_name": null,
+        "patronymic": null,
+        "alternative_spellings": [],
+        "mode": "normal",
+        "dates": [],
+        "place": null,
+        "relatives": [],
+        "document_type": null,
+        "document_id": null,
+        "source_id": null,
+        "limit": 1,
+        "offset": 0,
+        "sort": "score_desc",
+        "include_stale": false
+      },
+      "places": [],
+      "characteristics": []
+    },
+    "names": {
+      "surname": {
+        "original": "Иванов",
+        "key": "иванов",
+        "transformations": [
+          {
+            "rule": "casefold",
+            "before": "Иванов",
+            "after": "иванов"
+          }
+        ],
+        "variants": [
+          {
+            "value": "иванов",
+            "kind": "orthographic",
+            "explanation": "Deterministic search spelling; original preserved",
+            "source": null,
+            "score": null
+          }
+        ],
+        "parts": {
+          "surname": null,
+          "given_name": null,
+          "patronymic": null
+        },
+        "normalizer_version": "ru-search-0.2"
+      }
+    },
+    "places": [],
+    "dates": [],
+    "characteristics": [],
+    "probes": [
+      {
+        "text": "иванов",
+        "basis": "C-01 normalized retrieval anchor"
+      }
+    ],
+    "pending_checks": [
+      "name"
+    ],
+    "expansion_limited": false,
+    "limitations": [
+      "Candidates are unverified; semantic criteria require page-content review"
+    ]
+  },
+  "items": [
+    {
+      "kind": "external_record",
+      "identity_status": "unassessed",
+      "review_required": true,
+      "extraction": {
+        "schema_version": "b-04.4",
+        "source_name": "Открытый список",
+        "record": {
+          "schema_version": "b-04.1",
+          "source": {
+            "provider": "openlist",
+            "site": "ru.openlist.wiki",
+            "page_id": 1,
+            "title": "Synthetic",
+            "url": "https://ru.openlist.wiki/Synthetic_1"
+          },
+          "revision_id": 7,
+          "retrieved_at": "2026-11-27T00:00:00Z",
+          "revision_timestamp": "2026-11-01T12:00:00Z",
+          "namespace": 0,
+          "content_format": "wikitext",
+          "content": "{{Формуляр|фамилия=Иванов|имя=Иван|отчество=Петрович|дата рождения=1900}}",
+          "content_sha256": "a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b",
+          "assertions": [
+            {
+              "id": "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:0",
+              "predicate": "surname",
+              "value": {
+                "value": "Иванов",
+                "precision": "exact",
+                "earliest": null,
+                "latest": null,
+                "original": "Иванов"
+              },
+              "quote": "фамилия=Иванов",
+              "contradicts_ids": [],
+              "status": "proposed"
+            },
+            {
+              "id": "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:1",
+              "predicate": "given_name",
+              "value": {
+                "value": "Иван",
+                "precision": "exact",
+                "earliest": null,
+                "latest": null,
+                "original": "Иван"
+              },
+              "quote": "имя=Иван",
+              "contradicts_ids": [],
+              "status": "proposed"
+            },
+            {
+              "id": "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:2",
+              "predicate": "patronymic",
+              "value": {
+                "value": "Петрович",
+                "precision": "exact",
+                "earliest": null,
+                "latest": null,
+                "original": "Петрович"
+              },
+              "quote": "отчество=Петрович",
+              "contradicts_ids": [],
+              "status": "proposed"
+            },
+            {
+              "id": "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:3",
+              "predicate": "birth_date",
+              "value": {
+                "value": "1900",
+                "precision": "exact",
+                "earliest": null,
+                "latest": null,
+                "original": "1900",
+                "calendar": "unknown"
+              },
+              "quote": "дата рождения=1900",
+              "contradicts_ids": [],
+              "status": "proposed"
+            }
+          ],
+          "attribution": null,
+          "review_required": true,
+          "limitations": []
+        },
+        "classification": "person",
+        "fields": [
+          {
+            "name": "фамилия",
+            "raw_value": "Иванов",
+            "quote": "фамилия=Иванов",
+            "start": 11,
+            "end": 25,
+            "predicate": "surname",
+            "assertion_id": "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:0",
+            "issue": null
+          },
+          {
+            "name": "имя",
+            "raw_value": "Иван",
+            "quote": "имя=Иван",
+            "start": 26,
+            "end": 34,
+            "predicate": "given_name",
+            "assertion_id": "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:1",
+            "issue": null
+          },
+          {
+            "name": "отчество",
+            "raw_value": "Петрович",
+            "quote": "отчество=Петрович",
+            "start": 35,
+            "end": 52,
+            "predicate": "patronymic",
+            "assertion_id": "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:2",
+            "issue": null
+          },
+          {
+            "name": "дата рождения",
+            "raw_value": "1900",
+            "quote": "дата рождения=1900",
+            "start": 53,
+            "end": 71,
+            "predicate": "birth_date",
+            "assertion_id": "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:3",
+            "issue": null
+          }
+        ],
+        "sections": [],
+        "name_parts": {
+          "surname": "Иванов",
+          "given_name": "Иван",
+          "patronymic": "Петрович"
+        },
+        "template_start": 0,
+        "template_end": 73,
+        "issues": [],
+        "review_required": true
+      },
+      "relevance": {
+        "score": 40.0,
+        "algorithm_version": "b-04.6-1",
+        "configuration_sha256": "4c05185ddebfb5d1ccffd5266ee4a37cd9762a3ab0619decedd99d66d8d7877f",
+        "positives": [
+          {
+            "criterion": "name.surname",
+            "kind": "positive",
+            "description": "C-01 normalized spelling correspondence; identity unassessed",
+            "impact": 40.0,
+            "evidence_ids": [
+              "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:0"
+            ],
+            "values": [
+              {
+                "id": "openlist:ru:1:r7:a25342ecb0ec0670d232dbb6c56cea6686898b1b5b3fc8d90f57fcb96483074b:field:0",
+                "predicate": "surname",
+                "value": {
+                  "value": "Иванов",
+                  "precision": "exact",
+                  "earliest": null,
+                  "latest": null,
+                  "original": "Иванов"
+                },
+                "quote": "фамилия=Иванов",
+                "contradicts_ids": [],
+                "status": "proposed"
+              }
+            ],
+            "requested": {
+              "value": "Иванов"
+            }
+          }
+        ],
+        "negatives": [],
+        "missing": [],
+        "uncertain": [],
+        "explanation": "Search relevance within the retrieved pool; not an identity probability."
+      },
+      "retrieved_by": [
+        "иванов"
+      ]
+    }
+  ],
+  "status": "complete",
+  "errors": [],
+  "pending": [],
+  "excluded": [],
+  "search_calls": 1,
+  "record_calls": 1,
+  "truncated": false,
+  "limitations": [
+    "Candidates are unverified; semantic criteria require page-content review",
+    "Scores rank only this bounded retrieved pool; all identities require researcher review"
+  ],
+  "review_required": true,
+  "ordering": "score_desc_then_source_id"
+}

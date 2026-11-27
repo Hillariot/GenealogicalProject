@@ -1,0 +1,49 @@
+{
+  "id": "B-04",
+  "title": "B-04 Open List adapter: final validation and integration readiness",
+  "description": "User-authorized B-04.1 through B-04.6: read-only adapter, final audit, bounded live verification and documentation. No local person writes, confirmation/import, deployment or Git publication.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "integrations/openlist"
+  ],
+  "required_contracts": [
+    "Source",
+    "Person",
+    "PersonMention",
+    "FactAssertion"
+  ],
+  "contract_pins": {
+    "Source": {
+      "version": "1.0.0",
+      "sha256": "8197154696eb049d199606ad83090a80c08e0ad8d0bb9716b53300f11f34f384"
+    },
+    "Person": {
+      "version": "1.0.0",
+      "sha256": "2e041ccc0d37b7376fca52c0c5dcf4a310ba53701cbe7cafbc8610465dfa580b"
+    },
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    }
+  },
+  "completion_criteria": [
+    "Reuse existing models and backend interface",
+    "Document verified and unverified upstream capabilities",
+    "Offline contracts preserve provenance and uncertainty"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-27T17:36:16.807887+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

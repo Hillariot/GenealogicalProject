@@ -1,0 +1,595 @@
+{
+  "kind": "observed_paraminfo_subset",
+  "endpoint": "https://ru.openlist.wiki/api.php",
+  "captured_at": "2026-11-27T17:37:47.804847+00:00",
+  "note": "Subset of observed metadata, not a full API response; no page content.",
+  "modules": [
+    {
+      "path": "main",
+      "parameters": [
+        {
+          "name": "action",
+          "type": [
+            "OlFormular",
+            "OlRandomPage",
+            "OlSearchApi",
+            "OlSearchApiCategories",
+            "block",
+            "categorytree",
+            "changeauthenticationdata",
+            "checktoken",
+            "clearhasmsg",
+            "clientlogin",
+            "compare",
+            "createaccount",
+            "cspreport",
+            "delete",
+            "edit",
+            "emailuser",
+            "embedvideo",
+            "expandtemplates",
+            "feedcontributions",
+            "feedrecentchanges",
+            "feedwatchlist",
+            "filerevert",
+            "help",
+            "imagerotate",
+            "import",
+            "linkaccount",
+            "login",
+            "logout",
+            "managetags",
+            "mergehistory",
+            "move",
+            "oldonation",
+            "opensearch",
+            "options",
+            "paraminfo",
+            "parse",
+            "patrol",
+            "protect",
+            "purge",
+            "query",
+            "removeauthenticationdata",
+            "resetpassword",
+            "revisiondelete",
+            "rollback",
+            "rsd",
+            "setnotificationtimestamp",
+            "setpagelanguage",
+            "stashedit",
+            "tag",
+            "timelinestats",
+            "unblock",
+            "undelete",
+            "unlinkaccount",
+            "upload",
+            "userrights",
+            "validatepassword",
+            "watch",
+            "tokens"
+          ]
+        },
+        {
+          "name": "format",
+          "type": [
+            "json",
+            "jsonfm",
+            "none",
+            "php",
+            "phpfm",
+            "rawfm",
+            "xml",
+            "xmlfm"
+          ]
+        },
+        {
+          "name": "maxlag",
+          "type": "integer"
+        },
+        {
+          "name": "smaxage",
+          "type": "integer"
+        },
+        {
+          "name": "maxage",
+          "type": "integer"
+        },
+        {
+          "name": "assert",
+          "type": [
+            "user",
+            "bot"
+          ]
+        },
+        {
+          "name": "assertuser",
+          "type": "user"
+        },
+        {
+          "name": "requestid",
+          "type": "string"
+        },
+        {
+          "name": "servedby",
+          "type": "boolean"
+        },
+        {
+          "name": "curtimestamp",
+          "type": "boolean"
+        },
+        {
+          "name": "responselanginfo",
+          "type": "boolean"
+        },
+        {
+          "name": "origin",
+          "type": "string"
+        },
+        {
+          "name": "uselang",
+          "type": "string"
+        },
+        {
+          "name": "errorformat",
+          "type": [
+            "plaintext",
+            "wikitext",
+            "html",
+            "raw",
+            "none",
+            "bc"
+          ]
+        },
+        {
+          "name": "errorlang",
+          "type": "string"
+        },
+        {
+          "name": "errorsuselocal",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "path": "query",
+      "parameters": [
+        {
+          "name": "prop",
+          "type": [
+            "categories",
+            "categoryinfo",
+            "contributors",
+            "deletedrevisions",
+            "duplicatefiles",
+            "extlinks",
+            "extracts",
+            "fileusage",
+            "imageinfo",
+            "images",
+            "info",
+            "iwlinks",
+            "langlinks",
+            "links",
+            "linkshere",
+            "pageprops",
+            "redirects",
+            "revisions",
+            "stashimageinfo",
+            "templates",
+            "transcludedin"
+          ]
+        },
+        {
+          "name": "list",
+          "type": [
+            "allcategories",
+            "alldeletedrevisions",
+            "allfileusages",
+            "allimages",
+            "alllinks",
+            "allpages",
+            "allredirects",
+            "allrevisions",
+            "alltransclusions",
+            "allusers",
+            "backlinks",
+            "blocks",
+            "categorymembers",
+            "embeddedin",
+            "exturlusage",
+            "filearchive",
+            "imageusage",
+            "iwbacklinks",
+            "langbacklinks",
+            "logevents",
+            "mystashedfiles",
+            "pagepropnames",
+            "pageswithprop",
+            "prefixsearch",
+            "protectedtitles",
+            "querypage",
+            "random",
+            "recentchanges",
+            "search",
+            "tags",
+            "usercontribs",
+            "users",
+            "watchlist",
+            "watchlistraw",
+            "deletedrevs"
+          ]
+        },
+        {
+          "name": "meta",
+          "type": [
+            "allmessages",
+            "authmanagerinfo",
+            "filerepoinfo",
+            "siteinfo",
+            "tokens",
+            "userinfo"
+          ]
+        },
+        {
+          "name": "indexpageids",
+          "type": "boolean"
+        },
+        {
+          "name": "export",
+          "type": "boolean"
+        },
+        {
+          "name": "exportnowrap",
+          "type": "boolean"
+        },
+        {
+          "name": "iwurl",
+          "type": "boolean"
+        },
+        {
+          "name": "continue",
+          "type": "string"
+        },
+        {
+          "name": "rawcontinue",
+          "type": "boolean"
+        },
+        {
+          "name": "titles",
+          "type": "string"
+        },
+        {
+          "name": "pageids",
+          "type": "integer"
+        },
+        {
+          "name": "revids",
+          "type": "integer"
+        },
+        {
+          "name": "generator",
+          "type": [
+            "allcategories",
+            "alldeletedrevisions",
+            "allfileusages",
+            "allimages",
+            "alllinks",
+            "allpages",
+            "allredirects",
+            "allrevisions",
+            "alltransclusions",
+            "backlinks",
+            "categories",
+            "categorymembers",
+            "deletedrevisions",
+            "duplicatefiles",
+            "embeddedin",
+            "exturlusage",
+            "fileusage",
+            "images",
+            "imageusage",
+            "iwbacklinks",
+            "langbacklinks",
+            "links",
+            "linkshere",
+            "pageswithprop",
+            "prefixsearch",
+            "protectedtitles",
+            "querypage",
+            "random",
+            "recentchanges",
+            "redirects",
+            "revisions",
+            "search",
+            "templates",
+            "transcludedin",
+            "watchlist",
+            "watchlistraw"
+          ]
+        },
+        {
+          "name": "redirects",
+          "type": "boolean"
+        },
+        {
+          "name": "converttitles",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "path": "query+search",
+      "parameters": [
+        {
+          "name": "search",
+          "type": "string"
+        },
+        {
+          "name": "namespace",
+          "type": "namespace"
+        },
+        {
+          "name": "limit",
+          "type": "limit",
+          "max": 500,
+          "min": 1
+        },
+        {
+          "name": "offset",
+          "type": "integer"
+        },
+        {
+          "name": "what",
+          "type": [
+            "title",
+            "text",
+            "nearmatch"
+          ]
+        },
+        {
+          "name": "info",
+          "type": [
+            "totalhits",
+            "suggestion",
+            "rewrittenquery"
+          ]
+        },
+        {
+          "name": "prop",
+          "type": [
+            "size",
+            "wordcount",
+            "timestamp",
+            "snippet",
+            "titlesnippet",
+            "redirecttitle",
+            "redirectsnippet",
+            "sectiontitle",
+            "sectionsnippet",
+            "isfilematch",
+            "categorysnippet",
+            "score",
+            "hasrelated"
+          ]
+        },
+        {
+          "name": "interwiki",
+          "type": "boolean"
+        },
+        {
+          "name": "enablerewrites",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "path": "query+info",
+      "parameters": [
+        {
+          "name": "prop",
+          "type": [
+            "protection",
+            "talkid",
+            "watched",
+            "watchers",
+            "visitingwatchers",
+            "notificationtimestamp",
+            "subjectid",
+            "url",
+            "readable",
+            "preload",
+            "displaytitle"
+          ]
+        },
+        {
+          "name": "testactions",
+          "type": "string"
+        },
+        {
+          "name": "token",
+          "type": [
+            "edit",
+            "delete",
+            "protect",
+            "move",
+            "block",
+            "unblock",
+            "email",
+            "import",
+            "watch"
+          ]
+        },
+        {
+          "name": "continue",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "path": "query+revisions",
+      "parameters": [
+        {
+          "name": "prop",
+          "type": [
+            "ids",
+            "flags",
+            "timestamp",
+            "user",
+            "userid",
+            "size",
+            "sha1",
+            "contentmodel",
+            "comment",
+            "parsedcomment",
+            "content",
+            "tags",
+            "parsetree"
+          ]
+        },
+        {
+          "name": "limit",
+          "type": "limit",
+          "max": 500,
+          "min": 1
+        },
+        {
+          "name": "expandtemplates",
+          "type": "boolean"
+        },
+        {
+          "name": "generatexml",
+          "type": "boolean"
+        },
+        {
+          "name": "parse",
+          "type": "boolean"
+        },
+        {
+          "name": "section",
+          "type": "string"
+        },
+        {
+          "name": "diffto",
+          "type": "string"
+        },
+        {
+          "name": "difftotext",
+          "type": "string"
+        },
+        {
+          "name": "difftotextpst",
+          "type": "boolean"
+        },
+        {
+          "name": "contentformat",
+          "type": [
+            "text/x-wiki",
+            "text/javascript",
+            "application/json",
+            "text/css",
+            "text/plain"
+          ]
+        },
+        {
+          "name": "startid",
+          "type": "integer"
+        },
+        {
+          "name": "endid",
+          "type": "integer"
+        },
+        {
+          "name": "start",
+          "type": "timestamp"
+        },
+        {
+          "name": "end",
+          "type": "timestamp"
+        },
+        {
+          "name": "dir",
+          "type": [
+            "newer",
+            "older"
+          ]
+        },
+        {
+          "name": "user",
+          "type": "user"
+        },
+        {
+          "name": "excludeuser",
+          "type": "user"
+        },
+        {
+          "name": "tag",
+          "type": "string"
+        },
+        {
+          "name": "token",
+          "type": [
+            "rollback"
+          ]
+        },
+        {
+          "name": "continue",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "path": "query+siteinfo",
+      "parameters": [
+        {
+          "name": "prop",
+          "type": [
+            "general",
+            "namespaces",
+            "namespacealiases",
+            "specialpagealiases",
+            "magicwords",
+            "interwikimap",
+            "dbrepllag",
+            "statistics",
+            "usergroups",
+            "libraries",
+            "extensions",
+            "fileextensions",
+            "rightsinfo",
+            "restrictions",
+            "languages",
+            "languagevariants",
+            "skins",
+            "extensiontags",
+            "functionhooks",
+            "showhooks",
+            "variables",
+            "protocols",
+            "defaultoptions",
+            "uploaddialog"
+          ]
+        },
+        {
+          "name": "filteriw",
+          "type": [
+            "local",
+            "!local"
+          ]
+        },
+        {
+          "name": "showalldb",
+          "type": "boolean"
+        },
+        {
+          "name": "numberingroup",
+          "type": "boolean"
+        },
+        {
+          "name": "inlanguagecode",
+          "type": "string"
+        }
+      ]
+    }
+  ]
+}
