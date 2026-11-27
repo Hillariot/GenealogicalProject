@@ -1,0 +1,18 @@
+{
+  "kind": "historical OCR/extraction replay; no independent reference truth",
+  "capture_sha256": "997a7ae0454fa4a7bb55adb8e44fc95950a079971d871f427a41b814fe9ada8c",
+  "pages": 2,
+  "mentions_per_page": [
+    7,
+    9
+  ],
+  "facts_per_page": [
+    0,
+    0
+  ],
+  "graph_nodes": 16,
+  "automatic_relationships": 0,
+  "embedded_provenance_valid": true,
+  "official_acceptance": "NOT_EVALUATED",
+  "note": "Occurrences are not proven distinct people; archived attribution is fixture; no new OCR inference"
+}

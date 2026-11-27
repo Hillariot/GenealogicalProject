@@ -1,7 +1,7 @@
 {
   "id": "C-04",
-  "title": "C-04.1-C-04.5: genealogy graph, reanalysis and provenance history",
-  "description": "User-authorized C-04 offline library, bounded traversal, scoped C-02 reanalysis and immutable graph provenance/revision integration contracts; no Backend/schema/UI writes.",
+  "title": "C-04.1-C-04.6: genealogy graph, provenance and independent evaluation",
+  "description": "User-authorized offline graph, bounded traversal, scoped C-02 reanalysis, immutable provenance/revision contracts and C-04.6 final technical/independent quality evaluation; no Backend/schema/UI writes.",
   "assignee": "C",
   "direction": "genealogy",
   "priority": 2,
@@ -43,13 +43,15 @@
     "Dependency planner and scoped C-02 reanalysis preserving researcher decisions/history",
     "Reproducible synthetic benchmark and C-04.3-C-04.4-report.md",
     "C-04.5 node/edge provenance, immutable graph revision envelopes and Backend handoff protocol",
-    "Existing C-01/C-02 history reconstruction, detailed provenance verification and storage proposal without migrations"
+    "Existing C-01/C-02 history reconstruction, detailed provenance verification and storage proposal without migrations",
+    "C-04.6 offline evaluator for distinct people and strict automatic-edge precision with independent-corpus gates",
+    "Final graph regression, two connected cyclic 1000-person measurements, wheel verification and C-04.6-report.md; official customer acceptance NOT_EVALUATED without real references"
   ],
   "required_checks": [
     "stub-demo"
   ],
   "check_results": [],
-  "updated_at": "2026-11-27T01:59:04.902732+00:00",
+  "updated_at": "2026-11-27T02:30:16.801648+00:00",
   "cycle_id": null,
   "origin_task_id": null
 }
