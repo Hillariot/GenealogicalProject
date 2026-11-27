@@ -59,5 +59,6 @@ UNIT
 done
 sudo systemctl daemon-reload
 sudo systemctl enable --now istoki-gpu-manuscript istoki-gpu-crnn istoki-gpu-kansallis istoki-gpu-gateway
-echo "Services installed; gateway listens only on 127.0.0.1:8100."\necho "Next: provision reverse SSH using setup-reverse-ssh.sh and edge\x27s dedicated tunnel account."
+echo "Services installed; gateway listens only on 127.0.0.1:8100."
+echo "Next: provision reverse SSH using setup-reverse-ssh.sh and the dedicated edge tunnel account."
 echo "Check: systemctl status 'istoki-gpu-*' --no-pager"
