@@ -107,8 +107,10 @@ class Settings(BaseSettings):
                 or url.fragment
             ):
                 raise ValueError("OCR_NODE_URL must be an internal HTTP origin without credentials")
-            if not self.ocr_node_token or not self.ocr_node_token.get_secret_value():
-                raise ValueError("OCR_NODE_TOKEN is required for remote OCR")
+            if not self.ocr_node_token or len(self.ocr_node_token.get_secret_value()) < 32:
+                raise ValueError("OCR_NODE_TOKEN must be at least 32 characters")
+            if self.ocr_node_engine != "manuscript" and self.processing_enabled:
+                raise ValueError("Central page processing supports only OCR_NODE_ENGINE=manuscript")
         if (
             self.result_storage_root.absolute() == self.file_storage_root.absolute()
             or self.result_storage_root.absolute().is_relative_to(self.file_storage_root.absolute())
