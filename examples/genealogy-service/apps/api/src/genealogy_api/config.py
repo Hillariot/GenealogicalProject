@@ -88,14 +88,23 @@ class Settings(BaseSettings):
         if self.processing_enabled and not self.processing_handler:
             raise ValueError("PROCESSING_HANDLER is required when processing is enabled")
         if self.processing_enabled and self.processing_handler == "genealogy_api.pipeline:process":
-            if not self.ocr_node_url and (not self.ocr_catalog_path or not self.ocr_weights_root or not self.ocr_profile):
+            if not self.ocr_node_url and (
+                not self.ocr_catalog_path or not self.ocr_weights_root or not self.ocr_profile
+            ):
                 raise ValueError(
                     "Built-in pipeline requires OCR_CATALOG_PATH, OCR_WEIGHTS_ROOT, OCR_PROFILE"
                 )
         if self.ocr_node_url:
             from urllib.parse import urlsplit
             url = urlsplit(self.ocr_node_url)
-            if url.scheme != "http" or not url.hostname or url.username or url.password or url.query or url.fragment:
+            if (
+                url.scheme != "http"
+                or not url.hostname
+                or url.username
+                or url.password
+                or url.query
+                or url.fragment
+            ):
                 raise ValueError("OCR_NODE_URL must be an internal HTTP origin without credentials")
             if not self.ocr_node_token or not self.ocr_node_token.get_secret_value():
                 raise ValueError("OCR_NODE_TOKEN is required for remote OCR")
