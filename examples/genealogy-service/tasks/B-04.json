@@ -1,7 +1,7 @@
 {
   "id": "B-04",
-  "title": "B-04 Open List adapter: contracts and read-only API client",
-  "description": "User-authorized B-04.1/B-04.2 implementation and external API research; no identity merging, imports, UI or Git publication.",
+  "title": "B-04 Open List adapter: contracts, API, candidate search and structured extraction",
+  "description": "User-authorized B-04.1 through B-04.4; read-only external data and deterministic extraction, no merging, import, UI or Git publication.",
   "assignee": "B",
   "direction": "recognition",
   "priority": 2,
@@ -43,7 +43,7 @@
     "stub-demo"
   ],
   "check_results": [],
-  "updated_at": "2026-11-27T12:59:16.769612+00:00",
+  "updated_at": "2026-11-27T14:17:55.935149+00:00",
   "cycle_id": null,
   "origin_task_id": null
 }

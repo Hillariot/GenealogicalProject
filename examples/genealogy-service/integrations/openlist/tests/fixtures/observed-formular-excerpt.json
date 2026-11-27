@@ -1,0 +1,11 @@
+{
+  "kind": "observed_template_excerpt",
+  "observed_on": "2026-11-27",
+  "page_id": 2806009,
+  "revision_id": 51053747,
+  "revision_timestamp": "2026-04-03T17:02:57Z",
+  "title": "Новак Владимир Иосифович (1895)",
+  "api_url": "https://ru.openlist.wiki/api.php",
+  "scope": "Only the top-level template excerpt from a successful API read; not the full revision content.",
+  "wikitext_excerpt": "{{Шаблон:Формуляр\n|дата рождения=1895\n|дата ареста 1=22.03.1938\n|партийность=б/п\n|национальность=поляк\n|источники данных=Книга памяти Краснодарского края\n|пол=мужчина\n}}"
+}

@@ -410,6 +410,7 @@ class MediaWikiClient:
             revision_id=revision_id,
             retrieved_at=self._http.utcnow(),
             revision_timestamp=revision.get("timestamp"),
+            namespace=page.get("ns"),
             content=content,
             content_sha256=hashlib.sha256(content.encode("utf-8")).hexdigest(),
         )

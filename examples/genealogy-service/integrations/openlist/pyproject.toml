@@ -12,7 +12,8 @@ dependencies = ["pydantic>=2.7,<3", "genealogy-search>=0.1,<0.2", "genealogy-mat
 
 [project.optional-dependencies]
 mediawiki = ["httpx>=0.28,<0.29"]
-test = ["pytest>=8,<10", "httpx>=0.28,<0.29"]
+parsing = ["mwparserfromhell>=0.7,<0.8", "dateparser==1.5.1"]
+test = ["pytest>=8,<10", "httpx>=0.28,<0.29", "mwparserfromhell>=0.7,<0.8", "dateparser==1.5.1", "jsonschema>=4.21,<5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

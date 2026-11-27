@@ -123,6 +123,7 @@ class OpenListRecord(Model):
     revision_id: PageID
     retrieved_at: AwareDatetime
     revision_timestamp: AwareDatetime | None = None
+    namespace: int | None = Field(default=None, ge=-2, strict=True)
     content_format: Literal["wikitext"] = "wikitext"
     content: str = Field(max_length=2000000)
     content_sha256: Digest

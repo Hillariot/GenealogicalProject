@@ -27,3 +27,25 @@ __all__ = [
     "OpenListSearchRequest",
     "OpenListSearchResult",
 ]
+
+from .person_models import (
+    PersonCharacteristic,
+    PersonPlaceCriterion,
+    PersonSearchCandidate,
+    PersonSearchConfig,
+    PersonSearchPlan,
+    PersonSearchRequest,
+    PersonSearchResult,
+)
+from .person_search import OpenListPersonSearch
+
+__all__ += [
+    "OpenListPersonSearch",
+    "PersonCharacteristic",
+    "PersonPlaceCriterion",
+    "PersonSearchCandidate",
+    "PersonSearchConfig",
+    "PersonSearchPlan",
+    "PersonSearchRequest",
+    "PersonSearchResult",
+]
