@@ -137,7 +137,14 @@ class MediaWikiClient:
         parameter("query+siteinfo", "prop", ("general",))
         for name in ("search", "offset"):
             parameter("query+search", name)
-        parameter("query+search", "namespace", (0,))
+        namespace = parameter("query+search", "namespace").get("type")
+        # Observed MediaWiki 1.30 paraminfo uses a typed namespace selector,
+        # not an enumeration. Namespace 0 is MediaWiki's main namespace.
+        if namespace != "namespace" and not (
+            isinstance(namespace, list)
+            and any(type(value) is int and value == 0 for value in namespace)
+        ):
+            raise failure("unsupported_query", "Main-namespace search is unavailable")
         limit = parameter("query+search", "limit").get("max")
         positive_id(limit)
         self._snippets = "snippet" in sequence(parameter("query+search", "prop").get("type"))

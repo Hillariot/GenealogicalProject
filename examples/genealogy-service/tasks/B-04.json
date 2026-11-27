@@ -1,7 +1,7 @@
 {
   "id": "B-04",
-  "title": "B-04 Open List adapter: backend-ready read-only integration",
-  "description": "User-authorized B-04.1 through B-04.5: bounded candidate search, extraction and explainable refinement; no local data writes, merge, import, UI or Git publication.",
+  "title": "B-04 Open List adapter: final validation and integration readiness",
+  "description": "User-authorized B-04.1 through B-04.6: read-only adapter, final audit, bounded live verification and documentation. No local person writes, confirmation/import, deployment or Git publication.",
   "assignee": "B",
   "direction": "recognition",
   "priority": 2,
@@ -43,7 +43,7 @@
     "stub-demo"
   ],
   "check_results": [],
-  "updated_at": "2026-11-27T14:54:56.487450+00:00",
+  "updated_at": "2026-11-27T17:36:16.807887+00:00",
   "cycle_id": null,
   "origin_task_id": null
 }

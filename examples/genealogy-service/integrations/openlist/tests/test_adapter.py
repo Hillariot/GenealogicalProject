@@ -502,3 +502,42 @@ def test_structured_names_reuse_historical_normalization_and_dictionary(offline)
     r = result.items[0].relevance
     assert r.positives and r.uncertain and not r.negatives
     assert r.score > 35
+
+
+@pytest.mark.parametrize(
+    "content,criteria,maximum",
+    [
+        ("{{Формуляр|имя=Иван|имя=Иоанн}}", {"given_name": "Иван"}, 40),
+        (
+            "{{Формуляр|дата рождения=1900 н.ст.|дата рождения=около 1900 н.ст.}}",
+            {
+                "surname": "Иванов",
+                "dates": (
+                    DateFilter(
+                        semantic="birth",
+                        date=HistoricalDate(value="1900", precision="exact", calendar="gregorian"),
+                    ),
+                ),
+            },
+            20,
+        ),
+    ],
+)
+def test_alternatives_cannot_exceed_one_criterion_weight(offline, content, criteria, maximum):
+    h = Harness(replies({1: content}))
+    request = PersonSearchRequest(criteria=SearchQuery(**criteria))
+    result = h.run(offline, lambda: adapter(h).search(request))
+    relevance = result.items[0].relevance
+    assert relevance.score <= maximum
+    assert relevance.uncertain  # alternatives remain visible even with zero incremental impact
+
+
+def test_documented_synthetic_response_matches_backend_contract():
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "examples/search-result.synthetic.json"
+    result = BackendSearchResult.model_validate_json(path.read_text(encoding="utf-8"))
+    assert result.items[0].kind == "external_record"
+    assert result.items[0].relevance.algorithm_version == "b-04.6-1"
+    assert result.items[0].review_required and result.status == "complete"
+    assert result.items[0].source.source_id == "openlist:ru:1"

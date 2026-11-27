@@ -48,16 +48,22 @@ def refine(extraction, plan, config):
             and a.value.precision == "range"
         ]
         evaluated = [(a, *compare(a)) for a in known]
+        positive_credit = max(
+            (credit for _, state, credit, _ in evaluated if state == "positive"), default=0
+        )
         for kind in ("positive", "negative", "uncertain"):
             selected = [
                 (a, credit, detail) for a, state, credit, detail in evaluated if state == kind
             ]
             if not selected:
                 continue
+            credit = max(v[1] for v in selected)
+            if kind == "uncertain":
+                # Alternatives share a single criterion cap. Keep their evidence,
+                # but credit only what a stronger positive has not already earned.
+                credit = max(0, credit - positive_credit)
             impact = (
-                max(v[1] for v in selected) * WEIGHTS[group] / count
-                if kind != "negative"
-                else -PENALTIES[group] / count
+                credit * WEIGHTS[group] / count if kind != "negative" else -PENALTIES[group] / count
             )
             factors.append(
                 RelevanceFactor(
@@ -333,7 +339,7 @@ def refine(extraction, plan, config):
         score=round(max(0, min(100, sum(f.impact for f in factors))), 6),
         configuration_sha256=digest(
             [
-                "b-04.5-1",
+                "b-04.6-1",
                 config.model_dump(mode="json"),
                 normalizer.dictionary.model_dump(mode="json"),
                 WEIGHTS,

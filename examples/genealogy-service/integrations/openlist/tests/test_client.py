@@ -547,3 +547,30 @@ def test_invalid_compressed_content_is_a_typed_nonretryable_failure(offline):
     assert error.value.error.code == "invalid_response"
     assert len(h.queries) == 1
     assert response.is_closed
+
+
+def test_discovery_accepts_observed_namespace_parameter_type(offline):
+    """Real OpenList paraminfo uses type=namespace, not an enum of namespace IDs."""
+    import json
+    from pathlib import Path
+
+    fixture = json.loads(
+        (Path(__file__).parent / "fixtures/observed-paraminfo-subset.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    h = Harness(metadata={"paraminfo": {"modules": fixture["modules"]}})
+    metadata = h.run(offline, h.client.inspect_api)
+    assert metadata.max_search_limit == 500
+    assert h.client.capabilities.fields == ("text",)
+
+
+@pytest.mark.parametrize("namespace_type", ["string", "integer", [1, 2], None])
+def test_discovery_rejects_namespace_metadata_without_main_namespace(offline, namespace_type):
+    metadata = paraminfo()
+    module = next(m for m in metadata["paraminfo"]["modules"] if m["path"] == "query+search")
+    next(p for p in module["parameters"] if p["name"] == "namespace")["type"] = namespace_type
+    h = Harness(metadata=metadata)
+    with pytest.raises(OpenListAdapterError):
+        h.run(offline, h.client.inspect_api)
+    assert len(h.calls) == 1

@@ -1,7 +1,9 @@
-# OpenList — контракты, клиент, поиск и извлечение B-04.1–B-04.4
+# OpenList — адаптер B-04.1–B-04.6
 
 Владелец B. Пакет `genealogy-openlist`, Python 3.12+, src-layout.
-Клиент B-04.2, поиск B-04.3 и извлечение B-04.4 описаны ниже.
+Актуальная настройка, лицензии, rich API и ограничения: [OPERATIONS.md](OPERATIONS.md).
+Итоговая проверка: [B-04-final-report.md](../../../../B-04-final-report.md).
+Ниже сохранено описание компонентов B-04.1–B-04.5.
 Автоматическое установление идентичности и импорт не реализованы.
 Исследование API и ограничения среды: [B-04.1-report.md](../../../../B-04.1-report.md).
 
@@ -481,7 +483,7 @@ Discovery, частота, тайм-ауты отдельных операций
 - `items`: `kind=external_record`, `identity_status=unassessed`,
   `review_required=true`, extraction с точной ревизией/источником, relevance
   и retrieved_by. Локальный person_id не создаётся.
-- `relevance`: score 0–100, собственная версия b-04.5-1 и fingerprint,
+- `relevance`: score 0–100, собственная версия b-04.6-1 и fingerprint,
   positives/negatives/missing/uncertain на основе общего RelevanceFactor.
   Доступны запрошенные значения, IDs утверждений и исходные значения.
 - `pending`: найденные страницы, которые не удалось получить/обработать.

@@ -18,7 +18,7 @@ class BackendAdapterConfig(Model):
 
 class AdapterRelevance(Model):
     score: float = Field(ge=0, le=100, allow_inf_nan=False)
-    algorithm_version: Literal["b-04.5-1"] = "b-04.5-1"
+    algorithm_version: Literal["b-04.6-1"] = "b-04.6-1"
     configuration_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     positives: tuple[RelevanceFactor, ...] = ()
     negatives: tuple[RelevanceFactor, ...] = ()
