@@ -20,6 +20,9 @@ printf 'Provide the SAME 32+ character token you will put on central: '
 read -rs TOKEN
 echo
 [[ ${#TOKEN} -ge 32 && "$TOKEN" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "Token must be 32+ URL-safe characters" >&2; exit 1; }
+# The Manuscript registry resolves model metadata and copies verified local weights
+# into ~/.manuscript/models; it needs this narrowly scoped writable cache.
+mkdir -p "$HOME/.manuscript/registries" "$HOME/.manuscript/models"
 sudo install -d -m 750 /etc/istoki
 # Secrets never enter the Git repository; only root may read this file.
 printf 'ISTOKI_GPU_TOKEN=%s\n' "$TOKEN" | sudo tee /etc/istoki/gpu-node.env >/dev/null
@@ -28,6 +31,11 @@ sudo chmod 600 /etc/istoki/gpu-node.env
 for engine in manuscript crnn kansallis gateway; do
   unit="istoki-gpu-$engine.service"
   temp="$(mktemp)"
+  # Limit the exception to the manuscript worker; other units keep HOME read-only.
+  EXTRA_READ_WRITE=""
+  if [[ "$engine" == "manuscript" ]]; then
+    EXTRA_READ_WRITE="ReadWritePaths=$HOME/.manuscript"
+  fi
   cat > "$temp" <<UNIT
 [Unit]
 Description=Istoki GPU OCR $engine
@@ -49,6 +57,7 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
 ReadWritePaths=$ROOT
+$EXTRA_READ_WRITE
 LimitNOFILE=8192
 
 [Install]
