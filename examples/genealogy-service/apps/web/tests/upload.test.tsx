@@ -114,6 +114,38 @@ it('rejects a disallowed extension even with an image MIME, and empty files', ()
   );
   expect(validateFile(new File([], 'scan.png', { type: 'image/png' }))).toBe('Файл пустой');
 });
+it('previews GEDCOM before sending the confirmed file and its checksum', async () => {
+  const onSuccess = vi.fn();
+  const sha256 = 'a'.repeat(64);
+  const preview = vi.spyOn(api, 'previewGedcom').mockResolvedValue({
+    sha256,
+    version: '7.0',
+    people: [{ source_id: '@I1@', name: 'Иван Петров', events: [] }],
+    relationships: [],
+    warnings: [],
+  });
+  const confirm = vi.spyOn(api, 'confirmGedcom').mockResolvedValue(document);
+  const upload = vi.spyOn(api, 'upload');
+  renderForm({ onSuccess });
+  const file = new File(['gedcom'], 'family.ged');
+  fireEvent.change(screen.getByLabelText(/Скан документа/), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Название документа'), {
+    target: { value: 'Семья Петровых' },
+  });
+  fireEvent.submit(screen.getByRole('form'));
+  expect(preview).toHaveBeenCalledOnce();
+  expect(await screen.findByText('Иван Петров')).toBeVisible();
+  expect(preview.mock.calls[0][0]).toBe(file);
+  expect(confirm).not.toHaveBeenCalled();
+  expect(onSuccess).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить импорт' }));
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(document.id));
+  const submitted = confirm.mock.calls[0][0];
+  expect(submitted.get('file')).toBe(file);
+  expect(submitted.get('preview_sha256')).toBe(sha256);
+  expect(upload).not.toHaveBeenCalled();
+});
+
 it('does not send an invalid file or create an OCR request', () => {
   const upload = vi.spyOn(api, 'upload');
   renderForm();

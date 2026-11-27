@@ -108,9 +108,12 @@ async def process(context):
             for k in ["repository", "fond", "inventory", "file", "sheets", "description"]
         }
         pages = {p.id: p.page_number for p in document.pages}
-    if kind == "other" and context.kind != "extraction":
+        image_ids = {p.id for p in document.pages if p.original_file.mime_type.startswith("image/")}
+    image_pages = [page_id for page_id in context.page_ids if page_id in image_ids]
+    if kind == "other" and image_pages and context.kind != "extraction":
         raise PermanentProcessingError("Unsupported document type")
     texts = {}
+    failed = partial = ocr_timeout = False
     if context.kind == "extraction":
         async with results.database.transaction() as session:
             for id in frozen:
@@ -120,6 +123,17 @@ async def process(context):
         if set(texts) != set(context.page_ids):
             raise PermanentProcessingError("Incomplete frozen inputs")
     else:
+        async with results.database.transaction() as session:
+            for page_id in context.page_ids:
+                if page_id in image_ids:
+                    continue
+                version = await current_text_version(session, page_id)
+                if version is None:
+                    raise PermanentProcessingError("Source text is unavailable")
+                _, _, payload = await results._load(session, version.id, context.document_id)
+                text, fragments = extraction_input(payload, pages[page_id])
+                texts[page_id] = (version.id, text, fragments)
+    if context.kind != "extraction" and image_pages:
         if (
             not settings.ocr_catalog_path
             or not settings.ocr_weights_root
@@ -135,10 +149,7 @@ async def process(context):
                 entry["adapter"]["executable"] = str(Path(exe).resolve())
         if settings.ocr_profile not in catalog:
             raise PermanentProcessingError("Profile is absent")
-        failed = False
-        partial = False
-        ocr_timeout = False
-        for page_id in context.page_ids:
+        for page_id in image_pages:
             await context.report_stage("recognition")
             old = await results.published(context, page_id, "recognition")
             if old:
@@ -221,17 +232,15 @@ async def process(context):
             text, fragments = extraction_input(payload, pages[page_id])
             if text is not None:
                 texts[page_id] = (payload["artifact_version_id"], text, fragments)
-        if context.kind in {"integration", "recognition"}:
-            async with results.database.transaction() as session:
-                for page_id in context.page_ids:
-                    current = await current_text_version(session, page_id)
-                    if current is not None and current.artifact_kind == "correction":
-                        _, _, payload = await results._load(
-                            session, current.id, context.document_id
-                        )
-                        text, fragments = extraction_input(payload, pages[page_id])
-                        texts[page_id] = (current.id, text, fragments)
-        # Preserve successful/partial page outputs and extract available text even if other pages fail.
+    if image_pages and context.kind in {"integration", "recognition"}:
+        async with results.database.transaction() as session:
+            for page_id in context.page_ids:
+                current = await current_text_version(session, page_id)
+                if current is not None and current.artifact_kind == "correction":
+                    _, _, payload = await results._load(session, current.id, context.document_id)
+                    text, fragments = extraction_input(payload, pages[page_id])
+                    texts[page_id] = (current.id, text, fragments)
+    # Preserve successful/partial page outputs and extract available text even if other pages fail.
     extraction_failed = False
     extraction_temporary = False
     extracted_ids = []

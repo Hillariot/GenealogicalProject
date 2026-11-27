@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
+import type { GedcomPreview } from '../api/types';
+import { GedcomPreviewPanel } from './GedcomPreview';
 import { useAuth } from '../auth/AuthProvider';
 import { ErrorBox } from './common';
 import { kinds } from './common';
@@ -8,12 +10,17 @@ import { kinds } from './common';
 const configuredLimit = Number(import.meta.env.VITE_MAX_UPLOAD_BYTES);
 export const MAX_UPLOAD_BYTES =
   Number.isFinite(configuredLimit) && configuredLimit > 0 ? configuredLimit : 33554432;
-export function validateFile(file: File | undefined) {
-  if (!file) return 'Выберите изображение.';
+const isGedcom = (name: string) => /\.(ged|gedcom)$/i.test(name);
+
+export function validateFile(file: File | undefined, isNew = true) {
+  if (!file) return 'Выберите файл.';
   if (!file.size) return 'Файл пустой';
-  if (file.size > MAX_UPLOAD_BYTES)
-    return 'Файл превышает лимит ' + Math.round(MAX_UPLOAD_BYTES / 1048576) + ' МиБ.';
-  if (!/\.(jpe?g|png|tiff?|webp|bmp)$/i.test(file.name)) return 'Неподдерживаемый формат файла';
+  const limit = /\.(docx|txt|ged|gedcom)$/i.test(file.name)
+    ? Math.min(MAX_UPLOAD_BYTES, 8 * 1048576)
+    : MAX_UPLOAD_BYTES;
+  if (file.size > limit) return 'Файл превышает лимит ' + Math.round(limit / 1048576) + ' МиБ.';
+  if (!/\.(jpe?g|png|tiff?|webp|bmp|docx|txt)$/i.test(file.name) && !(isNew && isGedcom(file.name)))
+    return 'Неподдерживаемый формат файла';
   return '';
 }
 export function UploadForm({
@@ -30,6 +37,8 @@ export function UploadForm({
   const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const [fileName, setFileName] = useState('');
+  const [preview, setPreview] = useState<{ value: GedcomPreview; data: FormData } | null>(null);
+  const gedcom = !documentId && isGedcom(fileName);
   const locked = useRef(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -42,12 +51,12 @@ export function UploadForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locked.current || uncertain) return;
+    if (locked.current || uncertain || preview) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const input = form.elements.namedItem('file') as HTMLInputElement;
     const file = input.files?.[0];
-    const validation = validateFile(file);
+    const validation = validateFile(file, !documentId);
     if (validation || !file) {
       setError(validation);
       return;
@@ -67,23 +76,52 @@ export function UploadForm({
     setBusy(true);
     setError('');
     controller.current = new AbortController();
+    let saved = false;
     try {
-      const result = await api.upload(data, documentId, controller.current.signal);
-      if (!controller.current.signal.aborted) onSuccess(documentId || result.id);
+      if (isGedcom(file.name)) {
+        const value = await api.previewGedcom(file, controller.current.signal);
+        if (!controller.current.signal.aborted) setPreview({ value, data });
+      } else {
+        const result = await api.upload(data, documentId, controller.current.signal);
+        if (!controller.current.signal.aborted) {
+          saved = true;
+          onSuccess(documentId || result.id);
+        }
+      }
     } catch (error) {
       if (!isAbort(error)) {
         setError(errorText(error));
         if (
+          !isGedcom(file.name) &&
           error instanceof ApiError &&
           (error.status === 0 || error.status === 408 || error.status >= 500)
         )
           setUncertain(true);
       }
-      locked.current = false;
     } finally {
+      locked.current = saved;
       setBusy(false);
     }
   }
+
+  async function confirm() {
+    if (!preview || locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    setError('');
+    controller.current = new AbortController();
+    preview.data.set('preview_sha256', preview.value.sha256);
+    try {
+      const result = await api.confirmGedcom(preview.data, controller.current.signal);
+      if (!controller.current.signal.aborted) onSuccess(result.id);
+    } catch (error) {
+      if (!isAbort(error)) setError(errorText(error));
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  }
+
   const field = (name: string, label: string, maxLength = 4000) => (
     <label key={name}>
       {label}
@@ -96,16 +134,19 @@ export function UploadForm({
       className="upload-form"
       aria-label={documentId ? 'Добавить страницу' : 'Загрузить документ'}
     >
-      <fieldset disabled={busy || uncertain}>
-        <legend>{documentId ? 'Следующая страница' : '01 / Изображение и описание'}</legend>
+      <fieldset disabled={busy || uncertain || !!preview}>
+        <legend>{documentId ? 'Следующая страница' : 'Файл и описание'}</legend>
         <div className="file-picker">
           <label className="file-trigger">
-            <span className="sr-only">Скан документа</span>
+            <span className="sr-only">Скан документа или текстовый файл</span>
             <input
               className="file-input"
               name="file"
               type="file"
-              accept=".png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp"
+              accept={
+                '.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.docx,.txt' +
+                (documentId ? '' : ',.ged,.gedcom')
+              }
               required
               onChange={(event) => setFileName(event.target.files?.[0]?.name || '')}
             />
@@ -117,12 +158,13 @@ export function UploadForm({
             {fileName || 'Файл не выбран'}
           </span>
           <small>
-            JPEG, PNG, TIFF, WebP, BMP · до {Math.round(MAX_UPLOAD_BYTES / 1048576)} МиБ
+            JPEG, PNG, TIFF, WebP, BMP · до {Math.round(MAX_UPLOAD_BYTES / 1048576)} МиБ. DOCX, TXT
+            {!documentId && ', GED, GEDCOM'} · до {Math.min(8, MAX_UPLOAD_BYTES / 1048576)} МиБ.
           </small>
         </div>
         <p className="muted">
-          Каждый скан загружается отдельной страницей. Окончательную проверку формата, размера и
-          числа кадров выполняет сервер.
+          Каждый скан или текстовый файл загружается отдельной страницей
+          {!documentId && '. Для GEDCOM доступен предварительный просмотр'}.
         </p>
         {!documentId && (
           <div className="form-grid">
@@ -135,16 +177,20 @@ export function UploadForm({
                 placeholder="Например, метрическая книга села Ивановского за 1897 год"
               />
             </label>
-            <label className="wide">
-              Тип документа
-              <select name="kind" defaultValue="metric_book">
-                {(['newspaper', 'metric_book', 'revision_list'] as const).map((kind) => (
-                  <option key={kind} value={kind}>
-                    {kinds[kind]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {gedcom ? (
+              <input type="hidden" name="kind" value="other" />
+            ) : (
+              <label className="wide">
+                Тип документа
+                <select name="kind" defaultValue="metric_book">
+                  {(['newspaper', 'metric_book', 'revision_list', 'other'] as const).map((kind) => (
+                    <option key={kind} value={kind}>
+                      {kinds[kind]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="wide">
               Описание
               <textarea name="description" rows={3} maxLength={4000} />
@@ -152,7 +198,7 @@ export function UploadForm({
           </div>
         )}
       </fieldset>
-      <fieldset disabled={busy || uncertain}>
+      <fieldset disabled={busy || uncertain || !!preview}>
         <legend>{documentId ? 'Реквизиты страницы' : '02 / Архивные реквизиты'}</legend>
         <div className="form-grid">
           {!documentId && (
@@ -185,6 +231,7 @@ export function UploadForm({
           )}
         </div>
       </fieldset>
+      {preview && <GedcomPreviewPanel preview={preview.value} />}
       {error && <ErrorBox message={error} />}
       {uncertain && (
         <div className="warning">
@@ -209,9 +256,40 @@ export function UploadForm({
       )}
       <div className="form-footer">
         <span className="muted">Оригинал сохраняется без изменения.</span>
-        <button className="primary" type="submit" disabled={busy || uncertain}>
-          {busy ? 'Сохраняем…' : documentId ? 'Добавить страницу' : 'Загрузить документ'}
-        </button>
+        {preview ? (
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setPreview(null);
+                setError('');
+              }}
+            >
+              Вернуться к файлу
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void confirm()}
+            >
+              {busy ? 'Импортируем…' : 'Подтвердить импорт'}
+            </button>
+          </>
+        ) : (
+          <button className="primary" type="submit" disabled={busy || uncertain}>
+            {busy
+              ? gedcom
+                ? 'Читаем файл…'
+                : 'Сохраняем…'
+              : gedcom
+                ? 'Предварительный просмотр'
+                : documentId
+                  ? 'Добавить страницу'
+                  : 'Загрузить документ'}
+          </button>
+        )}
       </div>
     </form>
   );

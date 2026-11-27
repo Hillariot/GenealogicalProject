@@ -8,7 +8,10 @@ from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
 from genealogy_api.database import Database
+from genealogy_api.deletion_models import DocumentDeletion
+from genealogy_api.document_text import GEDCOM, TEXT_EXTENSIONS
 from genealogy_api.file_storage import FileMetadata, FileStorage, StagedFile, filename_mime
+from genealogy_api.gedcom import Gedcom
 from genealogy_api.models import ArchiveReference, Document, DocumentPage, StoredFile
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.schemas.documents import (
@@ -22,6 +25,7 @@ from genealogy_api.schemas.documents import (
     PageUpload,
 )
 from genealogy_api.service_errors import ServiceError
+from genealogy_api.services.auth import Principal
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +38,9 @@ def page_read(page: DocumentPage, original: StoredFile) -> PageRead:
         archive_sheet=page.archive_sheet,
         scan_number=page.scan_number,
         original_file=FileRead.model_validate(original),
-        image_url=f"/api/v1/documents/{page.document_id}/pages/{page.id}/image",
+        image_url=f"/api/v1/documents/{page.document_id}/pages/{page.id}/image"
+        if original.mime_type.startswith("image/")
+        else None,
     )
 
 
@@ -106,14 +112,39 @@ class DocumentService:
         metadata: PageUpload,
         document_id: str | None,
         filename: str | None = None,
+        *,
+        author_id: str | None = None,
+        gedcom: Gedcom | None = None,
+        principal: Principal | None = None,
     ):
+        from genealogy_api.services.results import ResultService, stable_id
+
         expected_mime = filename_mime(filename) if filename is not None else None
-        staged = await run_in_threadpool(self.storage.stage, source)
+        if expected_mime == GEDCOM and gedcom is None:
+            raise ServiceError(415, "Используйте предварительный просмотр для импорта GEDCOM")
+        text_upload = expected_mime in TEXT_EXTENSIONS.values()
+        if text_upload and (not author_id or self.settings is None):
+            raise ServiceError(403, "Для загрузки текста требуется исследователь")
+        import_id = stable_id("gedcom-import", author_id, gedcom.digest) if gedcom else None
+        staged = (
+            await run_in_threadpool(self.storage.stage, source, text_mime=expected_mime)
+            if text_upload
+            else await run_in_threadpool(self.storage.stage, source)
+        )
         try:
             if expected_mime is not None and staged.metadata.mime_type != expected_mime:
                 raise ServiceError(415, "Формат содержимого файла не соответствует расширению")
+            if gedcom and staged.metadata.sha256 != gedcom.digest:
+                raise ServiceError(409, "Контрольная сумма оригинала GEDCOM изменилась")
             async with self.database.transaction() as session:
                 repository = DocumentRepository(session)
+                if import_id:
+                    await repository.lock_upload(import_id.removeprefix("id_"))
+                    if await repository.lock_document(import_id) is not None:
+                        await run_in_threadpool(self.storage.discard, staged)
+                        return document_read(await repository.get(import_id))
+                    if await session.get(DocumentDeletion, import_id) is not None:
+                        raise ServiceError(409, "Этот импорт GEDCOM был удалён")
                 await repository.lock_upload(staged.metadata.key)
                 if document_id is None:
                     assert isinstance(metadata, DocumentUpload)
@@ -124,6 +155,8 @@ class DocumentService:
                         else metadata.description,
                         description=metadata.description,
                     )
+                    if import_id:
+                        document.id = import_id
                     document.archive_reference = ArchiveReference(
                         repository=metadata.repository,
                         fond=metadata.fond,
@@ -138,6 +171,9 @@ class DocumentService:
                     document = await repository.lock_document(document_id)
                     if document is None:
                         raise ServiceError(404, "Document not found")
+                    first = await repository.get(document_id)
+                    if any(p.original_file.mime_type == GEDCOM for p in first.pages):
+                        raise ServiceError(409, "Импорт GEDCOM хранится отдельным документом")
                     if await repository.has_page_number(document_id, metadata.page_number):
                         raise ServiceError(409, "Page number already exists for this document")
                     document.updated_at = func.current_timestamp()
@@ -157,13 +193,43 @@ class DocumentService:
                 )
                 session.add(page)
                 await session.flush()
+                if text_upload:
+                    results = ResultService(self.database, self.settings)
+                    if document.source_id is None:
+                        document.source_id = stable_id("source", document.id)
+                    document = await repository.get(document.id)
+                    source_version, snapshot = await results.record_source_text(
+                        session,
+                        document,
+                        page,
+                        gedcom.text if gedcom else staged.text,
+                        original,
+                        author_id,
+                    )
+                    if gedcom:
+                        from genealogy_api.services.gedcom_import import record_import
+
+                        await record_import(
+                            session,
+                            results,
+                            document,
+                            page,
+                            source_version,
+                            snapshot,
+                            gedcom,
+                            principal,
+                        )
                 if document_id is None:
-                    document = await DocumentRepository(session).get(document.id)
+                    document = await repository.get(document.id)
                     result = document_read(document)
                 else:
                     result = page_read(page, original)
                 await run_in_threadpool(self.storage.publish, staged)
-                if self.settings is not None and self.settings.auto_process_uploads:
+                if (
+                    gedcom is None
+                    and self.settings is not None
+                    and self.settings.auto_process_uploads
+                ):
                     from genealogy_api.services.queue import JobQueueService
 
                     await JobQueueService(
@@ -177,9 +243,31 @@ class DocumentService:
             raise
 
     async def create(
-        self, source: BinaryIO, metadata: DocumentUpload, *, filename: str | None = None
+        self,
+        source: BinaryIO,
+        metadata: DocumentUpload,
+        *,
+        filename: str | None = None,
+        author_id: str | None = None,
     ) -> DocumentRead:
-        return await self._upload(source, metadata, None, filename)
+        return await self._upload(source, metadata, None, filename, author_id=author_id)
+
+    async def import_gedcom(
+        self,
+        source: BinaryIO,
+        metadata: DocumentUpload,
+        parsed: Gedcom,
+        principal: Principal,
+    ) -> DocumentRead:
+        return await self._upload(
+            source,
+            metadata.model_copy(update={"kind": "other"}),
+            None,
+            "import.ged",
+            author_id=principal.id,
+            gedcom=parsed,
+            principal=principal,
+        )
 
     async def add_page(
         self,
@@ -188,9 +276,10 @@ class DocumentService:
         metadata: PageUpload,
         *,
         filename: str | None = None,
+        author_id: str | None = None,
     ) -> PageRead:
         try:
-            return await self._upload(source, metadata, document_id, filename)
+            return await self._upload(source, metadata, document_id, filename, author_id=author_id)
         except IntegrityError as exc:
             constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", "")
             if constraint == "uq_document_pages_document_id_page_number":

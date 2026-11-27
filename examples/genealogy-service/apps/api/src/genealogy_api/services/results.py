@@ -8,6 +8,7 @@ from genealogy_ocr.result import OCRDocumentResult
 from sqlalchemy import case, func, select
 from starlette.concurrency import run_in_threadpool
 
+from genealogy_api.document_text import GEDCOM
 from genealogy_api.json_storage import JsonStorage
 from genealogy_api.models import (
     ArtifactPayload,
@@ -47,13 +48,13 @@ def stable_id(*parts):
 
 
 def text_of(payload):
-    if payload["stage"] == "correction":
+    if payload["stage"] in {"correction", "source_text"}:
         return payload["data"]["text"]
     if payload["stage"] == "recognition":
         data = payload["data"]
         chosen = data["attempts"][-1]["result"]
         return None if data["status"] == "failed" else chosen["recognized_text"]
-    raise ServiceError(409, "Version is not an OCR text or correction")
+    raise ServiceError(409, "Version does not contain source text")
 
 
 def text_versions():
@@ -62,7 +63,7 @@ def text_versions():
         select(ArtifactVersion)
         .join(ArtifactPayload, ArtifactPayload.artifact_version_id == ArtifactVersion.id)
         .where(
-            (ArtifactVersion.artifact_kind == "correction")
+            ArtifactVersion.artifact_kind.in_(("correction", "source_text"))
             | (
                 (ArtifactVersion.artifact_kind == "recognition")
                 & (ArtifactPayload.payload["data"]["status"].as_string() != "failed")
@@ -92,6 +93,25 @@ async def current_extraction(session, page_id, text_id):
         )
         .limit(1)
     )
+
+
+def source_snapshot(document, text):
+    archive = document.archive_reference
+    return {
+        "id": document.source_id,
+        "kind": "archive"
+        if archive and archive.repository
+        else "newspaper"
+        if document.kind == "newspaper"
+        else "other",
+        "title": document.title,
+        "url": None,
+        "original_text": text,
+        "archive_description": {
+            key: getattr(archive, key, None)
+            for key in ("repository", "fond", "inventory", "file", "sheets", "description")
+        },
+    }
 
 
 def public_payload(payload):
@@ -268,11 +288,42 @@ class ResultService:
                 status="not_processed"
                 if aggregate is None
                 else "partial"
-                if len(results) != len(views)
+                if len(results) != sum(view.page.image_url is not None for view in views)
                 else aggregate.status,
                 pages=views,
                 result=aggregate,
             )
+
+    async def record_source_text(self, session, document, page, text, original, author_id):
+        user = await session.get(User, author_id)
+        if user is None or not user.is_active or user.role != "researcher":
+            raise ServiceError(403, "An active researcher record is required")
+        version_id = stable_id("source-text", page.id, original.sha256)
+        snapshot = source_snapshot(document, text)
+        payload = {
+            "schema_version": "1.0",
+            "stage": "source_text",
+            "document_id": document.id,
+            "page_id": page.id,
+            "artifact_version_id": version_id,
+            "input_version_id": None,
+            "data": {
+                "text": text,
+                "mime_type": original.mime_type,
+                "original_sha256": original.sha256,
+            },
+            "source_snapshot": snapshot,
+        }
+        version = await self._record(
+            session,
+            version_id,
+            document.id,
+            page.id,
+            "source_text",
+            payload,
+            author_id=author_id,
+        )
+        return version, snapshot
 
     async def _record(
         self,
@@ -427,7 +478,8 @@ class ResultService:
             if stage == "recognition":
                 original = await session.get(StoredFile, page.original_file_id)
                 if (
-                    data["source"]["image"]["sha256"] != original.sha256
+                    not original.mime_type.startswith("image/")
+                    or data["source"]["image"]["sha256"] != original.sha256
                     or data["processing_id"] != stable_id(context.attempt_id, page_id)
                     or data["source"]["image_id"] != stable_id("image", page_id)
                 ):
@@ -503,7 +555,7 @@ class ResultService:
                 if (
                     stage == "extraction"
                     and job.kind in {"integration", "recognition"}
-                    and parent.artifact_kind != "correction"
+                    and parent.artifact_kind not in {"correction", "source_text"}
                     and not (
                         parent.artifact_kind == "recognition"
                         and parent_payload["job_id"] == job.id
@@ -532,7 +584,6 @@ class ResultService:
                 else data["request"]["source_id"]
             ) != document.source_id:
                 raise ServiceError(409, "Payload source id differs")
-            archive = document.archive_reference
             original_text = (
                 data["attempts"][-1]["result"]["recognized_text"]
                 if stage == "recognition"
@@ -544,21 +595,7 @@ class ResultService:
                 "scan_number": page.scan_number,
                 "document_description": document.description,
             }
-            payload["source_snapshot"] = {
-                "id": document.source_id,
-                "kind": "archive"
-                if archive and archive.repository
-                else "newspaper"
-                if document.kind == "newspaper"
-                else "other",
-                "title": document.title,
-                "url": None,
-                "original_text": original_text or "",
-                "archive_description": {
-                    k: getattr(archive, k, None)
-                    for k in ["repository", "fond", "inventory", "file", "sheets", "description"]
-                },
-            }
+            payload["source_snapshot"] = source_snapshot(document, original_text or "")
             await self._record(
                 session,
                 version_id,
@@ -615,6 +652,8 @@ class ResultService:
                 raise ServiceError(404, "Document not found")
             parent, file, payload = await self._load(session, parent_id, document_id)
             text_of(payload)
+            if payload["data"].get("mime_type") == GEDCOM:
+                raise ServiceError(409, "Исходный GEDCOM фиксируется при импорте")
             if file.sha256 != body.based_on_sha256:
                 raise ServiceError(409, "Correction base checksum differs")
             user = await session.get(User, authenticated_user_id)

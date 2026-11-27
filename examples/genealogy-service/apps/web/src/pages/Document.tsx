@@ -18,9 +18,7 @@ export function NewDocument() {
         <div>
           <p className="eyebrow">ПОПОЛНЕНИЕ АРХИВА</p>
           <h1>Новый документ</h1>
-          <p className="muted">
-            Начните с первого скана. Остальные страницы можно добавить в карточке.
-          </p>
+          <p className="muted">Загрузите скан, текстовый документ или файл GEDCOM.</p>
         </div>
       </header>
       <section className="panel form-panel">
@@ -81,6 +79,9 @@ export function DocumentPage() {
         Загружаем документ…
       </div>
     );
+  const gedcom = document.pages.some(
+    (page) => page.original_file.mime_type === 'application/x-gedcom',
+  );
   const nextPage = Math.max(0, ...document.pages.map((page) => page.page_number)) + 1;
   return (
     <>
@@ -120,7 +121,7 @@ export function DocumentPage() {
           {notice}
         </p>
       )}
-      {user?.role === 'researcher' && (
+      {user?.role === 'researcher' && !gedcom && (
         <details className="panel form-panel add-page">
           <summary>Добавить страницу</summary>
           {guard.dirty ? (

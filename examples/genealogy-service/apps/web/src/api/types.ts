@@ -10,6 +10,7 @@ export type Summary = Schemas['DocumentSummary'];
 export type Kind = Summary['kind'];
 export type Archive = Schemas['ArchiveRead'];
 export type Page = Schemas['PageRead'];
+export type GedcomPreview = Schemas['GedcomPreview'];
 export type Document = Schemas['DocumentRead'];
 export type DocumentDeletion = Schemas['DocumentDeletionRead'];
 export type DocumentList = Schemas['DocumentList'];

@@ -6,6 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
 
+from genealogy_api.document_text import GEDCOM
 from genealogy_api.file_storage import FileMetadata
 from genealogy_api.models import Document, JobOutbox, ProcessingJob, ProcessingJobAttempt
 from genealogy_api.processing import SAFE_ERRORS, LeaseLost
@@ -78,7 +79,16 @@ class JobQueueService:
             if self.settings.processing_handler == "genealogy_api.pipeline:process"
             else "recognition"
         )
-        document = await session.get(Document, document_id)
+        document = await DocumentRepository(session).get(document_id)
+        if document is None:
+            raise ServiceError(404, "Document not found")
+        if kind != "genealogy" and any(p.original_file.mime_type == GEDCOM for p in document.pages):
+            raise ServiceError(409, "Сведения GEDCOM уже сохранены при подтверждении импорта")
+        if ocr_page_id is not None and any(
+            p.id == ocr_page_id and not p.original_file.mime_type.startswith("image/")
+            for p in document.pages
+        ):
+            raise ServiceError(415, "Для текстовой страницы распознавание скана не требуется")
         if document.source_id is None:
             from genealogy_api.services.results import stable_id
 
