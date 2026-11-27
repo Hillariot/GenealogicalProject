@@ -1,0 +1,120 @@
+{
+  "kind": "synthetic technical measurement, not customer acceptance or production SLA",
+  "hardware": {
+    "os": "Windows-11-10.0.22631-SP0",
+    "cpu": "Intel64 Family 6 Model 165 Stepping 3, GenuineIntel",
+    "logical_cpus": 12,
+    "physical_memory_bytes": 17040150528,
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+    "architecture": "AMD64"
+  },
+  "memory_measurement": "tracemalloc peak additional Python allocation per stage; not process RSS",
+  "scenarios": [
+    {
+      "shape": "chain",
+      "connected": true,
+      "cycle_present": true,
+      "unique_nodes": 1000,
+      "unique_edges": 1000,
+      "snapshot_id": "65e8320817f18f99d3a5679b01575f4d0e8811cf10c8cf4bc9aae9452bb0ff38",
+      "deterministic_rebuild": true,
+      "no_input_mutation": true,
+      "prepare": {
+        "seconds": 0.25808,
+        "peak_allocated_bytes": 6229272
+      },
+      "build": {
+        "seconds": 2.434267,
+        "peak_allocated_bytes": 49436426
+      },
+      "index": {
+        "seconds": 0.03892,
+        "peak_allocated_bytes": 1226113
+      },
+      "full_walk": {
+        "seconds": 0.029213,
+        "peak_allocated_bytes": 154352
+      },
+      "all_pages": {
+        "seconds": 0.062107,
+        "peak_allocated_bytes": 504484
+      },
+      "repeat_build": {
+        "seconds": 2.466157,
+        "peak_allocated_bytes": 49416820
+      },
+      "paging": {
+        "pages": 40,
+        "truncation_reasons": [
+          "max_nodes"
+        ],
+        "nodes": 1000,
+        "edges": 1000
+      },
+      "graph_config": {
+        "publication_threshold": 35.0
+      },
+      "full_limits": {
+        "max_nodes": 1000,
+        "max_edges": 10000,
+        "max_steps": 100000,
+        "max_neighbors": 10000,
+        "time_budget_seconds": 60.0
+      },
+      "algorithm_version": "genealogy-graph-0.1"
+    },
+    {
+      "shape": "complex",
+      "connected": true,
+      "cycle_present": true,
+      "unique_nodes": 1000,
+      "unique_edges": 1004,
+      "snapshot_id": "ad548038bd45213acef9c35a4ea6b282988f1f6851e616799cdd04e826716ee3",
+      "deterministic_rebuild": true,
+      "no_input_mutation": true,
+      "prepare": {
+        "seconds": 0.261857,
+        "peak_allocated_bytes": 6223112
+      },
+      "build": {
+        "seconds": 2.449415,
+        "peak_allocated_bytes": 49339425
+      },
+      "index": {
+        "seconds": 0.040306,
+        "peak_allocated_bytes": 1230025
+      },
+      "full_walk": {
+        "seconds": 0.030632,
+        "peak_allocated_bytes": 189616
+      },
+      "all_pages": {
+        "seconds": 0.143654,
+        "peak_allocated_bytes": 598607
+      },
+      "repeat_build": {
+        "seconds": 2.439085,
+        "peak_allocated_bytes": 49322835
+      },
+      "paging": {
+        "pages": 40,
+        "truncation_reasons": [
+          "max_nodes"
+        ],
+        "nodes": 1000,
+        "edges": 1004
+      },
+      "graph_config": {
+        "publication_threshold": 35.0
+      },
+      "full_limits": {
+        "max_nodes": 1000,
+        "max_edges": 10000,
+        "max_steps": 100000,
+        "max_neighbors": 10000,
+        "time_budget_seconds": 60.0
+      },
+      "algorithm_version": "genealogy-graph-0.1"
+    }
+  ]
+}

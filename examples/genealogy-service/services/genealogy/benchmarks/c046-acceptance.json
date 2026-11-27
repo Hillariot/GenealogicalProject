@@ -1,0 +1,20 @@
+{
+  "all_automatic_relationships": null,
+  "correct_automatic_relationships": null,
+  "correctly_identified_distinct_people": null,
+  "criteria": {
+    "9.1": "NOT_EVALUATED",
+    "9.2": "NOT_EVALUATED",
+    "9.3": "NOT_EVALUATED",
+    "9.4": "NOT_EVALUATED"
+  },
+  "official_acceptance": "NOT_EVALUATED",
+  "person_detection_percentage": null,
+  "person_detection_rate": null,
+  "reasons": [
+    "Independent customer images, 50-person truth/tree and identity map not supplied"
+  ],
+  "reference_people": null,
+  "relationship_precision": null,
+  "rules_version": "c046-distinct-people-and-c028-edges-1"
+}
