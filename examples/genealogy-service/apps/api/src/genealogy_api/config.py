@@ -96,6 +96,7 @@ class Settings(BaseSettings):
                 )
         if self.ocr_node_url:
             from urllib.parse import urlsplit
+
             url = urlsplit(self.ocr_node_url)
             if (
                 url.scheme != "http"
