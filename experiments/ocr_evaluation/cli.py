@@ -24,6 +24,11 @@ def main() -> int:
     parser.add_argument("--document-type", choices=["newspaper", "metric_book", "revision_list"])
     parser.add_argument("--include-synthetic", action="store_true")
     parser.add_argument("--no-soft", action="store_true")
+    parser.add_argument(
+        "--approved-pages-only",
+        action="store_true",
+        help="Restrict the page cohort to approved references",
+    )
     args = parser.parse_args()
     try:
         config = (
@@ -39,6 +44,8 @@ def main() -> int:
             config.include_synthetic = True
         if args.no_soft:
             config.soft_enabled = False
+        if args.approved_pages_only:
+            config.approved_pages_only = True
         report = evaluate_dataset(args.benchmark_root, args.results, config)
         export_report(report, args.output)
         print(
