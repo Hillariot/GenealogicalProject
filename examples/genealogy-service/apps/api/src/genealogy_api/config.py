@@ -6,6 +6,8 @@ from pydantic import Field, RedisDsn, SecretStr, field_validator, model_validato
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
+GPUOCREngine = Literal["manuscript", "crnn", "kansallis"]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -43,7 +45,9 @@ class Settings(BaseSettings):
     max_result_bytes: int = Field(default=16777216, ge=1024, le=67108864)
     ocr_node_url: str | None = None
     ocr_node_token: SecretStr | None = Field(default=None, repr=False)
-    ocr_node_engine: Literal["manuscript"] = "manuscript"
+    ocr_node_engine: GPUOCREngine = "manuscript"
+    ocr_node_compare_engines: list[GPUOCREngine] = Field(default_factory=list, max_length=2)
+    ocr_node_compare_document_id: str | None = Field(default=None, min_length=1, max_length=128)
     ocr_python: str = "python"
     ocr_catalog_path: Path | None = None
     ocr_weights_root: Path | None = None
@@ -82,6 +86,7 @@ class Settings(BaseSettings):
         "ocr_profile",
         "ocr_node_url",
         "ocr_node_token",
+        "ocr_node_compare_document_id",
         mode="before",
     )
     @classmethod
@@ -113,6 +118,14 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def processing_configuration(self):
+        if self.ocr_node_compare_engines:
+            engines = [self.ocr_node_engine, *self.ocr_node_compare_engines]
+            if len(engines) != len(set(engines)):
+                raise ValueError("OCR primary and comparison engines must be distinct")
+            if not self.ocr_node_url or not self.ocr_node_compare_document_id:
+                raise ValueError(
+                    "GPU comparison requires OCR_NODE_URL and OCR_NODE_COMPARE_DOCUMENT_ID"
+                )
         if self.processing_enabled and not self.processing_handler:
             raise ValueError("PROCESSING_HANDLER is required when processing is enabled")
         if (

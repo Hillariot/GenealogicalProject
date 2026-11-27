@@ -76,6 +76,8 @@ services:
     environment:
       <<: *backend-environment
       OCR_NODE_TOKEN: ${OCR_NODE_TOKEN:-}
+      OCR_NODE_COMPARE_ENGINES: "${OCR_NODE_COMPARE_ENGINES:-[]}"
+      OCR_NODE_COMPARE_DOCUMENT_ID: ${OCR_NODE_COMPARE_DOCUMENT_ID:-}
     command: ["python", "-m", "genealogy_api.worker"]
     volumes:
       - files_data:/data/files:ro

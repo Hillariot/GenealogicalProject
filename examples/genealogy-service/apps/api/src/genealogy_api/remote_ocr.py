@@ -1,7 +1,9 @@
-"""Backend transport for the existing private GPU Manuscript page endpoint."""
+"""Backend transport for the existing private GPU Gateway page and line endpoints."""
 
 import asyncio
+import json
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from time import monotonic
 from typing import Literal
@@ -9,22 +11,29 @@ from typing import Literal
 import httpx
 from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
-from genealogy_ocr.data import Result
+from genealogy_ocr.data import Box, Result
+from genealogy_ocr.layout import detect_layout
 from genealogy_ocr.local import safe_path
 from genealogy_ocr.service import failed
+from PIL import Image
 from pydantic import BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from genealogy_api.config import Settings
+from genealogy_api.config import GPUOCREngine, Settings
 
-REMOTE_PROFILE = "gpu-manuscript"
 MAX_IMAGE_BYTES = 32 * 1024 * 1024
+MAX_WORKER_INPUT_BYTES = 20 * 1024 * 1024
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+GPU_DEVICE = {"manuscript": "cuda:0", "crnn": "cuda:1", "kansallis": "cuda:2"}
 
 
-class GatewayPage(BaseModel):
-    engine: Literal["manuscript"]
-    scope: Literal["page"]
+def remote_profile(engine: GPUOCREngine) -> str:
+    return f"gpu-{engine}"
+
+
+class GatewayResult(BaseModel):
+    engine: GPUOCREngine
+    scope: Literal["page", "line"]
     text: str
     model_version: str = Field(default="gpu-node-unversioned", min_length=1, max_length=256)
 
@@ -52,31 +61,48 @@ def read_verified_image(page: PageRequest, work: Path) -> bytes:
     with safe_path(work, page.image.path).open("rb") as source:
         raw = source.read(MAX_IMAGE_BYTES + 1)
     if len(raw) > MAX_IMAGE_BYTES:
-        raise RemoteOCRError("OCR_NODE_REJECTED", "Page exceeds the GPU Gateway's 32 MiB limit")
+        raise RemoteOCRError("OCR_NODE_REJECTED", "Source exceeds the GPU OCR input limit")
     if sha256(raw).hexdigest() != page.image.sha256:
         raise RemoteOCRError("OCR_NODE_REJECTED", "GPU OCR source checksum differs")
     return raw
 
 
-async def request_page(settings: Settings, token: str, raw: bytes) -> GatewayPage:
-    timeout = settings.ocr_page_timeout_seconds
-    endpoint = f"{settings.ocr_node_url}/v1/ocr/{settings.ocr_node_engine}"
+def decode_page(page: PageRequest, raw: bytes) -> Image.Image:
+    try:
+        with Image.open(BytesIO(raw)) as source:
+            if (
+                source.size != (page.image.width, page.image.height)
+                or getattr(source, "n_frames", 1) != 1
+            ):
+                raise ValueError("Unexpected page dimensions or frame count")
+            return source.convert("RGB")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        raise RemoteOCRError("OCR_NODE_REJECTED", "Source cannot be decoded for line OCR") from None
+
+
+def encode_line(raster: Image.Image, box: Box) -> bytes:
+    with raster.crop(box) as crop, BytesIO() as output:
+        crop.save(output, format="PNG")
+        return output.getvalue()
+
+
+async def request_image(
+    client: httpx.AsyncClient,
+    endpoint: str,
+    engine: GPUOCREngine,
+    scope: Literal["page", "line"],
+    raw: bytes,
+) -> GatewayResult:
+    if len(raw) > MAX_WORKER_INPUT_BYTES:
+        raise RemoteOCRError("OCR_NODE_REJECTED", "GPU Worker input exceeds 20 MiB")
+    upload = (
+        ("page", raw, "application/octet-stream")
+        if scope == "page"
+        else ("line.png", raw, "image/png")
+    )
     body = bytearray()
     try:
-        async with (
-            asyncio.timeout(timeout),
-            httpx.AsyncClient(timeout=timeout, trust_env=False, follow_redirects=False) as client,
-            client.stream(
-                "POST",
-                endpoint,
-                headers={
-                    "Authorization": f"Bearer {token}",
-                    "Accept": "application/json",
-                    "Accept-Encoding": "identity",
-                },
-                files={"file": ("page", raw, "application/octet-stream")},
-            ) as response,
-        ):
+        async with client.stream("POST", endpoint, files={"file": upload}) as response:
             status = response.status_code
             if status in {401, 403}:
                 raise RemoteOCRError("OCR_NODE_AUTH", "GPU Gateway rejected authorization")
@@ -94,7 +120,7 @@ async def request_page(settings: Settings, token: str, raw: bytes) -> GatewayPag
                 if len(body) + len(chunk) > MAX_RESPONSE_BYTES:
                     raise RemoteOCRError("OCR_NODE_INVALID_OUTPUT", "GPU response exceeds 2 MiB")
                 body.extend(chunk)
-    except (TimeoutError, httpx.TimeoutException):
+    except httpx.TimeoutException:
         raise RemoteOCRError("timeout", "GPU Gateway timed out") from None
     except httpx.TransportError:
         raise RemoteOCRError(
@@ -102,56 +128,124 @@ async def request_page(settings: Settings, token: str, raw: bytes) -> GatewayPag
         ) from None
 
     try:
-        return GatewayPage.model_validate_json(body)
+        parsed = GatewayResult.model_validate_json(body)
     except ValidationError:
+        raise RemoteOCRError("OCR_NODE_INVALID_OUTPUT", "Invalid GPU Gateway response") from None
+    if parsed.engine != engine or parsed.scope != scope:
         raise RemoteOCRError(
-            "OCR_NODE_INVALID_OUTPUT", "Invalid GPU Gateway page response"
-        ) from None
+            "OCR_NODE_INVALID_OUTPUT", "GPU reply engine or scope differs from request"
+        )
+    return parsed
 
 
-async def recognize_remote_page(settings: Settings, page: PageRequest, work: Path) -> PageOutcome:
-    token = node_token(settings)
+async def recognize_remote_page(
+    settings: Settings, page: PageRequest, work: Path, *, engine: GPUOCREngine | None = None
+) -> PageOutcome:
+    engine = engine or settings.ocr_node_engine
+    scope = "page" if engine == "manuscript" else "line"
+    endpoint = f"{settings.ocr_node_url}/v1/ocr/{engine}"
+    timeout = settings.ocr_page_timeout_seconds
     profile = Profile.model_validate(
         {
             "adapter": {
-                "engine": "gpu-node-manuscript",
+                "engine": f"gpu-node-{engine}",
                 "weights": "remote",
-                "device": "cuda:0",
-                "timeout_seconds": settings.ocr_page_timeout_seconds,
+                "device": GPU_DEVICE[engine],
+                "input_scope": scope,
+                "timeout_seconds": timeout,
             }
         }
     )
+    headers = {
+        "Authorization": f"Bearer {node_token(settings)}",
+        "Accept": "application/json",
+        "Accept-Encoding": "identity",
+    }
     started = monotonic()
+    reply, error, layout = None, None, None
+    regions = []
     try:
-        raw = await run_in_threadpool(read_verified_image, page, work)
-        response: GatewayPage | RemoteOCRError = await request_page(settings, token, raw)
+        async with (
+            asyncio.timeout(timeout),
+            httpx.AsyncClient(
+                timeout=timeout, trust_env=False, follow_redirects=False, headers=headers
+            ) as client,
+        ):
+            raw = await run_in_threadpool(read_verified_image, page, work)
+            if scope == "page":
+                reply = await request_image(client, endpoint, engine, scope, raw)
+            else:
+                with await run_in_threadpool(decode_page, page, raw) as raster:
+                    layout = await run_in_threadpool(detect_layout, raster, page.document_type)
+                    if layout.status != "ready":
+                        raise RemoteOCRError("LayoutUnavailable", layout.reason)
+                    text_size = 0
+                    text_limit = min(MAX_RESPONSE_BYTES, settings.max_result_bytes // 4)
+                    for area in layout.areas:
+                        for box in area.lines:
+                            png = await run_in_threadpool(encode_line, raster, box)
+                            line = await request_image(client, endpoint, engine, scope, png)
+                            if reply is not None and line.model_version != reply.model_version:
+                                raise RemoteOCRError(
+                                    "OCR_NODE_INVALID_OUTPUT",
+                                    "GPU model version changed within a page",
+                                )
+                            text_size += len(
+                                json.dumps(line.text, ensure_ascii=False).encode("utf-8")
+                            )
+                            if text_size > text_limit:
+                                raise RemoteOCRError(
+                                    "OCR_NODE_INVALID_OUTPUT",
+                                    "Combined GPU OCR text exceeds the page limit",
+                                )
+                            reply = line
+                            order = len(regions)
+                            regions.append(
+                                {
+                                    "region_id": f"fragment-{order:06d}",
+                                    "bbox": box,
+                                    "reading_order": order,
+                                    "recognized_text": line.text,
+                                }
+                            )
+    except TimeoutError:
+        error = RemoteOCRError("timeout", "GPU Gateway timed out")
     except RemoteOCRError as exc:
-        response = exc
+        error = exc
+    seconds = monotonic() - started
+    configuration = {
+        "transport": "private-gpu-node",
+        "engine": engine,
+        "geometry": "not_provided" if scope == "page" else "original_image_pixels",
+    }
+    if layout is not None:
+        configuration["line_segmentation"] = layout.metadata()
+    if reply is not None:
+        configuration["remote_version"] = reply.model_version
 
     def executor(sample, image_root, config, weights_root):
-        seconds = monotonic() - started
-        if isinstance(response, RemoteOCRError):
-            return failed(sample, profile, response.code, str(response), seconds)
+        if reply is None:
+            result = failed(sample, profile, error.code, str(error), seconds)
+            result.configuration.update(configuration)
+            result.runtime.includes_model_loading = False
+            return result
         return Result(
             schema_version="1.0",
             engine=config.engine,
             model_id=config.model_id,
-            model_version=response.model_version,
+            model_version=reply.model_version,
             image_id=sample.image_id,
             image_sha256=sample.image.sha256,
             synthetic=sample.synthetic,
-            recognized_text=response.text,
-            regions=[],
+            recognized_text=reply.text
+            if scope == "page"
+            else "\n".join(region["recognized_text"] for region in regions),
+            regions=regions,
             runtime={"seconds": seconds, "includes_model_loading": False},
             device={"kind": "cuda", "name": config.device},
-            configuration={
-                "transport": "private-gpu-node",
-                "engine": response.engine,
-                "geometry": "not_provided",
-                "remote_version": response.model_version,
-            },
-            status="success",
-            errors=[],
+            configuration=configuration,
+            status="partial" if error else "success",
+            errors=[{"code": error.code, "message": str(error)}] if error else [],
         )
 
     return OCRService(work, work, {page.model: profile}, executor=executor).recognize_page(page)

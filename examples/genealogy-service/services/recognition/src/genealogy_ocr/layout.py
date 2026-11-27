@@ -123,14 +123,22 @@ def line_boxes(mask, bounds: Box, *, split: bool) -> tuple[list[Box], bool]:
     return found, split_seen
 
 
+def rule_spans(mask, extent):
+    # Count continuous ink strokes. Repeated glyphs often align across several rows,
+    # but the whitespace between them is evidence against a table rule.
+    stroke = bytes([255]) * max(1, (55 * extent + 99) // 100)
+    data = mask.tobytes()
+    return spans(
+        offset // mask.width
+        for offset in range(0, len(data), mask.width)
+        if stroke in data[offset : offset + mask.width]
+    )
+
+
 def ruled_grid(mask, ink: Box):
     left, top, right, bottom = ink
-    horizontal = spans(i for i, count in enumerate(row_ink(mask)) if count >= 0.55 * (right - left))
-    vertical = spans(
-        i
-        for i, count in enumerate(row_ink(mask.transpose(Image.Transpose.TRANSPOSE)))
-        if count >= 0.55 * (bottom - top)
-    )
+    horizontal = rule_spans(mask, right - left)
+    vertical = rule_spans(mask.transpose(Image.Transpose.TRANSPOSE), bottom - top)
     if len(horizontal) < 2 or len(vertical) < 2:
         return None
     if (len(horizontal) - 1) * (len(vertical) - 1) > MAX_CELLS:

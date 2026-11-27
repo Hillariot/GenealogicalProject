@@ -23,7 +23,7 @@ from genealogy_api.processing import (
     PermanentProcessingError,
     TransientProcessingError,
 )
-from genealogy_api.remote_ocr import REMOTE_PROFILE, node_token, recognize_remote_page
+from genealogy_api.remote_ocr import node_token, recognize_remote_page, remote_profile
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.services.results import current_text_version, stable_id, text_of
 
@@ -125,7 +125,12 @@ async def process(context):
             raise PermanentProcessingError("Incomplete frozen inputs")
     else:
         catalog = {}
-        profile_name = REMOTE_PROFILE
+        profile_name = remote_profile(settings.ocr_node_engine)
+        comparison_engines = (
+            settings.ocr_node_compare_engines
+            if settings.ocr_node_compare_document_id == context.document_id
+            else ()
+        )
         if not settings.ocr_node_url:
             if (
                 not settings.ocr_catalog_path
@@ -149,7 +154,14 @@ async def process(context):
         for page_id in context.page_ids:
             await context.report_stage("recognition")
             old = await results.published(context, page_id, "recognition")
-            if old:
+            missing_comparisons = [
+                engine
+                for engine in comparison_engines
+                if not await results.published(
+                    context, page_id, "recognition", comparison_engine=engine
+                )
+            ]
+            if old and not missing_comparisons:
                 payload = old
             else:
                 opened = await context.originals.open(context.document_id, page_id)
@@ -215,10 +227,29 @@ async def process(context):
                                 "--output",
                                 str(work / "out"),
                             ]
-                        outcome = await recognize_page(args, work, settings, page, catalog)
-                        payload = await results.publish(
-                            context, page_id, "recognition", outcome.model_dump(mode="json")
-                        )
+                        payload = old
+                        if payload is None:
+                            outcome = await recognize_page(args, work, settings, page, catalog)
+                            payload = await results.publish(
+                                context, page_id, "recognition", outcome.model_dump(mode="json")
+                            )
+                        for engine in missing_comparisons:
+                            comparison = page.model_copy(
+                                update={
+                                    "processing_id": stable_id(context.attempt_id, page_id, engine),
+                                    "model": remote_profile(engine),
+                                }
+                            )
+                            outcome = await recognize_remote_page(
+                                settings, comparison, work, engine=engine
+                            )
+                            await results.publish(
+                                context,
+                                page_id,
+                                "recognition",
+                                outcome.model_dump(mode="json"),
+                                comparison_engine=engine,
+                            )
                 finally:
                     opened.stream.close()
             state = payload["data"]["status"]

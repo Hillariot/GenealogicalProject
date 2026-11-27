@@ -12,10 +12,19 @@ from test_database import empty_store as empty_store
 from test_database import store as store
 from test_extraction_pipeline import document, execute
 from test_queue import deliveries, run
-from test_remote_ocr import HANDLER, NODE, TOKEN, gateway_page, install_transport, remote_settings
+from test_remote_ocr import (
+    HANDLER,
+    NODE,
+    TOKEN,
+    gateway_page,
+    install_transport,
+    line_scan,
+    remote_settings,
+)
 from test_results import api as api
 from test_results import q as q
 from test_results import r as r
+from test_uploads import upload
 
 
 @pytest.fixture
@@ -30,8 +39,7 @@ def test_worker_settings_and_local_rapidocr_remain_selectable(tmp_path):
     pipeline.check_configuration(settings)
     with pytest.raises(ValueError, match="OCR_NODE_TOKEN"):
         pipeline.check_configuration(remote_settings(ocr_node_token=None))
-    with pytest.raises(ValueError, match="manuscript"):
-        remote_settings(ocr_node_engine="crnn")
+    assert remote_settings(ocr_node_engine="crnn").ocr_node_engine == "crnn"
 
     with pytest.raises(ValueError, match="requires OCR_CATALOG_PATH"):
         remote_settings(ocr_node_url="")
@@ -98,3 +106,68 @@ def test_worker_recovers_gpu_page_and_api_reads_results_without_gpu_token(r, mon
     structured = r.client.get(path + "/structured").json()
     assert structured["pages"][0]["status"] == "available"
     assert any(fact["predicate"] == "birth_date" for fact in structured["pages"][0]["facts"])
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_gpu_comparison_keeps_its_own_versions_and_primary_extraction(r, monkeypatch):
+    _, raw = line_scan(small=True)
+    response = upload(r, content=raw, fields={"kind": "metric_book", "title": "Synthetic ledger"})
+    assert response.status_code == 201, response.text
+    doc = response.json()
+    document_id, page_id = doc["id"], doc["pages"][0]["id"]
+    r.service.settings = r.settings.model_copy(
+        update={
+            "processing_handler": HANDLER,
+            "ocr_node_url": NODE,
+            "ocr_node_token": remote_settings().ocr_node_token,
+            "ocr_node_compare_engines": ["crnn", "kansallis"],
+            "ocr_node_compare_document_id": document_id,
+            "auto_relationship_inference": False,
+        }
+    )
+    monkeypatch.setattr(pipeline, "person_extractor", BaselineExtractor)
+    calls = []
+
+    def gateway(request):
+        engine = request.url.path.rsplit("/", 1)[-1]
+        calls.append(engine)
+        if engine == "manuscript":
+            return httpx.Response(200, json=gateway_page("Основная страница"))
+        if engine == "crnn":
+            if calls.count("crnn") == 1:
+                return httpx.Response(
+                    200, json=gateway_page("Сохранённая строка", engine=engine, scope="line")
+                )
+            return httpx.Response(503)
+        return httpx.Response(
+            200, json=gateway_page(f"Сравнение {calls.count(engine)}", engine=engine, scope="line")
+        )
+
+    install_transport(monkeypatch, gateway)
+    job, _ = execute(r, doc, kind="integration")
+    assert r.client.get(f"/api/v1/jobs/{job}").json()["status"] == "completed"
+    assert calls == ["manuscript", "crnn", "crnn", "kansallis", "kansallis", "kansallis"]
+    path = f"/api/v1/documents/{document_id}"
+    history = r.client.get(path + "/results").json()["artifacts"]
+    artifacts = {artifact["kind"]: artifact for artifact in history}
+    primary = artifacts["recognition"]
+    assert artifacts["extraction"]["parent_version_id"] == primary["id"]
+    assert r.client.get(path + "/ocr").json()["pages"][0]["artifact_version_id"] == primary["id"]
+    crnn = artifacts["recognition_comparison:crnn"]
+    assert crnn["payload"]["data"]["status"] == "partial"
+    assert crnn["payload"]["data"]["text"] == "Сохранённая строка"
+    assert crnn["payload"]["data"]["errors"][0]["code"] == "OCR_NODE_UNAVAILABLE"
+    kansallis = artifacts["recognition_comparison:kansallis"]
+    observed = r.client.get(path + f"/pages/{page_id}/ocr", params={"version_id": kansallis["id"]})
+    assert observed.status_code == 200, observed.text
+    assert observed.json()["result"]["recognized_text"] == "Сравнение 1\nСравнение 2\nСравнение 3"
+
+    # A subsequent primary run never replaces comparison or former primary artifacts.
+    r.service.settings = r.service.settings.model_copy(
+        update={"ocr_node_engine": "kansallis", "ocr_node_compare_engines": []}
+    )
+    calls.clear()
+    execute(r, doc, kind="integration")
+    assert calls == ["kansallis"] * 3
+    for old in (primary, crnn, kansallis):
+        assert r.client.get(path + "/results/" + old["id"]).json() == old

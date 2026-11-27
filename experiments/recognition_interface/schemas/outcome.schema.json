@@ -106,7 +106,9 @@
             "trocr-ru",
             "qwen3-vl-2b",
             "metric-htr",
-            "gpu-node-manuscript"
+            "gpu-node-manuscript",
+            "gpu-node-crnn",
+            "gpu-node-kansallis"
           ],
           "title": "Engine",
           "type": "string"

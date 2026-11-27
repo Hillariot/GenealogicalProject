@@ -37,6 +37,8 @@ MODEL_IDS = {
     "rapidocr": "PP-OCRv6_small_det+PP-OCRv6_tiny_rec_cyrillic",
     "metric-htr": "PP-OCRv6_small_det+achimrabus/crnn-ctc-russian",
     "gpu-node-manuscript": "konstantinkozhin/manuscript-ocr",
+    "gpu-node-crnn": "achimrabus/crnn-ctc-russian",
+    "gpu-node-kansallis": "Kansallisarkisto/cyrillic-large-handwritten",
     "paddleocr": "PP-OCRv5_mobile_det+cyrillic_PP-OCRv5_mobile_rec",
     "easyocr": "craft_mlt_25k+cyrillic_g2",
     "trocr-ru": "raxtemur/trocr-base-ru",
@@ -54,6 +56,8 @@ class EngineConfig(Model):
         "qwen3-vl-2b",
         "metric-htr",
         "gpu-node-manuscript",
+        "gpu-node-crnn",
+        "gpu-node-kansallis",
     ]
     weights: str
     device: Annotated[str, Field(pattern=r"^(cpu|cuda:[0-9]+)$")] = "cpu"
@@ -96,10 +100,10 @@ class EngineConfig(Model):
             raise ValueError(
                 "Newspaper mode requires page-level Tesseract PSM 3 or 4 or RapidOCR rus"
             )
-        if self.engine == "gpu-node-manuscript" and (
-            self.input_scope != "page" or self.device == "cpu"
-        ):
-            raise ValueError("GPU Manuscript requires full-page input and a CUDA device")
+        if self.engine.startswith("gpu-node-"):
+            scope = "page" if self.engine == "gpu-node-manuscript" else "line"
+            if self.input_scope != scope or self.device == "cpu":
+                raise ValueError(f"GPU OCR adapter requires {scope} input and a CUDA device")
         if self.engine == "trocr-ru" and self.input_scope != "line":
             raise ValueError("TrOCR requires an explicitly registered single-line crop")
         if self.engine == "metric-htr" and self.input_scope != "page":
@@ -112,8 +116,8 @@ class EngineConfig(Model):
 
 
 def weight_inventory(config: EngineConfig, root: Path) -> tuple[Path, dict]:
-    if config.engine == "gpu-node-manuscript":
-        raise ValueError("GPU Manuscript is executed by the Backend remote OCR adapter")
+    if config.engine.startswith("gpu-node-"):
+        raise ValueError("GPU OCR is executed by the Backend remote OCR adapter")
     directory = safe_path(root, config.weights).resolve()
     if not directory.is_dir():
         raise FileNotFoundError(f"Local weights directory missing: {directory}")

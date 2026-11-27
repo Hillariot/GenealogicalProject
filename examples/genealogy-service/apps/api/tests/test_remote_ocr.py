@@ -1,6 +1,8 @@
 """Offline protocol and response contract tests for the private GPU Gateway."""
 
 import asyncio
+from email import policy
+from email.parser import BytesParser
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -12,7 +14,7 @@ import yaml
 from genealogy_api import remote_ocr
 from genealogy_api.config import Settings
 from genealogy_ocr.api import PageOutcome, PageRequest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 NODE = "http://gpu-gateway.invalid:18102"
 TOKEN = "synthetic-test-only-" + "x" * 32
@@ -64,8 +66,21 @@ def page(tmp_path):
         document_type="metric_book",
         page_number=1,
         source={"description": "Synthetic scan"},
-        model=remote_ocr.REMOTE_PROFILE,
+        model=remote_ocr.remote_profile("manuscript"),
     )
+
+
+def line_scan(*, small=False):
+    size = (60, 48) if small else (190, 115)
+    lines = [(5, 40), (18, 34), (31, 28)] if small else [(17, 100), (43, 80), (74, 60)]
+    raster = Image.new("L", size, 240)
+    draw = ImageDraw.Draw(raster)
+    for y, width in lines:
+        for x in range(12, 12 + width, 5):
+            draw.rectangle((x, y, x + 2, y + 5), fill=20)
+    with BytesIO() as output:
+        raster.save(output, format="PNG")
+        return raster.size, output.getvalue()
 
 
 def test_gateway_request_and_result_contract(page, tmp_path, monkeypatch):
@@ -210,3 +225,69 @@ def test_compose_shares_processing_mode_with_readers_and_passes_token_only_to_wo
     )
     assert services["worker"]["depends_on"] == services["api"]["depends_on"]
     assert services["worker"]["build"]["target"] == "${BACKEND_TARGET:-default}"
+
+
+@pytest.mark.parametrize(("engine", "device"), [("crnn", "cuda:1"), ("kansallis", "cuda:2")])
+def test_line_engines_send_ordered_png_crops(engine, device, page, tmp_path, monkeypatch):
+    (width, height), raw = line_scan()
+    (tmp_path / "image").write_bytes(raw)
+    page = PageRequest.model_validate(
+        page.model_dump()
+        | {
+            "model": remote_ocr.remote_profile(engine),
+            "image": dict(path="image", width=width, height=height, sha256=sha256(raw).hexdigest()),
+        }
+    )
+    sizes = []
+
+    def gateway(request):
+        assert request.url.path == f"/v1/ocr/{engine}"
+        assert request.headers["Authorization"] == f"Bearer {TOKEN}"
+        envelope = b"Content-Type: " + request.headers["Content-Type"].encode()
+        message = BytesParser(policy=policy.default).parsebytes(
+            envelope + b"\r\n\r\n" + request.content
+        )
+        (part,) = message.iter_parts()
+        assert part.get_param("name", header="content-disposition") == "file"
+        assert part.get_content_type() == "image/png"
+        with Image.open(BytesIO(part.get_payload(decode=True))) as crop:
+            sizes.append(crop.size)
+        return httpx.Response(
+            200,
+            json=gateway_page(
+                f"Строка {len(sizes)}", engine=engine, scope="line", model_version="line-model-1"
+            ),
+        )
+
+    install_transport(monkeypatch, gateway)
+    outcome = asyncio.run(
+        remote_ocr.recognize_remote_page(
+            remote_settings(ocr_node_engine=engine), page, tmp_path.resolve()
+        )
+    )
+    attempt = PageOutcome.model_validate_json(outcome.model_dump_json()).attempts[0]
+    assert outcome.status == "completed"
+    assert attempt.result.recognized_text == "Строка 1\nСтрока 2\nСтрока 3"
+    assert attempt.result.device.name == device and attempt.result.model_version == "line-model-1"
+    assert attempt.result.runtime.seconds >= 0
+    assert sizes == [(98, 6), (78, 6), (58, 6)]
+    assert [r.bbox for r in attempt.result.regions] == [
+        (12, 17, 110, 23),
+        (12, 43, 90, 49),
+        (12, 74, 70, 80),
+    ]
+    assert [item.kind for item in outcome.to_ocr_page_result().fragments] == ["line"] * 3
+
+
+def test_comparison_settings_are_explicit_and_document_scoped():
+    assert remote_settings().ocr_node_compare_engines == []
+    configured = remote_settings(
+        ocr_node_compare_engines=["crnn", "kansallis"], ocr_node_compare_document_id="doc-1"
+    )
+    assert configured.ocr_node_compare_document_id == "doc-1"
+    with pytest.raises(ValueError, match="distinct"):
+        remote_settings(
+            ocr_node_compare_engines=["manuscript"], ocr_node_compare_document_id="doc-1"
+        )
+    with pytest.raises(ValueError, match="OCR_NODE_COMPARE_DOCUMENT_ID"):
+        remote_settings(ocr_node_compare_engines=["crnn"])
