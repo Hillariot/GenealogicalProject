@@ -42,7 +42,7 @@ The setup script registers `istoki-gpu-reverse-ssh.service` in systemd with `Res
 
 ## 3. Edge Nginx
 
-See `Hillariot/barbaris-server/edge/examples/istoki-gpu-reverse-ssh.conf.example`. Integrate it through the existing edge transactional deployment, after editing placeholders. It proxies from the private listener on 18100 to `127.0.0.1:18101`.
+See `Hillariot/barbaris-server/edge/examples/istoki-gpu-private.conf.example`. Integrate it through the existing edge transactional deployment, after editing placeholders. It proxies from the private listener on 18100 to `127.0.0.1:18101`.
 
 ## 4. Central
 
