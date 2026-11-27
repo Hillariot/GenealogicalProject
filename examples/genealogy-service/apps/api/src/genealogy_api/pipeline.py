@@ -85,7 +85,7 @@ async def recognize_page(args, work, settings, page, catalog):
         )
 
     return OCRService(
-        work, settings.ocr_weights_root, {page.model: profile}, executor=record_failure
+        work, settings.ocr_weights_root or work, {page.model: profile}, executor=record_failure
     ).recognize_page(page)
 
 
