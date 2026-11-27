@@ -1,10 +1,10 @@
 """Per-GPU OCR worker. One persistent model and serialized inference per engine."""
 
 import io
+import logging
 import os
 import sys
 import threading
-import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -135,6 +135,7 @@ async def ocr(file: UploadFile = File(...)):
             image.load()
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise HTTPException(400, "Invalid image") from exc
+
     def run_inference():
         with LOCK:
             return infer(image)
@@ -143,6 +144,8 @@ async def ocr(file: UploadFile = File(...)):
         text = await run_in_threadpool(run_inference)
         if not isinstance(text, str):
             raise TypeError("OCR result is not text")
+        if ENGINE == "crnn" and not text.strip():
+            raise RuntimeError("CRNN returned an empty transcription")
     except Exception as exc:
         LOGGER.exception("OCR inference failed engine=%s", ENGINE)
         raise HTTPException(503, "OCR inference failed") from exc
