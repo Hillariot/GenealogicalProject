@@ -453,6 +453,34 @@ class MatchDecision(Identity, Created, Base):
     reason: Mapped[str | None] = mapped_column(Text)
 
 
+class OpenListReview(Identity, Created, Base):
+    """An external comparison decision, independent of genealogy and import records."""
+
+    __tablename__ = "openlist_reviews"
+    __table_args__ = (
+        UniqueConstraint("mention_id", "external_page_id", "sequence"),
+        CheckConstraint("status IN ('confirmed','rejected','undecided')", name="status"),
+        CheckConstraint("sequence > 0 AND external_page_id > 0 AND revision_id > 0", name="ids"),
+        Index("ix_openlist_reviews_mention_history", "mention_id", "created_at", "id"),
+    )
+    # Snapshot local IDs so normal document deletion can preserve the audit trail.
+    mention_id: Mapped[str] = mapped_column(Text)
+    local_record_id: Mapped[str] = mapped_column(Text)
+    external_page_id: Mapped[int] = mapped_column(BigInteger)
+    source_id: Mapped[str] = mapped_column(Text)
+    source_title: Mapped[str] = mapped_column(Text)
+    source_url: Mapped[str] = mapped_column(Text)
+    revision_id: Mapped[int] = mapped_column(BigInteger)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    reviewer_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    reviewer_login: Mapped[str] = mapped_column(Text)
+    sequence: Mapped[int] = mapped_column(Integer)
+    previous_id: Mapped[str | None] = mapped_column(
+        ForeignKey("openlist_reviews.id", ondelete="RESTRICT")
+    )
+    status: Mapped[str] = mapped_column(Text)
+
+
 Index(
     "ix_artifact_matching_head",
     ArtifactVersion.page_id,

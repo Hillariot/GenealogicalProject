@@ -607,6 +607,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/openlist/decisions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** History */
+    get: operations['history_api_v1_openlist_decisions_get'];
+    put?: never;
+    /** Decide */
+    post: operations['decide_api_v1_openlist_decisions_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/openlist/records': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Read a historical record or a specific upstream revision */
+    post: operations['record_api_v1_openlist_records_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/openlist/search/advanced': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Search external historical records and rank the retrieved candidates */
+    post: operations['advanced_search_api_v1_openlist_search_advanced_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/relationships': {
     parameters: {
       query?: never;
@@ -713,6 +765,54 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** AdapterFailure */
+    AdapterFailure: {
+      error: components['schemas']['OpenListError'];
+      source?: components['schemas']['OpenListReference'] | null;
+      /**
+       * Stage
+       * @enum {string}
+       */
+      stage: 'retrieval' | 'content' | 'extraction' | 'refinement';
+    };
+    /** AdapterRelevance */
+    AdapterRelevance: {
+      /**
+       * Algorithm Version
+       * @default b-04.6-1
+       * @constant
+       */
+      algorithm_version: 'b-04.6-1';
+      /** Configuration Sha256 */
+      configuration_sha256: string;
+      /**
+       * Explanation
+       * @default Search relevance within the retrieved pool; not an identity probability.
+       */
+      explanation: string;
+      /**
+       * Missing
+       * @default []
+       */
+      missing: components['schemas']['RelevanceFactor'][];
+      /**
+       * Negatives
+       * @default []
+       */
+      negatives: components['schemas']['RelevanceFactor'][];
+      /**
+       * Positives
+       * @default []
+       */
+      positives: components['schemas']['RelevanceFactor'][];
+      /** Score */
+      score: number;
+      /**
+       * Uncertain
+       * @default []
+       */
+      uncertain: components['schemas']['RelevanceFactor'][];
+    };
     /** Analysis */
     Analysis: {
       /**
@@ -946,6 +1046,64 @@ export interface components {
        */
       status: 'queued' | 'running' | 'completed' | 'failed';
     };
+    /** BackendSearchResult */
+    BackendSearchResult: {
+      /**
+       * Errors
+       * @default []
+       */
+      errors: components['schemas']['AdapterFailure'][];
+      /**
+       * Excluded
+       * @default []
+       */
+      excluded: components['schemas']['ExcludedPage'][];
+      /** Items */
+      items: components['schemas']['ExternalPersonCandidate'][];
+      /**
+       * Limitations
+       * @default []
+       */
+      limitations: string[];
+      /**
+       * Ordering
+       * @default score_desc_then_source_id
+       * @constant
+       */
+      ordering: 'score_desc_then_source_id';
+      /**
+       * Pending
+       * @default []
+       */
+      pending: components['schemas']['PersonSearchCandidate'][];
+      plan: components['schemas']['PersonSearchPlan'];
+      /** Record Calls */
+      record_calls: number;
+      /**
+       * Review Required
+       * @default true
+       * @constant
+       */
+      review_required: true;
+      /**
+       * Schema Version
+       * @default b-04.5
+       * @constant
+       */
+      schema_version: 'b-04.5';
+      /** Search Calls */
+      search_calls: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'complete' | 'partial' | 'failed';
+      /**
+       * Truncated
+       * @default false
+       */
+      truncated: boolean;
+    };
     /** CombinedQuery */
     CombinedQuery: {
       /**
@@ -1021,6 +1179,15 @@ export interface components {
        * @enum {string}
        */
       requirement: 'required' | 'preferred';
+      /**
+       * Semantic
+       * @enum {string}
+       */
+      semantic: 'birth' | 'death' | 'document' | 'event';
+    };
+    /** DateFilter */
+    DateFilter: {
+      date: components['schemas']['HistoricalDate'];
       /**
        * Semantic
        * @enum {string}
@@ -1133,6 +1300,70 @@ export interface components {
     ErrorResponse: {
       /** Error */
       error: string;
+    };
+    /** ExcludedPage */
+    ExcludedPage: {
+      /**
+       * Classification
+       * @enum {string}
+       */
+      classification: 'not_person' | 'unsupported' | 'ambiguous' | 'malformed';
+      /**
+       * Issues
+       * @default []
+       */
+      issues: string[];
+      source: components['schemas']['OpenListReference'];
+    };
+    /**
+     * ExternalAssertion
+     * @description One proposed value; repeated predicates retain conflicting alternatives.
+     */
+    ExternalAssertion: {
+      /**
+       * Contradicts Ids
+       * @default []
+       */
+      contradicts_ids: string[];
+      /** Id */
+      id: string;
+      /** Predicate */
+      predicate: string;
+      /** Quote */
+      quote: string;
+      /**
+       * Status
+       * @default proposed
+       * @constant
+       */
+      status: 'proposed';
+      /** Value */
+      value: components['schemas']['UncertainValue'] | components['schemas']['HistoricalDate'];
+    };
+    /** ExternalPersonCandidate */
+    ExternalPersonCandidate: {
+      extraction: components['schemas']['OpenListExtraction'];
+      /**
+       * Identity Status
+       * @default unassessed
+       * @constant
+       */
+      identity_status: 'unassessed';
+      /**
+       * Kind
+       * @default external_record
+       * @constant
+       */
+      kind: 'external_record';
+      relevance: components['schemas']['AdapterRelevance'];
+      /** Retrieved By */
+      retrieved_by: string[];
+      /**
+       * Review Required
+       * @default true
+       * @constant
+       */
+      review_required: true;
     };
     /**
      * Fact
@@ -1473,6 +1704,40 @@ export interface components {
       /** Surname */
       surname?: string | null;
     };
+    /** NormalizedDate */
+    NormalizedDate: {
+      criterion: components['schemas']['DateFilter'];
+      /** Interval */
+      interval: [[number, number, number], [number, number, number]] | null;
+    };
+    /** NormalizedName */
+    NormalizedName: {
+      /** Key */
+      key: string | null;
+      /**
+       * Normalizer Version
+       * @default ru-search-0.1
+       */
+      normalizer_version: string;
+      /** Original */
+      original: string | null;
+      parts?: components['schemas']['NameParts'];
+      /**
+       * Transformations
+       * @default []
+       */
+      transformations: components['schemas']['Transformation'][];
+      /**
+       * Variants
+       * @default []
+       */
+      variants: components['schemas']['SearchVariant'][];
+    };
+    /** NormalizedPlace */
+    NormalizedPlace: {
+      criterion: components['schemas']['PersonPlaceCriterion'];
+      normalized: components['schemas']['NormalizedName'];
+    };
     /** OCRDocumentRead */
     OCRDocumentRead: {
       archive_reference: components['schemas']['ArchiveRead'] | null;
@@ -1583,6 +1848,244 @@ export interface components {
        */
       status: 'completed' | 'partial' | 'failed';
     };
+    /** OpenListError */
+    OpenListError: {
+      /**
+       * Code
+       * @enum {string}
+       */
+      code:
+        | 'unsupported_query'
+        | 'unavailable'
+        | 'timeout'
+        | 'rate_limited'
+        | 'maxlag'
+        | 'forbidden'
+        | 'not_found'
+        | 'revision_unavailable'
+        | 'invalid_response'
+        | 'api_error';
+      /** Http Status */
+      http_status?: number | null;
+      /** Message */
+      message: string;
+      /** Retry After Seconds */
+      retry_after_seconds?: number | null;
+      /**
+       * Retryable
+       * @default false
+       */
+      retryable: boolean;
+      /**
+       * Schema Version
+       * @default b-04.1
+       * @constant
+       */
+      schema_version: 'b-04.1';
+      /** Upstream Code */
+      upstream_code?: string | null;
+    };
+    /** OpenListExtraction */
+    OpenListExtraction: {
+      /**
+       * Classification
+       * @enum {string}
+       */
+      classification: 'person' | 'not_person' | 'unsupported' | 'ambiguous' | 'malformed';
+      /**
+       * Fields
+       * @default []
+       */
+      fields: components['schemas']['WikiField'][];
+      /**
+       * Issues
+       * @default []
+       */
+      issues: string[];
+      name_parts?: components['schemas']['NameParts'];
+      record: components['schemas']['OpenListRecord'];
+      /**
+       * Review Required
+       * @default true
+       * @constant
+       */
+      review_required: true;
+      /**
+       * Schema Version
+       * @default b-04.4
+       * @constant
+       */
+      schema_version: 'b-04.4';
+      /**
+       * Sections
+       * @default []
+       */
+      sections: components['schemas']['WikiSection'][];
+      /**
+       * Source Name
+       * @default Открытый список
+       * @constant
+       */
+      source_name: 'Открытый список';
+      /** Template End */
+      template_end?: number | null;
+      /** Template Start */
+      template_start?: number | null;
+    };
+    /** OpenListRecord */
+    OpenListRecord: {
+      /**
+       * Assertions
+       * @default []
+       */
+      assertions: components['schemas']['ExternalAssertion'][];
+      /** Attribution */
+      attribution?: string | null;
+      /** Content */
+      content: string;
+      /**
+       * Content Format
+       * @default wikitext
+       * @constant
+       */
+      content_format: 'wikitext';
+      /** Content Sha256 */
+      content_sha256: string;
+      /**
+       * Limitations
+       * @default []
+       */
+      limitations: string[];
+      /** Namespace */
+      namespace?: number | null;
+      /**
+       * Retrieved At
+       * Format: date-time
+       */
+      retrieved_at: string;
+      /**
+       * Review Required
+       * @default true
+       * @constant
+       */
+      review_required: true;
+      /** Revision Id */
+      revision_id: number;
+      /** Revision Timestamp */
+      revision_timestamp?: string | null;
+      /**
+       * Schema Version
+       * @default b-04.1
+       * @constant
+       */
+      schema_version: 'b-04.1';
+      source: components['schemas']['OpenListReference'];
+    };
+    /** OpenListRecordRequest */
+    OpenListRecordRequest: {
+      /** Page Id */
+      page_id?: number | null;
+      /** Revision Id */
+      revision_id?: number | null;
+      /** Title */
+      title?: string | null;
+    };
+    /** OpenListReference */
+    OpenListReference: {
+      /** Page Id */
+      page_id: number;
+      /**
+       * Provider
+       * @default openlist
+       * @constant
+       */
+      provider: 'openlist';
+      /**
+       * Site
+       * @default ru.openlist.wiki
+       * @constant
+       */
+      site: 'ru.openlist.wiki';
+      /** Title */
+      title: string;
+      /**
+       * Url
+       * Format: uri
+       */
+      url: string;
+    };
+    /** OpenListReviewList */
+    OpenListReviewList: {
+      /** Has More */
+      has_more: boolean;
+      /** Items */
+      items: components['schemas']['OpenListReviewRead'][];
+    };
+    /** OpenListReviewRead */
+    OpenListReviewRead: {
+      /** Content Sha256 */
+      content_sha256: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** External Page Id */
+      external_page_id: number;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Local Record Id */
+      local_record_id: string;
+      /** Mention Id */
+      mention_id: string;
+      /** Previous Id */
+      previous_id: string | null;
+      /** Reviewer Id */
+      reviewer_id: string;
+      /** Reviewer Login */
+      reviewer_login: string;
+      /** Revision Id */
+      revision_id: number;
+      /** Sequence */
+      sequence: number;
+      /** Source Id */
+      source_id: string;
+      /** Source Title */
+      source_title: string;
+      /** Source Url */
+      source_url: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'confirmed' | 'rejected' | 'undecided';
+    };
+    /** OpenListReviewRequest */
+    OpenListReviewRequest: {
+      /** External Page Id */
+      external_page_id: number;
+      /** Local Record Id */
+      local_record_id: string;
+      /** Mention Id */
+      mention_id: string;
+      /** Previous Id */
+      previous_id?: string | null;
+      /**
+       * Request Id
+       * Format: uuid
+       */
+      request_id: string;
+      /** Revision Id */
+      revision_id: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'confirmed' | 'rejected' | 'undecided';
+    };
     /** PageRead */
     PageRead: {
       /** Archive Sheet */
@@ -1598,6 +2101,124 @@ export interface components {
       page_number: number;
       /** Scan Number */
       scan_number: string | null;
+    };
+    /** PersonCharacteristic */
+    PersonCharacteristic: {
+      /**
+       * Matching Mode
+       * @default normal
+       * @constant
+       */
+      matching_mode: 'normal';
+      /**
+       * Requirement
+       * @default preferred
+       * @constant
+       */
+      requirement: 'preferred';
+      /** Text */
+      text: string;
+    };
+    /** PersonPlaceCriterion */
+    PersonPlaceCriterion: {
+      /**
+       * Requirement
+       * @default preferred
+       * @constant
+       */
+      requirement: 'preferred';
+      /**
+       * Semantic
+       * @enum {string}
+       */
+      semantic: 'birth' | 'residence' | 'origin' | 'death' | 'event' | 'document' | 'unspecified';
+      /** Value */
+      value: string;
+    };
+    /** PersonSearchCandidate */
+    PersonSearchCandidate: {
+      /**
+       * Content Check
+       * @default pending
+       * @constant
+       */
+      content_check: 'pending';
+      /**
+       * Identity Status
+       * @default unassessed
+       * @constant
+       */
+      identity_status: 'unassessed';
+      /**
+       * Limitations
+       * @default []
+       */
+      limitations: string[];
+      /** Pending Checks */
+      pending_checks: string[];
+      /** Retrieved By */
+      retrieved_by: string[];
+      /**
+       * Review Required
+       * @default true
+       * @constant
+       */
+      review_required: true;
+      /** Snippet */
+      snippet?: string | null;
+      source: components['schemas']['OpenListReference'];
+    };
+    /** PersonSearchPlan */
+    PersonSearchPlan: {
+      /** Characteristics */
+      characteristics: components['schemas']['NormalizedName'][];
+      /** Dates */
+      dates: components['schemas']['NormalizedDate'][];
+      /** Expansion Limited */
+      expansion_limited: boolean;
+      /**
+       * Limitations
+       * @default []
+       */
+      limitations: string[];
+      /** Names */
+      names: {
+        [key: string]: components['schemas']['NormalizedName'];
+      };
+      /** Pending Checks */
+      pending_checks: string[];
+      /** Places */
+      places: components['schemas']['NormalizedPlace'][];
+      /** Probes */
+      probes: components['schemas']['PersonSearchProbe'][];
+      request: components['schemas']['PersonSearchRequest'];
+    };
+    /** PersonSearchProbe */
+    PersonSearchProbe: {
+      /** Basis */
+      basis: string;
+      /** Text */
+      text: string;
+    };
+    /** PersonSearchRequest */
+    PersonSearchRequest: {
+      /**
+       * Characteristics
+       * @default []
+       */
+      characteristics: components['schemas']['PersonCharacteristic'][];
+      criteria: components['schemas']['SearchQuery'];
+      /**
+       * Places
+       * @default []
+       */
+      places: components['schemas']['PersonPlaceCriterion'][];
+      /**
+       * Schema Version
+       * @default b-04.3
+       * @constant
+       */
+      schema_version: 'b-04.3';
     };
     /** PlaceCriterion */
     PlaceCriterion: {
@@ -1943,6 +2564,22 @@ export interface components {
        */
       parentage: 'unknown' | 'biological';
     };
+    /** RelativeFilter */
+    RelativeFilter: {
+      /** Given Name */
+      given_name?: string | null;
+      /** Mention Id */
+      mention_id?: string | null;
+      /** Patronymic */
+      patronymic?: string | null;
+      /**
+       * Relationship
+       * @enum {string}
+       */
+      relationship: 'parent' | 'father' | 'mother' | 'child' | 'spouse' | 'sibling' | 'relative';
+      /** Surname */
+      surname?: string | null;
+    };
     /** Relevance */
     Relevance: {
       /**
@@ -2142,6 +2779,96 @@ export interface components {
       text_sha256: string;
       /** Text Url */
       text_url: string;
+    };
+    /** SearchQuery */
+    SearchQuery: {
+      /**
+       * Alternative Spellings
+       * @default []
+       */
+      alternative_spellings: string[];
+      /**
+       * Dates
+       * @default []
+       */
+      dates: components['schemas']['DateFilter'][];
+      /** Document Id */
+      document_id?: string | null;
+      /** Document Type */
+      document_type?: ('newspaper' | 'metric_book' | 'revision_list' | 'other') | null;
+      /** Given Name */
+      given_name?: string | null;
+      /**
+       * Include Stale
+       * @default false
+       */
+      include_stale: boolean;
+      /**
+       * Limit
+       * @default 20
+       */
+      limit: number;
+      /**
+       * Mode
+       * @default normal
+       * @enum {string}
+       */
+      mode: 'normal' | 'exact' | 'fuzzy';
+      /**
+       * Offset
+       * @default 0
+       */
+      offset: number;
+      /** Patronymic */
+      patronymic?: string | null;
+      /** Place */
+      place?: string | null;
+      /**
+       * Relatives
+       * @default []
+       */
+      relatives: components['schemas']['RelativeFilter'][];
+      /**
+       * Schema Version
+       * @default c-03.1
+       * @constant
+       */
+      schema_version: 'c-03.1';
+      /**
+       * Sort
+       * @default score_desc
+       * @enum {string}
+       */
+      sort: 'score_desc' | 'source_asc';
+      /** Source Id */
+      source_id?: string | null;
+      /** Surname */
+      surname?: string | null;
+      /** Text */
+      text?: string | null;
+    };
+    /** SearchVariant */
+    SearchVariant: {
+      /** Explanation */
+      explanation: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | 'orthographic'
+        | 'known_variant'
+        | 'abbreviation'
+        | 'tentative'
+        | 'ocr'
+        | 'morphological'
+        | 'fuzzy';
+      /** Score */
+      score?: number | null;
+      /** Source */
+      source?: string | null;
+      /** Value */
+      value: string;
     };
     /** SessionRead */
     SessionRead: {
@@ -2430,6 +3157,15 @@ export interface components {
       token_type: 'bearer';
       user: components['schemas']['UserRead'];
     };
+    /** Transformation */
+    Transformation: {
+      /** After */
+      after: string;
+      /** Before */
+      before: string;
+      /** Rule */
+      rule: string;
+    };
     /** UncertainValue */
     UncertainValue: {
       /** Earliest */
@@ -2482,6 +3218,38 @@ export interface components {
       start: number;
       /** Text Sha256 */
       text_sha256: string;
+    };
+    /** WikiField */
+    WikiField: {
+      /** Assertion Id */
+      assertion_id?: string | null;
+      /** End */
+      end: number;
+      /** Issue */
+      issue?: string | null;
+      /** Name */
+      name: string;
+      /** Predicate */
+      predicate?: string | null;
+      /** Quote */
+      quote: string;
+      /** Raw Value */
+      raw_value: string;
+      /** Start */
+      start: number;
+    };
+    /** WikiSection */
+    WikiSection: {
+      /** End */
+      end: number;
+      /** Heading */
+      heading: string;
+      /** Raw Content */
+      raw_content: string;
+      /** Start */
+      start: number;
+      /** Text */
+      text: string | null;
     };
   };
   responses: never;
@@ -5294,6 +6062,280 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  history_api_v1_openlist_decisions_get: {
+    parameters: {
+      query: {
+        mention_id: string;
+        page_id?: number | null;
+        offset?: number;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenListReviewList'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  decide_api_v1_openlist_decisions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OpenListReviewRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenListReviewRead'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  record_api_v1_openlist_records_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OpenListRecordRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenListExtraction'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenListError'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            components['schemas']['ErrorResponse'] | components['schemas']['OpenListError'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            components['schemas']['ErrorResponse'] | components['schemas']['OpenListError'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenListError'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            components['schemas']['ErrorResponse'] | components['schemas']['OpenListError'];
+        };
+      };
+    };
+  };
+  advanced_search_api_v1_openlist_search_advanced_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PersonSearchRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BackendSearchResult'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            components['schemas']['ErrorResponse'] | components['schemas']['OpenListError'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            components['schemas']['ErrorResponse'] | components['schemas']['OpenListError'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenListError'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            components['schemas']['ErrorResponse'] | components['schemas']['OpenListError'];
         };
       };
     };

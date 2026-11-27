@@ -1,6 +1,15 @@
 import type { ArchiveSearchRequest, ArchiveSearchResponse } from './archiveSearch';
 import type { MatchList, MatchDetail, MatchDecision } from './matches';
 import type {
+  OpenListCard,
+  OpenListDecision,
+  OpenListDecisions,
+  OpenListDecisionRequest,
+  OpenListQuery,
+  OpenListRecordKey,
+  OpenListSearch,
+} from './openlist';
+import type {
   Relation,
   RelationList,
   RelationHistory,
@@ -288,6 +297,34 @@ export class ApiClient {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ document_id: documentId }),
       signal,
+    });
+  }
+  openListSearch(body: OpenListQuery, signal?: AbortSignal) {
+    return this.request<OpenListSearch>('/openlist/search/advanced', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+  }
+  openListCard(key: OpenListRecordKey, signal?: AbortSignal) {
+    return this.request<OpenListCard>('/openlist/records', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(key),
+      signal,
+    });
+  }
+  openListDecisions(mention: string, offset: number, page?: number, signal?: AbortSignal) {
+    const query = new URLSearchParams({ mention_id: mention, offset: String(offset) });
+    if (page !== undefined) query.set('page_id', String(page));
+    return this.request<OpenListDecisions>('/openlist/decisions?' + query, { signal });
+  }
+  decideOpenList(body: OpenListDecisionRequest) {
+    return this.request<OpenListDecision>('/openlist/decisions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
     });
   }
   mention(id: string, signal?: AbortSignal) {

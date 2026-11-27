@@ -25,6 +25,9 @@ def main():
                 "/api/v1/relationships",
                 "/api/v1/mentions",
                 "/api/v1/matches",
+                "/api/v1/openlist/search/advanced",
+                "/api/v1/openlist/records",
+                "/api/v1/openlist/decisions",
             )
         )
         and not path.endswith("/retry")

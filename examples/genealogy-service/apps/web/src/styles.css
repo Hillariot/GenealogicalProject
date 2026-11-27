@@ -2076,6 +2076,17 @@ mark {
   }
 }
 
+.openlist-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.openlist-comparison > article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .import-table-scroll {
   overflow-x: auto;
   margin-block: 1rem;

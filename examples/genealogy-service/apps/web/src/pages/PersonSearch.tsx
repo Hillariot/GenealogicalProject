@@ -79,7 +79,7 @@ function SearchResults({
     </>
   );
 }
-export function PersonSearch() {
+export function PersonSearch({ openList = false }: { openList?: boolean }) {
   const [params, setParams] = useSearchParams();
   const name = params.get('name')?.trim().slice(0, 512) || '';
   const place = params.get('place')?.trim().slice(0, 512) || '';
@@ -94,6 +94,7 @@ export function PersonSearch() {
         ← Каталог персон
       </Link>
       <h1>Генеалогический поиск</h1>
+      {openList && <Link to="/persons/openlist">Поиск в «Открытом списке»</Link>}
       <p>
         Сопоставление по существующему алгоритму Backend. Результаты не подтверждают тождество
         автоматически.

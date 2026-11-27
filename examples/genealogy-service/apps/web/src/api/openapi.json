@@ -1,6 +1,105 @@
 {
   "components": {
     "schemas": {
+      "AdapterFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/OpenListError"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenListReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "enum": [
+              "retrieval",
+              "content",
+              "extraction",
+              "refinement"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "error"
+        ],
+        "title": "AdapterFailure",
+        "type": "object"
+      },
+      "AdapterRelevance": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_version": {
+            "const": "b-04.6-1",
+            "default": "b-04.6-1",
+            "title": "Algorithm Version",
+            "type": "string"
+          },
+          "configuration_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Configuration Sha256",
+            "type": "string"
+          },
+          "explanation": {
+            "default": "Search relevance within the retrieved pool; not an identity probability.",
+            "title": "Explanation",
+            "type": "string"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelevanceFactor"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "negatives": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelevanceFactor"
+            },
+            "title": "Negatives",
+            "type": "array"
+          },
+          "positives": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelevanceFactor"
+            },
+            "title": "Positives",
+            "type": "array"
+          },
+          "score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "uncertain": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelevanceFactor"
+            },
+            "title": "Uncertain",
+            "type": "array"
+          }
+        },
+        "required": [
+          "score",
+          "configuration_sha256"
+        ],
+        "title": "AdapterRelevance",
+        "type": "object"
+      },
       "Analysis": {
         "additionalProperties": false,
         "properties": {
@@ -588,6 +687,109 @@
         "title": "AttemptRead",
         "type": "object"
       },
+      "BackendSearchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AdapterFailure"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "excluded": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExcludedPage"
+            },
+            "maxItems": 50,
+            "title": "Excluded",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalPersonCandidate"
+            },
+            "maxItems": 50,
+            "title": "Items",
+            "type": "array"
+          },
+          "limitations": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "ordering": {
+            "const": "score_desc_then_source_id",
+            "default": "score_desc_then_source_id",
+            "title": "Ordering",
+            "type": "string"
+          },
+          "pending": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PersonSearchCandidate"
+            },
+            "maxItems": 50,
+            "title": "Pending",
+            "type": "array"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PersonSearchPlan"
+          },
+          "record_calls": {
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Record Calls",
+            "type": "integer"
+          },
+          "review_required": {
+            "const": true,
+            "default": true,
+            "title": "Review Required",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "const": "b-04.5",
+            "default": "b-04.5",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "search_calls": {
+            "maximum": 16.0,
+            "minimum": 0.0,
+            "title": "Search Calls",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "complete",
+              "partial",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan",
+          "items",
+          "status",
+          "search_calls",
+          "record_calls"
+        ],
+        "title": "BackendSearchResult",
+        "type": "object"
+      },
       "CombinedQuery": {
         "additionalProperties": false,
         "properties": {
@@ -753,6 +955,30 @@
           "date"
         ],
         "title": "DateCriterion",
+        "type": "object"
+      },
+      "DateFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "$ref": "#/components/schemas/HistoricalDate"
+          },
+          "semantic": {
+            "enum": [
+              "birth",
+              "death",
+              "document",
+              "event"
+            ],
+            "title": "Semantic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "semantic",
+          "date"
+        ],
+        "title": "DateFilter",
         "type": "object"
       },
       "DecisionRead": {
@@ -1020,6 +1246,140 @@
           "error"
         ],
         "title": "ErrorResponse",
+        "type": "object"
+      },
+      "ExcludedPage": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "enum": [
+              "not_person",
+              "unsupported",
+              "ambiguous",
+              "malformed"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OpenListReference"
+          }
+        },
+        "required": [
+          "source",
+          "classification"
+        ],
+        "title": "ExcludedPage",
+        "type": "object"
+      },
+      "ExternalAssertion": {
+        "additionalProperties": false,
+        "description": "One proposed value; repeated predicates retain conflicting alternatives.",
+        "properties": {
+          "contradicts_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+              "type": "string"
+            },
+            "title": "Contradicts Ids",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "predicate": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Predicate",
+            "type": "string"
+          },
+          "quote": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "status": {
+            "const": "proposed",
+            "default": "proposed",
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UncertainValue"
+              },
+              {
+                "$ref": "#/components/schemas/HistoricalDate"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "predicate",
+          "value",
+          "quote"
+        ],
+        "title": "ExternalAssertion",
+        "type": "object"
+      },
+      "ExternalPersonCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "extraction": {
+            "$ref": "#/components/schemas/OpenListExtraction"
+          },
+          "identity_status": {
+            "const": "unassessed",
+            "default": "unassessed",
+            "title": "Identity Status",
+            "type": "string"
+          },
+          "kind": {
+            "const": "external_record",
+            "default": "external_record",
+            "title": "Kind",
+            "type": "string"
+          },
+          "relevance": {
+            "$ref": "#/components/schemas/AdapterRelevance"
+          },
+          "retrieved_by": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Retrieved By",
+            "type": "array"
+          },
+          "review_required": {
+            "const": true,
+            "default": true,
+            "title": "Review Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "extraction",
+          "relevance",
+          "retrieved_by"
+        ],
+        "title": "ExternalPersonCandidate",
         "type": "object"
       },
       "Fact": {
@@ -1957,6 +2317,141 @@
         "title": "NameParts",
         "type": "object"
       },
+      "NormalizedDate": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "$ref": "#/components/schemas/DateFilter"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "prefixItems": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  {
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "prefixItems": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ],
+                    "type": "array"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval"
+          }
+        },
+        "required": [
+          "criterion",
+          "interval"
+        ],
+        "title": "NormalizedDate",
+        "type": "object"
+      },
+      "NormalizedName": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "normalizer_version": {
+            "default": "ru-search-0.1",
+            "title": "Normalizer Version",
+            "type": "string"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/NameParts"
+          },
+          "transformations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Transformation"
+            },
+            "title": "Transformations",
+            "type": "array"
+          },
+          "variants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SearchVariant"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "original",
+          "key"
+        ],
+        "title": "NormalizedName",
+        "type": "object"
+      },
+      "NormalizedPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "$ref": "#/components/schemas/PersonPlaceCriterion"
+          },
+          "normalized": {
+            "$ref": "#/components/schemas/NormalizedName"
+          }
+        },
+        "required": [
+          "criterion",
+          "normalized"
+        ],
+        "title": "NormalizedPlace",
+        "type": "object"
+      },
       "OCRDocumentRead": {
         "properties": {
           "archive_reference": {
@@ -2375,6 +2870,560 @@
         "title": "OCRPageResult",
         "type": "object"
       },
+      "OpenListError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "unsupported_query",
+              "unavailable",
+              "timeout",
+              "rate_limited",
+              "maxlag",
+              "forbidden",
+              "not_found",
+              "revision_unavailable",
+              "invalid_response",
+              "api_error"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "maximum": 599.0,
+                "minimum": 100.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "message": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After Seconds"
+          },
+          "retryable": {
+            "default": false,
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "const": "b-04.1",
+            "default": "b-04.1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "upstream_code": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Code"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "OpenListError",
+        "type": "object"
+      },
+      "OpenListExtraction": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "enum": [
+              "person",
+              "not_person",
+              "unsupported",
+              "ambiguous",
+              "malformed"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "fields": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WikiField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "name_parts": {
+            "$ref": "#/components/schemas/NameParts"
+          },
+          "record": {
+            "$ref": "#/components/schemas/OpenListRecord"
+          },
+          "review_required": {
+            "const": true,
+            "default": true,
+            "title": "Review Required",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "const": "b-04.4",
+            "default": "b-04.4",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WikiSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "source_name": {
+            "const": "Открытый список",
+            "default": "Открытый список",
+            "title": "Source Name",
+            "type": "string"
+          },
+          "template_end": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template End"
+          },
+          "template_start": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Start"
+          }
+        },
+        "required": [
+          "record",
+          "classification"
+        ],
+        "title": "OpenListExtraction",
+        "type": "object"
+      },
+      "OpenListRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "assertions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExternalAssertion"
+            },
+            "maxItems": 1000,
+            "title": "Assertions",
+            "type": "array"
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "content": {
+            "maxLength": 2000000,
+            "title": "Content",
+            "type": "string"
+          },
+          "content_format": {
+            "const": "wikitext",
+            "default": "wikitext",
+            "title": "Content Format",
+            "type": "string"
+          },
+          "content_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Sha256",
+            "type": "string"
+          },
+          "limitations": {
+            "default": [],
+            "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "namespace": {
+            "anyOf": [
+              {
+                "minimum": -2.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namespace"
+          },
+          "retrieved_at": {
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "review_required": {
+            "const": true,
+            "default": true,
+            "title": "Review Required",
+            "type": "boolean"
+          },
+          "revision_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision Id",
+            "type": "integer"
+          },
+          "revision_timestamp": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Timestamp"
+          },
+          "schema_version": {
+            "const": "b-04.1",
+            "default": "b-04.1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OpenListReference"
+          }
+        },
+        "required": [
+          "source",
+          "revision_id",
+          "retrieved_at",
+          "content",
+          "content_sha256"
+        ],
+        "title": "OpenListRecord",
+        "type": "object"
+      },
+      "OpenListRecordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "page_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Id"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "OpenListRecordRequest",
+        "type": "object"
+      },
+      "OpenListReference": {
+        "additionalProperties": false,
+        "properties": {
+          "page_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Page Id",
+            "type": "integer"
+          },
+          "provider": {
+            "const": "openlist",
+            "default": "openlist",
+            "title": "Provider",
+            "type": "string"
+          },
+          "site": {
+            "const": "ru.openlist.wiki",
+            "default": "ru.openlist.wiki",
+            "title": "Site",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page_id",
+          "title",
+          "url"
+        ],
+        "title": "OpenListReference",
+        "type": "object"
+      },
+      "OpenListReviewList": {
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpenListReviewRead"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ],
+        "title": "OpenListReviewList",
+        "type": "object"
+      },
+      "OpenListReviewRead": {
+        "properties": {
+          "content_sha256": {
+            "title": "Content Sha256",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "external_page_id": {
+            "title": "External Page Id",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "local_record_id": {
+            "title": "Local Record Id",
+            "type": "string"
+          },
+          "mention_id": {
+            "title": "Mention Id",
+            "type": "string"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "reviewer_id": {
+            "title": "Reviewer Id",
+            "type": "string"
+          },
+          "reviewer_login": {
+            "title": "Reviewer Login",
+            "type": "string"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "integer"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_title": {
+            "title": "Source Title",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "rejected",
+              "undecided"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "previous_id",
+          "mention_id",
+          "local_record_id",
+          "external_page_id",
+          "source_id",
+          "source_title",
+          "source_url",
+          "revision_id",
+          "content_sha256",
+          "reviewer_id",
+          "reviewer_login",
+          "sequence",
+          "status",
+          "created_at"
+        ],
+        "title": "OpenListReviewRead",
+        "type": "object"
+      },
+      "OpenListReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "external_page_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "External Page Id",
+            "type": "integer"
+          },
+          "local_record_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Local Record Id",
+            "type": "string"
+          },
+          "mention_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Mention Id",
+            "type": "string"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "revision_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Revision Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "rejected",
+              "undecided"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "mention_id",
+          "local_record_id",
+          "external_page_id",
+          "revision_id",
+          "status"
+        ],
+        "title": "OpenListReviewRequest",
+        "type": "object"
+      },
       "PageRead": {
         "properties": {
           "archive_sheet": {
@@ -2436,6 +3485,277 @@
           "image_url"
         ],
         "title": "PageRead",
+        "type": "object"
+      },
+      "PersonCharacteristic": {
+        "additionalProperties": false,
+        "properties": {
+          "matching_mode": {
+            "const": "normal",
+            "default": "normal",
+            "title": "Matching Mode",
+            "type": "string"
+          },
+          "requirement": {
+            "const": "preferred",
+            "default": "preferred",
+            "title": "Requirement",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PersonCharacteristic",
+        "type": "object"
+      },
+      "PersonPlaceCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "requirement": {
+            "const": "preferred",
+            "default": "preferred",
+            "title": "Requirement",
+            "type": "string"
+          },
+          "semantic": {
+            "enum": [
+              "birth",
+              "residence",
+              "origin",
+              "death",
+              "event",
+              "document",
+              "unspecified"
+            ],
+            "title": "Semantic",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "semantic",
+          "value"
+        ],
+        "title": "PersonPlaceCriterion",
+        "type": "object"
+      },
+      "PersonSearchCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "content_check": {
+            "const": "pending",
+            "default": "pending",
+            "title": "Content Check",
+            "type": "string"
+          },
+          "identity_status": {
+            "const": "unassessed",
+            "default": "unassessed",
+            "title": "Identity Status",
+            "type": "string"
+          },
+          "limitations": {
+            "default": [],
+            "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "pending_checks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pending Checks",
+            "type": "array"
+          },
+          "retrieved_by": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Retrieved By",
+            "type": "array"
+          },
+          "review_required": {
+            "const": true,
+            "default": true,
+            "title": "Review Required",
+            "type": "boolean"
+          },
+          "snippet": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snippet"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OpenListReference"
+          }
+        },
+        "required": [
+          "source",
+          "retrieved_by",
+          "pending_checks"
+        ],
+        "title": "PersonSearchCandidate",
+        "type": "object"
+      },
+      "PersonSearchPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "characteristics": {
+            "items": {
+              "$ref": "#/components/schemas/NormalizedName"
+            },
+            "title": "Characteristics",
+            "type": "array"
+          },
+          "dates": {
+            "items": {
+              "$ref": "#/components/schemas/NormalizedDate"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "expansion_limited": {
+            "title": "Expansion Limited",
+            "type": "boolean"
+          },
+          "limitations": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "names": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NormalizedName"
+            },
+            "title": "Names",
+            "type": "object"
+          },
+          "pending_checks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pending Checks",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/NormalizedPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "probes": {
+            "items": {
+              "$ref": "#/components/schemas/PersonSearchProbe"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Probes",
+            "type": "array"
+          },
+          "request": {
+            "$ref": "#/components/schemas/PersonSearchRequest"
+          }
+        },
+        "required": [
+          "request",
+          "names",
+          "places",
+          "dates",
+          "characteristics",
+          "probes",
+          "pending_checks",
+          "expansion_limited"
+        ],
+        "title": "PersonSearchPlan",
+        "type": "object"
+      },
+      "PersonSearchProbe": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Basis",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "basis"
+        ],
+        "title": "PersonSearchProbe",
+        "type": "object"
+      },
+      "PersonSearchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "characteristics": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PersonCharacteristic"
+            },
+            "maxItems": 12,
+            "title": "Characteristics",
+            "type": "array"
+          },
+          "criteria": {
+            "$ref": "#/components/schemas/SearchQuery"
+          },
+          "places": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PersonPlaceCriterion"
+            },
+            "maxItems": 12,
+            "title": "Places",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "b-04.3",
+            "default": "b-04.3",
+            "title": "Schema Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criteria"
+        ],
+        "title": "PersonSearchRequest",
         "type": "object"
       },
       "PlaceCriterion": {
@@ -3369,6 +4689,80 @@
         "title": "RelationshipSpec",
         "type": "object"
       },
+      "RelativeFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "given_name": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given Name"
+          },
+          "mention_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mention Id"
+          },
+          "patronymic": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patronymic"
+          },
+          "relationship": {
+            "enum": [
+              "parent",
+              "father",
+              "mother",
+              "child",
+              "spouse",
+              "sibling",
+              "relative"
+            ],
+            "title": "Relationship",
+            "type": "string"
+          },
+          "surname": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surname"
+          }
+        },
+        "required": [
+          "relationship"
+        ],
+        "title": "RelativeFilter",
+        "type": "object"
+      },
       "Relevance": {
         "additionalProperties": false,
         "properties": {
@@ -3940,6 +5334,248 @@
           "current"
         ],
         "title": "SearchHit",
+        "type": "object"
+      },
+      "SearchQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "alternative_spellings": {
+            "default": [],
+            "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Alternative Spellings",
+            "type": "array"
+          },
+          "dates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DateFilter"
+            },
+            "maxItems": 20,
+            "title": "Dates",
+            "type": "array"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "newspaper",
+                  "metric_book",
+                  "revision_list",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Type"
+          },
+          "given_name": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given Name"
+          },
+          "include_stale": {
+            "default": false,
+            "title": "Include Stale",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "exact",
+              "fuzzy"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "patronymic": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patronymic"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "relatives": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelativeFilter"
+            },
+            "maxItems": 20,
+            "title": "Relatives",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "c-03.1",
+            "default": "c-03.1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sort": {
+            "default": "score_desc",
+            "enum": [
+              "score_desc",
+              "source_asc"
+            ],
+            "title": "Sort",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "surname": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surname"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "SearchQuery",
+        "type": "object"
+      },
+      "SearchVariant": {
+        "additionalProperties": false,
+        "properties": {
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "orthographic",
+              "known_variant",
+              "abbreviation",
+              "tentative",
+              "ocr",
+              "morphological",
+              "fuzzy"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "kind",
+          "explanation"
+        ],
+        "title": "SearchVariant",
         "type": "object"
       },
       "SessionRead": {
@@ -4687,6 +6323,30 @@
         "title": "TokenRead",
         "type": "object"
       },
+      "Transformation": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "before",
+          "after"
+        ],
+        "title": "Transformation",
+        "type": "object"
+      },
       "UncertainValue": {
         "additionalProperties": false,
         "properties": {
@@ -4856,6 +6516,118 @@
           "image_height"
         ],
         "title": "VerifiedRegion",
+        "type": "object"
+      },
+      "WikiField": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assertion Id"
+          },
+          "end": {
+            "exclusiveMinimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "predicate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicate"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "raw_value": {
+            "title": "Raw Value",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "raw_value",
+          "quote",
+          "start",
+          "end"
+        ],
+        "title": "WikiField",
+        "type": "object"
+      },
+      "WikiSection": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "minimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "raw_content": {
+            "title": "Raw Content",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "heading",
+          "raw_content",
+          "text",
+          "start",
+          "end"
+        ],
+        "title": "WikiSection",
         "type": "object"
       }
     },
@@ -9181,6 +10953,431 @@
         "summary": "Refresh",
         "tags": [
           "matching"
+        ]
+      }
+    },
+    "/api/v1/openlist/decisions": {
+      "get": {
+        "operationId": "history_api_v1_openlist_decisions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mention_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Mention Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenListReviewList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "openlist"
+        ]
+      },
+      "post": {
+        "operationId": "decide_api_v1_openlist_decisions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenListReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenListReviewRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "openlist"
+        ]
+      }
+    },
+    "/api/v1/openlist/records": {
+      "post": {
+        "operationId": "record_api_v1_openlist_records_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenListRecordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenListExtraction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenListError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OpenListError"
+                    }
+                  ],
+                  "title": "Response 422 Record Api V1 Openlist Records Post"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OpenListError"
+                    }
+                  ],
+                  "title": "Response 429 Record Api V1 Openlist Records Post"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenListError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OpenListError"
+                    }
+                  ],
+                  "title": "Response 503 Record Api V1 Openlist Records Post"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read a historical record or a specific upstream revision",
+        "tags": [
+          "openlist"
+        ]
+      }
+    },
+    "/api/v1/openlist/search/advanced": {
+      "post": {
+        "operationId": "advanced_search_api_v1_openlist_search_advanced_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackendSearchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OpenListError"
+                    }
+                  ],
+                  "title": "Response 422 Advanced Search Api V1 Openlist Search Advanced Post"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OpenListError"
+                    }
+                  ],
+                  "title": "Response 429 Advanced Search Api V1 Openlist Search Advanced Post"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenListError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OpenListError"
+                    }
+                  ],
+                  "title": "Response 503 Advanced Search Api V1 Openlist Search Advanced Post"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search external historical records and rank the retrieved candidates",
+        "tags": [
+          "openlist"
         ]
       }
     },

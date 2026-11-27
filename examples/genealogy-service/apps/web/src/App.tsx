@@ -20,6 +20,7 @@ const TreePage = lazy(() =>
 import { Persons } from './pages/Persons';
 import { PersonMatches } from './pages/PersonMatches';
 import { PersonSearch } from './pages/PersonSearch';
+import { OpenListPage } from './pages/OpenList';
 import { ArchiveSearch } from './pages/ArchiveSearch';
 import { ArchiveSource } from './pages/ArchiveSource';
 import { Catalog } from './pages/Catalog';
@@ -190,6 +191,8 @@ function PersonEntry() {
   return <Navigate to={'/mentions/' + encodeURIComponent(id)} replace />;
 }
 export function AppRoutes() {
+  const { user } = useAuth();
+  const openList = user?.role === 'researcher';
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
@@ -197,7 +200,8 @@ export function AppRoutes() {
         <Route path="/search" element={<ArchiveSearch />} />
         <Route path="/documents/:id/source" element={<ArchiveSource />} />
         <Route path="/persons" element={<Persons />} />
-        <Route path="/persons/search" element={<PersonSearch />} />
+        <Route path="/persons/search" element={<PersonSearch openList={openList} />} />
+        <Route path="/persons/openlist" element={<OpenListPage />} />
         <Route path="/persons/:id/matches" element={<PersonMatches />} />
         <Route path="/persons/:id" element={<PersonEntry />} />
         <Route
@@ -210,7 +214,7 @@ export function AppRoutes() {
         />
         <Route path="/relationships" element={<Relationships />} />
         <Route path="/relationships/:id" element={<RelationshipDetail />} />
-        <Route path="/mentions/:id" element={<MentionPage />} />
+        <Route path="/mentions/:id" element={<MentionPage openList={openList} />} />
         <Route path="/matches/:id" element={<MatchPage />} />
         <Route path="/documents" element={<Catalog />} />
         <Route path="/documents/new" element={<ResearcherRoute />} />

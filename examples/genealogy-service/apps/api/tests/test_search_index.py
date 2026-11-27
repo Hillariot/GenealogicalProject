@@ -57,7 +57,7 @@ def test_upgrade_from_previous_head_preserves_data(empty_store):
         c.execute(Document.__table__.insert().values(id="keep", kind="other", title="Keep"))
         command.upgrade(cfg, "head")
         assert c.scalar(text("SELECT title FROM documents WHERE id='keep'")) == "Keep"
-        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0010_imp01_source_text"
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0011_openlist_reviews"
         indices = (
             c.execute(
                 text(

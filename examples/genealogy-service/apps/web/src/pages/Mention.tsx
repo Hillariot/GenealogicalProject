@@ -9,11 +9,11 @@ import { object, uncertain, valueText, predicates, precisionLabels } from '../st
 import { RelationState, relationTypes } from './Relationships';
 import { matchStatuses } from './Match';
 
-export function MentionPage() {
+export function MentionPage({ openList = false }: { openList?: boolean }) {
   const { id = '' } = useParams();
-  return <MentionDetails key={id} id={id} />;
+  return <MentionDetails key={id} id={id} openList={openList} />;
 }
-function MentionDetails({ id }: { id: string }) {
+function MentionDetails({ id, openList }: { id: string; openList: boolean }) {
   const [data, setData] = useState<MentionCard | null>(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -54,6 +54,13 @@ function MentionDetails({ id }: { id: string }) {
             </p>
             <p>Это упоминание, а не объединённая карточка Person.</p>
             <blockquote className="preserve">{mention.original_text}</blockquote>
+            {openList && (
+              <p>
+                <Link to={'/persons/openlist?' + new URLSearchParams({ mention: id })}>
+                  Сравнить с «Открытым списком»
+                </Link>
+              </p>
+            )}
             <h3>Извлечённые сведения</h3>
             {data.record.record.facts.length ? (
               data.record.record.facts.map((fact, index) => {

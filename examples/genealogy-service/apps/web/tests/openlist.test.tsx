@@ -1,0 +1,180 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, expect, it, vi } from 'vitest';
+import { api } from '../src/api/client';
+import type { OpenListCard, OpenListDecision, OpenListSearch } from '../src/api/openlist';
+import type { MentionCard } from '../src/api/types';
+import { OpenListWorkspace } from '../src/pages/OpenList';
+
+afterEach(() => vi.restoreAllMocks());
+
+const card: OpenListCard = {
+  fields: [],
+  review_required: true,
+  schema_version: 'b-04.4',
+  sections: [],
+  source_name: 'Открытый список',
+  name_parts: { surname: 'Иванов', given_name: 'Иван' },
+  classification: 'person',
+  issues: [],
+  record: {
+    source: {
+      page_id: 42,
+      title: 'Иванов Иван',
+      url: 'https://ru.openlist.wiki/Synthetic_42',
+      provider: 'openlist',
+      site: 'ru.openlist.wiki',
+    },
+    schema_version: 'b-04.1',
+    content_format: 'wikitext',
+    content_sha256: '0'.repeat(64),
+    retrieved_at: '2026-11-27T00:00:00Z',
+    review_required: true,
+    revision_id: 7,
+    limitations: [],
+    content: '{{Формуляр|имя=Иван}}',
+    assertions: [
+      {
+        id: 'a',
+        predicate: 'birth_date',
+        value: { value: '1900', precision: 'approximate' },
+        contradicts_ids: ['b'],
+      },
+      {
+        id: 'b',
+        predicate: 'birth_date',
+        value: { value: '1902', precision: 'exact' },
+        contradicts_ids: ['a'],
+      },
+      {
+        id: 'c',
+        predicate: 'birth_place',
+        value: { value: 'Казань', precision: 'exact' },
+        contradicts_ids: [],
+      },
+      {
+        id: 'd',
+        predicate: 'occupation',
+        value: { value: 'Учитель', precision: 'exact' },
+        contradicts_ids: [],
+      },
+    ].map(({ value, ...fact }) => ({
+      ...fact,
+      quote: value.value,
+      status: 'proposed',
+      value: { ...value, precision: value.precision === 'approximate' ? 'approximate' : 'exact' },
+    })),
+  },
+};
+
+const local: MentionCard = {
+  mention_id: 'local-1',
+  record_id: 'record-1',
+  document_id: 'doc-1',
+  page_id: 'local-page',
+  current: true,
+  text_version_id: 'text-1',
+  extraction_version_id: 'extract-1',
+  record: {
+    record: {
+      mention: {
+        name: {
+          value: 'Иван Иванов',
+          precision: 'exact',
+          earliest: null,
+          latest: null,
+          original: null,
+        },
+        original_text: 'Иван Иванов из метрической книги',
+        source_refs: [],
+      },
+      facts: [{ predicate: 'birth_date', value: { value: '1900', precision: 'exact' } }],
+    },
+  },
+};
+
+function setup(result: Partial<OpenListSearch> = {}, mention = '') {
+  const query = vi.spyOn(api, 'openListSearch').mockResolvedValue({
+    status: 'partial',
+    limitations: ['Бюджет поиска исчерпан'],
+    errors: [],
+    items: [
+      {
+        extraction: card,
+        relevance: {
+          score: 82,
+          positives: [{ description: 'Совпало имя из источника' }],
+          negatives: [],
+          uncertain: [],
+          missing: [],
+        },
+      },
+    ],
+    ...result,
+  } as OpenListSearch);
+  render(
+    <MemoryRouter initialEntries={['/persons/openlist' + mention]}>
+      <OpenListWorkspace />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByLabelText('ФИО в «Открытом списке»'), {
+    target: { value: 'Иванов Иван' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Найти в «Открытом списке»' }));
+  return query;
+}
+
+it('renders candidate provenance, historical uncertainty and relevance from a partial search', async () => {
+  const query = setup();
+  const results = screen.getByRole('region', { name: 'Кандидаты из «Открытого списка»' });
+  expect(await within(results).findByRole('heading', { name: 'Иванов Иван' })).toBeVisible();
+  expect(within(results).getByText('Поиск выполнен частично.')).toBeVisible();
+  expect(within(results).getByText(/1900.*Приблизительно/)).toBeVisible();
+  expect(within(results).getByText('Учитель')).toBeVisible();
+  expect(within(results).getByText('Казань')).toBeVisible();
+  expect(within(results).getAllByText(/Противоречивое сведение/)).toHaveLength(2);
+  expect(within(results).getByText('Дата смерти').nextElementSibling).toHaveTextContent(
+    'Не указано',
+  );
+  expect(within(results).getByText('Релевантность запросу: 82 из 100')).toBeVisible();
+  expect(within(results).getByText('Совпало имя из источника')).toBeInTheDocument();
+  expect(within(results).getByRole('link', { name: 'Оригинальная карточка' })).toHaveAttribute(
+    'href',
+    card.record.source.url,
+  );
+  expect(query.mock.calls[0][0].criteria.text).toBe('Иванов Иван');
+});
+
+it('opens the exact external revision, compares it with the local mention and saves a decision', async () => {
+  vi.spyOn(api, 'mention').mockResolvedValue(local);
+  const source = vi.spyOn(api, 'openListCard').mockResolvedValue(card);
+  const history = vi
+    .spyOn(api, 'openListDecisions')
+    .mockResolvedValue({ items: [], has_more: false });
+  const save = vi
+    .spyOn(api, 'decideOpenList')
+    .mockResolvedValue({ status: 'confirmed' } as OpenListDecision);
+  setup({}, '?mention=local-1');
+  fireEvent.click(await screen.findByRole('button', { name: 'Открыть карточку' }));
+  const comparison = screen.getByRole('region', { name: 'Сравнение записей' });
+  expect(await within(comparison).findByText('Иван Иванов из метрической книги')).toBeVisible();
+  expect(source.mock.calls[0][0]).toEqual({ page_id: 42, revision_id: 7 });
+  const confirm = await within(comparison).findByRole('button', { name: 'Подтвердить совпадение' });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0][0]).toMatchObject({
+    mention_id: 'local-1',
+    local_record_id: 'record-1',
+    external_page_id: 42,
+    revision_id: 7,
+    status: 'confirmed',
+    previous_id: null,
+    request_id: expect.any(String),
+  });
+  expect(await within(comparison).findByText(/Решение сохранено/)).toBeVisible();
+  expect(history.mock.calls.some(([mention, , page]) => mention === 'local-1' && page === 42)).toBe(
+    true,
+  );
+});
