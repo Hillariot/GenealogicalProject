@@ -20,6 +20,17 @@ class Settings(BaseSettings):
     auth_login_window_seconds: int = Field(default=300, ge=10, le=3600)
     max_concurrent_password_checks: int = Field(default=2, ge=1, le=8)
 
+    openlist_enabled: bool = False
+    openlist_api_url: str = "https://ru.openlist.wiki/api.php"
+    openlist_user_agent: str | None = None
+    openlist_request_timeout_seconds: float = Field(default=8, gt=0, le=300)
+    openlist_operation_timeout_seconds: float = Field(default=45, gt=0, le=300)
+    openlist_requests_per_second: float = Field(default=1, gt=0, le=10)
+    openlist_max_retries: int = Field(default=1, ge=0, le=5)
+    openlist_max_search_calls: int = Field(default=4, ge=1, le=16)
+    openlist_max_record_calls: int = Field(default=5, ge=1, le=50)
+    openlist_max_concurrent_operations: int = Field(default=2, ge=1, le=8)
+
     app_name: str = "Genealogy API"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: list[str] = ["http://localhost:3000"]
@@ -115,6 +126,12 @@ class Settings(BaseSettings):
         except ValueError:
             raise ValueError("OCR_NODE_URL must be an internal HTTP origin") from None
         return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def validate_openlist_configuration(self):
+        if self.openlist_enabled and not self.openlist_user_agent:
+            raise ValueError("OPENLIST_USER_AGENT is required when Open List is enabled")
+        return self
 
     @model_validator(mode="after")
     def processing_configuration(self):

@@ -21,6 +21,12 @@
 !services/recognition/profiles/**
 !services/recognition/examples
 !services/recognition/examples/*.request.json
+!integrations
+!integrations/openlist
+!integrations/openlist/README.md
+!integrations/openlist/pyproject.toml
+!integrations/openlist/src
+!integrations/openlist/src/**
 **/__pycache__
 **/*.egg-info
 **/.env*

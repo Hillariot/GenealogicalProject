@@ -29,7 +29,7 @@ from genealogy_api.routes import (
 )
 from genealogy_api.schemas.health import ErrorResponse
 from genealogy_api.services.health import HealthService, Probe
-from genealogy_api.services.openlist import OpenListProvider
+from genealogy_api.services.openlist import OpenListProvider, configure_openlist
 from genealogy_api.upload_limits import UploadSizeLimitMiddleware
 
 logger = logging.getLogger(__name__)
@@ -78,8 +78,26 @@ def create_app(
         )
         logger.info("API started")
         try:
-            yield
+            async with configure_openlist(settings) as managed:
+                if managed is not None:
+                    legacy, adapter = managed
+                    app.state.openlist_provider = (
+                        legacy if openlist_provider is None else openlist_provider
+                    )
+                    app.state.openlist_adapter = adapter
+                    app.state.openlist_slots = anyio.CapacityLimiter(
+                        settings.openlist_max_concurrent_operations
+                    )
+                    if openlist_provider is None:
+                        app.state.openlist_legacy_timeout = (
+                            settings.openlist_operation_timeout_seconds
+                        )
+                yield
         finally:
+            app.state.openlist_provider = openlist_provider
+            app.state.openlist_adapter = None
+            app.state.openlist_slots = None
+            app.state.openlist_legacy_timeout = settings.dependency_timeout_seconds
             try:
                 await redis.aclose()
             finally:
@@ -97,6 +115,9 @@ def create_app(
         responses={422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}},
     )
     app.state.openlist_provider = openlist_provider
+    app.state.openlist_adapter = None
+    app.state.openlist_slots = None
+    app.state.openlist_legacy_timeout = settings.dependency_timeout_seconds
     install_handlers(app)
 
     app.add_middleware(RequestLoggingMiddleware, error_handler=app.exception_handlers[Exception])

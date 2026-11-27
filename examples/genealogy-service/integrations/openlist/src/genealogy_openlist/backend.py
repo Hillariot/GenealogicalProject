@@ -40,6 +40,8 @@ class BackendOpenListProvider:
             )
         except (OpenListAdapterError, NotImplementedError) as exc:
             raise OpenListUnavailable("Open List provider could not complete the query") from exc
+        if result.truncated and not result.items:
+            raise OpenListUnavailable("Open List lookup did not finish")
         return [
             OpenListSource(
                 id=hit.source.source_id,

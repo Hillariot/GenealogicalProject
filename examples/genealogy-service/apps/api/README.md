@@ -4,6 +4,7 @@ The existing `apps/api` is the only backend. DevBridge itself remains a separate
 `stub.py` remains the contract-demo adapter; it is not used by the HTTP application.
 A-01.2 adds SQLAlchemy models and Alembic migrations. See [database setup, schema and tests](docs/database.md).
 A-01.3 adds original image uploads and document/page APIs: [storage and API guide](docs/uploads.md).
+B-05.1 adds optional read-only external record search. See [OpenList setup and API](docs/openlist.md).
 A-01.4 adds a durable RQ queue and job API: [processing, recovery and configuration](docs/processing.md).
 A-01.5 integrates installed OCR/extraction with immutable results; A-01.6 adds Argon2id/Bearer authentication. Processing remains disabled until a trusted handler/profile is configured. C-01/C-02 supply mention matching, relationship evidence and researcher decisions; EXT-06 connects the built-in OCR pipeline to these stages automatically. Tree construction remains pending.
 These routes are not ready for public production access.
@@ -81,7 +82,7 @@ From `apps/api`, Python 3.12+:
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-test.lock
-python -m pip install --no-deps --no-build-isolation ../../services/extraction ../../services/genealogy
+python -m pip install --no-deps --no-build-isolation ../../services/recognition ../../services/extraction ../../services/genealogy ../../services/search ../../integrations/openlist
 python -m pip install --no-deps --no-build-isolation -e .
 $env:POSTGRES_PASSWORD = "local-development-only"
 $env:FILE_STORAGE_ROOT = "$PWD/.files"
