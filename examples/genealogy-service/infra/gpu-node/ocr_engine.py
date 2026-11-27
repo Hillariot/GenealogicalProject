@@ -34,10 +34,16 @@ def load_model():
 
         if "CUDAExecutionProvider" not in ort.get_available_providers():
             raise RuntimeError("ONNX CUDA provider missing")
-        MODEL = Pipeline(
-            detector=EAST(device="cuda", target_size=768),
-            recognizer=TRBA(device="cuda", batch_size=8),
-        )
+        detector = EAST(weights="east_50_g1", device="cuda", target_size=768)
+        recognizer = TRBA(weights="trba_base_g1", device="cuda", batch_size=8)
+        # Both ONNX models are lazy by default; preload them during service startup.
+        # Fail startup instead of reporting healthy while silently using CPU.
+        detector._initialize_session()
+        recognizer._initialize_session()
+        for component in (detector, recognizer):
+            if "CUDAExecutionProvider" not in component.onnx_session.get_providers():
+                raise RuntimeError("Manuscript OCR did not initialize on CUDA")
+        MODEL = Pipeline(detector=detector, recognizer=recognizer)
     elif ENGINE == "crnn":
         import torch
 
@@ -124,9 +130,9 @@ async def ocr(file: UploadFile = File(...)):
         "application/octet-stream",
     }:
         raise HTTPException(415, "Unsupported input type")
-    raw = await file.read(20 * 1024 * 1024 + 1)
+    raw = await file.read(32 * 1024 * 1024 + 1)
     if len(raw) > 20 * 1024 * 1024:
-        raise HTTPException(413, "Document too large")
+        raise HTTPException(413, "Document exceeds 32 MiB")
     try:
         with Image.open(io.BytesIO(raw)) as original:
             original.verify()
