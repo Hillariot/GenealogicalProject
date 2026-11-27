@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     result_storage_root: Path = Path("/data/results")
     enable_local_corrections: bool = Field(default=False, deprecated=True)
     max_result_bytes: int = Field(default=16777216, ge=1024, le=67108864)
+    ocr_node_url: str | None = None
+    ocr_node_token: SecretStr | None = None
+    ocr_node_engine: Literal["manuscript", "crnn", "kansallis"] = "manuscript"
     ocr_python: str = "python"
     ocr_catalog_path: Path | None = None
     ocr_weights_root: Path | None = None
@@ -85,10 +88,17 @@ class Settings(BaseSettings):
         if self.processing_enabled and not self.processing_handler:
             raise ValueError("PROCESSING_HANDLER is required when processing is enabled")
         if self.processing_enabled and self.processing_handler == "genealogy_api.pipeline:process":
-            if not self.ocr_catalog_path or not self.ocr_weights_root or not self.ocr_profile:
+            if not self.ocr_node_url and (not self.ocr_catalog_path or not self.ocr_weights_root or not self.ocr_profile):
                 raise ValueError(
                     "Built-in pipeline requires OCR_CATALOG_PATH, OCR_WEIGHTS_ROOT, OCR_PROFILE"
                 )
+        if self.ocr_node_url:
+            from urllib.parse import urlsplit
+            url = urlsplit(self.ocr_node_url)
+            if url.scheme != "http" or not url.hostname or url.username or url.password or url.query or url.fragment:
+                raise ValueError("OCR_NODE_URL must be an internal HTTP origin without credentials")
+            if not self.ocr_node_token or not self.ocr_node_token.get_secret_value():
+                raise ValueError("OCR_NODE_TOKEN is required for remote OCR")
         if (
             self.result_storage_root.absolute() == self.file_storage_root.absolute()
             or self.result_storage_root.absolute().is_relative_to(self.file_storage_root.absolute())
