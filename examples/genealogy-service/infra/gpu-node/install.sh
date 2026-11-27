@@ -22,7 +22,7 @@ read -r VPN_IP
 printf 'Provide the SAME 32+ character token you will put on central: '
 read -rs TOKEN
 echo
-[[ ${#TOKEN} -ge 32 ]] || { echo "Token too short" >&2; exit 1; }
+[[ ${#TOKEN} -ge 32 && "$TOKEN" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "Token must be 32+ URL-safe characters" >&2; exit 1; }
 sudo install -d -m 750 /etc/istoki
 # Secrets never enter the Git repository; only root may read this file.
 printf 'ISTOKI_GPU_TOKEN=%s\nGPU_NODE_BIND_IP=%s\n' "$TOKEN" "$VPN_IP" | sudo tee /etc/istoki/gpu-node.env >/dev/null
@@ -43,7 +43,7 @@ User=$USER_NAME
 WorkingDirectory=$SRC
 EnvironmentFile=/etc/istoki/gpu-node.env
 Environment=ISTOKI_MODELS_ROOT=$ROOT
-ExecStart=$SRC/run-service.sh $engine
+ExecStart=/usr/bin/bash $SRC/run-service.sh $engine
 Restart=always
 RestartSec=10
 TimeoutStartSec=180
