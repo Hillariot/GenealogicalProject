@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "genealogy-openlist"
+version = "0.1.0"
+description = "Offline contracts for the Open List MediaWiki adapter"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.7,<3", "genealogy-search>=0.1,<0.2", "genealogy-matching>=0.1,<0.2"]
+
+[project.optional-dependencies]
+mediawiki = ["httpx>=0.28,<0.29"]
+test = ["pytest>=8,<10", "httpx>=0.28,<0.29"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../../services/search/src", "../../services/genealogy/src", "../../services/extraction/src", "../../services/recognition/src", "../../apps/api/src"]
