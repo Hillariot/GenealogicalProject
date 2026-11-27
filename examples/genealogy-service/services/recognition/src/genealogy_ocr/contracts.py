@@ -19,6 +19,8 @@ from genealogy_ocr.local import Identifier, Model, relative_path
 TECHNICAL_CODES = frozenset(
     {
         "timeout",
+        "TimeoutError",
+        "ConnectionError",
         "CalledProcessError",
         "RuntimeError",
         "FileNotFoundError",
