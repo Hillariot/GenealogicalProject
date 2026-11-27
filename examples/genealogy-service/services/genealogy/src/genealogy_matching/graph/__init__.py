@@ -25,3 +25,37 @@ __all__ = [
     "GraphSnapshot",
     "IdentityDecision",
 ]
+
+from .traversal import (
+    GraphTraversal,
+    TraversalLimits,
+    TraversalOptions,
+    TraversalResult,
+    TraversalState,
+)
+from .updates import (
+    DependencyPlan,
+    GraphDifference,
+    GraphUpdate,
+    UpdateLimits,
+    compare_graphs,
+    dependency_index,
+    plan_update,
+    reassess,
+)
+
+__all__ += [
+    "GraphTraversal",
+    "TraversalOptions",
+    "TraversalLimits",
+    "TraversalState",
+    "TraversalResult",
+    "DependencyPlan",
+    "GraphUpdate",
+    "GraphDifference",
+    "UpdateLimits",
+    "plan_update",
+    "reassess",
+    "compare_graphs",
+    "dependency_index",
+]

@@ -1,0 +1,53 @@
+{
+  "id": "C-04",
+  "title": "C-04.1-C-04.4: graph, bounded traversal and scoped reanalysis",
+  "description": "User-authorized C-04 algorithm library: reuse C-01/C-02/C-03; bounded 1000-person traversal, dependency planning and C-02 reanalysis without Backend/schema/UI changes.",
+  "assignee": "C",
+  "direction": "genealogy",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/genealogy"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "FactAssertion",
+    "Relationship",
+    "Source"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    },
+    "Relationship": {
+      "version": "1.0.0",
+      "sha256": "25f0ebba6da39a72de6e6b564fe394109906c6e56bf79549ae0c319c5366a4a6"
+    },
+    "Source": {
+      "version": "1.0.0",
+      "sha256": "8197154696eb049d199606ad83090a80c08e0ad8d0bb9716b53300f11f34f384"
+    }
+  },
+  "completion_criteria": [
+    "Typed read-only graph models and deterministic builder",
+    "Reuse authenticated C-01 decisions, C-02 relationships and family validator",
+    "Optional C-03 source-verified adapters; no search reimplementation",
+    "Offline tests, serialization, provenance and C-04.1-C-04.2-report.md",
+    "Connected 1000-person traversal, deterministic continuation and resource limits",
+    "Dependency planner and scoped C-02 reanalysis preserving researcher decisions/history",
+    "Reproducible synthetic benchmark and C-04.3-C-04.4-report.md"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-27T00:50:54.417484+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

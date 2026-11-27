@@ -98,6 +98,8 @@ class GraphSnapshot(Model):
     evidence: tuple[dict, ...]
     diagnostics: tuple[str, ...]
     current: bool
+    previous_snapshot_id: Digest | None = None
+    update_basis: Digest | None = None
 
     @model_validator(mode="after")
     def references(self):

@@ -1,0 +1,161 @@
+{
+  "kind": "synthetic; not production performance",
+  "memory": "additional Python allocations per stage, tracemalloc enabled",
+  "scenarios": {
+    "chain": {
+      "prepare": {
+        "seconds": 0.254286,
+        "peak_allocated_bytes": 6231872
+      },
+      "build": {
+        "seconds": 2.236773,
+        "peak_allocated_bytes": 49153390
+      },
+      "index": {
+        "seconds": 0.037925,
+        "peak_allocated_bytes": 1225081
+      },
+      "full_walk": {
+        "seconds": 0.031389,
+        "peak_allocated_bytes": 154272
+      },
+      "bounded_walk": {
+        "seconds": 0.000539,
+        "peak_allocated_bytes": 15104
+      },
+      "nodes": 1000,
+      "edges": 999,
+      "bounded_nodes": 25,
+      "bounded_reasons": [
+        "max_nodes"
+      ]
+    },
+    "branch": {
+      "prepare": {
+        "seconds": 0.267106,
+        "peak_allocated_bytes": 6226006
+      },
+      "build": {
+        "seconds": 2.319524,
+        "peak_allocated_bytes": 49175884
+      },
+      "index": {
+        "seconds": 0.038318,
+        "peak_allocated_bytes": 1225009
+      },
+      "full_walk": {
+        "seconds": 0.028618,
+        "peak_allocated_bytes": 189768
+      },
+      "bounded_walk": {
+        "seconds": 0.000441,
+        "peak_allocated_bytes": 16800
+      },
+      "nodes": 1000,
+      "edges": 999,
+      "bounded_nodes": 25,
+      "bounded_reasons": [
+        "max_nodes"
+      ]
+    },
+    "complex": {
+      "prepare": {
+        "seconds": 0.25238,
+        "peak_allocated_bytes": 6243662
+      },
+      "build": {
+        "seconds": 2.290704,
+        "peak_allocated_bytes": 49277647
+      },
+      "index": {
+        "seconds": 0.038392,
+        "peak_allocated_bytes": 1230017
+      },
+      "full_walk": {
+        "seconds": 0.029459,
+        "peak_allocated_bytes": 189832
+      },
+      "bounded_walk": {
+        "seconds": 0.000476,
+        "peak_allocated_bytes": 16968
+      },
+      "nodes": 1000,
+      "edges": 1004,
+      "bounded_nodes": 25,
+      "bounded_reasons": [
+        "max_nodes"
+      ]
+    },
+    "one_fact": {
+      "prepare": {
+        "seconds": 0.156094,
+        "peak_allocated_bytes": 6404290
+      },
+      "context_prepare": {
+        "seconds": 0.00821,
+        "peak_allocated_bytes": 174224
+      },
+      "planning": {
+        "seconds": 1.106459,
+        "peak_allocated_bytes": 16176571
+      },
+      "reassessment_including_projection": {
+        "seconds": 7.236974,
+        "peak_allocated_bytes": 71093464
+      },
+      "scope_documents": 2,
+      "inference_calls": 2,
+      "nodes": 1000
+    },
+    "family_branch": {
+      "prepare": {
+        "seconds": 0.304627,
+        "peak_allocated_bytes": 11150895
+      },
+      "context_prepare": {
+        "seconds": 0.008407,
+        "peak_allocated_bytes": 174224
+      },
+      "planning": {
+        "seconds": 1.1397,
+        "peak_allocated_bytes": 16194635
+      },
+      "reassessment_including_projection": {
+        "seconds": 6.921114,
+        "peak_allocated_bytes": 50027418
+      },
+      "scope_documents": 2,
+      "inference_calls": 2,
+      "nodes": 1000
+    },
+    "confirmed_matching": {
+      "prepare": {
+        "seconds": 0.195599,
+        "peak_allocated_bytes": 12963322
+      },
+      "context_prepare": {
+        "seconds": 0.437941,
+        "peak_allocated_bytes": 5293386
+      },
+      "planning": {
+        "seconds": 1.254401,
+        "peak_allocated_bytes": 16176697
+      },
+      "reassessment_including_projection": {
+        "seconds": 10.540952,
+        "peak_allocated_bytes": 51604911
+      },
+      "scope_documents": 100,
+      "inference_calls": 100,
+      "nodes": 999
+    }
+  },
+  "large_family_prepare": {
+    "seconds": 0.552316,
+    "peak_allocated_bytes": 9714638
+  },
+  "large_family_build": {
+    "seconds": 2.442767,
+    "peak_allocated_bytes": 45087789
+  }
+}

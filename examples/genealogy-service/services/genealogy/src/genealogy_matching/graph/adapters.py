@@ -57,7 +57,7 @@ def from_match_detail(detail, datasets):
 
 
 def from_proposal(proposal: RelationshipProposal, *, revision_id):
-    proposal = RelationshipProposal.model_validate(proposal.model_dump())
+    proposal = type(proposal).model_validate(proposal.model_dump())
     if proposal.status != "proposed":
         raise ValueError("Reviewed relations require the authenticated Backend adapter")
     return GraphRelation(

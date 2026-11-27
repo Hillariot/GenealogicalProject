@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from ..models import MatchingDataset
+from ..models import MatchingDataset, MentionFacts
 from ..relationships.family import validate_family
 from ..relationships.models import digest
 from .models import VERSION, GraphConfig, GraphEdge, GraphInput, GraphNode, GraphSnapshot
@@ -34,16 +34,21 @@ def build_graph(snapshot: GraphInput, config: GraphConfig | None = None) -> Grap
         canonical.append(MatchingDataset.model_validate(raw))
     datasets = tuple(canonical)
     records, owners, versions = {}, {}, {}
+    source_datasets = defaultdict(list)
     fingerprints = {dataset_fingerprint(d) for d in datasets}
     for data in datasets:
         for v in data.inputs:
             if v.id in versions and versions[v.id] != v:
                 raise ValueError("Conflicting source version")
             versions[v.id] = v
+            source_datasets[v.id].append(data)
+        by_subject = defaultdict(list)
+        for fact in data.facts:
+            by_subject[fact.subject_id].append(fact)
         for mention in data.mentions:
             if mention.id in records:
                 raise ValueError("Duplicate mention across source datasets")
-            records[mention.id] = data.record(mention.id)
+            records[mention.id] = MentionFacts(mention=mention, facts=tuple(by_subject[mention.id]))
             owners[mention.id] = data
     decisions = sorted(snapshot.identities, key=lambda d: (d.proposal_id, d.decision_id))
     if len({d.proposal_id for d in decisions}) != len(decisions):
@@ -87,6 +92,10 @@ def build_graph(snapshot: GraphInput, config: GraphConfig | None = None) -> Grap
         if data.input_status != "stale":
             for identity in data.identities:
                 person_members[identity.person_id].update(identity.mention_ids)
+    member_people = defaultdict(set)
+    for person_id, members in person_members.items():
+        for mid in members:
+            member_people[mid].add(person_id)
     for members in person_members.values():
         members = sorted(members)
         for mid in members[1:]:
@@ -100,7 +109,7 @@ def build_graph(snapshot: GraphInput, config: GraphConfig | None = None) -> Grap
             blocked.add(find(d.left))
             warnings.add("IDENTITY_CONFLICT:" + d.proposal_id)
     for group, members in groups.items():
-        people = [pid for pid, mids in person_members.items() if set(members) & mids]
+        people = set().union(*(member_people[mid] for mid in members))
         if len(people) > 1:
             blocked.add(group)
             warnings.add("PERSON_ID_CONFLICT:" + group)
@@ -110,7 +119,7 @@ def build_graph(snapshot: GraphInput, config: GraphConfig | None = None) -> Grap
         components.extend([[m] for m in members] if group in blocked else [members])
     nodes, lookup = [], {}
     for members in sorted(components):
-        people = [pid for pid, mids in person_members.items() if set(members) <= mids]
+        people = sorted(set.intersection(*(member_people[mid] for mid in members)))
         pid = people[0] if len(people) == 1 and find(members[0]) not in blocked else None
         kind = (
             "confirmed_person"
@@ -157,9 +166,7 @@ def build_graph(snapshot: GraphInput, config: GraphConfig | None = None) -> Grap
         current = relation.current
         for ref in relation.source_refs:
             v = versions.get(ref.input_version_id)
-            candidates = [
-                d for d in datasets if any(i.id == ref.input_version_id for i in d.inputs)
-            ]
+            candidates = source_datasets.get(ref.input_version_id, ())
             compatible = v is not None and (v.source_id, v.document_id, v.page_id, v.sha256) == (
                 ref.source_id,
                 ref.document_id,
