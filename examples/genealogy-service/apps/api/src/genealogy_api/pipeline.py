@@ -204,7 +204,8 @@ async def process(context):
                             "--image-root",
                             str(work),
                             "--weights-root",
-                            str(settings.ocr_weights_root.resolve()),
+                            str(settings.ocr_weights_root.resolve())
+                            if settings.ocr_weights_root else str(work),
                             "--output",
                             str(work / "out"),
                         ]
