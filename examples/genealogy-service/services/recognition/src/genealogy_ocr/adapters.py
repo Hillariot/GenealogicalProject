@@ -47,8 +47,16 @@ MODEL_IDS = {
 
 class EngineConfig(Model):
     engine: Literal[
-        "tesseract", "rapidocr", "paddleocr", "easyocr", "trocr-ru", "qwen3-vl-2b", "metric-htr",
-        "gpu-node-manuscript", "gpu-node-crnn", "gpu-node-kansallis"
+        "tesseract",
+        "rapidocr",
+        "paddleocr",
+        "easyocr",
+        "trocr-ru",
+        "qwen3-vl-2b",
+        "metric-htr",
+        "gpu-node-manuscript",
+        "gpu-node-crnn",
+        "gpu-node-kansallis",
     ]
     weights: str
     device: Annotated[str, Field(pattern=r"^(cpu|cuda:[0-9]+)$")] = "cpu"
