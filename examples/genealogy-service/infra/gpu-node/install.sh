@@ -16,16 +16,13 @@ for name in .venv-manuscript-gpu .venv-crnn .venv-kansallis; do
   uv pip install --python "$ROOT/$name/bin/python" fastapi 'uvicorn[standard]' python-multipart
 done
 
-printf '\nProvide the PRIVATE VPN interface address (e.g. 10.77.0.3): '
-read -r VPN_IP
-[[ "$VPN_IP" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "Invalid IPv4 address" >&2; exit 1; }
 printf 'Provide the SAME 32+ character token you will put on central: '
 read -rs TOKEN
 echo
 [[ ${#TOKEN} -ge 32 && "$TOKEN" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "Token must be 32+ URL-safe characters" >&2; exit 1; }
 sudo install -d -m 750 /etc/istoki
 # Secrets never enter the Git repository; only root may read this file.
-printf 'ISTOKI_GPU_TOKEN=%s\nGPU_NODE_BIND_IP=%s\n' "$TOKEN" "$VPN_IP" | sudo tee /etc/istoki/gpu-node.env >/dev/null
+printf 'ISTOKI_GPU_TOKEN=%s\n' "$TOKEN" | sudo tee /etc/istoki/gpu-node.env >/dev/null
 sudo chown root:root /etc/istoki/gpu-node.env
 sudo chmod 600 /etc/istoki/gpu-node.env
 for engine in manuscript crnn kansallis gateway; do
@@ -62,5 +59,5 @@ UNIT
 done
 sudo systemctl daemon-reload
 sudo systemctl enable --now istoki-gpu-manuscript istoki-gpu-crnn istoki-gpu-kansallis istoki-gpu-gateway
-echo "Services installed. Firewall must restrict port 8100 to the trusted VPN peer."
+echo "Services installed; gateway listens only on 127.0.0.1:8100."\necho "Next: provision reverse SSH using setup-reverse-ssh.sh and edge\x27s dedicated tunnel account."
 echo "Check: systemctl status 'istoki-gpu-*' --no-pager"
