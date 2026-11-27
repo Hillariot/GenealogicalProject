@@ -1,9 +1,19 @@
-import { Link, NavLink, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useParams,
+  useLocation,
+} from 'react-router-dom';
 import { BrandIcon } from './components/BrandIcon';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { Relationships, RelationshipDetail, MentionPage } from './pages/Relationships';
 import { MatchPage } from './pages/Match';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Icon } from './components/Icon';
 const TreePage = lazy(() =>
   import('./pages/Tree').then((module) => ({ default: module.TreePage })),
 );
@@ -17,43 +27,84 @@ import { DocumentPage, NewDocument } from './pages/Document';
 import { Login } from './pages/Login';
 import { DraftGuardProvider, useDraftGuard } from './navigation/DraftGuard';
 
+function ArchiveNavigation({ onNavigate }: { onNavigate?: () => void }) {
+  const { user } = useAuth();
+  return (
+    <nav aria-label="Основная навигация" onClick={onNavigate}>
+      <NavLink to="/documents" end>
+        <Icon name="documents" /> <span>Документы</span>
+      </NavLink>
+      <NavLink to="/search">
+        <Icon name="search" /> <span>Поиск по документам</span>
+      </NavLink>
+      <NavLink to="/persons">
+        <Icon name="persons" /> <span>Каталог персон</span>
+      </NavLink>
+      <NavLink to="/relationships">
+        <Icon name="relationships" /> <span>Родственные связи</span>
+      </NavLink>
+      <NavLink to="/tree">
+        <Icon name="tree" /> <span>Генеалогическое дерево</span>
+      </NavLink>
+      {user?.role === 'researcher' && (
+        <NavLink to="/documents/new">
+          <Icon name="upload" /> <span>Загрузить документ</span>
+        </NavLink>
+      )}
+    </nav>
+  );
+}
 function Layout() {
   const { user, notice, logout } = useAuth();
   const guard = useDraftGuard();
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dialog = menu.current!;
+    dialog.showModal();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const desktop = window.matchMedia?.('(min-width: 701px)');
+    const resize = () => {
+      if (desktop?.matches) setMenuOpen(false);
+    };
+    desktop?.addEventListener('change', resize);
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+      desktop?.removeEventListener('change', resize);
+      trigger.current?.focus();
+    };
+  }, [menuOpen]);
   if (!user) return <Navigate to="/login" replace />;
+  const fullWidthForm = ['/search', '/documents/new'].includes(location.pathname);
   return (
     <div className="app-shell">
       <a className="skip-link" href="#content">
         К содержимому
       </a>
       <aside className="sidebar">
-        <Link className="brand" to="/documents">
-          <BrandIcon />
-          ИСТОКИ
+        <Link className="brand desktop-brand" to="/documents">
+          <BrandIcon /> ИСТОКИ
         </Link>
-        <div className="workspace-label">ЛИЧНЫЙ АРХИВ</div>
-        <nav aria-label="Основная навигация">
-          <NavLink to="/documents" end>
-            ▤ <span>Документы</span>
-          </NavLink>
-          <NavLink to="/search">
-            ⌕ <span>Поиск по документам</span>
-          </NavLink>
-          <NavLink to="/persons">
-            ♙ <span>Каталог персон</span>
-          </NavLink>
-          <NavLink to="/relationships">
-            ♧ <span>Родственные связи</span>
-          </NavLink>
-          <NavLink to="/tree">
-            ♧ <span>Генеалогическое дерево</span>
-          </NavLink>
-          {user.role === 'researcher' && (
-            <NavLink to="/documents/new">
-              ＋ <span>Загрузить документ</span>
-            </NavLink>
-          )}
-        </nav>
+        <button
+          ref={trigger}
+          className="menu-toggle"
+          type="button"
+          aria-label="Открыть меню"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-navigation"
+          aria-haspopup="dialog"
+          onClick={() => setMenuOpen(true)}
+        >
+          <Icon name="menu" />
+        </button>
+        <div className="desktop-navigation">
+          <ArchiveNavigation />
+        </div>
         <div className="sidebar-note">
           <span>✳</span>
           <p>
@@ -72,16 +123,42 @@ function Layout() {
             title="Выйти"
             onClick={() => guard.request(() => void logout())}
           >
-            ↪
+            <Icon name="logout" />
           </button>
         </div>
+        <dialog
+          id="mobile-navigation"
+          ref={menu}
+          className="mobile-menu"
+          aria-label="Меню навигации"
+          onCancel={() => setMenuOpen(false)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setMenuOpen(false);
+          }}
+        >
+          <div className="mobile-menu-header">
+            <BrandIcon />
+            <button
+              type="button"
+              aria-label="Закрыть меню"
+              autoFocus
+              onClick={() => setMenuOpen(false)}
+            >
+              <Icon name="close" />
+            </button>
+          </div>
+          <Link className="brand" to="/documents" onClick={() => setMenuOpen(false)}>
+            ИСТОКИ
+          </Link>
+          <ArchiveNavigation onNavigate={() => setMenuOpen(false)} />
+        </dialog>
       </aside>
       <div className="main-column">
-        <div className="topbar">
-          <span>Рабочее пространство / Личный архив</span>
-          <span className="private-label">◈ Личный архив</span>
-        </div>
-        <main id="content" tabIndex={-1} className="main-content">
+        <main
+          id="content"
+          tabIndex={-1}
+          className={'main-content' + (fullWidthForm ? ' form-page' : '')}
+        >
           {notice && (
             <p className="notice" role="alert">
               {notice}

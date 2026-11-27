@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { Icon } from '../components/Icon';
 import { ErrorBox } from '../components/common';
 import { catalogueParams, groups } from '../persons/catalogue';
 import { Pagination, PersonResult } from '../persons/PersonResult';
@@ -30,8 +31,8 @@ export function Persons() {
             Отдельные упоминания людей в документах. Совпадения требуют проверки исследователем.
           </p>
         </div>
-        <Link className="primary button" to="/persons/search">
-          Генеалогический поиск
+        <Link className="primary button person-search-link" to="/persons/search">
+          <span>Генеалогический поиск</span>
         </Link>
       </header>
       <form
@@ -40,7 +41,7 @@ export function Persons() {
           const field = event.currentTarget.elements.namedItem('period_to') as HTMLInputElement;
           field.setCustomValidity('');
         }}
-        className="panel relation-filters"
+        className="panel relation-filters person-filters"
         aria-label="Поиск и фильтры персон"
         onSubmit={(event) => {
           event.preventDefault();
@@ -113,15 +114,18 @@ export function Persons() {
           ID документа
           <input name="document_id" maxLength={200} defaultValue={query.get('document_id') || ''} />
         </label>
-        <div className="relation-actions">
+        <div className="relation-actions person-filter-actions">
           <button className="primary" type="submit">
             Найти
           </button>
-          <button type="button" onClick={retry}>
-            Обновить каталог
-          </button>
-          <button type="button" onClick={() => setParams({})}>
-            Сбросить фильтры
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Сбросить фильтры"
+            title="Сбросить фильтры"
+            onClick={() => setParams({})}
+          >
+            <Icon name="reset-filters" />
           </button>
         </div>
         <p className="muted">

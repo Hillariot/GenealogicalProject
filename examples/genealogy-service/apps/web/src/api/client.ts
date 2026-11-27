@@ -297,8 +297,8 @@ export class ApiClient {
       signal,
     });
   }
-  documents(kind: Kind | '', offset: number, signal?: AbortSignal) {
-    const query = new URLSearchParams({ limit: '10', offset: String(offset) });
+  documents(kind: Kind | '', offset: number, signal?: AbortSignal, limit: 10 | 20 | 50 = 10) {
+    const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
     if (kind) query.set('kind', kind);
     return this.request<DocumentList>('/documents?' + query, { signal });
   }

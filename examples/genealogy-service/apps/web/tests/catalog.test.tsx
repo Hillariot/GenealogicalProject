@@ -33,14 +33,14 @@ it('loads catalogue with archive data, date, state, filtering and pagination', a
     'Ф. 123 · Оп. 2 · Д. 45а',
   );
   expect(await screen.findByText('Заданий пока нет')).toBeVisible();
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'revision_list' } });
+  fireEvent.change(screen.getByLabelText('Тип документа'), { target: { value: 'revision_list' } });
   await waitFor(() =>
-    expect(list).toHaveBeenLastCalledWith('revision_list', 0, expect.any(AbortSignal)),
+    expect(list).toHaveBeenLastCalledWith('revision_list', 0, expect.any(AbortSignal), 10),
   );
   await screen.findByRole('link', { name: document.title });
   fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
   await waitFor(() =>
-    expect(list).toHaveBeenLastCalledWith('revision_list', 10, expect.any(AbortSignal)),
+    expect(list).toHaveBeenLastCalledWith('revision_list', 10, expect.any(AbortSignal), 10),
   );
 });
 it('shows empty and error states and hides upload for viewers', async () => {
@@ -144,7 +144,7 @@ it('reports deferred physical cleanup after logical deletion and refreshes the c
   ).toBeVisible();
 });
 
-it('points the diagonal arrow at the existing OCR section with an explicit accessible label', async () => {
+it('points the overview button at the existing OCR section with an explicit accessible label', async () => {
   vi.spyOn(api, 'documents').mockResolvedValue({
     items: [document],
     total: 1,
@@ -157,8 +157,74 @@ it('points the diagonal arrow at the existing OCR section with an explicit acces
   });
   expect(link).toHaveAttribute('href', '/documents/' + document.id + '#ocr');
   expect(link).toHaveAttribute('title', 'Просмотреть распознанный текст');
+  expect(link).toHaveTextContent('Обзор');
   expect(screen.getByRole('link', { name: document.title })).toHaveAttribute(
     'href',
     '/documents/' + document.id,
   );
+});
+
+it('changes page size, resets offset, preserves kind and paginates by the selected size', async () => {
+  const list = vi
+    .spyOn(api, 'documents')
+    .mockResolvedValue({ items: [document], total: 151, offset: 0, limit: 10 });
+  setup('/documents?kind=metric_book&offset=20');
+  await screen.findByRole('link', { name: document.title });
+  expect(list).toHaveBeenLastCalledWith('metric_book', 20, expect.any(AbortSignal), 10);
+  expect(screen.getByRole('heading', { name: 'Все документы' })).toHaveTextContent(
+    /^Все документы$/,
+  );
+  fireEvent.change(screen.getByLabelText('Источников на странице'), { target: { value: '20' } });
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith('metric_book', 0, expect.any(AbortSignal), 20),
+  );
+  await screen.findByRole('link', { name: document.title });
+  fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith('metric_book', 20, expect.any(AbortSignal), 20),
+  );
+  fireEvent.change(screen.getByLabelText('Источников на странице'), { target: { value: '50' } });
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith('metric_book', 0, expect.any(AbortSignal), 50),
+  );
+  await screen.findByRole('link', { name: document.title });
+  fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith('metric_book', 50, expect.any(AbortSignal), 50),
+  );
+  await screen.findByRole('link', { name: document.title });
+  fireEvent.click(screen.getByRole('button', { name: 'Предыдущая страница' }));
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith('metric_book', 0, expect.any(AbortSignal), 50),
+  );
+});
+
+it.each([
+  ['limit=50&offset=79', 50, 50],
+  ['limit=17&offset=-2', 0, 10],
+  ['limit=Infinity&offset=Infinity', 0, 10],
+])('bounds malformed catalogue query %s', async (query, offset, limit) => {
+  const list = vi
+    .spyOn(api, 'documents')
+    .mockResolvedValue({ items: [], total: 0, offset: 0, limit: 10 });
+  setup('/documents?' + query);
+  await waitFor(() =>
+    expect(list).toHaveBeenCalledWith('', offset, expect.any(AbortSignal), limit),
+  );
+  expect(screen.getByLabelText('Источников на странице')).toHaveValue(String(limit));
+});
+
+it('returns to the preceding 50-item page after deleting its last document', async () => {
+  const list = vi
+    .spyOn(api, 'documents')
+    .mockResolvedValue({ items: [document], total: 51, offset: 50, limit: 50 });
+  vi.spyOn(api, 'deleteDocument').mockResolvedValue({
+    document_id: document.id,
+    deleted: true,
+    cleanup_pending: false,
+  });
+  setup('/documents?limit=50&offset=50');
+  await userEvent.click(await screen.findByRole('button', { name: 'Удалить: ' + document.title }));
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить документ' }));
+  await waitFor(() => expect(list).toHaveBeenLastCalledWith('', 0, expect.any(AbortSignal), 50));
 });

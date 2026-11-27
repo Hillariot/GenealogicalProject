@@ -251,7 +251,7 @@ export function ArchiveSearch() {
         </div>
       </header>
       <form
-        className="panel form-panel archive-search-form"
+        className="panel form-panel archive-search-form centered-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (lock.current) return;

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -228,11 +228,11 @@ it('restores the cookie session after reload and reopening without submitting cr
   expect(restorations.every(([, init]) => init?.credentials === 'same-origin')).toBe(true);
 });
 
-it('shows the clickable support address on login after an invalid saved session', async () => {
+it('shows the copyable support address on login after an invalid saved session', async () => {
   transportFor(researcher);
   start();
-  const support = await screen.findByRole('link', { name: 'support@barbarisnetwork.com' });
-  expect(support).toHaveAttribute('href', 'mailto:support@barbarisnetwork.com');
+  const support = await screen.findByRole('button', { name: 'support@barbarisnetwork.com' });
+  expect(support).toHaveAttribute('type', 'button');
   expect(screen.getByRole('heading', { name: 'Вход в архив' })).toBeVisible();
 });
 
@@ -269,4 +269,81 @@ it('refreshes the CSRF token and deadline when another tab replaces the cookie s
   const sent = transport.mock.calls.at(-1)!;
   expect(new Headers(sent[1]?.headers).get('X-CSRF-Token')).toBe(next.csrf_token);
   expect(transport.mock.calls.some(([url]) => String(url).endsWith('/auth/session'))).toBe(true);
+});
+
+it('copies the support address and announces success only after clipboard confirmation', async () => {
+  transportFor(researcher);
+  const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
+  const interaction = userEvent.setup();
+  vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(clipboard.writeText);
+  start('/login');
+  const button = await screen.findByRole('button', { name: 'support@barbarisnetwork.com' });
+  await interaction.click(button);
+  expect(clipboard.writeText).toHaveBeenCalledExactlyOnceWith('support@barbarisnetwork.com');
+  expect(await screen.findByText('Адрес скопирован в буфер обмена.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Войти в пространство' })).toBeVisible();
+});
+
+it('reports denied clipboard access without claiming success and allows retry', async () => {
+  transportFor(researcher);
+  const clipboard = {
+    writeText: vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValue(undefined),
+  };
+  const interaction = userEvent.setup();
+  vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(clipboard.writeText);
+  start('/login');
+  const button = await screen.findByRole('button', { name: 'support@barbarisnetwork.com' });
+  await interaction.click(button);
+  expect(await screen.findByText(/Не удалось скопировать адрес/)).toBeVisible();
+  expect(screen.queryByText('Адрес скопирован в буфер обмена.')).not.toBeInTheDocument();
+  await interaction.click(button);
+  expect(await screen.findByText('Адрес скопирован в буфер обмена.')).toBeVisible();
+});
+
+it('opens and closes the mobile menu, restores scrolling and navigates to a selected page', async () => {
+  transportFor(researcher);
+  start();
+  await signIn();
+  await screen.findByRole('heading', { name: 'Архив документов' });
+  const trigger = screen.getByRole('button', { name: 'Открыть меню' });
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByText('Рабочее пространство / Личный архив')).not.toBeInTheDocument();
+  await userEvent.click(trigger);
+  let dialog = screen.getByRole('dialog', { name: 'Меню навигации' });
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  expect(window.document.body.style.overflow).toBe('hidden');
+  expect(within(dialog).getByRole('link', { name: 'ИСТОКИ' })).toHaveAttribute(
+    'href',
+    '/documents',
+  );
+  expect(
+    within(dialog).getByRole('link', { name: 'Генеалогическое дерево' }).querySelector('use'),
+  ).toHaveAttribute('href', '/icons.svg#tree');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Закрыть меню' }));
+  expect(screen.queryByRole('dialog', { name: 'Меню навигации' })).not.toBeInTheDocument();
+  expect(window.document.body.style.overflow).toBe('');
+  expect(trigger).toHaveFocus();
+  await userEvent.click(trigger);
+  dialog = screen.getByRole('dialog', { name: 'Меню навигации' });
+  await userEvent.click(within(dialog).getByRole('link', { name: 'Поиск по документам' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Поиск по историческим документам' }),
+  ).toBeVisible();
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(window.document.body.style.overflow).toBe('');
+});
+
+it('closes mobile navigation on Escape cancellation', async () => {
+  transportFor(viewer);
+  start();
+  await signIn();
+  await screen.findByRole('heading', { name: 'Архив документов' });
+  await userEvent.click(screen.getByRole('button', { name: 'Открыть меню' }));
+  const dialog = screen.getByRole('dialog', { name: 'Меню навигации' });
+  expect(
+    within(dialog).queryByRole('link', { name: 'Загрузить документ' }),
+  ).not.toBeInTheDocument();
+  fireEvent(dialog, new Event('cancel', { bubbles: false }));
+  expect(screen.queryByRole('dialog', { name: 'Меню навигации' })).not.toBeInTheDocument();
+  expect(window.document.body.style.overflow).toBe('');
 });

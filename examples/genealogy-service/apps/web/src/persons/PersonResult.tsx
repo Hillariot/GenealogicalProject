@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { api } from '../api/client';
+import { useRequest } from './useRequest';
 import type { MentionCard } from '../api/types';
 import { basicInfo, factValues, personName, personPath, treePath } from './catalogue';
 
@@ -15,6 +17,7 @@ export function PersonLinks({ row }: { row: MentionCard }) {
   );
 }
 export function PersonResult({ row }: { row: MentionCard }) {
+  const source = useRequest(row.document_id, (signal) => api.document(row.document_id, signal));
   return (
     <>
       <h3>
@@ -32,7 +35,19 @@ export function PersonResult({ row }: { row: MentionCard }) {
       <p>{basicInfo(row)}</p>
       <p className={row.current ? 'muted' : 'warning'}>
         {row.current ? 'Упоминание в источнике' : 'Исходные сведения устарели — требуется проверка'}{' '}
-        · {row.mention_id}
+        ·{' '}
+        {source.data ? (
+          <Link to={'/documents/' + encodeURIComponent(row.document_id)}>{source.data.title}</Link>
+        ) : source.error ? (
+          <>
+            Название документа недоступно.{' '}
+            <button type="button" className="text-button" onClick={source.retry}>
+              Повторить загрузку названия
+            </button>
+          </>
+        ) : (
+          'Загружаем название документа…'
+        )}
       </p>
       <PersonLinks row={row} />
       <Link

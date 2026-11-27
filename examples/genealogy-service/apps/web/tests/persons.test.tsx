@@ -238,3 +238,54 @@ it('handles empty saved matches without inventing candidates', async () => {
   expect(screen.queryByText('Петров Иван')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Следующая страница' })).toBeDisabled();
 });
+
+it('shows the source title instead of an internal identifier and resets submitted filters', async () => {
+  vi.spyOn(api, 'personCatalogue').mockResolvedValue({
+    items: [row],
+    total: 1,
+    offset: 0,
+    limit: 20,
+  });
+  const source = vi
+    .spyOn(api, 'document')
+    .mockResolvedValue({ id: 'doc-1', title: 'Метрическая книга Тулы' } as Awaited<
+      ReturnType<typeof api.document>
+    >);
+  setup(<Persons />, '/persons?q=Петров&place=Тула&offset=20');
+  const title = await screen.findByRole('link', { name: 'Метрическая книга Тулы' });
+  expect(title).toHaveAttribute('href', '/documents/doc-1');
+  expect(source).toHaveBeenCalledWith('doc-1', expect.any(AbortSignal));
+  expect(screen.queryByText(/· mention-1/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Обновить каталог' })).not.toBeInTheDocument();
+  const reset = screen.getByRole('button', { name: 'Сбросить фильтры' });
+  expect(reset).toHaveTextContent('');
+  expect(reset.querySelector('use')).toHaveAttribute('href', '/icons.svg#reset-filters');
+  fireEvent.click(reset);
+  await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''));
+  expect(screen.getByLabelText('Место рождения или проживания')).toHaveValue('');
+  expect(screen.getByLabelText('URL')).toHaveTextContent('/persons');
+});
+
+it('keeps a usable source link when its title cannot be loaded and allows retry', async () => {
+  vi.spyOn(api, 'personCatalogue').mockResolvedValue({
+    items: [row],
+    total: 1,
+    offset: 0,
+    limit: 20,
+  });
+  vi.spyOn(api, 'document')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({ id: 'doc-1', title: 'Газета' } as Awaited<
+      ReturnType<typeof api.document>
+    >);
+  setup();
+  fireEvent.click(await screen.findByRole('button', { name: 'Повторить загрузку названия' }));
+  expect(await screen.findByRole('link', { name: 'Газета' })).toHaveAttribute(
+    'href',
+    '/documents/doc-1',
+  );
+  expect(screen.getByRole('link', { name: 'Открыть документ-источник' })).toHaveAttribute(
+    'href',
+    '/documents/doc-1?page_id=page-1',
+  );
+});

@@ -212,3 +212,16 @@ it('deletes only the escaped document ID using cookie credentials and CSRF', asy
   });
   expect(new Headers(transport.mock.calls[1][1]?.headers).get('X-CSRF-Token')).toBe('delete-csrf');
 });
+
+it('sends the selected catalogue page size without changing existing default callers', async () => {
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async () => json({ items: [], total: 0, offset: 0, limit: 50 }));
+  const client = new ApiClient(transport);
+  transport.mockResolvedValueOnce(json(token)).mockResolvedValueOnce(json(researcher));
+  await client.login('researcher', 'password');
+  await client.documents('', 50, undefined, 50);
+  expect(transport.mock.calls[2][0]).toBe('/api/v1/documents?limit=50&offset=50');
+  await client.documents('', 0);
+  expect(transport.mock.calls[3][0]).toBe('/api/v1/documents?limit=10&offset=0');
+});
