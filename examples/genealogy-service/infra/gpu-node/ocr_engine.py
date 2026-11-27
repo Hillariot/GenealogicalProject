@@ -74,6 +74,7 @@ def load_model():
             VisionEncoderDecoderModel.from_pretrained(d, local_files_only=True).to("cuda").eval()
         )
 
+
 @asynccontextmanager
 async def lifespan(app):
     load_model()
@@ -83,6 +84,7 @@ async def lifespan(app):
 app = FastAPI(
     title=f"Istoki OCR {ENGINE}", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 )
+
 
 @app.get("/health")
 def health():
