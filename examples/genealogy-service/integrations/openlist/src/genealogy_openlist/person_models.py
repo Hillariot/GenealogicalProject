@@ -7,7 +7,7 @@ from genealogy_search.combined import PlaceCriterion, TextCriterion
 from genealogy_search.models import DateFilter, Model, SearchQuery
 from pydantic import Field, model_validator
 
-from .models import OpenListHit, OpenListSearchRequest
+from .models import OpenListError, OpenListHit, OpenListSearchRequest
 
 
 class PersonPlaceCriterion(PlaceCriterion):
@@ -85,6 +85,7 @@ class PersonSearchResult(Model):
     schema_version: Literal["b-04.3"] = "b-04.3"
     plan: PersonSearchPlan
     items: tuple[PersonSearchCandidate, ...] = Field(max_length=50)
+    error: OpenListError | None = None
     search_calls: int = Field(ge=0, le=16)
     inspected_hits: int = Field(ge=0, le=500)
     duplicate_hits: int = Field(ge=0, le=500)
@@ -93,6 +94,8 @@ class PersonSearchResult(Model):
 
     @model_validator(mode="after")
     def unique_sources(self):
+        if self.error is not None and not self.truncated:
+            raise ValueError("A partial retrieval failure must mark the result incomplete")
         keys = [(item.source.site, item.source.page_id) for item in self.items]
         if len(keys) != len(set(keys)):
             raise ValueError("A person search result must contain unique external pages")

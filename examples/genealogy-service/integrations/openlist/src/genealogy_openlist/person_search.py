@@ -174,15 +174,27 @@ class OpenListPersonSearch:
             limitations=tuple(limitations),
         )
 
-    async def search(self, request: PersonSearchRequest) -> PersonSearchResult:
-        try:
-            async with asyncio.timeout(self.config.operation_timeout_seconds):
-                plan = self.plan(request)
-                return await self._retrieve(plan)
-        except TimeoutError:
-            raise _fail("timeout", "Person candidate search timed out", retryable=True) from None
+    async def search(
+        self, request: PersonSearchRequest, *, allow_partial=False
+    ) -> PersonSearchResult:
+        deadline = asyncio.get_running_loop().time() + self.config.operation_timeout_seconds
+        plan = self.plan(request)
+        return await self._retrieve(plan, allow_partial=allow_partial, deadline=deadline)
 
-    async def _retrieve(self, plan):
+    async def _batch(self, request, cursors):
+        try:
+            batch = OpenListSearchResult.model_validate(
+                (await self.provider.search(request)).model_dump()
+            )
+        except (ValidationError, AttributeError, TypeError):
+            raise _fail("invalid_response", "Provider returned invalid search candidates") from None
+        if len(batch.items) > request.criteria.limit:
+            raise _fail("invalid_response", "Provider exceeded the requested page limit")
+        if batch.next_cursor and batch.next_cursor in cursors:
+            raise _fail("invalid_response", "Provider continuation did not advance")
+        return batch
+
+    async def _retrieve(self, plan, *, allow_partial=False, deadline=None):
         target = min(plan.request.criteria.limit, self.config.max_candidates)
         page_size = min(target, self.config.page_size, self.config.max_inspected_hits)
         # Limit stays fixed per query so B-04.2 cursors remain valid on subsequent pages.
@@ -192,6 +204,7 @@ class OpenListPersonSearch:
         )
         items = {}
         calls = inspected = duplicates = 0
+        error = None
         incomplete = plan.expansion_limited
         limitations = list(plan.limitations)
         while queue and len(items) < target and calls < self.config.max_page_calls:
@@ -202,15 +215,21 @@ class OpenListPersonSearch:
                 break
             calls += 1
             try:
-                batch = OpenListSearchResult.model_validate(
-                    (await self.provider.search(request)).model_dump()
-                )
-            except ValidationError:
-                raise _fail(
-                    "invalid_response", "Provider returned invalid search candidates"
-                ) from None
-            if len(batch.items) > request.criteria.limit:
-                raise _fail("invalid_response", "Provider exceeded the requested page limit")
+                async with asyncio.timeout_at(deadline):
+                    batch = await self._batch(request, cursors)
+            except TimeoutError:
+                failure = _fail("timeout", "Person candidate search timed out", retryable=True)
+                if not allow_partial:
+                    raise failure from None
+                error = failure.error
+                incomplete = True
+                break
+            except OpenListAdapterError as exc:
+                if not allow_partial:
+                    raise
+                error = exc.error
+                incomplete = True
+                break
             inspected += len(batch.items)
             limitations.extend(batch.limitations)
             for hit in batch.items:
@@ -234,8 +253,6 @@ class OpenListPersonSearch:
                 else:
                     incomplete = True
             if batch.next_cursor:
-                if batch.next_cursor in cursors:
-                    raise _fail("invalid_response", "Provider continuation did not advance")
                 cursors.add(batch.next_cursor)
                 queue.append(
                     (
@@ -253,6 +270,7 @@ class OpenListPersonSearch:
                 limitations.append("Search page-call budget reached")
         return PersonSearchResult(
             plan=plan,
+            error=error,
             items=tuple(items.values()),
             search_calls=calls,
             inspected_hits=inspected,

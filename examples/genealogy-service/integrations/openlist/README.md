@@ -419,3 +419,126 @@ Source, PersonMention, FactAssertion JSON Schema.
 дальнейшие пробы остановлены. Тестовый observed excerpt явно помечен как фрагмент,
 а не полная ревизия. Остальные тесты синтетические и не требуют сети.
 Подробности: [B-04.4-report.md](../../../../B-04.4-report.md).
+
+
+## Единый адаптер для backend B-04.5
+
+`OpenListBackendAdapter` из `genealogy_openlist.adapter` объединяет HTTP-клиент,
+поиск B-04.3, извлечение B-04.4 и уточнение по структурированным полям.
+Контракт `BackendOpenListAdapter` и DTO находятся в `backend_models.py`.
+Установите существующие optional extras `mediawiki,parsing`.
+Новых библиотек на этом этапе нет.
+
+```python
+from genealogy_matching.models import HistoricalDate
+from genealogy_openlist.adapter import OpenListBackendAdapter
+from genealogy_openlist.backend_models import BackendAdapterConfig
+from genealogy_openlist.client import MediaWikiClient
+from genealogy_openlist.config import OpenListClientConfig
+from genealogy_openlist.person_models import PersonPlaceCriterion, PersonSearchRequest
+from genealogy_search.models import DateFilter, SearchQuery
+
+# Выполняется явно в async-коде backend; config поступает из конфигурации приложения.
+config = OpenListClientConfig(user_agent="Istoki/0.1 (mailto:team@example.org)")
+request = PersonSearchRequest(
+    criteria=SearchQuery(
+        surname="Иванов",
+        given_name="Иван",
+        limit=10,
+        dates=(
+            DateFilter(
+                semantic="birth", date=HistoricalDate(value="1900", precision="approximate")
+            ),
+        ),
+    ),
+    places=(PersonPlaceCriterion(semantic="birth", value="Казань"),),
+)
+async with MediaWikiClient(config) as client:
+    adapter = OpenListBackendAdapter(
+        client,
+        config=BackendAdapterConfig(max_record_calls=10),
+    )
+    result = await adapter.search(request)
+    payload = result.model_dump(mode="json")  # весь envelope, включая partial/errors
+```
+
+Полный пример функции: [examples/backend_usage.py](examples/backend_usage.py).
+Импорт примера не выполняет запросы. В сервере один client/adapter следует
+держать в application lifespan; закрывает HTTP-клиент его владелец.
+Discovery, частота, тайм-ауты отдельных операций и ограниченные HTTP retries
+переиспользуются из B-04.2; дополнительных HTTP-повторов фасад не добавляет.
+
+Методы:
+
+- `search(PersonSearchRequest) -> BackendSearchResult`: поиск уникальных страниц,
+  последовательное чтение ограниченного пула, разбор и ранжирование.
+- `get_record(OpenListRecordRequest) -> OpenListExtraction`: получение и разбор
+  одной страницы по ID/названию, при необходимости конкретной ревизии.
+  Для одной записи ошибки передаются как существующий OpenListAdapterError.
+
+Результат `schema_version=b-04.5` содержит:
+
+- `items`: `kind=external_record`, `identity_status=unassessed`,
+  `review_required=true`, extraction с точной ревизией/источником, relevance
+  и retrieved_by. Локальный person_id не создаётся.
+- `relevance`: score 0–100, собственная версия b-04.5-1 и fingerprint,
+  positives/negatives/missing/uncertain на основе общего RelevanceFactor.
+  Доступны запрошенные значения, IDs утверждений и исходные значения.
+- `pending`: найденные страницы, которые не удалось получить/обработать.
+  Это ссылки на retrieval-кандидатов с content_check=pending, без выдуманных фактов.
+- `excluded`: not_person/unsupported/ambiguous/malformed с источником и issues.
+- `errors`: этап retrieval/content/extraction/refinement, прежний OpenListError
+  и источник, если он известен. Retry-After сохраняется.
+- `status`: complete для завершённого ограниченного плана; partial при
+  ограничении/ошибке с сохранёнными данными; failed при ошибке без результатов,
+  pending-ссылок и классифицированных страниц.
+- `truncated`, limitations, search_calls и record_calls. Search-call может
+  включать discovery, info, retries; это не счётчик HTTP-запросов.
+
+Пустая успешная выдача отличается от отказа сервиса. Невалидный/неподдержанный
+запрос отклоняется до I/O. Отмена вызывающей задачи не подавляется.
+При частичной ошибке retrieval сохраняются уже найденные pending-ссылки,
+чтение содержимого не начинается. При rate_limited, maxlag, forbidden,
+unavailable или timeout во время чтения остальные страницы не запрашиваются.
+Локальная ошибка отдельной карточки сохраняется, остальные страницы могут
+быть обработаны. Самостоятельно повторять весь поиск по errors нельзя без
+учёта retry_after_seconds и действующих ограничений сервиса.
+
+Ранжирование использует нормализатор и сравнение имён C-01, date_interval,
+place_match, verified_matches, группы весов/штрафов C-03.5.
+Полный локальный combined_search не вызывается: его обработка страницы
+допускает поиск ФИО в свободном тексте; здесь нужны явные поля субъекта карточки.
+Поэтому версия алгоритма адаптера отличается от c-03.5-1.
+Результаты отсортированы по score по убыванию, затем стабильному source_id.
+Упорядочивание относится к прочитанной части пула, не ко всему внешнему корпусу.
+Даже совпадение всех известных признаков не подтверждает идентичность.
+
+Несовместимые значения сохраняются и влияют на порядок, но не удаляют
+карточку автоматически. Неизвестное не считается противоречием.
+Приблизительные даты и диапазоны сравниваются с approximate_years B-04.3.
+Неуказанный календарь даёт только предварительную совместимость; разные
+явные календари не пересчитываются. География сравнивается буквально после
+нормализации; несовпадение строк не доказывает различие исторических мест.
+Роль origin/event/document, не извлечённая из карточки, остаётся missing.
+Родство не выводится из ФИО и биографии; этот критерий возвращается uncertain.
+Контекстные характеристики проверяются в полях субъекта, без приписывания
+ему сведений о других людях из свободной биографии.
+
+Фасад по умолчанию ограничен 10 вызовами get_record и общим дедлайном 120 секунд;
+BackendAdapterConfig задаёт эти параметры. PersonSearchConfig сохраняет лимиты
+запросов/кандидатов/вариантов и допуск approximate_years.
+Все чтения последовательны. Агрегированный cursor для ранжированного пула
+не вводится: неполнота явно указана в ответе.
+
+Существующий `BackendOpenListProvider` и name-only endpoint A сохранены.
+Они возвращают только ссылки и не умеют передавать этот богатый ответ.
+Подключение нового DTO/ошибок к маршрутам требует отдельной работы backend;
+автоматической регистрации или преобразования partial в успешный пустой список нет.
+Извлечённый результат уже преобразуется через to_matching_dataset /
+to_shared_components B-04.4, без записи в БД.
+
+Тесты используют HTTPX MockTransport и запрет сетевых соединений. Отдельный
+сценарий проверяет неизменность файлов локальных карточек, SQLite-хранилища
+персон/источников/связей и входного запроса, запрещая адаптеру открывать БД.
+Этот sentinel не заменяет тесты схемы и транзакций backend.
+Подробности: [B-04.5-report.md](../../../../B-04.5-report.md).
