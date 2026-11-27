@@ -60,12 +60,15 @@ class EvaluationConfig(Model):
     track: Literal["page", "regions"] = "page"
     document_type: Category | None = None
     include_synthetic: bool = False
+    approved_pages_only: bool = False
     soft_enabled: bool = True
     normalization: SoftNormalization = Field(default_factory=SoftNormalization)
     region_matches: list[RegionMatch] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def one_to_one(self):
+        if self.approved_pages_only and self.track != "page":
+            raise ValueError("Approved-page selection requires the page track")
         for field in ["reference_region_id", "prediction_region_id"]:
             keys = [(m.image_id, getattr(m, field)) for m in self.region_matches]
             if len(keys) != len(set(keys)):
@@ -275,6 +278,7 @@ OUTPUT_CONFIG_KEYS = {
     "confidence_scale",
     "executable_sha256",
     "text_layout",
+    "line_segmentation",
     "errors",
     "effective_to_original_affine",
 }
@@ -432,7 +436,9 @@ def reject_nonfinite(value: str):
     raise ValueError(f"Non-finite JSON number is not a valid measurement: {value}")
 
 
-def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> dict:
+def load_corpus(
+    root: Path, document_type: Category | None = None
+) -> tuple[dict[str, Sample], dict[str, str], dict[str, str]]:
     root = root.resolve()
     if not (root / "samples").is_dir():
         raise ValueError("Canonical benchmark samples directory is missing")
@@ -440,7 +446,7 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
     for path in sorted((root / "samples").glob("*/*.json")):
         if not path.resolve().is_relative_to(root):
             raise ValueError("Sample path escapes benchmark root")
-        if config.document_type and path.parent.name != config.document_type:
+        if document_type and path.parent.name != document_type:
             continue
         sample = load_sample(path, root)
         if path.stem != sample.image_id or path.parent.name != sample.document_type:
@@ -450,6 +456,21 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
         samples[sample.image_id] = sample
         sample_hashes[sample.image_id] = digest_file(path)
         image_checks[sample.image_id] = check_image_dimensions(root, sample)
+    return samples, sample_hashes, image_checks
+
+
+def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> dict:
+    config = EvaluationConfig.model_validate(config.model_dump())
+    registered, sample_hashes, image_checks = load_corpus(root, config.document_type)
+    samples = (
+        {
+            key: sample
+            for key, sample in registered.items()
+            if sample.transcript.status == "approved"
+        }
+        if config.approved_pages_only
+        else registered
+    )
     groups, input_errors, provenance = {}, [], []
     for index, run in enumerate(runs):
         run = run.resolve()
@@ -468,12 +489,14 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
                 result = Result.model_validate(
                     json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_nonfinite)
                 )
-                sample = samples.get(result.image_id)
+                sample = registered.get(result.image_id)
                 if sample is None:
                     raise ValueError("Result refers to an unregistered image")
                 validate_result(result, sample)
                 provenance.append({"path": str(path), "sha256": digest_file(path)})
-                if sample.synthetic and not config.include_synthetic:
+                if sample.image_id not in samples or (
+                    sample.synthetic and not config.include_synthetic
+                ):
                     continue
                 identity = model_identity(result, run_id)
                 group_id = digest_json(identity)

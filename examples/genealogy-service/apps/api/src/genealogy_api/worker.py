@@ -129,7 +129,9 @@ async def run_delivery(delivery_id, service, handler=None):
         await service.finish(job_id, token, failure_code="HANDLER_TIMEOUT", transient=True)
     except TransientProcessingError as exc:
         code = (
-            exc.code if exc.code in {"OCR_TIMEOUT", "EXTRACTION_TEMPORARY"} else "HANDLER_TEMPORARY"
+            exc.code
+            if exc.code in {"OCR_TIMEOUT", "OCR_NODE_UNAVAILABLE", "EXTRACTION_TEMPORARY"}
+            else "HANDLER_TEMPORARY"
         )
         await service.finish(job_id, token, failure_code=code, transient=True)
     except ResultStorageUnavailable:

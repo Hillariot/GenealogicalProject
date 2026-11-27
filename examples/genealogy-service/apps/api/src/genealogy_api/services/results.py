@@ -2,12 +2,14 @@
 
 import hashlib
 import json
+from typing import get_args
 
 from genealogy_ocr.api import PageOutcome
 from genealogy_ocr.result import OCRDocumentResult
 from sqlalchemy import case, func, select
 from starlette.concurrency import run_in_threadpool
 
+from genealogy_api.config import GPUOCREngine
 from genealogy_api.json_storage import JsonStorage
 from genealogy_api.models import (
     ArtifactPayload,
@@ -34,7 +36,16 @@ PUBLIC_OCR_ERRORS = {
     "invalid_transcription_protocol",
     "OCR_PROCESS_FAILED",
     "OCR_INVALID_OUTPUT",
+    "OCR_NODE_AUTH",
+    "OCR_NODE_UNAVAILABLE",
+    "OCR_NODE_REJECTED",
+    "OCR_NODE_INVALID_OUTPUT",
+    "LayoutUnavailable",
 }
+
+
+def recognition_kind(engine: GPUOCREngine | None) -> str:
+    return f"recognition_comparison:{engine}" if engine else "recognition"
 
 
 def stable_id(*parts):
@@ -99,6 +110,11 @@ def public_payload(payload):
         return payload
     data = payload["data"]
     chosen = data["attempts"][-1]["result"]
+    comparison_details = (
+        {"errors": [public_ocr_error(error["code"]) for error in chosen["errors"]]}
+        if payload.get("comparison_engine")
+        else {}
+    )
     return {
         **{k: v for k, v in payload.items() if k != "data"},
         "data": {
@@ -110,6 +126,7 @@ def public_payload(payload):
             "image_sha256": data["source"]["image"]["sha256"],
             "text": chosen["recognized_text"],
             "regions": chosen["regions"],
+            **comparison_details,
             "models": [
                 {
                     "attempt_id": a["attempt_id"],
@@ -122,6 +139,13 @@ def public_payload(payload):
                 for a in data["attempts"]
             ],
         },
+    }
+
+
+def public_ocr_error(code):
+    return {
+        "code": code if code in PUBLIC_OCR_ERRORS else "OCR_ERROR",
+        "message": "OCR page processing failed",
     }
 
 
@@ -199,6 +223,9 @@ class ResultService:
             pages = [page for page in document.pages if page_id is None or page.id == page_id]
             if page_id is not None and not pages:
                 raise ServiceError(404, "Document page not found")
+            kinds = ["recognition"]
+            if version_id is not None:
+                kinds.extend(recognition_kind(engine) for engine in get_args(GPUOCREngine))
             latest = (
                 select(
                     ArtifactVersion.id,
@@ -214,7 +241,7 @@ class ResultService:
                 .where(
                     ArtifactVersion.document_id == document_id,
                     ArtifactVersion.page_id.in_([page.id for page in pages]),
-                    ArtifactVersion.artifact_kind == "recognition",
+                    ArtifactVersion.artifact_kind.in_(kinds),
                     ArtifactVersion.origin == "automatic",
                 )
             )
@@ -243,9 +270,8 @@ class ResultService:
                     # Page order is owned by the document, including older artifacts.
                     result.page_number = info.page_number
                     for error in result.errors:
-                        error.message = "OCR page processing failed"
-                        if error.code not in PUBLIC_OCR_ERRORS:
-                            error.code = "OCR_ERROR"
+                        public = public_ocr_error(error.code)
+                        error.code, error.message = public["code"], public["message"]
                 views.append(OCRPageRead(page=info, artifact_version_id=version, result=result))
             if page_id is not None:
                 return views[0]
@@ -332,7 +358,7 @@ class ResultService:
         await session.flush()
         session.add(ArtifactPayload(artifact_version_id=version_id, payload=payload))
         await session.flush()
-        if page_id is not None:
+        if page_id is not None and not payload.get("comparison_engine"):
             from genealogy_api.services.matches import sync_page
 
             await sync_page(session, page_id, self)
@@ -373,8 +399,17 @@ class ResultService:
             .limit(1)
         )
 
-    async def published(self, context, page_id, stage, *, parent_id=None):
-        query = self._job_versions(context, page_id, stage)
+    async def published(
+        self,
+        context,
+        page_id,
+        stage,
+        *,
+        parent_id=None,
+        comparison_engine: GPUOCREngine | None = None,
+    ):
+        kind = recognition_kind(comparison_engine) if comparison_engine else stage
+        query = self._job_versions(context, page_id, kind)
         if parent_id is not None:
             query = query.where(ArtifactVersion.parent_version_id == parent_id)
         async with self.database.transaction() as session:
@@ -389,9 +424,25 @@ class ResultService:
                     return payload
         return None
 
-    async def publish(self, context, page_id, stage, data, parent_id=None):
+    async def publish(
+        self,
+        context,
+        page_id,
+        stage,
+        data,
+        parent_id=None,
+        *,
+        comparison_engine: GPUOCREngine | None = None,
+    ):
         if stage not in {"recognition", "extraction"} or page_id not in context.page_ids:
             raise ServiceError(409, "Unsupported page or result stage")
+        if comparison_engine and (
+            stage != "recognition"
+            or self.settings.ocr_node_compare_document_id != context.document_id
+            or comparison_engine not in self.settings.ocr_node_compare_engines
+        ):
+            raise ServiceError(409, "OCR comparison is not configured for this document")
+        kind = recognition_kind(comparison_engine) if comparison_engine else stage
         if stage == "recognition":
             parsed = PageOutcome.model_validate(data)
             if (
@@ -399,6 +450,10 @@ class ResultService:
                 or parsed.source.ids.page_id != page_id
             ):
                 raise ServiceError(409, "OCR payload source differs")
+            if comparison_engine and (
+                parsed.attempts[-1].result.engine != f"gpu-node-{comparison_engine}"
+            ):
+                raise ServiceError(409, "OCR comparison result engine differs")
             data = parsed.model_dump(mode="json")
         else:
             from genealogy_extraction import ExtractionResult
@@ -426,9 +481,12 @@ class ResultService:
                 raise ServiceError(404, "Document page not found")
             if stage == "recognition":
                 original = await session.get(StoredFile, page.original_file_id)
+                processing_id = stable_id(
+                    context.attempt_id, page_id, *([comparison_engine] if comparison_engine else [])
+                )
                 if (
                     data["source"]["image"]["sha256"] != original.sha256
-                    or data["processing_id"] != stable_id(context.attempt_id, page_id)
+                    or data["processing_id"] != processing_id
                     or data["source"]["image_id"] != stable_id("image", page_id)
                 ):
                     raise ServiceError(409, "OCR payload original/processing identity differs")
@@ -438,7 +496,7 @@ class ResultService:
                 job.kind == "extraction" and parent_id not in (job.input_version_ids or [])
             ):
                 raise ServiceError(409, "Extraction input is not authorized by this job")
-            version_id = stable_id(context.attempt_id, page_id, stage)
+            version_id = stable_id(context.attempt_id, page_id, kind)
             payload = {
                 "schema_version": "1.0",
                 "stage": stage,
@@ -450,6 +508,8 @@ class ResultService:
                 "input_version_id": parent_id,
                 "data": data,
             }
+            if comparison_engine:
+                payload["comparison_engine"] = comparison_engine
             if parent_id:
                 parent, _, parent_payload = await self._load(
                     session, parent_id, context.document_id
@@ -564,7 +624,7 @@ class ResultService:
                 version_id,
                 context.document_id,
                 page_id,
-                stage,
+                kind,
                 payload,
                 attempt_id=context.attempt_id,
                 parent_id=parent_id,

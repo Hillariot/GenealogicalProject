@@ -11,6 +11,7 @@ import pytest
 pytest.importorskip("jiwer", reason="Install experiments/ocr_evaluation/requirements.txt")
 
 from devbridge.storage import LocalStorage  # noqa: E402
+from experiments.ocr_evaluation import gpu_trial  # noqa: E402
 from experiments.ocr_evaluation.evaluate import (  # noqa: E402
     EvaluationConfig,
     SoftNormalization,
@@ -462,3 +463,100 @@ def test_nonfinite_measurement_is_an_input_error_not_json_nan(sample_factory, tm
     report = evaluate_dataset(tmp_path, [run], EvaluationConfig(include_synthetic=True))
     assert report["status"] == "NOT_EVALUATED" and report["input_errors"]
     assert report["models"] == []
+
+
+def test_gpu_report_groups_pages_and_keeps_failures_separate_from_cer(sample_factory, tmp_path):
+    pages = [
+        sample_factory("два слова", image_id="news-a", category="newspaper"),
+        sample_factory("котъ", image_id="news-b", category="newspaper"),
+        sample_factory("три", image_id="metric-a", category="metric_book"),
+        sample_factory("ѣ", image_id="revision-a", category="revision_list"),
+        sample_factory("черновик", image_id="draft-a", category="revision_list", status="draft"),
+    ]
+    store = LocalStorage(tmp_path)
+
+    for engine in ("manuscript", "crnn"):
+        for index, sample in enumerate(pages):
+            failed = engine == "crnn" and sample.image_id == "metric-a"
+            prediction = (
+                "два словъ"
+                if engine == "crnn" and sample.image_id == "news-a"
+                else (sample.transcript.original_text)
+            )
+            result = result_for(
+                sample,
+                prediction,
+                status="failed" if failed else "success",
+                version="unavailable" if failed else "synthetic-v1",
+                seconds=2 if failed else 1,
+            ).model_copy(
+                update={
+                    "engine": f"gpu-node-{engine}",
+                    "configuration": {"line_segmentation": {"fixture_page": index}}
+                    if engine == "crnn"
+                    else {},
+                }
+            )
+            store.write(f"runs/{engine}/{sample.image_id}.json", result.model_dump(mode="json"))
+
+    config = EvaluationConfig(include_synthetic=True, approved_pages_only=True, soft_enabled=False)
+    runs = [tmp_path / "runs" / engine for engine in ("manuscript", "crnn")]
+    report = evaluate_dataset(tmp_path, runs, config)
+    report["gpu_trial_operations"] = gpu_trial.execution_summary(
+        report, {p.image_id: p for p in pages[:-1]}, ("manuscript", "crnn")
+    )
+    output = tmp_path / "out"
+    export_report(report, output)
+    saved = json.loads((output / "report.json").read_text(encoding="utf-8"))
+
+    assert saved["status"] == "EVALUATED" and not saved["input_errors"]
+    assert {row["image_id"] for row in saved["units"]} == {p.image_id for p in pages[:-1]}
+    assert len(saved["models"]) == 3  # Two model runs plus the unversioned failure group.
+    pair = next(
+        item for item in saved["paired_comparisons"] if item["document_type"] == "newspaper"
+    )
+    assert [item["image_id"] for item in pair["shared_units"]] == ["news-a", "news-b"]
+    assert [item["reference_sha256"] for item in pair["shared_units"]] == [
+        reference_digest(page) for page in pages[:2]
+    ]
+    assert sorted(score["metrics"]["diplomatic"]["cer"]["rate"] for score in pair["scores"]) == [
+        0,
+        1 / 13,
+    ]
+    assert sorted(score["metrics"]["diplomatic"]["wer"]["rate"] for score in pair["scores"]) == [
+        0,
+        1 / 3,
+    ]
+    failed = saved["gpu_trial_operations"]["crnn"]["metric_book"]
+    assert failed["failed"] == 1 and failed["wall_seconds"] == 2
+    assert failed["errors_by_code"] == {"SYNTHETIC_FAILURE": 1}
+    assert (output / "aggregates.csv").is_file()
+    with (output / "executions.csv").open(encoding="utf-8", newline="") as source:
+        assert len(list(csv.DictReader(source))) == 8
+    repeat = evaluate_dataset(tmp_path, runs, config)
+    for key in ("config_sha256", "samples_sha256", "results_provenance", "paired_comparisons"):
+        assert repeat[key] == report[key]
+
+
+def test_gpu_trial_refuses_to_collect_without_real_approved_pages(
+    sample_factory, tmp_path, monkeypatch, capsys
+):
+    sample_factory()
+
+    def do_not_run(*args):
+        pytest.fail("A synthetic approval cannot authorize a real Gateway trial")
+
+    monkeypatch.setattr(gpu_trial, "run_trial", do_not_run)
+    output = tmp_path / "trial"
+    assert (
+        gpu_trial.main(["--benchmark-root", str(tmp_path), "--run-gpu", "--output", str(output)])
+        == 2
+    )
+    inventory = json.loads(capsys.readouterr().out)
+    assert inventory["status"] == "NO_APPROVED_REAL_PAGES"
+    assert inventory["approved_real_pages"] == {
+        "newspaper": 0,
+        "metric_book": 0,
+        "revision_list": 0,
+    }
+    assert inventory["synthetic_pages_excluded"] == 1 and not output.exists()

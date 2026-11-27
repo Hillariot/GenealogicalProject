@@ -19,6 +19,11 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="New immutable run directory")
     parser.add_argument("--document", action="store_true")
     parser.add_argument(
+        "--segment-lines",
+        action="store_true",
+        help="Send ordered line crops to line-scope profiles. Page profiles work as before.",
+    )
+    parser.add_argument(
         "--normalized",
         action="store_true",
         help="Also write OCR-01 document output to ocr-result.json",
@@ -31,7 +36,9 @@ def main():
         }
         model = DocumentRequest if args.document else PageRequest
         request = model.model_validate_json(args.request.read_text(encoding="utf-8"))
-        service = OCRService(args.image_root, args.weights_root, catalog)
+        service = OCRService(
+            args.image_root, args.weights_root, catalog, segment_lines=args.segment_lines
+        )
         # Reserve output before inference; a failed run never overwrites a prior result.
         output = args.output.absolute()
         output.mkdir(parents=True, exist_ok=False)

@@ -51,14 +51,23 @@ class RecognitionService:
     """Synchronous worker boundary. Trusted server-side catalog; no HTTP, queue or DB."""
 
     def __init__(
-        self, benchmark_root: Path, weights_root: Path, catalog: dict[str, Profile], executor=None
+        self,
+        benchmark_root: Path,
+        weights_root: Path,
+        catalog: dict[str, Profile],
+        executor=None,
+        *,
+        segment_lines: bool = False,
     ):
         self.benchmark_root = benchmark_root.resolve()
         self.weights_root = weights_root.resolve()
         self.catalog = {
             k: Profile.model_validate_json(v.model_dump_json()) for k, v in catalog.items()
         }
+        if segment_lines and executor is not None:
+            raise ValueError("Automatic line segmentation requires the built-in executor")
         self.executor = executor or run_ocr
+        self.segment_lines = segment_lines
 
     def recognize(self, request: RecognitionRequest) -> RecognitionOutcome:
         """Legacy registered-Sample entry point; no implicit registration or approval."""
@@ -92,6 +101,8 @@ class RecognitionService:
                     if self.executor is run_ocr
                     else {}
                 )
+                if self.segment_lines:
+                    options["segment_lines"] = True
                 raw = self.executor(
                     sample.model_copy(deep=True),
                     self.benchmark_root,

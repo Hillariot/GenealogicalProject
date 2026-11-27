@@ -19,6 +19,8 @@ from genealogy_ocr.local import Identifier, Model, relative_path
 TECHNICAL_CODES = frozenset(
     {
         "timeout",
+        "OCR_NODE_UNAVAILABLE",
+        "LayoutUnavailable",
         "CalledProcessError",
         "RuntimeError",
         "FileNotFoundError",
@@ -28,7 +30,13 @@ TECHNICAL_CODES = frozenset(
     }
 )
 CONTRACT_CODES = frozenset(
-    {"ValueError", "ValidationError", "adapter_contract_violation", "MODEL_VERSION_MISMATCH"}
+    {
+        "ValueError",
+        "ValidationError",
+        "adapter_contract_violation",
+        "MODEL_VERSION_MISMATCH",
+        "OCR_NODE_INVALID_OUTPUT",
+    }
 )
 
 
