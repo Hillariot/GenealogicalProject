@@ -320,12 +320,16 @@ class ResultService:
                 result=aggregate,
             )
 
-    async def record_source_text(self, session, document, page, text, original, author_id):
+    async def record_source_text(
+        self, session, document, page, text, original, author_id, *, source_url=None
+    ):
         user = await session.get(User, author_id)
         if user is None or not user.is_active or user.role != "researcher":
             raise ServiceError(403, "An active researcher record is required")
         version_id = stable_id("source-text", page.id, original.sha256)
         snapshot = source_snapshot(document, text)
+        if source_url is not None:
+            snapshot.update(kind="openlist", url=source_url)
         payload = {
             "schema_version": "1.0",
             "stage": "source_text",

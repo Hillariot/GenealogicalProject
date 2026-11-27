@@ -77,7 +77,7 @@ async def record_genealogy_import(
         author_id=user.id,
     )
     if not relationships:
-        return
+        return version
 
     extraction_file = await session.get(StoredFile, version.file_id)
     snapshot_sha = digest(snapshot)
@@ -214,3 +214,4 @@ async def record_genealogy_import(
     for batch in rows.values():
         session.add_all(batch)
         await session.flush()
+    return version

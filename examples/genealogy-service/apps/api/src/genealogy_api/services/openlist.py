@@ -8,6 +8,8 @@ from genealogy_openlist.backend_models import BackendAdapterConfig
 from genealogy_openlist.client import MediaWikiClient
 from genealogy_openlist.config import OpenListClientConfig
 from genealogy_openlist.contracts import OpenListAdapterError
+from genealogy_openlist.extraction import OpenListRecordExtractor
+from genealogy_openlist.extraction_profile import ExtractionProfile
 from genealogy_openlist.person_models import PersonSearchConfig
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
@@ -82,9 +84,22 @@ async def configure_openlist(
         requests_per_second=settings.openlist_requests_per_second,
         max_retries=settings.openlist_max_retries,
     )
+    profile = ExtractionProfile()
+    profile.field_aliases.update(
+        {
+            label: "alternative_name"
+            for label in (
+                "другие имена",
+                "варианты имени",
+                "варианты фио",
+                "варианты написания",
+            )
+        }
+    )
     async with MediaWikiClient(config) as client:
         adapter = OpenListBackendAdapter(
             client,
+            extractor=OpenListRecordExtractor(profile=profile),
             config=BackendAdapterConfig(
                 max_record_calls=settings.openlist_max_record_calls,
                 operation_timeout_seconds=timeout,

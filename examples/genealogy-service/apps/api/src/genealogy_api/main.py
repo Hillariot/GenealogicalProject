@@ -23,6 +23,7 @@ from genealogy_api.routes import (
     jobs,
     matches,
     openlist,
+    openlist_imports,
     openlist_reviews,
     relationships,
     results,
@@ -138,6 +139,7 @@ def create_app(
     app.include_router(archive_search.router)
     app.include_router(matches.search_router)
     app.include_router(openlist.router)
+    app.include_router(openlist_imports.router)
     app.include_router(openlist_reviews.router)
     for router in (
         documents.router,

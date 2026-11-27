@@ -15,6 +15,7 @@ from genealogy_api.document_text import (
     DOCX,
     GEDCOM,
     MAX_TEXT_BYTES,
+    OPENLIST,
     SQLITE,
     TABULAR_MIMES,
     TXT,
@@ -301,6 +302,7 @@ class OriginalResponse(StreamingResponse):
             CSV: "csv",
             SQLITE: "sqlite",
             GEDCOM: "ged",
+            OPENLIST: "txt",
             DOCX: "docx",
         }[opened.metadata.mime_type]
         super().__init__(

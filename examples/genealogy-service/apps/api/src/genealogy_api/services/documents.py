@@ -107,6 +107,47 @@ class DocumentService:
         except Exception:
             logger.error("Upload compensation incomplete; pending intent retained")
 
+    async def new_document(self, session, metadata: DocumentUpload, document_id=None):
+        document = Document(
+            kind=metadata.kind,
+            title=metadata.title
+            if metadata.title and metadata.title.strip()
+            else metadata.description,
+            description=metadata.description,
+        )
+        if document_id:
+            document.id = document_id
+        document.archive_reference = ArchiveReference(
+            repository=metadata.repository,
+            fond=metadata.fond,
+            inventory=metadata.inventory,
+            file=metadata.archive_file,
+            sheets=metadata.archive_sheet,
+            description=metadata.source_description,
+        )
+        session.add(document)
+        await session.flush()
+        return document
+
+    async def add_original(self, session, document, metadata: PageUpload, staged: StagedFile):
+        original = StoredFile(
+            id="id_" + staged.metadata.key,
+            storage_key=staged.metadata.key,
+            mime_type=staged.metadata.mime_type,
+            size_bytes=staged.metadata.size,
+            sha256=staged.metadata.sha256,
+        )
+        page = DocumentPage(
+            document_id=document.id,
+            page_number=metadata.page_number,
+            archive_sheet=metadata.archive_sheet,
+            scan_number=metadata.scan_number,
+            original_file=original,
+        )
+        session.add(page)
+        await session.flush()
+        return page, original
+
     async def _upload(
         self,
         source: BinaryIO,
@@ -163,25 +204,7 @@ class DocumentService:
                 await repository.lock_upload(staged.metadata.key)
                 if document_id is None:
                     assert isinstance(metadata, DocumentUpload)
-                    document = Document(
-                        kind=metadata.kind,
-                        title=metadata.title
-                        if metadata.title and metadata.title.strip()
-                        else metadata.description,
-                        description=metadata.description,
-                    )
-                    if import_id:
-                        document.id = import_id
-                    document.archive_reference = ArchiveReference(
-                        repository=metadata.repository,
-                        fond=metadata.fond,
-                        inventory=metadata.inventory,
-                        file=metadata.archive_file,
-                        sheets=metadata.archive_sheet,
-                        description=metadata.source_description,
-                    )
-                    session.add(document)
-                    await session.flush()
+                    document = await self.new_document(session, metadata, import_id)
                 else:
                     document = await repository.lock_document(document_id)
                     if document is None:
@@ -192,22 +215,7 @@ class DocumentService:
                     if await repository.has_page_number(document_id, metadata.page_number):
                         raise ServiceError(409, "Page number already exists for this document")
                     document.updated_at = func.current_timestamp()
-                original = StoredFile(
-                    id="id_" + staged.metadata.key,
-                    storage_key=staged.metadata.key,
-                    mime_type=staged.metadata.mime_type,
-                    size_bytes=staged.metadata.size,
-                    sha256=staged.metadata.sha256,
-                )
-                page = DocumentPage(
-                    document_id=document.id,
-                    page_number=metadata.page_number,
-                    archive_sheet=metadata.archive_sheet,
-                    scan_number=metadata.scan_number,
-                    original_file=original,
-                )
-                session.add(page)
-                await session.flush()
+                page, original = await self.add_original(session, document, metadata, staged)
                 if source_upload:
                     results = ResultService(self.database, self.settings)
                     if document.source_id is None:

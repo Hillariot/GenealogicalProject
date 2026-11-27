@@ -465,7 +465,7 @@ def test_migration_empty_upgrade_repeat_and_metadata(empty_store):
     with engine.connect() as connection:
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0011_openlist_reviews"
+            == "0012_openlist_imports"
         )
         assert (
             connection.scalar(text("SELECT title FROM documents WHERE id='preserved'")) == "Retain"
@@ -495,7 +495,7 @@ def test_offline_postgresql_sql_and_safe_url(monkeypatch):
     command.upgrade(cfg, "head", sql=True)
     sql = output.getvalue()
     assert "CREATE TABLE documents" in sql and "CREATE TABLE artifact_versions" in sql
-    assert "CREATE TABLE openlist_reviews" in sql
+    assert "CREATE TABLE openlist_reviews" in sql and "CREATE TABLE openlist_imports" in sql
     assert "CREATE TRIGGER artifact_versions_immutable" in sql
     assert "DROP TABLE" not in sql
     assert "p@ss" not in sql

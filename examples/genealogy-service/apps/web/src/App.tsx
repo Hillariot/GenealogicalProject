@@ -17,10 +17,12 @@ import { Icon } from './components/Icon';
 const TreePage = lazy(() =>
   import('./pages/Tree').then((module) => ({ default: module.TreePage })),
 );
+const OpenListPage = lazy(() =>
+  import('./pages/OpenList').then((module) => ({ default: module.OpenListPage })),
+);
 import { Persons } from './pages/Persons';
 import { PersonMatches } from './pages/PersonMatches';
 import { PersonSearch } from './pages/PersonSearch';
-import { OpenListPage } from './pages/OpenList';
 import { ArchiveSearch } from './pages/ArchiveSearch';
 import { ArchiveSource } from './pages/ArchiveSource';
 import { Catalog } from './pages/Catalog';
@@ -201,7 +203,14 @@ export function AppRoutes() {
         <Route path="/documents/:id/source" element={<ArchiveSource />} />
         <Route path="/persons" element={<Persons />} />
         <Route path="/persons/search" element={<PersonSearch openList={openList} />} />
-        <Route path="/persons/openlist" element={<OpenListPage />} />
+        <Route
+          path="/persons/openlist"
+          element={
+            <Suspense fallback={<p role="status">Загружаем «Открытый список»…</p>}>
+              <OpenListPage />
+            </Suspense>
+          }
+        />
         <Route path="/persons/:id/matches" element={<PersonMatches />} />
         <Route path="/persons/:id" element={<PersonEntry />} />
         <Route

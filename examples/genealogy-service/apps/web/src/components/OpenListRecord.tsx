@@ -6,6 +6,11 @@ import { Link } from 'react-router-dom';
 
 const labels = {
   ...predicates,
+  surname: 'Фамилия',
+  given_name: 'Имя',
+  patronymic: 'Отчество',
+  full_name: 'ФИО',
+  alternative_name: 'Вариант имени',
   arrest_date: 'Дата ареста',
   conviction_date: 'Дата осуждения',
   execution_date: 'Дата расстрела',
@@ -32,7 +37,11 @@ export function OpenListSourceLink({ url, children }: { url: string; children: s
   );
 }
 
-function printed(value: unknown) {
+export function historicalFactLabel(predicate: string) {
+  return labels[predicate] || predicate;
+}
+
+export function historicalValueText(value: unknown) {
   const field = uncertain(value);
   const text = valueText(field) || field.original || 'Не указано';
   const calendar = object(value).calendar;
@@ -71,11 +80,11 @@ function Facts({ facts, brief = false }: { facts: Record<string, unknown>[]; bri
         const entries = facts.filter((fact) => fact.predicate === predicate);
         return (
           <div key={predicate}>
-            <dt>{labels[predicate] || predicate}</dt>
+            <dt>{historicalFactLabel(predicate)}</dt>
             {entries.length ? (
               entries.map((fact, index) => (
                 <dd key={String(fact.id || index)}>
-                  {printed(fact.value)}
+                  {historicalValueText(fact.value)}
                   {Array.isArray(fact.contradicts_ids) && fact.contradicts_ids.length > 0 && (
                     <span className="warning"> · Противоречивое сведение</span>
                   )}

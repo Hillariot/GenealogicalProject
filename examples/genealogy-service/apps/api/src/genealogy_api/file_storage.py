@@ -307,7 +307,8 @@ class LocalFileStorage:
         handle = None
         try:
             if (
-                metadata.mime_type not in {*MIMES.values(), *SOURCE_EXTENSIONS.values()}
+                metadata.mime_type
+                not in {*MIMES.values(), *SOURCE_EXTENSIONS.values(), *IMPORT_MIMES}
                 or metadata.size < 0
                 or not re.fullmatch(r"[0-9a-f]{64}", metadata.sha256)
             ):

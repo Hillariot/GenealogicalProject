@@ -3044,6 +3044,311 @@
         "title": "OpenListExtraction",
         "type": "object"
       },
+      "OpenListImportConfirm": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion_ids": {
+            "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Assertion Ids",
+            "type": "array"
+          },
+          "preview_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Sha256",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "request_id",
+          "preview_sha256",
+          "assertion_ids"
+        ],
+        "title": "OpenListImportConfirm",
+        "type": "object"
+      },
+      "OpenListImportHistory": {
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpenListImportRead"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ],
+        "title": "OpenListImportHistory",
+        "type": "object"
+      },
+      "OpenListImportItem": {
+        "properties": {
+          "already_imported": {
+            "title": "Already Imported",
+            "type": "boolean"
+          },
+          "assertion": {
+            "$ref": "#/components/schemas/ExternalAssertion"
+          },
+          "differing_values": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Differing Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assertion",
+          "already_imported",
+          "differing_values"
+        ],
+        "title": "OpenListImportItem",
+        "type": "object"
+      },
+      "OpenListImportPreview": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpenListImportItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "local_record_id": {
+            "title": "Local Record Id",
+            "type": "string"
+          },
+          "mention_id": {
+            "title": "Mention Id",
+            "type": "string"
+          },
+          "preview_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Sha256",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/OpenListImportSource"
+          },
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "mention_id",
+          "local_record_id",
+          "provenance",
+          "preview_sha256",
+          "items"
+        ],
+        "title": "OpenListImportPreview",
+        "type": "object"
+      },
+      "OpenListImportPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id"
+        ],
+        "title": "OpenListImportPreviewRequest",
+        "type": "object"
+      },
+      "OpenListImportRead": {
+        "properties": {
+          "author_id": {
+            "title": "Author Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "extraction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "imported": {
+            "items": {
+              "$ref": "#/components/schemas/OpenListImportedFact"
+            },
+            "title": "Imported",
+            "type": "array"
+          },
+          "imported_mention_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported Mention Id"
+          },
+          "local_record_id": {
+            "title": "Local Record Id",
+            "type": "string"
+          },
+          "mention_id": {
+            "title": "Mention Id",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/OpenListImportSource"
+          },
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          },
+          "selected_assertion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Assertion Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "review_id",
+          "mention_id",
+          "author_id",
+          "created_at",
+          "provenance",
+          "local_record_id",
+          "document_id",
+          "extraction_id",
+          "imported_mention_id",
+          "selected_assertion_ids",
+          "imported"
+        ],
+        "title": "OpenListImportRead",
+        "type": "object"
+      },
+      "OpenListImportSource": {
+        "properties": {
+          "content_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Content Sha256",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OpenListReference"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "source_id",
+          "source_name",
+          "revision_id",
+          "retrieved_at",
+          "content_sha256"
+        ],
+        "title": "OpenListImportSource",
+        "type": "object"
+      },
+      "OpenListImportedFact": {
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/ExternalAssertion"
+          },
+          "differing_values": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Differing Values",
+            "type": "array"
+          },
+          "fact_id": {
+            "title": "Fact Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact_id",
+          "assertion",
+          "differing_values"
+        ],
+        "title": "OpenListImportedFact",
+        "type": "object"
+      },
       "OpenListRecord": {
         "additionalProperties": false,
         "properties": {
@@ -11106,6 +11411,201 @@
           }
         ],
         "summary": "Decide",
+        "tags": [
+          "openlist"
+        ]
+      }
+    },
+    "/api/v1/openlist/imports": {
+      "get": {
+        "operationId": "history_api_v1_openlist_imports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mention_id",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Mention Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenListImportHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "openlist"
+        ]
+      }
+    },
+    "/api/v1/openlist/imports/confirm": {
+      "post": {
+        "operationId": "confirm_api_v1_openlist_imports_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenListImportConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenListImportRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm",
+        "tags": [
+          "openlist"
+        ]
+      }
+    },
+    "/api/v1/openlist/imports/preview": {
+      "post": {
+        "operationId": "preview_api_v1_openlist_imports_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenListImportPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenListImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview",
         "tags": [
           "openlist"
         ]

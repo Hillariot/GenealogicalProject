@@ -5,6 +5,7 @@ import { api, ApiError, errorText } from '../api/client';
 import { useRequest } from '../persons/useRequest';
 import { ErrorBox } from './common';
 import { OpenListSourceLink } from './OpenListRecord';
+import { OpenListImportPanel } from './OpenListImport';
 
 const statusLabels = {
   confirmed: 'Подтверждено',
@@ -100,6 +101,10 @@ export function ReviewActions({
       </div>
       {error && <ErrorBox message={error} />}
       {notice && <p role="status">Решение сохранено. {notice}.</p>}
+      {latest?.status === 'confirmed' &&
+        latest.revision_id === source.revision_id &&
+        latest.local_record_id === local.record_id &&
+        local.current && <OpenListImportPanel key={latest.id} reviewId={latest.id} />}
     </div>
   );
 }

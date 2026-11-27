@@ -28,6 +28,7 @@ def main():
                 "/api/v1/openlist/search/advanced",
                 "/api/v1/openlist/records",
                 "/api/v1/openlist/decisions",
+                "/api/v1/openlist/imports",
             )
         )
         and not path.endswith("/retry")

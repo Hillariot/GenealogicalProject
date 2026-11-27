@@ -481,6 +481,22 @@ class OpenListReview(Identity, Created, Base):
     status: Mapped[str] = mapped_column(Text)
 
 
+class OpenListImport(Created, Base):
+    """Idempotent receipt for an explicit Open List evidence import."""
+
+    __tablename__ = "openlist_imports"
+    __table_args__ = (
+        Index("ix_openlist_imports_mention_history", "mention_id", "created_at", "id"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    mention_id: Mapped[str] = mapped_column(Text)
+    review_id: Mapped[str] = mapped_column(ForeignKey("openlist_reviews.id", ondelete="RESTRICT"))
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    request_sha256: Mapped[str] = mapped_column(String(64))
+    result: Mapped[dict] = mapped_column(JSON)
+
+
 Index(
     "ix_artifact_matching_head",
     ArtifactVersion.page_id,

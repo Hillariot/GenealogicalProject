@@ -5,6 +5,9 @@ import type {
   OpenListDecision,
   OpenListDecisions,
   OpenListDecisionRequest,
+  OpenListImportConfirm,
+  OpenListImportPreview,
+  OpenListImportRead,
   OpenListQuery,
   OpenListRecordKey,
   OpenListSearch,
@@ -122,6 +125,19 @@ export class ApiClient {
         this.onExpired?.();
       }
       if (response.status === 403 && authenticated && path !== '/auth/me') this.onForbidden?.();
+      let importError: string | undefined;
+      if (response.status === 409 && path.startsWith('/openlist/imports/')) {
+        const body = await response.json().catch(() => ({}));
+        const reviewRequired = [
+          'Open List revision changed; review the match again',
+          'Latest Open List decision must confirm the match',
+          'Local mention changed; review the match again',
+          'Local document was removed',
+        ];
+        importError = reviewRequired.includes(body.error)
+          ? 'Исходные сведения или решение изменились. Откройте актуальные карточки и проверьте совпадение снова.'
+          : 'Изменения в предпросмотре. Загрузите его снова и проверьте выбор.';
+      }
       let uploadError: string | undefined;
       if ([409, 413, 415, 422].includes(response.status) && path.startsWith('/documents')) {
         const allowed = [
@@ -193,7 +209,7 @@ export class ApiClient {
           ? 'Неверный логин или пароль.'
           : response.status === 422 && path.startsWith('/relationships')
             ? 'Проверьте участников, поля и даты. Для большого списка или анализа сузьте фильтры и область документа.'
-            : uploadError,
+            : (importError ?? uploadError),
       );
     }
     if (response.status === 204) return undefined as T;
@@ -305,6 +321,21 @@ export class ApiClient {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal,
+    });
+  }
+  previewOpenListImport(reviewId: string, signal?: AbortSignal) {
+    return this.request<OpenListImportPreview>('/openlist/imports/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ review_id: reviewId }),
+      signal,
+    });
+  }
+  confirmOpenListImport(body: OpenListImportConfirm) {
+    return this.request<OpenListImportRead>('/openlist/imports/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
     });
   }
   openListCard(key: OpenListRecordKey, signal?: AbortSignal) {

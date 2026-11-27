@@ -15,7 +15,8 @@ GEDCOM = "application/x-gedcom"
 CSV = "text/csv"
 SQLITE = "application/vnd.sqlite3"
 TABULAR_MIMES = frozenset({CSV, SQLITE})
-IMPORT_MIMES = TABULAR_MIMES | {GEDCOM}
+OPENLIST = "text/vnd.istoki.openlist"
+IMPORT_MIMES = TABULAR_MIMES | {GEDCOM, OPENLIST}
 SOURCE_EXTENSIONS = {
     ".docx": DOCX,
     ".txt": TXT,

@@ -625,6 +625,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/openlist/imports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** History */
+    get: operations['history_api_v1_openlist_imports_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/openlist/imports/confirm': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Confirm */
+    post: operations['confirm_api_v1_openlist_imports_confirm_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/openlist/imports/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Preview */
+    post: operations['preview_api_v1_openlist_imports_preview_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/openlist/records': {
     parameters: {
       query?: never;
@@ -1931,6 +1982,127 @@ export interface components {
       template_end?: number | null;
       /** Template Start */
       template_start?: number | null;
+    };
+    /** OpenListImportConfirm */
+    OpenListImportConfirm: {
+      /** Assertion Ids */
+      assertion_ids: string[];
+      /** Preview Sha256 */
+      preview_sha256: string;
+      /**
+       * Request Id
+       * Format: uuid
+       */
+      request_id: string;
+      /**
+       * Review Id
+       * Format: uuid
+       */
+      review_id: string;
+    };
+    /** OpenListImportHistory */
+    OpenListImportHistory: {
+      /** Has More */
+      has_more: boolean;
+      /** Items */
+      items: components['schemas']['OpenListImportRead'][];
+    };
+    /** OpenListImportItem */
+    OpenListImportItem: {
+      /** Already Imported */
+      already_imported: boolean;
+      assertion: components['schemas']['ExternalAssertion'];
+      /** Differing Values */
+      differing_values: {
+        [key: string]: unknown;
+      }[];
+    };
+    /** OpenListImportPreview */
+    OpenListImportPreview: {
+      /** Items */
+      items: components['schemas']['OpenListImportItem'][];
+      /** Local Record Id */
+      local_record_id: string;
+      /** Mention Id */
+      mention_id: string;
+      /** Preview Sha256 */
+      preview_sha256: string;
+      provenance: components['schemas']['OpenListImportSource'];
+      /**
+       * Review Id
+       * Format: uuid
+       */
+      review_id: string;
+    };
+    /** OpenListImportPreviewRequest */
+    OpenListImportPreviewRequest: {
+      /**
+       * Review Id
+       * Format: uuid
+       */
+      review_id: string;
+    };
+    /** OpenListImportRead */
+    OpenListImportRead: {
+      /** Author Id */
+      author_id: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Document Id */
+      document_id: string | null;
+      /** Extraction Id */
+      extraction_id: string | null;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Imported */
+      imported: components['schemas']['OpenListImportedFact'][];
+      /** Imported Mention Id */
+      imported_mention_id: string | null;
+      /** Local Record Id */
+      local_record_id: string;
+      /** Mention Id */
+      mention_id: string;
+      provenance: components['schemas']['OpenListImportSource'];
+      /**
+       * Review Id
+       * Format: uuid
+       */
+      review_id: string;
+      /** Selected Assertion Ids */
+      selected_assertion_ids: string[];
+    };
+    /** OpenListImportSource */
+    OpenListImportSource: {
+      /** Content Sha256 */
+      content_sha256: string;
+      /**
+       * Retrieved At
+       * Format: date-time
+       */
+      retrieved_at: string;
+      /** Revision Id */
+      revision_id: number;
+      source: components['schemas']['OpenListReference'];
+      /** Source Id */
+      source_id: string;
+      /** Source Name */
+      source_name: string;
+    };
+    /** OpenListImportedFact */
+    OpenListImportedFact: {
+      assertion: components['schemas']['ExternalAssertion'];
+      /** Differing Values */
+      differing_values: {
+        [key: string]: unknown;
+      }[];
+      /** Fact Id */
+      fact_id: string;
     };
     /** OpenListRecord */
     OpenListRecord: {
@@ -6129,6 +6301,132 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OpenListReviewRead'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  history_api_v1_openlist_imports_get: {
+    parameters: {
+      query: {
+        mention_id: string;
+        offset?: number;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenListImportHistory'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  confirm_api_v1_openlist_imports_confirm_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OpenListImportConfirm'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenListImportRead'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  preview_api_v1_openlist_imports_preview_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OpenListImportPreviewRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenListImportPreview'];
         };
       };
       /** @description Unprocessable Entity */

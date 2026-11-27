@@ -122,7 +122,8 @@ class MediaWikiStub(httpx.MockTransport):
 
 
 @pytest.fixture
-def upstream(monkeypatch):
+def upstream(monkeypatch, tmp_path):
+    monkeypatch.setenv("RESULT_STORAGE_ROOT", str(tmp_path / "results"))
     stub = MediaWikiStub()
     factory = openlist.MediaWikiClient
     monkeypatch.setattr(openlist, "MediaWikiClient", lambda config: factory(config, transport=stub))
@@ -204,7 +205,9 @@ def test_advanced_routes_require_researcher(enabled_api, upstream):
 
 
 def test_lifespan_closes_http_transport_and_keeps_startup_offline(upstream, empty_store, tmp_path):
-    settings = Settings(_env_file=None, postgres_password="test", file_storage_root=tmp_path)
+    settings = Settings(
+        _env_file=None, postgres_password="test", file_storage_root=tmp_path / "originals"
+    )
     app = create_app(settings, database=AsyncMock())
     with TestClient(app, backend_options={"loop_factory": asyncio.SelectorEventLoop}):
         paths = app.openapi()["paths"]
