@@ -4,11 +4,15 @@ import io
 import os
 import sys
 import threading
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
+from starlette.concurrency import run_in_threadpool
+
+LOGGER = logging.getLogger(__name__)
 
 ROOT = Path(os.environ["ISTOKI_MODELS_ROOT"])
 ENGINE = os.environ["OCR_ENGINE"]
@@ -30,7 +34,10 @@ def load_model():
 
         if "CUDAExecutionProvider" not in ort.get_available_providers():
             raise RuntimeError("ONNX CUDA provider missing")
-        MODEL = Pipeline(detector=EAST(device="cuda"), recognizer=TRBA(device="cuda"))
+        MODEL = Pipeline(
+            detector=EAST(device="cuda", target_size=768),
+            recognizer=TRBA(device="cuda", batch_size=8),
+        )
     elif ENGINE == "crnn":
         import torch
 
@@ -93,12 +100,8 @@ def health():
 
 def infer(image):
     if ENGINE == "manuscript":
-        import tempfile
-
-        with tempfile.NamedTemporaryFile(suffix=".png") as tmp:
-            image.save(tmp.name, format="PNG")
-            predicted = MODEL.predict(tmp.name)
-            return MODEL.get_text(predicted["page"])
+        predicted = MODEL.predict(image)
+        return MODEL.get_text(predicted["page"])
     if ENGINE == "crnn":
         prediction = MODEL.transcribe(image)
         return prediction[0] if isinstance(prediction, tuple) else prediction
@@ -132,13 +135,17 @@ async def ocr(file: UploadFile = File(...)):
             image.load()
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise HTTPException(400, "Invalid image") from exc
-    try:
+    def run_inference():
         with LOCK:
-            text = infer(image)
+            return infer(image)
+
+    try:
+        text = await run_in_threadpool(run_inference)
         if not isinstance(text, str):
             raise TypeError("OCR result is not text")
     except Exception as exc:
-        raise HTTPException(503, "OCR inference failure: " + type(exc).__name__) from exc
+        LOGGER.exception("OCR inference failed engine=%s", ENGINE)
+        raise HTTPException(503, "OCR inference failed") from exc
     return {
         "engine": ENGINE,
         "scope": "page" if ENGINE == "manuscript" else "line",
