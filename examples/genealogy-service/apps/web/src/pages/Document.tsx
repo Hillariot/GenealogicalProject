@@ -23,7 +23,7 @@ export function NewDocument() {
           </p>
         </div>
       </header>
-      <section className="panel form-panel">
+      <section className="panel form-panel centered-form">
         <UploadForm
           onSuccess={(id) =>
             navigate('/documents/' + encodeURIComponent(id), {

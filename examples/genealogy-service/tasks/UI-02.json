@@ -1,0 +1,35 @@
+{
+  "id": "UI-02",
+  "title": "Исправления интерфейса по результатам тестирования сервиса",
+  "description": "Исправить навигацию, вход, каталог документов, фильтры персон и адаптивную верстку по предоставленному пользователем документу.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Мобильное меню с SVG и доступным управлением",
+    "Копирование почты с результатом операции",
+    "Пагинация документов по 10, 20 и 50 и кнопка Обзор",
+    "Названия источников, компактные фильтры и отступы форм"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-26T19:49:35.788584+00:00"
+    }
+  ],
+  "updated_at": "2026-11-26T19:49:42.833052+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

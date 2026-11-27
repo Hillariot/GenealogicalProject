@@ -4,6 +4,7 @@ import { api, errorText, isAbort } from '../api/client';
 import type { Document, DocumentList, Kind, Summary } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { ArchiveLine, date, ErrorBox, kinds } from '../components/common';
+import { Icon } from '../components/Icon';
 import { Jobs } from '../components/Jobs';
 import { DeleteDocumentDialog } from '../components/DeleteDocumentDialog';
 
@@ -56,10 +57,10 @@ function DocumentRow({
         <Link
           aria-label={'Просмотреть распознанный текст: ' + document.title}
           title="Просмотреть распознанный текст"
-          className="row-arrow"
+          className="document-overview"
           to={'/documents/' + encodeURIComponent(document.id) + '#ocr'}
         >
-          ↗
+          Обзор
         </Link>
         {onDelete && (
           <button
@@ -82,10 +83,12 @@ export function Catalog() {
   const [params, setParams] = useSearchParams();
   const rawKind = params.get('kind') || '';
   const kind: Kind | '' = Object.hasOwn(kinds, rawKind) ? (rawKind as Kind) : '';
+  const rawLimit = Number(params.get('limit') || 10);
+  const limit = rawLimit === 20 || rawLimit === 50 ? rawLimit : 10;
   const rawOffset = Number(params.get('offset') || 0);
   const offset =
     Number.isSafeInteger(rawOffset) && rawOffset >= 0
-      ? Math.min(Math.floor(rawOffset / 10) * 10, 1000000)
+      ? Math.min(Math.floor(rawOffset / limit) * limit, 1000000)
       : 0;
   const [data, setData] = useState<DocumentList | null>(null);
   const [error, setError] = useState('');
@@ -95,7 +98,7 @@ export function Catalog() {
     setData(null);
     setError('');
     void api
-      .documents(kind, offset, controller.signal)
+      .documents(kind, offset, controller.signal, limit)
       .then((result) => {
         if (!controller.signal.aborted) setData(result);
       })
@@ -103,11 +106,12 @@ export function Catalog() {
         if (!isAbort(error)) setError(errorText(error));
       });
     return () => controller.abort();
-  }, [kind, offset, retry]);
-  const change = (nextKind: string, nextOffset: number) =>
+  }, [kind, offset, limit, retry]);
+  const change = (nextKind: string, nextOffset: number, nextLimit = limit) =>
     setParams({
       ...(nextKind ? { kind: nextKind } : {}),
       ...(nextOffset ? { offset: String(nextOffset) } : {}),
+      ...(nextLimit !== 10 ? { limit: String(nextLimit) } : {}),
     });
   return (
     <>
@@ -131,9 +135,7 @@ export function Catalog() {
       <section className="panel">
         <div className="catalog-toolbar">
           <div>
-            <h2>
-              Все документы <span className="count">{data?.total ?? '—'}</span>
-            </h2>
+            <h2>Все документы</h2>
             <p className="muted">Оригиналы и состояние обработки</p>
           </div>
           <label className="filter">
@@ -156,7 +158,9 @@ export function Catalog() {
           </div>
         ) : !data.items.length ? (
           <div className="empty">
-            <div className="empty-icon">▤</div>
+            <div className="empty-icon">
+              <Icon name="documents" />
+            </div>
             <h3>
               {offset
                 ? 'На этой странице документов нет'
@@ -199,25 +203,35 @@ export function Catalog() {
           </div>
         )}
         <footer className="pagination">
-          <span className="muted">
-            {data && data.items.length
-              ? offset + 1 + '–' + (offset + data.items.length) + ' из ' + data.total
-              : 'Документы'}{' '}
-            · по 10 на странице
-          </span>
+          <label className="page-size">
+            Источников на странице
+            <select
+              value={limit}
+              onChange={(event) => change(kind, 0, Number(event.target.value) as 10 | 20 | 50)}
+            >
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+          </label>
           <div>
             <button
               aria-label="Предыдущая страница"
               disabled={!offset || !data}
-              onClick={() => change(kind, Math.max(0, offset - 10))}
+              onClick={() => change(kind, Math.max(0, offset - limit))}
             >
               ←
             </button>
-            <span>Страница {offset / 10 + 1}</span>
+            <span>Страница {offset / limit + 1}</span>
             <button
               aria-label="Следующая страница"
-              disabled={!data || offset + data.items.length >= data.total}
-              onClick={() => change(kind, offset + 10)}
+              disabled={
+                !data ||
+                !data.items.length ||
+                offset + limit >= data.total ||
+                offset + limit > 1000000
+              }
+              onClick={() => change(kind, offset + limit)}
             >
               →
             </button>
@@ -235,7 +249,7 @@ export function Catalog() {
                 ? 'Документ удалён. Очистка файлов ожидает повторной попытки.'
                 : 'Документ удалён.',
             );
-            if (offset && data?.items.length === 1) change(kind, Math.max(0, offset - 10));
+            if (offset && data?.items.length === 1) change(kind, Math.max(0, offset - limit));
             else setRetry((value) => value + 1);
           }}
         />

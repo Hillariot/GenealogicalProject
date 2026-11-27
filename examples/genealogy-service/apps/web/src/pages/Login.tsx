@@ -9,6 +9,21 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
+  const [copyNotice, setCopyNotice] = useState('');
+  const [copying, setCopying] = useState(false);
+  const supportEmail = 'support@barbarisnetwork.com';
+  async function copySupportEmail() {
+    setCopyNotice('');
+    setCopying(true);
+    try {
+      await navigator.clipboard.writeText(supportEmail);
+      setCopyNotice('Адрес скопирован в буфер обмена.');
+    } catch {
+      setCopyNotice('Не удалось скопировать адрес. Выделите и скопируйте его вручную.');
+    } finally {
+      setCopying(false);
+    }
+  }
   if (user) return <Navigate to="/documents" replace />;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,12 +100,23 @@ export function Login() {
             </label>
             {error && <ErrorBox message={error} />}
             <button type="submit" className="primary" disabled={busy}>
-              {busy ? 'Входим…' : 'Войти в пространство →'}
+              {busy ? 'Входим…' : 'Войти в пространство'}
             </button>
           </form>
           <p className="login-help">
             Нет доступа? Обратитесь:{' '}
-            <a href="mailto:support@barbarisnetwork.com">support@barbarisnetwork.com</a>
+            <button
+              type="button"
+              className="text-button support-email selectable-text"
+              onClick={() => void copySupportEmail()}
+              disabled={copying}
+              title="Скопировать адрес администратора"
+            >
+              {supportEmail}
+            </button>
+          </p>
+          <p className="copy-notice" role="status">
+            {copyNotice}
           </p>
         </div>
       </section>

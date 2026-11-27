@@ -1,0 +1,34 @@
+{
+  "id": "UI-03",
+  "title": "Единый стиль кнопок интерфейса",
+  "description": "Унифицировать кнопки на основе существующей зелёной палитры, включая состояния и опасные действия, без изменения логики.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Кнопки без класса используют общий стиль вместо браузерного серого",
+    "Основные, текстовые, компактные и опасные действия используют согласованную палитру",
+    "Проверена вёрстка на ПК и телефоне"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-27T10:42:19.062732+00:00"
+    }
+  ],
+  "updated_at": "2026-11-27T10:42:29.732335+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}
