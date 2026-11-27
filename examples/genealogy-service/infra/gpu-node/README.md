@@ -38,6 +38,7 @@ bash ./ocr-control.sh stop
 bash ./ocr-control.sh restart
 bash ./ocr-control.sh status
 bash ./ocr-control.sh logs manuscript
+bash ./ocr-control.sh logs reverse-ssh
 ```
 
 Once reverse SSH, the edge private Nginx route, and the token are configured:
@@ -58,7 +59,7 @@ Only full-page Manuscript OCR is wired into the central background worker; CRNN 
 ## Constraints / deployment gates
 
 - Source files were not exercised on the user's GPU host; startup may reveal version-specific OCR APIs (especially the CRNN inference method). Check `systemctl status` and `journalctl -u istoki-gpu-...` first.
-- 20 MiB image limit for the gateway; 2 MiB response maximum on central.
+- 20 MiB image limit for the gateway; 2 MiB response maximum on central. Uploads above 20 MiB must be rejected explicitly until coordinated resizing is introduced.
 - Edge/central private IPs are deliberately not invented, reverse SSH account and firewall provisioning are not fully automated, and no existing edge gateway configuration is changed in production.
 - Central's pre-existing `PROCESSING_TIMEOUT_SECONDS` / job lease/worker deadline may need tuning for slow GPU inference.
 - Model versions are reported as `gpu-node-unversioned` pending an immutable verified weights manifest; do not treat them as reproducible cryptographic model versions.
