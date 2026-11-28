@@ -502,7 +502,7 @@ class RelationshipService:
             await self.lock(session, pages)
             if context:
                 self.results.queue = context.results.queue
-                job, attempt, _ = await self.results.queue._owned(
+                job, attempt, _ = await self.results.queue._read_owned(
                     session, context.job_id, context.execution_token
                 )
                 if job.document_id != context.document_id or attempt.id != context.attempt_id:

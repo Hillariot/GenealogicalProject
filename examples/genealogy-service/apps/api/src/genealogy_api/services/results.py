@@ -21,6 +21,7 @@ from genealogy_api.models import (
     StoredFile,
     User,
 )
+from genealogy_api.processing import LeaseLost
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.repositories.queue import QueueRepository, aware
 from genealogy_api.schemas.documents import ArchiveRead
@@ -522,7 +523,10 @@ class ResultService:
                 raise ServiceError(409, "Extraction payload input differs")
             data = parsed.model_dump(mode="json")
         async with self.database.transaction() as session:
-            job, attempt, _ = await self.queue._owned(
+            # Serialize document writes while leaving the job row available to heartbeat.
+            if await QueueRepository(session).lock_document(context.document_id) is None:
+                raise LeaseLost()
+            job, attempt, _ = await self.queue._read_owned(
                 session, context.job_id, context.execution_token
             )
             if (

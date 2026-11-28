@@ -22,7 +22,7 @@ from genealogy_api.models import (
     ProcessingJobAttempt,
     StoredFile,
 )
-from genealogy_api.processing import HandlerResult, TransientProcessingError
+from genealogy_api.processing import HandlerResult, LeaseLost, TransientProcessingError
 from genealogy_api.queue_transport import RQTransport
 from genealogy_api.services.queue import JobQueueService
 from genealogy_api.worker import run_delivery
@@ -268,7 +268,13 @@ def test_expired_lease_recovery_fences_old_worker(q):
             job["id"], token, result=HandlerResult(completed=True, stage="handler_completed")
         )
     )
-    assert run(run_delivery(deliveries(q)[-1], q.service, success))
+
+    async def recovered(context):
+        with pytest.raises(LeaseLost):
+            await q.service.heartbeat(job["id"], token)
+        return await success(context)
+
+    assert run(run_delivery(deliveries(q)[-1], q.service, recovered))
     state = q.client.get(f"/api/v1/jobs/{job['id']}").json()
     assert state["attempt_count"] == 2 and state["status"] == "completed"
     assert state["attempts"][0]["failure_code"] == "WORKER_INTERRUPTED"

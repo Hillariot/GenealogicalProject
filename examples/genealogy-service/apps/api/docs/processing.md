@@ -115,6 +115,11 @@ Within the same job, a retry reuses completed OCR pages and committed extraction
 same text version. It revisits failed or partial OCR and recalculates a continuation when earlier
 evidence becomes available. Previous results and their attempt IDs remain in the version history.
 Database writes stay inside the publication transaction and require a valid lease at commit.
+On PostgreSQL, heartbeat locks the job row without taking the document lock. Result publication
+and relationship analysis take their document locks, read ownership before starting work and
+lock the job only for the final lease check. This lets heartbeat renew the same attempt while
+publication writes artifacts and prepares indexes. Claim, recovery and completion still lock
+the document before the job.
 
 Delivery is at least once, not exactly once. Fencing protects platform state transitions. Future
 handlers must separately make artifact writes/external effects idempotent and enforce the execution

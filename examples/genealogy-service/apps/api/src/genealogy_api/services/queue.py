@@ -340,13 +340,11 @@ class JobQueueService:
             logger.info("Processing started job=%s attempt=%s", job.id, attempt.id)
             return job.id, attempt.id, job.document_id, job.kind, pages, token
 
-    async def _owned(self, session, job_id, token):
-        repo = QueueRepository(session)
-        locked = await repo.lock_job(job_id)
+    @staticmethod
+    def _require_lease(locked, token, now):
         if locked is None:
             raise LeaseLost()
         job, attempt = locked
-        now = await repo.now()
         if (
             job.status != "running"
             or job.lease_token != token
@@ -356,16 +354,40 @@ class JobQueueService:
             raise LeaseLost()
         return job, attempt, now
 
+    async def _owned(self, session, job_id, token):
+        repo = QueueRepository(session)
+        locked = await repo.lock_job(job_id)
+        return self._require_lease(locked, token, await repo.now())
+
+    async def _read_owned(self, session, job_id, token):
+        """Check ownership under the caller's document lock. Fence again before commit."""
+        repo = QueueRepository(session)
+        now = await repo.now()
+        job = await repo.job(job_id)
+        locked = (job, job.attempts[-1]) if job is not None else None
+        return self._require_lease(locked, token, now)
+
     async def heartbeat(self, job_id, token, stage=None):
+        if stage is not None and stage not in SAFE_STAGES:
+            raise ValueError("Unsupported stage")
         async with self.database.transaction() as session:
-            job, attempt, now = await self._owned(session, job_id, token)
+            repo = QueueRepository(session)
+            if session.get_bind().dialect.name == "postgresql":
+                # Publication holds the document lock while preparing results and indexes.
+                # Renewal only changes the owned job and, for a stage report, its attempt.
+                try:
+                    locked = await repo.job_for_update(job_id)
+                except LookupError:
+                    raise LeaseLost() from None
+                job, attempt, now = self._require_lease(locked, token, await repo.now())
+            else:
+                # SQLite uses the document's no-op UPDATE to serialize writes.
+                job, attempt, now = await self._owned(session, job_id, token)
             job.heartbeat_at, job.lease_expires_at = (
                 now,
                 now + timedelta(seconds=self.settings.job_lease_seconds),
             )
             if stage is not None:
-                if stage not in SAFE_STAGES:
-                    raise ValueError("Unsupported stage")
                 job.stage = attempt.stage = stage
 
     async def _followup_kind(self, session, job):
