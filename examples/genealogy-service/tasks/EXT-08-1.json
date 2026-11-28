@@ -1,0 +1,38 @@
+{
+  "id": "EXT-08-1",
+  "title": "Experimental GLiNER2.5 extraction",
+  "description": "Add an isolated, configurable GLiNER2.5 extractor and evaluate against Natasha on manually checked Kozlovka excerpts.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "ready",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/extraction"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "FactAssertion"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    }
+  },
+  "completion_criteria": [
+    "Both providers consume existing extraction contracts and emit source-grounded proposals",
+    "Reproducible CPU and Pascal CUDA profiles, a reviewed control set and measured or explicitly unavailable results"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-28T09:24:38.002145+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

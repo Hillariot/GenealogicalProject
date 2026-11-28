@@ -1,0 +1,16 @@
+**
+!services/
+!services/recognition/
+!services/recognition/README.md
+!services/recognition/pyproject.toml
+!services/recognition/src/
+!services/recognition/src/**
+!services/extraction/
+!services/extraction/pyproject.toml
+!services/extraction/src/
+!services/extraction/src/**
+!services/extraction/experiment/
+!services/extraction/experiment/requirements.txt
+!services/extraction/experiment/kozlovka-gold.json
+**/__pycache__/
+**/*.egg-info/
