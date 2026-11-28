@@ -1,14 +1,21 @@
 import re
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-from genealogy_extraction.benchmark import evaluate, load_cases
 from genealogy_extraction.core import BaselineExtractor, ExtractionRequest, ExtractionResult
 from genealogy_extraction.experimental_result import GLiNERExtractionResult
-from genealogy_extraction.gliner25 import GLiNERExtractor, GLiNERSettings, cuda_device, windows
 from genealogy_extraction.providers import create_extractor
+
+if find_spec("natasha") is not None:
+    from genealogy_extraction.benchmark import evaluate, load_cases
+    from genealogy_extraction.gliner25 import GLiNERExtractor, GLiNERSettings, cuda_device, windows
+
+pytestmark = pytest.mark.skipif(
+    find_spec("natasha") is None, reason="Install the optional legacy extraction extra"
+)
 
 
 class Boundary:
@@ -173,10 +180,12 @@ def test_cuda_failure_fallback_restarts_request(fallback):
     assert any("CPU fallback" in limitation for limitation in result.limitations)
 
 
-def test_provider_defaults_to_natasha(monkeypatch):
+def test_legacy_provider_requires_explicit_selection(monkeypatch):
     monkeypatch.delenv("ISTOKI_NLP_PROVIDER", raising=False)
-    monkeypatch.setattr("genealogy_extraction.providers.person_extractor", lambda: "natasha")
-    assert create_extractor() == "natasha"
+    with pytest.raises(ValueError, match="ISTOKI_NLP_PROVIDER"):
+        create_extractor()
+    monkeypatch.setattr("genealogy_extraction.persons.person_extractor", lambda: "natasha")
+    assert create_extractor("natasha") == "natasha"
     monkeypatch.setenv("ISTOKI_NLP_PROVIDER", "gliner25")
     monkeypatch.setenv("ISTOKI_GLINER_DEVICE", "cuda:1")
     monkeypatch.setattr("genealogy_extraction.gliner25.GLiNERExtractor", lambda settings: settings)

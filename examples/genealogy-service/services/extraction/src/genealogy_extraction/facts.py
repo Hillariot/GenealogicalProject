@@ -11,14 +11,10 @@ from natasha.extractors import DatesExtractor
 from razdel import sentenize
 
 from genealogy_extraction.core import FactAssertion, SourceRef, Span, Uncertain, identifier
+from genealogy_extraction.source_values import ATOM, MONTH
+from genealogy_extraction.source_values import DATE as DATE
+from genealogy_extraction.source_values import UNKNOWN as UNKNOWN
 
-MONTH = r"(?:январ[ьяе]|феврал[ьяе]|март[ае]?|апрел[ьяе]|ма[йяе]|июн[ьяе]|июл[ьяе]|август[ае]?|сентябр[ьяе]|октябр[ьяе]|ноябр[ьяе]|декабр[ьяе])"
-YEAR = r"(?:[0-9?]{4}|\?)"
-ATOM = rf"(?:\d{{4}}-\d{{2}}-\d{{2}}|\d{{1,2}}[./]\d{{1,2}}[./][0-9?]{{2,4}}|(?:[0-9?/]{{1,5}}\s+)?{MONTH}(?:\s+{YEAR})?|{YEAR})"
-DATE = re.compile(
-    rf"(?<![\w?])(?:(?:около|ок\.|приблизительно|не ранее|не позднее)\s+)?(?:между\s+{ATOM}\s+и\s+{ATOM}|с\s+{ATOM}\s+по\s+{ATOM}|{ATOM}(?:\s*[–—-]\s*{ATOM})?)(?:\s*г(?:ода|оду|одами|\.)?)?(?![\w?])",
-    re.I,
-)
 EVENT = re.compile(
     r"\b(?P<birth>родилс[яѧ]|родилась|рожден[а]?|дата рождения|место рождения|уроженец|уроженка)\b|"
     r"\b(?P<death>умер(?:ла)?|скончал(?:ся|ась)|дата смерти|место смерти)\b|"
@@ -27,9 +23,6 @@ EVENT = re.compile(
     re.I,
 )
 OTHER_SUBJECT = re.compile(r"\b(?:отец|отца|мать|матери|сын|дочь|жена|жены|муж|супруг\w*)\b", re.I)
-UNKNOWN = re.compile(
-    r"^(?:неизвест\w*|не\s+(?:указан\w*|установлен\w*)|неразборчиво|[?—-]+)$", re.I
-)
 AGE = re.compile(
     r"(?<![\w\d])(?:возраст\s*:\s*)?((?:около\s+|ок\.\s+)?\d{1,3}(?:\s*[–—-]\s*\d{1,3})?\s+(?:лет|года?|месяц(?:а|ев)?))(?!\w)",
     re.I,

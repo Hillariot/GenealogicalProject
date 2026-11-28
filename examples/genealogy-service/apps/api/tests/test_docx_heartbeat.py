@@ -30,11 +30,14 @@ def test_docx_worker_renews_lease_during_extraction_and_locked_publication(r, mo
     r.settings = r.service.settings = r.app.state.settings = r.settings.model_copy(
         update={
             "job_heartbeat_seconds": 0.1,
+            "nlp_extraction_enabled": True,
             "job_lease_seconds": 3,
             "processing_timeout_seconds": 15,
         }
     )
-    monkeypatch.setattr("genealogy_api.pipeline.person_extractor", BaselineExtractor)
+    monkeypatch.setattr(
+        "genealogy_api.pipeline.extraction_provider", lambda settings: BaselineExtractor()
+    )
 
     def unexpected_ocr(*args):
         pytest.fail("A DOCX upload must use its saved source text")
@@ -52,10 +55,10 @@ def test_docx_worker_renews_lease_during_extraction_and_locked_publication(r, mo
 
     extracting, indexing, release_extractor, release_index = (Event() for _ in range(4))
 
-    def slow_extract(*args):
+    def slow_extract(*args, **kwargs):
         extracting.set()
         assert release_extractor.wait(8)
-        return extract_page(*args)
+        return extract_page(*args, **kwargs)
 
     def slow_index(*args):
         indexing.set()

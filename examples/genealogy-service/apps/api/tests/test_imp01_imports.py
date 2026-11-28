@@ -53,11 +53,17 @@ def results(r, document_id):
 
 
 def test_docx_upload_passes_text_to_existing_pipeline_without_ocr(r, monkeypatch):
+    r.results.settings = r.service.settings = r.settings.model_copy(
+        update={"nlp_extraction_enabled": True}
+    )
+
     def unexpected(*args, **kwargs):
         raise AssertionError("Text input must not enter OCR")
 
     monkeypatch.setattr("genealogy_api.pipeline.recognize_page", unexpected)
-    monkeypatch.setattr("genealogy_api.pipeline.person_extractor", BaselineExtractor)
+    monkeypatch.setattr(
+        "genealogy_api.pipeline.extraction_provider", lambda settings: BaselineExtractor()
+    )
     raw = docx()
     response = upload(r, content=raw, filename="archive.docx")
     assert response.status_code == 201, response.text

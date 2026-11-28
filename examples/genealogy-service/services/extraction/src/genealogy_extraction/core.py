@@ -128,7 +128,11 @@ class ExtractionResult(Model):
     request: ExtractionRequest
     text_sha256: str
     extractor: Literal[
-        "explicit-rules-0.1", "natasha-person-1.0", "natasha-facts-1.0", "historical-records-1.0"
+        "explicit-rules-0.1",
+        "natasha-person-1.0",
+        "natasha-facts-1.0",
+        "historical-records-1.0",
+        "qwen3-8b-1.0",
     ] = "explicit-rules-0.1"
     mentions: list[PersonMention]
     facts: list[FactAssertion]

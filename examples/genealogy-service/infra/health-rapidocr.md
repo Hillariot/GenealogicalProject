@@ -17,11 +17,11 @@ commit/push/PR и операции с работающими контейнер�
   Для установки wheel вне Docker оператор должен задать путь к графу своего релиза.
 - `apps/api/Dockerfile`: исходники, миграции и установленные Python-пакеты доступны
   для чтения/обхода пользователю `api` (UID 10001). Права записи на код не выдаются.
-  Дополнительный target `rapidocr` ставит существующий extra recognition и CPU-библиотеки.
-  Последний/default target остаётся Tesseract. Обе сборки сохраняют Tesseract.
-- `infra/compose.rapidocr.yaml`: опциональный overlay меняет сборку и OCR-настройки
-  только Worker. PostgreSQL, Redis, Nginx, API/dispatcher и базовый Compose не меняются.
-  По умолчанию в overlay выбран `print-cpu-pilot`; RapidOCR включается явно.
+  С EXT-09 target `default` принимает `OCR_COMPONENTS`. Значение `none` подходит
+  для удалённого Gateway. Target `rapidocr` включает оба CPU-движка.
+- `infra/compose.rapidocr.yaml` меняет сборку Worker и задаёт общий профиль OCR
+  для Backend.
+  В overlay по умолчанию выбран `rapidocr-cyrillic-cpu`. Для обоих CPU-движков задайте `RAPIDOCR_COMPONENTS=rapidocr,tesseract`.
 - `services/recognition/src/genealogy_ocr/adapters.py` и `service.py`: штатный
   исполнитель проверяет закреплённый SHA-256 инвентаря **до** импорта модели и инференса.
   При несовпадении результат failed / `MODEL_VERSION_MISMATCH`, без текста и без
@@ -42,12 +42,11 @@ commit/push/PR и операции с работающими контейнер�
 `rapidocr==3.10.0`, `onnxruntime==1.24.4` (CPU, без GPU runtime).
 Основные зависимости recognition уже входят в Backend: Pydantic 2, Pillow 13,
 PyYAML 6. pip также установит зависимости RapidOCR/ORT, включая NumPy, OpenCV,
-Shapely, pyclipper, OmegaConf и их зависимости. Их разрешённые версии определяются
-метаданными extra; полный транзитивный OCR-lock здесь не заявлен. Ограничения
-`apps/api/requirements.lock` сохраняют версии общего API runtime; сборка выполняет
-`pip check`. Фактические версии следует сохранить через `python -m pip freeze`
-из проверенного образа. Системные библиотеки target: `libgl1`, `libglib2.0-0`,
-`libgomp1`; Tesseract сохраняется. PyTorch/Paddle/CUDA для этого профиля не нужны.
+Shapely, pyclipper и OmegaConf. Для выбранного RapidOCR применяются ограничения
+`requirements-rapidocr.lock` и общего `requirements.lock`. Сборка выполняет
+`pip check`. Фактические версии можно сохранить через `python -m pip freeze`
+из проверенного образа. Профиль RapidOCR добавляет `libgomp1` и использует
+OpenCV headless.
 
 Под каталогом `infra/ocr/weights` (или эквивалентным каталогом Central):
 
@@ -75,14 +74,15 @@ ONNX ни при сборке, ни при обработке не скачив�
 
 ```bash
 docker build --target rapidocr -f examples/genealogy-service/apps/api/Dockerfile -t genealogy-api:rapidocr-cpu examples/genealogy-service
-docker build -f examples/genealogy-service/apps/api/Dockerfile -t genealogy-api:tesseract examples/genealogy-service
+docker build -f examples/genealogy-service/apps/api/Dockerfile -t genealogy-api:min examples/genealogy-service
+docker build --build-arg OCR_COMPONENTS=tesseract -f examples/genealogy-service/apps/api/Dockerfile -t genealogy-api:tesseract examples/genealogy-service
 ```
 
 Изолированная проверка импортов, UID 10001, чтения Python-файлов и Alembic heads
 без БД и сети (pytest запускается в окружении с тестовыми зависимостями):
 
 ```bash
-GENEALOGY_API_DOCKER_IMAGE=genealogy-api:tesseract GENEALOGY_RAPIDOCR_DOCKER_IMAGE=genealogy-api:rapidocr-cpu python -m pytest examples/genealogy-service/apps/api/tests/test_container_runtime.py -q
+GENEALOGY_API_DOCKER_IMAGE=genealogy-api:min GENEALOGY_RAPIDOCR_DOCKER_IMAGE=genealogy-api:rapidocr-cpu python -m pytest examples/genealogy-service/apps/api/tests/test_container_runtime.py -q
 ```
 
 Для smoke подготовьте **новую отдельную** папку `/srv/genealogy-ocr-smoke`, доступную
@@ -139,10 +139,10 @@ OCR_PROFILE=rapidocr-cyrillic-cpu
 применяет настройку в согласованное окно, завершив текущую задачу Worker, затем
 пересоздаёт **только Worker** с тем же Compose project и `--no-deps`.
 `PROCESSING_ENABLED`, handler, queue, DB и загрузки автоматически не меняются.
-Для возврата достаточно `OCR_PROFILE=print-cpu-pilot` и того же контролируемого
-перезапуска Worker; расширенный образ уже содержит Tesseract. Возврат не требует
-пересборки, если сохранён `weights/tesseract/rus.traineddata`. Глобальный профиль
-применяется к последующим запускам OCR, опубликованные результаты сохраняются.
+Для возврата выберите образ с Tesseract, задайте `OCR_PROFILE=print-cpu-pilot`
+и перезапустите Worker в согласованное окно. Образ с обоими CPU-движками позволяет
+переключить профиль без пересборки. Для Tesseract нужен `weights/tesseract/rus.traineddata`.
+Профиль применяется к последующим запускам OCR, опубликованные результаты сохраняются.
 
 Исправленный образ API и dispatcher интегрируется отдельно обычной процедурой
 Central; эта работа не выполняет их пересоздание или миграции.

@@ -3,14 +3,15 @@
 import os
 
 from genealogy_extraction.core import Extractor
-from genealogy_extraction.persons import person_extractor
 
 PROVIDER_ENV = "ISTOKI_NLP_PROVIDER"
 
 
 def create_extractor(provider: str | None = None) -> Extractor:
-    selected = provider if provider is not None else os.getenv(PROVIDER_ENV, "natasha")
+    selected = provider if provider is not None else os.getenv(PROVIDER_ENV)
     if selected == "natasha":
+        from genealogy_extraction.persons import person_extractor
+
         return person_extractor()
     if selected == "gliner25":
         from genealogy_extraction.gliner25 import GLiNERExtractor, GLiNERSettings

@@ -10,10 +10,10 @@ COPY services/recognition ./recognition
 COPY services/extraction/pyproject.toml ./extraction/
 COPY services/extraction/src ./extraction/src
 COPY services/extraction/experiment/kozlovka-gold.json ./
-RUN python -m pip install --no-cache-dir -r requirements.txt ./recognition ./extraction \
+RUN python -m pip install --no-cache-dir -r requirements.txt ./recognition "./extraction[legacy]" \
     && python -m pip check
 
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false \
-    OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 ISTOKI_NLP_PROVIDER=natasha
+    OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
 USER 10001:10001
 CMD ["python", "-m", "uvicorn", "genealogy_extraction.nlp_service:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--limit-concurrency", "4", "--no-access-log"]

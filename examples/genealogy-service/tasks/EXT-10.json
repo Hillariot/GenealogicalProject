@@ -1,0 +1,42 @@
+{
+  "id": "EXT-10",
+  "title": "EXT-10.1 historical record segmentation for Qwen",
+  "description": "Separate metrical entries and revision households before Qwen inference and preserve page-level evidence and continuation diagnostics.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/extraction"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "FactAssertion",
+    "DocumentPage"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    },
+    "DocumentPage": {
+      "version": "1.0.0",
+      "sha256": "b5c5f881ad73c62217e1ad564527f9d3960d5726091783ff4e3a0e6b6851cd19"
+    }
+  },
+  "completion_criteria": [
+    "Reliable record-scoped inference, traceable ambiguous text, deterministic OCR and continuation evidence, and offline tests"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-28T13:07:02.479712+00:00",
+  "cycle_id": "cycle-0001-281f285f5814",
+  "origin_task_id": null
+}

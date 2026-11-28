@@ -2,16 +2,28 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
-from genealogy_extraction import ExtractionRequest, ExtractionResult, person_extractor
+from genealogy_extraction import ExtractionRequest, ExtractionResult
 from genealogy_matching.adapters import from_extraction
 from genealogy_ocr.result import OCRDocumentResult, OCRPageResult
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def person_extractor():
+    from genealogy_extraction import person_extractor as legacy_extractor
+
+    return legacy_extractor()
+
+
+pytestmark = pytest.mark.skipif(
+    find_spec("natasha") is None, reason="Install the optional legacy extraction extra"
+)
 
 
 def request(text, **kwargs):

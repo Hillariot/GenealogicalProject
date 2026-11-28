@@ -1040,6 +1040,7 @@ def test_ext04_pipeline_persists_record_continuation_and_independent_source_fact
 def test_ext04_publication_rejects_forged_continuation_evidence(r, title):
     import copy
 
+    pytest.importorskip("natasha")
     from genealogy_extraction import ExtractionRequest, person_extractor
 
     doc, _, texts, originals = historical_pages(r, title)

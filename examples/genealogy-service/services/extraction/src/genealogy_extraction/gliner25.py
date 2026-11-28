@@ -22,7 +22,7 @@ from genealogy_extraction.core import (
 )
 from genealogy_extraction.experimental_result import EXTRACTOR, GLiNERExtractionResult, TextEvidence
 from genealogy_extraction.facts import DATE, UNKNOWN, FactExtractor, uncertain
-from genealogy_extraction.persons import historical_shadow, locate
+from genealogy_extraction.source_text import historical_shadow, locate
 
 CHECKPOINT = "fastino/gliner2.5-multi-v1"
 REVISION = "7b005274e82da37dcf1f5fd9d6a2ef413c6a004c"

@@ -1,0 +1,9 @@
+services:
+  qwen:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${QWEN_GPU_ID:?Set the UUID of the selected Pascal GPU}"]
+              capabilities: [gpu]

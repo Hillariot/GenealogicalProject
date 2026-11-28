@@ -60,11 +60,12 @@ def test_worker_recovers_gpu_page_and_api_reads_results_without_gpu_token(r, mon
         update={
             "processing_handler": HANDLER,
             "auto_relationship_inference": True,
+            "nlp_extraction_enabled": True,
             "ocr_node_url": NODE,
             "ocr_node_token": remote_settings().ocr_node_token,
         }
     )
-    monkeypatch.setattr(pipeline, "person_extractor", BaselineExtractor)
+    monkeypatch.setattr(pipeline, "extraction_provider", lambda settings: BaselineExtractor())
     relationships = AsyncMock(wraps=relationship_pipeline.process)
     monkeypatch.setattr(relationship_pipeline, "process", relationships)
     local_process = AsyncMock(side_effect=AssertionError("unexpected local OCR"))
@@ -123,9 +124,10 @@ def test_gpu_comparison_keeps_its_own_versions_and_primary_extraction(r, monkeyp
             "ocr_node_compare_engines": ["crnn", "kansallis"],
             "ocr_node_compare_document_id": document_id,
             "auto_relationship_inference": False,
+            "nlp_extraction_enabled": True,
         }
     )
-    monkeypatch.setattr(pipeline, "person_extractor", BaselineExtractor)
+    monkeypatch.setattr(pipeline, "extraction_provider", lambda settings: BaselineExtractor())
     calls = []
 
     def gateway(request):

@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from genealogy_api.config import Settings
 from genealogy_api.extraction_report import prepare_report
 from genealogy_api.models import MatchingMention, MatchingRecord, RelationProposal
 from genealogy_api.pipeline import process
@@ -32,17 +31,22 @@ ROOT = Path(__file__).resolve().parents[5]
 REPLAY = ROOT / "experiments/ocr_evaluation/evidence/ocr-08/newspaper/runs/newspaper-print"
 
 
-def configure(r, tmp_path, monkeypatch, *, texts=None, failed_ocr_pages=()):
+def configure(r, tmp_path, monkeypatch, *, texts=None, failed_ocr_pages=(), extractor=None):
     import genealogy_api.pipeline as pipeline
 
     catalog = {"replay": {"adapter": {"engine": "tesseract", "weights": "not-executed"}}}
     path = tmp_path / "catalog.json"
     path.write_text(json.dumps(catalog), encoding="utf-8")
-    defaults = Settings(_env_file=None, postgres_password="local-test")
-    assert defaults.auto_relationship_inference is True
+    if extractor is None:
+        pytest.importorskip("natasha")
+        from genealogy_extraction import person_extractor
+
+        extractor = person_extractor
+    monkeypatch.setattr(pipeline, "extraction_provider", lambda settings: extractor())
     settings = r.settings.model_copy(
         update={
-            "auto_relationship_inference": defaults.auto_relationship_inference,
+            "auto_relationship_inference": True,
+            "nlp_extraction_enabled": True,
             "processing_handler": "genealogy_api.pipeline:process",
             "ocr_catalog_path": path,
             "ocr_weights_root": tmp_path,
@@ -161,7 +165,7 @@ def document(r, count=1, *, replay=True, kind="newspaper"):
     return r.client.get(f"/api/v1/documents/{doc['id']}").json()
 
 
-def execute(r, doc, kind="recognition", *, success=True):
+def execute(r, doc, kind="integration", *, success=True):
     response = r.client.post(f"/api/v1/documents/{doc['id']}/process", json={"kind": kind})
     assert response.status_code == 202, response.text
     delivery = deliveries(r)[-1]
@@ -250,10 +254,10 @@ def test_one_extraction_failure_keeps_other_pages_and_retry_has_no_effective_dup
     doc = document(r, 3)
     original = pipeline.extract_page
 
-    def fail_second(request, previous=None):
+    def fail_second(request, previous=None, **kwargs):
         if request.page_number == 2:
             raise RuntimeError("Explicit injected extraction failure")
-        return original(request, previous)
+        return original(request, previous, **kwargs)
 
     monkeypatch.setattr(pipeline, "extract_page", fail_second)
     jid, _ = execute(r, doc, success=False)
@@ -305,10 +309,10 @@ def test_automatic_fact_recalculation_and_reextraction_keep_manual_decisions(
     original = pipeline.extract_page
     if partial:
 
-        def fail_second(request, previous=None):
+        def fail_second(request, previous=None, **kwargs):
             if request.page_number == 2:
                 raise RuntimeError("Injected page failure")
-            return original(request, previous)
+            return original(request, previous, **kwargs)
 
         monkeypatch.setattr(pipeline, "extract_page", fail_second)
     _, first_delivery = execute(r, doc, success=not partial)
@@ -378,7 +382,7 @@ def test_correction_while_failed_page_is_running_keeps_the_queued_recalculation(
     original = pipeline.extract_page
     corrected = []
 
-    def edit_and_fail(request, previous=None):
+    def edit_and_fail(request, previous=None, **kwargs):
         base = r.client.get(
             f"/api/v1/documents/{doc['id']}/results/{request.input_version_id}"
         ).json()

@@ -88,6 +88,17 @@ async def refresh(
     return await service(request).refresh(mention_id, body.min_score)
 
 
+@router.post("/mentions/{mention_id}/matches/assessment")
+async def assess(
+    mention_id: str,
+    request: Request,
+    limit: int = Query(3, ge=1, le=5),
+    min_score: float = Query(0, ge=0, le=100),
+    user: Principal = Depends(researcher),
+):
+    return await service(request).assess(mention_id, limit, min_score)
+
+
 @router.get("/matches/{match_id}")
 async def detail(
     match_id: str,

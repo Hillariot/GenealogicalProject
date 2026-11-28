@@ -19,13 +19,30 @@ from genealogy_extraction.core import (
     Uncertain,
     identifier,
 )
-from genealogy_extraction.facts import DATE, UNKNOWN
+from genealogy_extraction.source_text import aligned_fragments, historical_shadow, locate
+from genealogy_extraction.source_values import DATE, UNKNOWN
 
 MARKER = re.compile(
     r"^\s*(?P<continued>продолжение\s+)?(?P<kind>двора?|семьи|семья|хозяйства?|записи|запись)\s*(?:№|n[oо]?\.?|номер)?\s*(?P<label>\d{1,5}[а-я]?)\b",
     re.I,
 )
 ROW = re.compile(r"^\s*(\d{1,4})\s*[.):=]\s*")
+PRINTED_ROW = re.compile(r"^\s*(\d{1,4})\s*[.):=](?!\d)\s*")
+ENTRY_NUMBER = re.compile(r"^\s*№\s*(\d{1,5}[а-я]?)\b[.\s]*", re.I)
+EVENT_START = re.compile(
+    r"\b(?:(?P<birth>родился|родилась|рожден[ао]?|рождение)"
+    r"|(?P<marriage>брак|венчани[ея]|венчаны|обвенчаны|бракосочетались)"
+    r"|(?P<death>умер|умерла|скончался|скончалась|смерть))\b",
+    re.I,
+)
+NAME_PREFIX = re.compile(r"[А-ЯЁ][а-яё]+(?:[- ][А-ЯЁ][а-яё]+){0,3}")
+ORDINAL_DAY = re.compile(r"^\d{1,2}-го\s+(?=\d{4}\b)", re.I)
+PARAGRAPH_BREAK = re.compile(r"\r?\n[ \t]*\r?\n")
+AMBIGUOUS_BOUNDARIES = {
+    "ambiguous_ocr_layout",
+    "multiple_possible_records",
+    "unverified_column_alignment",
+}
 ROLE = re.compile(
     r"(?:(?:его|ее|их)\s+)?(?P<role>глава двора|хозяин|жена|сын|дочь|отец|мать|жених|невеста|родившийся|родившаяся|младенец|младеница|ребенок|умерший|умершая|восприемник|восприемники)(?:\s+(?:его|ее|их|главы двора))?\s*[:—-]?\s*$",
     re.I,
@@ -81,7 +98,7 @@ def _section(text):
     title = text[marker.end() :] if marker else text
     title = title.strip(" .:;—-")
     for kind, pattern in (
-        ("birth", r"рождение|о родившихся|родившиеся"),
+        ("birth", r"рождение|крещение|о родившихся|о крестившихся|родившиеся"),
         ("marriage", r"брак|венчание|о бракосочетавшихся|бракосочетавшиеся"),
         ("death", r"смерть|об умерших|умершие"),
     ):
@@ -133,8 +150,6 @@ def _column(text):
 
 
 def _lines(request):
-    from genealogy_extraction.persons import aligned_fragments
-
     blocks = {f.fragment_id: f for f in request.fragments if f.kind == "block" and f.fragment_id}
     selected = []
     for fragment, start, end in aligned_fragments(request):
@@ -161,17 +176,53 @@ def _lines(request):
     return sorted(selected, key=lambda line: line.start)
 
 
-def _discover(request, lines, shadow):
+def _metrical_intro(text):
+    value = ORDINAL_DAY.sub("", text.lstrip())
+    date = DATE.match(value)
+    if date and (event := EVENT_START.match(value[date.end() :].lstrip(" .,:—-"))):
+        return event.lastgroup
+    event = EVENT_START.search(value)
+    if event and NAME_PREFIX.fullmatch(value[: event.start()].strip()):
+        if DATE.match(value[event.end() :].lstrip(" .,:—-")):
+            return event.lastgroup
+    return None
+
+
+def _bare_marker(request, part, shadow):
+    if not part or len(part.lines) != 1:
+        return False
+    text = shadow(request.text[part.marker.start : part.marker.end])[0]
+    marker = MARKER.match(text) or ENTRY_NUMBER.match(text) or PRINTED_ROW.match(text)
+    return bool(marker and (not text[marker.end() :].strip(" .:—-") or _section(text)))
+
+
+def _untrusted(line, *, heading_candidates=False):
+    return line.fragment is not None and (
+        line.fragment.review_status is not None
+        or (heading_candidates and line.fragment.role == "heading_candidate")
+    )
+
+
+def _discover(request, lines, shadow, *, separate=False):
+    """Find explicit records in native blocks. Qwen defers cross-column joins."""
     by_block = defaultdict(list)
     for line in lines:
         by_block[line.block].append(line)
     parts = {}
     known_types = defaultdict(set)
+    section_kinds = set()
     for line in lines:
         text = shadow(request.text[line.start : line.end])[0]
         marker = MARKER.match(text)
-        if marker and _section(text) and not (line.fragment and line.fragment.review_status):
-            known_types[marker["label"]].add(_section(text))
+        if not separate and not marker:
+            continue
+        kind = _section(text)
+        if kind and not _untrusted(line, heading_candidates=separate):
+            if marker:
+                known_types[marker["label"]].add(kind)
+            if separate:
+                section_kinds.add(kind)
+    page_section = next(iter(section_kinds)) if len(section_kinds) == 1 else None
     for block, items in by_block.items():
         current = None
         column = None
@@ -182,33 +233,46 @@ def _discover(request, lines, shadow):
         for line in items:
             original = request.text[line.start : line.end]
             text = shadow(original)[0]
+            marker = MARKER.match(text)
+            untrusted = _untrusted(line, heading_candidates=separate)
             role = _column(text)
             if role:
-                if line.fragment and line.fragment.review_status:
+                if untrusted:
                     column, header = None, None
-                    if current:
+                    if separate:
+                        current = None
+                    elif current:
                         current.issues.add("untrusted_column_heading")
                 else:
+                    if separate and column and column != role:
+                        current = None
                     column, header = role, line
                 continue
             explicit_section = _section(text)
-            if explicit_section and (
-                re.fullmatch(
-                    r"\s*(?:рождение|брак|венчание|смерть|крещение|о родившихся|об умерших|о бракосочетавшихся)\s*[.:]?\s*",
-                    text,
-                    re.I,
+            if (
+                explicit_section
+                and not (separate and marker)
+                and (
+                    re.fullmatch(
+                        r"\s*(?:рождение|брак|венчание|смерть|крещение|о родившихся|о крестившихся|об умерших|о бракосочетавшихся)\s*[.:]?\s*",
+                        text,
+                        re.I,
+                    )
+                    or (line.fragment and line.fragment.role == "heading")
                 )
-                or (line.fragment and line.fragment.role == "heading")
             ):
-                if line.fragment and line.fragment.review_status:
+                if untrusted:
                     section, section_header, current = None, None, None
+                    if separate:
+                        column, header = None, None
                     continue
+                if separate:
+                    current, column, header = None, None, None
                 section = explicit_section
                 section_header = line
                 continue
-            marker = MARKER.match(text)
             if marker:
-                if line.fragment and line.fragment.review_status:
+                if untrusted:
                     current = None
                     continue
                 label = marker["label"]
@@ -227,7 +291,9 @@ def _discover(request, lines, shadow):
                 if not (continued and current and current.label == label and current.kind == kind):
                     occurrences[(kind, label)] += 1
                     # Matching labels join native columns only with explicit semantic headings.
-                    scope = None if column and block is not None else block or "text"
+                    scope = (
+                        None if not separate and column and block is not None else block or "text"
+                    )
                     key = (kind, label, occurrences[(kind, label)], scope)
                     current = parts.setdefault(key, Part(label, kind, line, continued))
                     if kind == "unknown":
@@ -235,16 +301,64 @@ def _discover(request, lines, shadow):
                 current.lines.append(line)
                 if section_header and section_header not in current.headers:
                     current.headers.append(section_header)
+                if separate and header:
+                    if header not in current.headers:
+                        current.headers.append(header)
+                    current.columns[block or f"text:{header.start}"] = column
+                    line.column = column
                 if continued and current.marker == line:
                     current.issues.add("continuation_without_prior_page")
                 continue
             # A printed entry number is used only under an explicit metrical section.
-            row = ROW.match(text)
-            if request.document_type == "metric_book" and section and row:
-                scope = None if column and block is not None else block or "text"
-                key = (section, row[1], 1, scope)
-                current = parts.setdefault(key, Part(row[1], section, line, False))
+            metrical = request.document_type == "metric_book"
+            row = (PRINTED_ROW if separate and metrical else ROW).match(text)
+            if metrical:
+                number = (ENTRY_NUMBER.match(text) or row) if separate else row
+                tail = text[number.end() :] if number else text
+                event_kind = _metrical_intro(tail) if separate and not column else None
+                row_kind = section or (page_section if separate and block and column else None)
+                if separate and number:
+                    row_kind = event_kind or _section(tail) or row_kind
+                if separate and (number or event_kind) and untrusted:
+                    current = None
+                    continue
+                if row_kind and number:
+                    label = number[1]
+                    scope = (
+                        None if not separate and column and block is not None else block or "text"
+                    )
+                    if separate:
+                        occurrences[(row_kind, label)] += 1
+                    key = (
+                        row_kind,
+                        label,
+                        occurrences[(row_kind, label)] if separate else 1,
+                        scope,
+                    )
+                    current = parts.setdefault(key, Part(label, row_kind, line, False))
+                elif event_kind:
+                    if not _bare_marker(request, current, shadow) or current.kind not in {
+                        "unknown",
+                        event_kind,
+                    }:
+                        label = f"line-{line.start}"
+                        current = Part(label, event_kind, line, False)
+                        parts[(event_kind, label, 1, block)] = current
+                    elif current.kind == "unknown":
+                        current.kind = event_kind
+                        current.issues.discard("unknown_record_type")
             if current is None:
+                continue
+            if (
+                separate
+                and metrical
+                and current.lines
+                and DATE.fullmatch(text.strip(" .,:—-"))
+                and PARAGRAPH_BREAK.search(request.text[current.lines[-1].end : line.start])
+            ):
+                # A standalone date in a new paragraph could begin an entry. Leave it
+                # unassigned until another independently supported boundary appears.
+                current = None
                 continue
             line.column = column
             line.row = row[1] if row else None
@@ -265,6 +379,11 @@ def _discover(request, lines, shadow):
     return sorted(parts.values(), key=lambda part: part.marker.start)
 
 
+def record_layout(request) -> tuple[list[Line], list[Part]]:
+    lines = _lines(request)
+    return lines, _discover(request, lines, historical_shadow, separate=True)
+
+
 def _fold_names(request, parts, extractor):
     chars = list(request.text)
     for part in parts:
@@ -277,8 +396,6 @@ def _fold_names(request, parts, extractor):
                 or (right.fragment and right.fragment.review_status)
             ):
                 continue
-            from genealogy_extraction.persons import historical_shadow
-
             a = historical_shadow(request.text[left.start : left.end])[0]
             b = historical_shadow(request.text[right.start : right.end])[0]
             if MARKER.match(b) or _column(b) or ROLE.match(b) or not re.match(r"\s*[А-ЯЁ]", b):
@@ -310,8 +427,6 @@ def _fold_names(request, parts, extractor):
 
 
 def extract_records(extractor, request):
-    from genealogy_extraction.persons import historical_shadow, locate
-
     lines = _lines(request)
     parts = _discover(request, lines, historical_shadow)
     view = _fold_names(request, parts, extractor)
@@ -579,23 +694,30 @@ def extract_records(extractor, request):
     return ExtractionResult.model_validate(result.model_dump())
 
 
+def numeric_age_cell(text, part, line, shadow):
+    match = re.fullmatch(
+        r"\s*(\d{1,4})(?:\s*[.):=]\s*|\s+)(\d{1,3}|[?—-])\s*",
+        shadow(text[line.start : line.end])[0],
+    )
+    if match:
+        for header in part.headers:
+            title = shadow(text[header.start : header.end])[0]
+            if (
+                header.block == line.block
+                and _column(title) == line.column
+                and re.search(r"\s*лет|лета", title, re.I)
+            ):
+                return match
+    return None
+
+
 def _numeric_ages(request, part, record, result, emit, shadow):
     bindings = defaultdict(list)
     for line in part.lines:
         if not line.column or "_age_" not in line.column:
             continue
-        text = shadow(request.text[line.start : line.end])[0]
-        match = re.fullmatch(r"\s*(\d{1,4})(?:\s*[.):=]\s*|\s+)(\d{1,3}|[?—-])\s*", text)
-        if not match or not re.search(
-            r"\s*лет|лета",
-            " ".join(
-                shadow(request.text[h.start : h.end])[0]
-                for h in part.headers
-                if h.block == line.block
-                and _column(shadow(request.text[h.start : h.end])[0]) == line.column
-            ),
-            re.I,
-        ):
+        match = numeric_age_cell(request.text, part, line, shadow)
+        if not match:
             record.issues.append("unbound_numeric_age")
             continue
         sex = "мужской" if line.column.startswith("male") else "женский"
@@ -832,12 +954,17 @@ def link_continuations(results):
                         [
                             item
                             for item in result.records
-                            if item.label == record.label and item.record_type == record.record_type
+                            if item.label == record.label
+                            and (
+                                item.record_type == record.record_type
+                                or "unknown" in {item.record_type, record.record_type}
+                            )
                         ]
                     )
                     != 1
                 ):
-                    record.issues.append("ambiguous_continuation_label")
+                    if "ambiguous_continuation_label" not in record.issues:
+                        record.issues.append("ambiguous_continuation_label")
                     record.uncertain = True
                     continue
                 candidates = [
@@ -847,8 +974,16 @@ def link_continuations(results):
                     and (r.record_type == record.record_type or record.record_type == "unknown")
                 ]
                 if len(candidates) != 1:
+                    if len(candidates) > 1 and "ambiguous_continuation_label" not in record.issues:
+                        record.issues.append("ambiguous_continuation_label")
+                        record.uncertain = True
                     continue
                 parent = candidates[0]
+                if AMBIGUOUS_BOUNDARIES.intersection((*record.issues, *parent.issues)):
+                    if "continuation_boundary_unverified" not in record.issues:
+                        record.issues.append("continuation_boundary_unverified")
+                    record.uncertain = True
+                    continue
                 if (record.marker.fragment and record.marker.fragment.review_status) or (
                     parent.marker.fragment and parent.marker.fragment.review_status
                 ):
@@ -868,7 +1003,14 @@ def link_continuations(results):
                     end=parent.marker.end,
                 )
                 record.issues = [
-                    issue for issue in record.issues if issue != "continuation_without_prior_page"
+                    issue
+                    for issue in record.issues
+                    if issue
+                    not in {
+                        "continuation_without_prior_page",
+                        "ambiguous_continuation_label",
+                        "continuation_boundary_unverified",
+                    }
                 ]
                 record.uncertain = bool(record.issues)
                 for fact in result.facts:

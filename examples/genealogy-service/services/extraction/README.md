@@ -160,6 +160,14 @@ python -m pytest -q examples/genealogy-service/services/extraction/tests
 python -m pytest -q examples/genealogy-service/apps/api/tests/test_results.py
 ```
 
+## Qwen3-8B runtime
+
+See [EXT-09-report.md](EXT-09-report.md) for the two analysis stages, configuration,
+Docker profiles and verification. The production package includes the lightweight
+HTTP client. Legacy experiments require the `genealogy-extraction[legacy]` extra
+and explicit `ISTOKI_NLP_PROVIDER=natasha` or `ISTOKI_NLP_PROVIDER=gliner25` in
+the isolated experiment. The GLiNER2.5 experiment also requires its own runtime.
+
 ## Preserved B-03 baseline
 
 The explicit-rules baseline remains available for existing callers:

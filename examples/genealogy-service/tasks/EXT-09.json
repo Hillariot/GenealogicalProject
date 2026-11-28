@@ -1,0 +1,38 @@
+{
+  "id": "EXT-09",
+  "title": "Qwen3-8B and modular OCR runtime",
+  "description": "Recognition and extraction scope of EXT-09. The user also requested coordinated Backend and infrastructure integration on the same branch.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "in_progress",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/extraction",
+    "services/recognition"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "FactAssertion"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    }
+  },
+  "completion_criteria": [
+    "Grounded Qwen extraction and separate matching assessment, modular Docker runtime, and offline verification"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [],
+  "updated_at": "2026-11-28T11:18:44.659468+00:00",
+  "cycle_id": "cycle-0001-281f285f5814",
+  "origin_task_id": null
+}

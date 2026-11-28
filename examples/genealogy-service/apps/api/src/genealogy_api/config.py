@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
+from genealogy_extraction.qwen import QwenSettings
 from pydantic import Field, RedisDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
@@ -11,7 +12,11 @@ GPUOCREngine = Literal["manuscript", "crnn", "kansallis"]
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
+        env_nested_delimiter="__",
     )
 
     auth_cookie_secure: bool = True
@@ -70,7 +75,10 @@ class Settings(BaseSettings):
     relationship_publication_threshold: float | None = Field(
         default=None, ge=0, le=100, allow_inf_nan=False
     )
-    auto_relationship_inference: bool = True
+    qwen: QwenSettings = Field(default_factory=QwenSettings)
+    nlp_extraction_enabled: bool = False
+    nlp_matching_enabled: bool = False
+    auto_relationship_inference: bool = False
     processing_enabled: bool = False
     auto_process_uploads: bool = False
     processing_handler: str | None = Field(

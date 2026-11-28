@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "notes": "The marriage-73 quotation is from the checked-in reference. All other persons and link annotations are synthetic, including both 1879 and 1882 Iona scenarios. They do not represent verified archival identity links.",
+  "records": {
+    "iona-1877": {
+      "name": "Iона Сергѣевъ Дюжинькинъ",
+      "gold_case": "marriage-73",
+      "facts": [
+        [
+          "spouse-1877",
+          "spouse",
+          "Параскева Егорова Чичинкина",
+          "Параскева Егорова Чичинкина",
+          "Жених Села Козловки казеннаго крестьянина Сергѣя Васильева Дюжинькина сынъ Iона Сергѣевъ Дюжинькинъ вѣроисповѣданія православнаго, первымъ бракомъ 21 год (1856 г.р.). Невеста Дѣвица Параскева Егорова Чичинкина",
+          "exact"
+        ],
+        [
+          "marriage-1877",
+          "marriage_date",
+          "1877-01-16",
+          "16 января 1877 г.",
+          "16 января 1877 г. брак\nЖених Села Козловки казеннаго крестьянина Сергѣя Васильева Дюжинькина сынъ Iона Сергѣевъ Дюжинькинъ",
+          "exact"
+        ]
+      ]
+    },
+    "iona-1879-synthetic": {
+      "name": "Іона Сергѣевъ Дюжинькинъ",
+      "text": "Іона Сергѣевъ Дюжинькинъ и законная его жена Параскева Егорова Чичинкина",
+      "facts": [
+        [
+          "spouse-1879",
+          "spouse",
+          "Параскева Егорова Чичинкина",
+          "Параскева Егорова Чичинкина",
+          "Іона Сергѣевъ Дюжинькинъ и законная его жена Параскева Егорова Чичинкина",
+          "exact"
+        ]
+      ]
+    },
+    "iona-1882-synthetic": {
+      "name": "Иона Сергеев Дюжинькин",
+      "text": "Иона Сергеев Дюжинькин и законная его жена Параскева Егорова Чичинкина",
+      "facts": [
+        [
+          "spouse-1882",
+          "spouse",
+          "Параскева Егорова Чичинкина",
+          "Параскева Егорова Чичинкина",
+          "Иона Сергеев Дюжинькин и законная его жена Параскева Егорова Чичинкина",
+          "exact"
+        ]
+      ]
+    },
+    "child-a": {
+      "name": "Иванъ Сидоровъ",
+      "text": "Иванъ Сидоровъ, отец: Пётръ Васильевъ",
+      "facts": [
+        [
+          "child-a-relative",
+          "father",
+          "Пётръ Васильевъ",
+          "Пётръ Васильевъ",
+          "Иванъ Сидоровъ, отец: Пётръ Васильевъ",
+          "exact"
+        ]
+      ],
+      "document": "revision-book",
+      "page": "p1"
+    },
+    "child-b": {
+      "name": "Иванъ Сидоровъ",
+      "text": "Иванъ Сидоровъ, отец: Николай Григорьевъ",
+      "facts": [
+        [
+          "child-b-relative",
+          "father",
+          "Николай Григорьевъ",
+          "Николай Григорьевъ",
+          "Иванъ Сидоровъ, отец: Николай Григорьевъ",
+          "exact"
+        ]
+      ]
+    },
+    "child-cont": {
+      "name": "Иван Сидоров",
+      "text": "Иван Сидоров, отец: Петр Васильев",
+      "facts": [
+        [
+          "child-cont-relative",
+          "father",
+          "Петр Васильев",
+          "Петр Васильев",
+          "Иван Сидоров, отец: Петр Васильев",
+          "exact"
+        ]
+      ],
+      "document": "revision-book",
+      "page": "p2"
+    },
+    "married-first": {
+      "name": "Иона Сергеев Дюжинькин",
+      "text": "Иона Сергеев Дюжинькин, супруга: Параскева Егорова Чичинкина\nИона Сергеев Дюжинькин родился 1856-02-01",
+      "facts": [
+        [
+          "married-first-relative",
+          "spouse",
+          "Параскева Егорова Чичинкина",
+          "Параскева Егорова Чичинкина",
+          "Иона Сергеев Дюжинькин, супруга: Параскева Егорова Чичинкина",
+          "exact"
+        ],
+        [
+          "married-first-birth",
+          "birth_date",
+          "1856-02-01",
+          "1856-02-01",
+          "Иона Сергеев Дюжинькин родился 1856-02-01",
+          "exact"
+        ]
+      ]
+    },
+    "married-next": {
+      "name": "Иона Сергеев Дюжинькин",
+      "text": "Иона Сергеев Дюжинькин, супруга: Анна Васильева Воронина\nИона Сергеев Дюжинькин родился 1856-02-01",
+      "facts": [
+        [
+          "married-next-relative",
+          "spouse",
+          "Анна Васильева Воронина",
+          "Анна Васильева Воронина",
+          "Иона Сергеев Дюжинькин, супруга: Анна Васильева Воронина",
+          "exact"
+        ],
+        [
+          "married-next-birth",
+          "birth_date",
+          "1856-02-01",
+          "1856-02-01",
+          "Иона Сергеев Дюжинькин родился 1856-02-01",
+          "exact"
+        ]
+      ]
+    },
+    "surname-before": {
+      "name": "Ольга Ивановна Сидорова",
+      "text": "Ольга Ивановна Сидорова, отец: Иванъ Петровичъ Сидоровъ\nОльга Ивановна Сидорова родился 1861-08-12",
+      "facts": [
+        [
+          "surname-before-relative",
+          "father",
+          "Иванъ Петровичъ Сидоровъ",
+          "Иванъ Петровичъ Сидоровъ",
+          "Ольга Ивановна Сидорова, отец: Иванъ Петровичъ Сидоровъ",
+          "exact"
+        ],
+        [
+          "surname-before-birth",
+          "birth_date",
+          "1861-08-12",
+          "1861-08-12",
+          "Ольга Ивановна Сидорова родился 1861-08-12",
+          "exact"
+        ]
+      ]
+    },
+    "surname-after": {
+      "name": "Ольга Ивановна Козлова",
+      "text": "Ольга Ивановна Козлова, отец: Иван Петрович Сидоров\nОльга Ивановна Козлова родился 1861-08-12",
+      "facts": [
+        [
+          "surname-after-relative",
+          "father",
+          "Иван Петрович Сидоров",
+          "Иван Петрович Сидоров",
+          "Ольга Ивановна Козлова, отец: Иван Петрович Сидоров",
+          "exact"
+        ],
+        [
+          "surname-after-birth",
+          "birth_date",
+          "1861-08-12",
+          "1861-08-12",
+          "Ольга Ивановна Козлова родился 1861-08-12",
+          "exact"
+        ]
+      ]
+    },
+    "dates-a": {
+      "name": "Семёнъ Ивановичъ Козловъ",
+      "text": "Семёнъ Ивановичъ Козловъ\nСемёнъ Ивановичъ Козловъ родился 1856-02-01",
+      "facts": [
+        [
+          "dates-a-birth",
+          "birth_date",
+          "1856-02-01",
+          "1856-02-01",
+          "Семёнъ Ивановичъ Козловъ родился 1856-02-01",
+          "exact"
+        ]
+      ]
+    },
+    "dates-b": {
+      "name": "Семен Иванович Козлов",
+      "text": "Семен Иванович Козлов\nСемен Иванович Козлов родился 1872-02-01",
+      "facts": [
+        [
+          "dates-b-birth",
+          "birth_date",
+          "1872-02-01",
+          "1872-02-01",
+          "Семен Иванович Козлов родился 1872-02-01",
+          "exact"
+        ]
+      ]
+    },
+    "name-only-a": {
+      "name": "Иона Сергеев Дюжинькин",
+      "text": "Иона Сергеев Дюжинькин",
+      "facts": []
+    },
+    "name-only-b": {
+      "name": "Иона Сергеев Дюжинькин",
+      "text": "Иона Сергеев Дюжинькин",
+      "facts": []
+    }
+  },
+  "pairs": [
+    {
+      "id": "iona-1877-1879",
+      "group": "iona-synthetic",
+      "left": "iona-1877",
+      "right": "iona-1879-synthetic",
+      "expected": "same_person"
+    },
+    {
+      "id": "iona-1877-1882",
+      "group": "iona-synthetic",
+      "left": "iona-1877",
+      "right": "iona-1882-synthetic",
+      "expected": "same_person"
+    },
+    {
+      "id": "iona-1879-1882",
+      "group": "iona-synthetic",
+      "left": "iona-1879-synthetic",
+      "right": "iona-1882-synthetic",
+      "expected": "same_person"
+    },
+    {
+      "id": "namesake-children",
+      "group": "namesakes",
+      "left": "child-a",
+      "right": "child-b",
+      "expected": "different_person"
+    },
+    {
+      "id": "linked-pages",
+      "group": "continuation",
+      "left": "child-a",
+      "right": "child-cont",
+      "expected": "same_person"
+    },
+    {
+      "id": "repeated-marriage",
+      "group": "repeated-marriage",
+      "left": "married-first",
+      "right": "married-next",
+      "expected": "same_person"
+    },
+    {
+      "id": "surname-changed",
+      "group": "surname-change",
+      "left": "surname-before",
+      "right": "surname-after",
+      "expected": "same_person"
+    },
+    {
+      "id": "conflicting-dates",
+      "group": "conflicting-dates",
+      "left": "dates-a",
+      "right": "dates-b",
+      "expected": "different_person"
+    },
+    {
+      "id": "only-name",
+      "group": "insufficient",
+      "left": "name-only-a",
+      "right": "name-only-b",
+      "expected": "uncertain"
+    }
+  ]
+}

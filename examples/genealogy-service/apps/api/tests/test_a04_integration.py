@@ -34,9 +34,7 @@ def redis_endpoint():
 
 
 def use_baseline(r, tmp_path, monkeypatch, *, texts):
-    configure(r, tmp_path, monkeypatch, texts=texts)
-    # Existing deterministic extractor. This test exercises data flow, independently of NER.
-    monkeypatch.setattr("genealogy_api.pipeline.person_extractor", BaselineExtractor)
+    configure(r, tmp_path, monkeypatch, texts=texts, extractor=BaselineExtractor)
 
 
 def search_from_local_index(r, monkeypatch):

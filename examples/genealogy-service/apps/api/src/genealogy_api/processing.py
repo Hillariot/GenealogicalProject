@@ -15,6 +15,10 @@ SAFE_ERRORS = {
     "OCR_FAILED": "One or more pages could not be recognized",
     "OCR_TIMEOUT": "Page recognition exceeded its time limit",
     "OCR_NODE_UNAVAILABLE": "Remote page recognition is temporarily unavailable",
+    "NLP_EXTRACTION_DISABLED": "Qwen extraction is disabled",
+    "QWEN_UNAVAILABLE": "Qwen server is not configured or temporarily unavailable",
+    "QWEN_CONTEXT_EXCEEDED": "A source record exceeds Qwen's context budget",
+    "QWEN_INVALID_OUTPUT": "Qwen returned invalid or unsupported extraction evidence",
     "EXTRACTION_TEMPORARY": "Page extraction is temporarily unavailable",
     "RESULT_STORAGE_UNAVAILABLE": "Result storage is temporarily unavailable",
     "RESULT_INTEGRITY": "Stored results failed integrity verification",
@@ -46,6 +50,7 @@ class LeaseLost(Exception):
 class HandlerResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     completed: Literal[True]
+    allow_relationship_followup: bool = True
     stage: Literal[
         "recognition",
         "person_mentions",

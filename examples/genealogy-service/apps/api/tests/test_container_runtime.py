@@ -15,6 +15,8 @@ def test_image_is_readable_by_api_and_alembic(runtime):
 import os
 import subprocess
 import sys
+from importlib.util import find_spec
+from shutil import which
 from pathlib import Path
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -23,6 +25,8 @@ import genealogy_api.worker
 import genealogy_ocr.api
 
 assert os.getuid() == 10001
+for name in ("natasha", "yargy", "gliner2", "torch", "transformers", "paddleocr", "easyocr"):
+    assert find_spec(name) is None, name
 for directory in ('/app', '/opt/genealogy-ocr', '/opt/genealogy-extraction', '/opt/genealogy-matching'):
     files = list(Path(directory).rglob('*.py'))
     assert files, directory
@@ -35,6 +39,9 @@ if sys.argv[1] == 'RAPIDOCR':
     import rapidocr
     import onnxruntime
     assert 'CPUExecutionProvider' in onnxruntime.get_available_providers()
+else:
+    assert find_spec("rapidocr") is None and find_spec("onnxruntime") is None
+    assert which("tesseract") is None
 """
     result = subprocess.run(
         [

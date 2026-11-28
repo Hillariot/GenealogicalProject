@@ -1,0 +1,37 @@
+services:
+  qwen:
+    profiles: [qwen]
+    image: ${QWEN_RUNTIME_IMAGE:?Set a pinned llama.cpp server image}
+    command:
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8080"
+      - --model
+      - /models/${QWEN_GGUF:-Qwen3-8B-Q4_K_M.gguf}
+      - --alias
+      - ${QWEN__MODEL:-qwen3-8b}
+      - --kv-unified
+      - --kv-unified-per-slot
+      - "${QWEN__CONTEXT_TOKENS:-4096}"
+      - --parallel
+      - "${QWEN__PARALLEL_REQUESTS:-1}"
+      - --n-gpu-layers
+      - "${QWEN_GPU_LAYERS:-0}"
+      - --fit
+      - "off"
+      - --no-context-shift
+      - --flash-attn
+      - "off"
+      - --reasoning
+      - "off"
+      - --no-webui
+      - --no-cache-prompt
+      - --cache-ram
+      - "0"
+    volumes:
+      - "${QWEN_MODELS_DIR:?Set a local read-only GGUF directory}:/models:ro"
+    mem_limit: ${QWEN_RAM_LIMIT:-12g}
+    cpus: ${QWEN_CPUS:-4}
+    security_opt:
+      - no-new-privileges:true

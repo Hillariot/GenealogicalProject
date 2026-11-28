@@ -43,6 +43,7 @@ def test_mixed_document_sends_only_its_image_to_gateway(r, monkeypatch):
     r.service.settings = r.settings.model_copy(
         update={
             "processing_handler": HANDLER,
+            "nlp_extraction_enabled": True,
             "ocr_node_url": NODE,
             "ocr_node_token": remote_settings().ocr_node_token,
             "auto_relationship_inference": False,
@@ -54,7 +55,7 @@ def test_mixed_document_sends_only_its_image_to_gateway(r, monkeypatch):
         calls.append(request.url.path)
         return httpx.Response(200, json=gateway_page("Сидоров Иван Иванович родился 1860 года."))
 
-    monkeypatch.setattr(pipeline, "person_extractor", BaselineExtractor)
+    monkeypatch.setattr(pipeline, "extraction_provider", lambda settings: BaselineExtractor())
     install_transport(monkeypatch, gateway)
     execute(r, document, kind="integration")
     assert len(calls) == 1 and calls[0].endswith("/manuscript")

@@ -141,18 +141,15 @@ def main() -> int:
     request = store.read("request.json")
     try:
         config = request["config"]
-        from genealogy_ocr.generative import recognize
-        from genealogy_ocr.metric import recognize as metric_htr
-        from genealogy_ocr.rapid import recognize as rapidocr
-
-        function = {
-            "easyocr": easyocr,
-            "paddleocr": paddleocr,
-            "rapidocr": rapidocr,
-            "metric-htr": metric_htr,
-            "trocr-ru": recognize,
-            "qwen3-vl-2b": recognize,
-        }[config["engine"]]
+        engine = config["engine"]
+        if engine == "rapidocr":
+            from genealogy_ocr.rapid import recognize as function
+        elif engine == "metric-htr":
+            from genealogy_ocr.metric import recognize as function
+        elif engine in {"trocr-ru", "qwen3-vl-2b"}:
+            from genealogy_ocr.generative import recognize as function
+        else:
+            function = {"easyocr": easyocr, "paddleocr": paddleocr}[engine]
         response = function(config, request["image"], Path(request["weights"]), store.root)
     except Exception as exc:
         response = {"error": f"{type(exc).__name__}: {exc}"}

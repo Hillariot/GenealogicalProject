@@ -538,6 +538,7 @@ def test_index_backfill_is_explicit_and_paginated(matching):
 
 
 def test_ext02_real_extraction_persists_normalized_alternatives_without_changing_mentions(matching):
+    pytest.importorskip("natasha")
     from genealogy_extraction import person_extractor
     from genealogy_matching.names import NORMALIZER_VERSION
 

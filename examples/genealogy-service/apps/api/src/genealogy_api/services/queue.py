@@ -77,6 +77,7 @@ class JobQueueService:
         kind = kind or (
             "integration"
             if self.settings.processing_handler == "genealogy_api.pipeline:process"
+            and (not automatic or self.settings.nlp_extraction_enabled)
             else "recognition"
         )
         document = await DocumentRepository(session).get(document_id)
@@ -103,7 +104,10 @@ class JobQueueService:
             if (
                 active.status == "running"
                 or active.ocr_page_id is not None
-                or (kind == "integration" and active.kind in {"extraction", "genealogy"})
+                or (
+                    kind in {"integration", "recognition"}
+                    and active.kind in {"extraction", "genealogy"}
+                )
             ):
                 active.rerun_requested = True
             else:
@@ -408,7 +412,7 @@ class JobQueueService:
                 )
                 if missing_text is not None:
                     # Extraction freezes usable text only. New scans need an OCR pass first.
-                    return "integration"
+                    return "integration" if self.settings.nlp_extraction_enabled else "recognition"
         if self.settings.auto_relationship_inference:
             stale = await session.scalar(
                 select(DocumentPage.id)
@@ -423,8 +427,13 @@ class JobQueueService:
                 )
                 .limit(1)
             )
-            return "extraction" if stale else "genealogy"
-        return "integration" if built_in else job.kind
+            if stale:
+                return "extraction"
+            if not self.settings.nlp_extraction_enabled:
+                return "genealogy"
+        if built_in:
+            return "integration" if self.settings.nlp_extraction_enabled else "recognition"
+        return job.kind
 
     async def finish(self, job_id, token, *, result=None, failure_code=None, transient=False):
         async with self.database.transaction() as session:

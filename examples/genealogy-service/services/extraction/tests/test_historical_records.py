@@ -1,12 +1,24 @@
 """Historical structures are fixtures, never claims of accuracy on archive images."""
 
 import copy
+from importlib.util import find_spec
 
 import pytest
-from genealogy_extraction import ExtractionRequest, ExtractionResult, person_extractor
+from genealogy_extraction import ExtractionRequest, ExtractionResult
 from genealogy_matching import from_extraction
 from genealogy_ocr.result import OCRFragment
 from pydantic import ValidationError
+
+
+def person_extractor():
+    from genealogy_extraction import person_extractor as legacy_extractor
+
+    return legacy_extractor()
+
+
+pytestmark = pytest.mark.skipif(
+    find_spec("natasha") is None, reason="Install the optional legacy extraction extra"
+)
 
 
 def request(*blocks, kind="revision_list", page=1, **changes):

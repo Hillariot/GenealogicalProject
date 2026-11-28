@@ -5,6 +5,13 @@ import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from genealogy_extraction.qwen import (
+    QwenContextExceeded,
+    QwenInvalidOutput,
+    QwenUnavailable,
+    qwen_client,
+)
+from genealogy_extraction.qwen_matching import assess_pair
 from genealogy_matching import CollectionCandidateSource
 from genealogy_matching.adapters import from_artifact
 from genealogy_matching.models import (
@@ -63,6 +70,29 @@ def compact_record(record):
     if payload["source_snapshot"]:
         payload["source_snapshot"].pop("original_text", None)
     return payload
+
+
+def assessment_input(prepared):
+    mention = prepared.record.mention
+    evidence = {
+        mention.id: {
+            "predicate": "name",
+            "value": mention.name.model_dump(mode="json"),
+            "source_refs": [ref.model_dump(mode="json") for ref in mention.source_refs],
+        }
+    }
+    for fact in prepared.record.facts:
+        evidence[fact.id] = {
+            "predicate": fact.predicate,
+            "value": fact.value.model_dump(mode="json"),
+            "source_refs": [ref.model_dump(mode="json") for ref in fact.source_refs],
+        }
+    return {
+        "mention_id": mention.id,
+        "name_variants": [variant.original for variant in mention.alternative_names],
+        "archive": (prepared.source_snapshot or {}).get("archive_description"),
+        "evidence": evidence,
+    }
 
 
 def blocking_keys(record):
@@ -574,6 +604,63 @@ class MatchingService:
                 "truncated": truncated,
                 "merge_performed": False,
             }
+
+    async def assess(self, mention_id, limit, min_score):
+        if not self.settings.nlp_matching_enabled:
+            raise ServiceError(503, "Qwen matching is disabled")
+        async with self.database.transaction() as session:
+            await self.require_index(session)
+            source = await self.record(session, mention_id)
+            query = PreparedRecord.model_validate(source.prepared)
+            rows, truncated = await self.candidates(
+                session, query, MatchSearch(name=query.name.original or "query")
+            )
+            fresh = await self.freshness(session, [source, *rows])
+            if not fresh[source.id]:
+                raise ServiceError(409, "Source mention is stale; re-extract selected current text")
+            rows = [row for row in rows if fresh[row.id]]
+
+        def judge():
+            ranked = []
+            for row in rows:
+                prepared = PreparedRecord.model_validate(row.prepared)
+                score = compare_records(query, prepared).score
+                if score >= min_score:
+                    ranked.append((score, row, prepared))
+            ranked.sort(key=lambda item: (-item[0], item[1].mention_id))
+            left = assessment_input(query)
+            client = qwen_client(self.settings.qwen)
+            assessed = []
+            for score, row, prepared in ranked[:limit]:
+                result = assess_pair(client, left, assessment_input(prepared))
+                assessed.append(
+                    (row, {"candidate": self.card(row, True), "score": score, **result})
+                )
+            return assessed, len(ranked) > limit
+
+        try:
+            assessed, ranked_truncated = await run_in_threadpool(judge)
+        except QwenUnavailable:
+            raise ServiceError(
+                503, "Qwen server is not configured or temporarily unavailable"
+            ) from None
+        except QwenContextExceeded:
+            raise ServiceError(422, "Candidate pair exceeds Qwen's context budget") from None
+        except QwenInvalidOutput:
+            raise ServiceError(502, "Qwen returned invalid matching evidence") from None
+        async with self.database.transaction() as session:
+            if not all(
+                (await self.freshness(session, [source, *(row for row, _ in assessed)])).values()
+            ):
+                raise ServiceError(409, "Inputs changed during Qwen matching; retry explicitly")
+        return {
+            "source": self.card(source, True),
+            "items": [item for _, item in assessed],
+            "model": self.settings.qwen.model,
+            "checked_candidates": len(rows),
+            "truncated": truncated or ranked_truncated,
+            "merge_performed": False,
+        }
 
     async def latest(self, session, proposal_id):
         return await session.scalar(

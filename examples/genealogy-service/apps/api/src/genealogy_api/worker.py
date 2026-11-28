@@ -94,6 +94,7 @@ async def run_delivery(delivery_id, service, handler=None):
         if (
             isinstance(result, HandlerResult)
             and result.stage == "extraction"
+            and result.allow_relationship_followup
             and service.settings.auto_relationship_inference
         ):
             from genealogy_api.relationship_pipeline import process
@@ -122,7 +123,15 @@ async def run_delivery(delivery_id, service, handler=None):
         return False
     except PermanentProcessingError as exc:
         code = getattr(exc, "code", "HANDLER_PERMANENT")
-        if code not in {"OCR_PARTIAL", "OCR_FAILED", "EXTRACTION_PARTIAL", "RELATIONSHIPS_PARTIAL"}:
+        if code not in {
+            "OCR_PARTIAL",
+            "OCR_FAILED",
+            "EXTRACTION_PARTIAL",
+            "RELATIONSHIPS_PARTIAL",
+            "NLP_EXTRACTION_DISABLED",
+            "QWEN_CONTEXT_EXCEEDED",
+            "QWEN_INVALID_OUTPUT",
+        }:
             code = "HANDLER_PERMANENT"
         await service.finish(job_id, token, failure_code=code)
     except TimeoutError:
@@ -130,7 +139,8 @@ async def run_delivery(delivery_id, service, handler=None):
     except TransientProcessingError as exc:
         code = (
             exc.code
-            if exc.code in {"OCR_TIMEOUT", "OCR_NODE_UNAVAILABLE", "EXTRACTION_TEMPORARY"}
+            if exc.code
+            in {"OCR_TIMEOUT", "OCR_NODE_UNAVAILABLE", "EXTRACTION_TEMPORARY", "QWEN_UNAVAILABLE"}
             else "HANDLER_TEMPORARY"
         )
         await service.finish(job_id, token, failure_code=code, transient=True)

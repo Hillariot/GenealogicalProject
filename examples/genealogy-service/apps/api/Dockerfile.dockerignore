@@ -2,6 +2,8 @@
 !apps
 !apps/api
 !apps/api/requirements.lock
+!apps/api/requirements-rapidocr.lock
+!apps/api/install-ocr.sh
 !apps/api/pyproject.toml
 !apps/api/alembic.ini
 !apps/api/migrations
@@ -35,3 +37,6 @@
 **/*.onnx
 **/*.traineddata
 **/*.safetensors
+**/*.gguf
+**/*.pt
+**/*.pth

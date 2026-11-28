@@ -6,7 +6,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from genealogy_extraction import ExtractionRequest, ExtractionResult, person_extractor
+from genealogy_extraction import ExtractionRequest, ExtractionResult
+from genealogy_extraction.qwen import (
+    QwenContextExceeded,
+    QwenInvalidOutput,
+    QwenUnavailable,
+    qwen_client,
+)
+from genealogy_extraction.qwen_extraction import EXTRACTOR, QwenExtractor
 from genealogy_extraction.records import link_continuations
 from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
@@ -41,14 +48,13 @@ def extraction_input(payload, page_number):
     return text, fragments
 
 
-def extract_page(request, previous=None):
-    # Both lazy model loading and inference run outside the async event loop.
-    result = person_extractor().extract(request)
+def extraction_provider(settings):
+    return QwenExtractor(qwen_client(settings.qwen))
+
+
+def extract_page(request, previous=None, *, settings):
+    result = extraction_provider(settings).extract(request)
     return link_continuations([previous, result])[-1] if previous else result
-
-
-def extract_pages(requests):
-    return person_extractor().extract_pages(requests)
 
 
 async def recognize_page(args, work, settings, page, catalog):
@@ -103,6 +109,7 @@ async def process(context):
         document = await DocumentRepository(session).get(context.document_id)
         job = await session.get(ProcessingJob, context.job_id)
         frozen = list(job.input_version_ids or [])
+        ocr_only = context.kind == "recognition"
         source_id = document.source_id
         kind = document.kind
         title = document.title
@@ -283,10 +290,10 @@ async def process(context):
                     text, fragments = extraction_input(payload, pages[page_id])
                     texts[page_id] = (current.id, text, fragments)
     # Preserve successful/partial page outputs and extract available text even if other pages fail.
-    extraction_failed = False
-    extraction_temporary = False
+    extraction_failed = None
+    extraction_temporary = None
     extracted_ids = []
-    if context.kind in {"recognition", "integration", "extraction"}:
+    if not ocr_only and settings.nlp_extraction_enabled:
         await context.report_stage("extraction")
         requests = [
             ExtractionRequest(
@@ -314,36 +321,49 @@ async def process(context):
                 record["continued"] for record in existing["data"].get("records", [])
             ):
                 previous = ExtractionResult.model_validate(existing["data"])
-                extracted_ids.append(page_id)
+                if previous.extractor != EXTRACTOR:
+                    extracted_ids.append(page_id)
                 continue
             try:
-                extracted = await run_in_threadpool(extract_page, request, previous)
+                extracted = await run_in_threadpool(
+                    extract_page, request, previous, settings=settings
+                )
             except Exception as exc:
                 # Publication/DB/fencing errors remain outside this boundary. A failed
                 # NLP page cannot erase or prevent other immutable page results.
                 logger.warning("Extraction failed page=%s (%s)", page_id, type(exc).__name__)
-                extraction_failed = True
-                extraction_temporary |= isinstance(
-                    exc, (TransientProcessingError, TimeoutError, ConnectionError)
-                )
+                if isinstance(exc, QwenUnavailable):
+                    extraction_temporary = QwenExtractionUnavailable()
+                    break  # A server outage affects the remaining records too.
+                elif isinstance(exc, (TransientProcessingError, TimeoutError, ConnectionError)):
+                    extraction_temporary = extraction_temporary or TemporaryExtraction()
+                elif isinstance(exc, QwenContextExceeded):
+                    extraction_failed = extraction_failed or QwenRecordTooLarge()
+                elif isinstance(exc, QwenInvalidOutput):
+                    extraction_failed = extraction_failed or InvalidQwenExtraction()
+                else:
+                    extraction_failed = extraction_failed or IncompleteExtraction()
                 previous = None
                 continue
             data = extracted.model_dump(mode="json")
             if not existing or data != existing["data"]:
                 await results.publish(context, page_id, "extraction", data, parent_id=version)
             previous = extracted
-            extracted_ids.append(page_id)
+            if extracted.extractor != EXTRACTOR:
+                extracted_ids.append(page_id)
     relationship_result = None
     if settings.auto_relationship_inference and extracted_ids:
         from genealogy_api.relationship_pipeline import process as relationships
 
-        incomplete = extraction_failed or (context.kind != "extraction" and (failed or partial))
+        incomplete = bool(extraction_failed or extraction_temporary) or (
+            context.kind != "extraction" and (failed or partial)
+        )
         relationship_result = await relationships(
             context, page_ids=extracted_ids if incomplete else None
         )
     if extraction_temporary:
         await context.report_stage("extraction")
-        raise TemporaryExtraction()
+        raise extraction_temporary
     if context.kind != "extraction" and (
         "timeout" in ocr_errors or "OCR_NODE_UNAVAILABLE" in ocr_errors
     ):
@@ -353,12 +373,19 @@ async def process(context):
         raise OCRNodeUnavailable()
     if extraction_failed:
         await context.report_stage("extraction")
-        raise IncompleteExtraction()
+        raise extraction_failed
     if context.kind != "extraction" and (failed or partial):
         # Safe codes are mapped by Worker; outputs remain readable, full stage is failed for review.
         await context.report_stage("recognition")
         raise IncompleteOCR("OCR_PARTIAL" if partial or texts else "OCR_FAILED")
-    return relationship_result or HandlerResult(completed=True, stage="extraction")
+    if ocr_only:
+        return HandlerResult(completed=True, stage="recognition")
+    if not settings.nlp_extraction_enabled:
+        await context.report_stage("extraction")
+        raise ExtractionDisabled()
+    return relationship_result or HandlerResult(
+        completed=True, stage="extraction", allow_relationship_followup=False
+    )
 
 
 class IncompleteOCR(PermanentProcessingError):
@@ -374,6 +401,22 @@ class TemporaryExtraction(TransientProcessingError):
     code = "EXTRACTION_TEMPORARY"
 
 
+class ExtractionDisabled(PermanentProcessingError):
+    code = "NLP_EXTRACTION_DISABLED"
+
+
+class QwenRecordTooLarge(PermanentProcessingError):
+    code = "QWEN_CONTEXT_EXCEEDED"
+
+
+class InvalidQwenExtraction(PermanentProcessingError):
+    code = "QWEN_INVALID_OUTPUT"
+
+
+class QwenExtractionUnavailable(TransientProcessingError):
+    code = "QWEN_UNAVAILABLE"
+
+
 class OCRTimeout(TransientProcessingError):
     code = "OCR_TIMEOUT"
 
@@ -385,6 +428,7 @@ class OCRNodeUnavailable(TransientProcessingError):
 def check_configuration(settings):
     """Worker startup gate, no inference, downloads or implicit profile choice."""
     import shutil
+    from importlib.util import find_spec
 
     from genealogy_ocr.adapters import weight_inventory
 
@@ -395,6 +439,19 @@ def check_configuration(settings):
         raise ValueError("OCR configuration is incomplete")
     catalog = json.loads(settings.ocr_catalog_path.read_text(encoding="utf-8"))
     profile = Profile.model_validate(catalog[settings.ocr_profile])
+    engine = profile.adapter.engine
+    modules = {
+        "rapidocr": ("rapidocr", "onnxruntime"),
+        "paddleocr": ("paddleocr", "paddle"),
+        "easyocr": ("easyocr",),
+        "metric-htr": ("rapidocr", "onnxruntime", "torch", "torchvision"),
+        "trocr-ru": ("torch", "transformers"),
+        "qwen3-vl-2b": ("torch", "transformers"),
+    }
+    if engine.startswith("gpu-node-"):
+        raise ValueError("A GPU Gateway profile requires OCR_NODE_URL")
+    if any(find_spec(module) is None for module in modules.get(engine, ())):
+        raise ValueError(f"Configured OCR engine {engine} is missing from this runtime")
     weight_inventory(profile.adapter, settings.ocr_weights_root)
-    if profile.adapter.engine == "tesseract" and shutil.which(profile.adapter.executable) is None:
+    if engine == "tesseract" and shutil.which(profile.adapter.executable) is None:
         raise ValueError("Configured Tesseract executable is unavailable")

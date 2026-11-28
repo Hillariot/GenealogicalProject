@@ -1,12 +1,24 @@
 """EXT-03 integration of real Natasha/dateparser with existing evidence contracts."""
 
 import json
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
-from genealogy_extraction import ExtractionRequest, ExtractionResult, person_extractor
+from genealogy_extraction import ExtractionRequest, ExtractionResult
 from genealogy_matching import from_extraction
 from jsonschema import Draft202012Validator
+
+
+def person_extractor():
+    from genealogy_extraction import person_extractor as legacy_extractor
+
+    return legacy_extractor()
+
+
+pytestmark = pytest.mark.skipif(
+    find_spec("natasha") is None, reason="Install the optional legacy extraction extra"
+)
 
 
 def extract(text, **changes):

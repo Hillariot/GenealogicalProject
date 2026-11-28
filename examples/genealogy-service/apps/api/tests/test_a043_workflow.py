@@ -64,11 +64,11 @@ def test_cookie_workflow_retries_only_unfinished_work(r, tmp_path, monkeypatch, 
             return await failed_ocr(args, work, settings, page, catalog)
         return await ocr(args, work, settings, page, catalog)
 
-    def extract_page(request, previous=None):
+    def extract_page(request, previous=None, **kwargs):
         extraction_pages.append(request.page_number)
         if failed_step == "extraction" and not repaired and request.page_number == 2:
             raise ValueError("private NLP diagnostics")
-        return extract(request, previous)
+        return extract(request, previous, **kwargs)
 
     monkeypatch.setattr(pipeline, "recognize_page", recognize)
     monkeypatch.setattr(pipeline, "extract_page", extract_page)
@@ -213,12 +213,12 @@ def test_temporary_failure_delays_attempt_and_resumes_from_saved_results(
                 return await original_ocr(args, work, settings, page, catalog)
         return await ocr(args, work, settings, page, catalog)
 
-    def timeout_extraction(request, previous=None):
+    def timeout_extraction(request, previous=None, **kwargs):
         nonlocal errors
         if errors == 0:
             errors += 1
             raise TimeoutError("private timeout")
-        return extract(request, previous)
+        return extract(request, previous, **kwargs)
 
     if failure == "storage":
         monkeypatch.setattr(JsonStorage, "put", fail_put)
@@ -296,10 +296,10 @@ def test_record_continuation_reuses_or_refreshes_prior_evidence(
     baseline = pipeline.extract_page
     outage = True
 
-    def extract_record(request, previous=None):
+    def extract_record(request, previous=None, **kwargs):
         if outage and request.page_number == failed_page:
             raise ValueError("Synthetic extraction failure")
-        data = baseline(request).model_dump()
+        data = baseline(request, **kwargs).model_dump()
         continuation = request.page_number == 2
         quote = request.text.splitlines()[0]
         marker = {"start": 0, "end": len(quote)}
