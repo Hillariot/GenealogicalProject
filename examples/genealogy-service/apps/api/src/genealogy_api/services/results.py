@@ -587,6 +587,23 @@ class ResultService:
                         previous_id = await session.scalar(
                             self._job_versions(context, previous_page, "extraction")
                         )
+                        if (
+                            previous_id is None
+                            and job.kind == "extraction"
+                            and continuation.input_version_id in (job.input_version_ids or [])
+                        ):
+                            # A preceding page may have reused an identical
+                            # extraction from an earlier job. Only accept
+                            # the input explicitly frozen by this job.
+                            reusable = await current_extraction(
+                                session, previous_page, continuation.input_version_id
+                            )
+                            previous_id = (
+                                reusable.id
+                                if reusable
+                                and reusable.parent_version_id == continuation.input_version_id
+                                else None
+                            )
                         if previous_id is None:
                             raise ServiceError(409, "Continuation has no previous extraction")
                         _, _, prior = await self._load(session, previous_id, context.document_id)
@@ -664,6 +681,19 @@ class ResultService:
                 "document_description": document.description,
             }
             payload["source_snapshot"] = source_snapshot(document, original_text or "")
+            if stage == "extraction" and job.kind == "extraction":
+                # Reprocessing the same frozen text is a no-op when both
+                # the validated result and source metadata are unchanged.
+                # Never deduplicate OCR execution identity or changed NLP.
+                reusable = await current_extraction(session, page_id, parent_id)
+                if reusable is not None:
+                    _, _, saved = await self._load(session, reusable.id, context.document_id)
+                    if all(
+                        saved.get(key) == payload.get(key)
+                        for key in ("data", "page_snapshot", "source_snapshot")
+                    ):
+                        await self.queue._owned(session, context.job_id, context.execution_token)
+                        return saved
             await self._record(
                 session,
                 version_id,

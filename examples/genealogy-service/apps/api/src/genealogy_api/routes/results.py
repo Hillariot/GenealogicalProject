@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/v1/documents", tags=["results"])
 
 
 def service(request):
-    return ResultService(request.app.state.database, request.app.state.settings)
+    return ResultService(request.state.database, request.app.state.settings)
 
 
 @router.get("/{document_id}/ocr", response_model=OCRDocumentRead)
@@ -69,9 +69,9 @@ async def correction(
 @router.post("/{document_id}/reprocess", response_model=JobRead, status_code=202)
 async def reprocess(document_id: str, body: ReprocessRequest, request: Request):
     state = request.app.state
-    return await JobQueueService(state.database, state.file_storage, state.settings).request(
-        document_id, "extraction", body.input_version_ids
-    )
+    return await JobQueueService(
+        request.state.database, state.file_storage, state.settings
+    ).request(document_id, "extraction", body.input_version_ids)
 
 
 @router.post(

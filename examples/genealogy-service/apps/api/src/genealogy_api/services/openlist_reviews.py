@@ -131,6 +131,7 @@ class OpenListReviewService:
                     sequence=latest.sequence + 1 if latest else 1,
                     mention_id=body.mention_id,
                     local_record_id=body.local_record_id,
+                    document_id=local.document_id,
                     external_page_id=body.external_page_id,
                     revision_id=body.revision_id,
                     reviewer_id=reviewer.id,

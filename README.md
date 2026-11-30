@@ -1,8 +1,200 @@
-# DevBridge 0.3.0
+# Истоки — генеалогический сервис
+
+«Истоки» помогает исследовать исторические документы: сохранять оригиналы и архивные
+реквизиты, импортировать сведения, искать упоминания людей, вести каталог персон и
+проверять предполагаемые связи с указанием первоисточников. Решения об объединении
+персон и подтверждении связей принимает исследователь. Неизвестные, приблизительные
+и противоречивые сведения сохраняются.
+
+Приложение находится в `examples/genealogy-service`. В этом же репозитории сохранён
+DevBridge — отдельный инструмент локальной координации разработки; его руководство
+приведено ниже. Вложенная архивная копия `GenealogicalProject/` не используется для запуска.
+
+## Архитектура приложения
+
+| Компонент | Реализация и назначение |
+|---|---|
+| Frontend | `apps/web`: React, TypeScript, Vite; Dockerfile собирает статические файлы, существующий Nginx отдаёт SPA и проксирует `/api/` в API |
+| Backend | `apps/api`: единственное приложение FastAPI, маршруты `/api/v1`, Pydantic-схемы, SQLAlchemy, Alembic, аутентификация |
+| PostgreSQL | Документы, страницы, пользователи, сессии, версии результатов, задания и outbox; источник состояния приложения |
+| Redis / RQ | Очередь доставки фоновых заданий |
+| Worker | Существующий `genealogy_api.worker`, выполняет задания при подключённом обработчике |
+| Dispatcher | Существующий `genealogy_api.dispatcher`, доставляет outbox, восстанавливает задания, выполняет очистку |
+| Библиотеки | `services/recognition`, `extraction`, `genealogy`, `search` и `integrations/openlist` подключаются к существующему backend |
+
+Исходные файлы находятся в отдельном томе `/data/files`, результаты — в `/data/results`.
+Между браузером и API при работе через frontend используется один origin и cookie-сессия
+с CSRF-защитой. Для REST-клиентов доступен Bearer-токен.
+
+## Локальный запуск одной командой
+
+Нужны Docker Engine либо Docker Desktop с Linux-контейнерами и Docker Compose v2.
+Из корня репозитория:
+
+```sh
+docker compose up --build
+```
+
+Копировать `.env` и придумывать production-секреты для первого запуска не требуется.
+Первичная сборка загружает образы и зависимости из реестров; GPU, веса моделей и внешние
+API не нужны. Чтобы освободить терминал, можно добавить `-d`.
+
+| Адрес | Назначение |
+|---|---|
+| [http://localhost:3000](http://localhost:3000) | Интерфейс «Истоков» |
+| [http://localhost:8000/docs](http://localhost:8000/docs) | Интерактивный Swagger UI |
+| [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json) | Автоматически сформированная схема OpenAPI |
+| [http://localhost:8000/health/live](http://localhost:8000/health/live) | Состояние процесса API |
+| [http://localhost:8000/health/ready](http://localhost:8000/health/ready) | PostgreSQL, миграции и Redis; 503 при неготовности |
+
+Compose запускает PostgreSQL и Redis, ждёт их healthcheck и выполняет разовую задачу
+`migrate` с `alembic upgrade head`. После успешных миграций запускаются API, worker и
+dispatcher; frontend ждёт готовности API. Если миграции завершились с ошибкой,
+посмотрите `docker compose logs migrate` и устраните причину перед повторным запуском.
+
+Alembic применяет только недостающие миграции. Повторный `up` и пересборка используют
+существующие данные. Тома `postgres_data`, `redis_data`, `files_data`, `results_data`
+сохраняются при `docker compose down`. Команда `docker compose down --volumes`
+удаляет данные и нужна только для намеренного полного сброса.
+
+```sh
+docker compose ps -a
+docker compose logs -f api worker dispatcher
+docker compose down
+```
+
+Необязательные настройки: скопируйте корневой `.env.example` в `.env` и задайте
+`WEB_PORT`, `API_PORT`, `POSTGRES_PASSWORD` или `DOCS_ENABLED`. После изменения портов
+используйте новые адреса. Смена `POSTGRES_PASSWORD` не меняет пароль в уже созданном
+томе PostgreSQL: верните прежнее значение либо отдельно измените пароль в БД.
+Локальный пароль по умолчанию `istoki-local-only` предназначен только для этой среды.
+PostgreSQL и Redis не публикуют порты, frontend и API привязаны к `127.0.0.1`.
+
+### Возможности без моделей
+
+Корневой Compose по умолчанию отключает OCR/NLP-обработку, автоматическую обработку загрузок,
+автоматическое построение связей и OpenList. Документы, пользователи, оригиналы,
+импорт поддерживаемых форматов и просмотр уже сохранённых данных остаются доступны.
+Поиск и результаты зависят от наличия импортированных или ранее обработанных сведений.
+
+Явный запрос распознавания создаёт задание с `processing_enabled=false` и
+`stage=awaiting_handler`; интерфейс сообщает «Обработчик выключен на сервере».
+Задание не выдаётся за успешно распознанный документ. Worker и dispatcher работают,
+но отключённая обработка не запускает модели. Для настоящего OCR используйте
+существующие opt-in конфигурации в `examples/genealogy-service/infra` и
+[руководство обработки](examples/genealogy-service/apps/api/docs/processing.md).
+
+### Qwen3-8B на внешнем GPU-сервере
+
+Существующий клиент llama.cpp подключается через `QWEN__URL` и остальные `QWEN__*`
+из корневого `.env.example`. Извлечение и сопоставление независимо включаются флагами
+`NLP_EXTRACTION_ENABLED` и `NLP_MATCHING_ENABLED`; по умолчанию оба выключены.
+Для обработки сохранённого текста без OCR есть обработчик
+`genealogy_api.pipeline:process_extraction`. Полная настройка, ограничения модели,
+REST-запросы, безопасные ошибки и повторная обработка описаны в
+[руководстве Qwen](examples/genealogy-service/apps/api/docs/qwen-integration.md).
+Реальное подключение GPU и включение NLP в production выполняются отдельно.
+
+### Роли и тестовые учётные записи
+
+Публичной регистрации и автоматически созданных пользователей нет. После готовности API
+создайте обе тестовые записи существующей операторской CLI:
+
+```sh
+docker compose exec api python -m genealogy_api.users create --login viewer-test --role viewer
+docker compose exec api python -m genealogy_api.users create --login researcher-test --role researcher
+```
+
+CLI дважды запросит пароль (12–1024 символа), не выводя его на экран. Задайте собственные
+локальные пароли, затем войдите в браузере. Повторное создание существующего логина
+возвращает ошибку; для смены пароля используйте действие `set-password --login ИМЯ`.
+
+| Роль | Права |
+|---|---|
+| `viewer` | Чтение общего каталога, оригиналов, результатов, персон и связей; поисковые POST-запросы `/matches/search` и `/archive-search` также доступны |
+| `researcher` | Всё доступное viewer, загрузка и удаление документов, импорт, запуск обработки, исправления и подтверждение решений |
+
+Общий каталог доступен авторизованным пользователям. При загрузке можно выбрать
+приватный документ: его страницы, результаты и связанные сведения видны только
+владельцу. Изменения по-прежнему требуют роли researcher. Старые документы остаются
+общими. Недоступный документ возвращает 404; запрос без сессии — 401; запрещённое
+изменение или ошибка CSRF — 403. Подробнее: [доступ к документам](examples/genealogy-service/apps/api/docs/document-access.md).
+
+### Swagger UI, OpenAPI и production
+
+Схема формируется FastAPI из текущих маршрутов, параметров и Pydantic-моделей;
+вручную поддерживаемая копия не используется для HTTP-документации. В Swagger UI
+видны методы, параметры, схемы запросов и ответов, включая multipart-загрузку.
+Выполните `/api/v1/auth/login`, скопируйте `access_token` и вставьте его в **Authorize**.
+Для Swagger UI браузеру нужен доступ к стандартному CDN ресурсов Swagger.
+
+В `Settings` публичная документация по умолчанию отключена. Локальный Compose явно
+включает её: `DOCS_ENABLED=true`. Задайте в корневом `.env` `DOCS_ENABLED=false`
+и пересоздайте API (`docker compose up -d api`), чтобы `/docs` и `/openapi.json`
+возвращали 404. В production оставляйте `DOCS_ENABLED=false`; HTTPS-конфигурация
+и существующие процедуры развёртывания описаны в
+[infra](examples/genealogy-service/infra/README.md).
+Корневой Compose использует HTTP и `AUTH_COOKIE_SECURE=false` для разработки;
+production должен использовать HTTPS и `AUTH_COOKIE_SECURE=true`.
+
+### Примеры REST-запросов (PowerShell)
+
+Вход и чтение каталога; пароль вводится через стандартный диалог учётных данных:
+
+```powershell
+$api = 'http://localhost:8000'
+Invoke-RestMethod "$api/health/ready"
+$credential = Get-Credential -UserName researcher-test
+$login = @{
+    login = $credential.UserName
+    password = $credential.GetNetworkCredential().Password
+} | ConvertTo-Json
+$session = Invoke-RestMethod "$api/api/v1/auth/login" -Method Post -ContentType 'application/json' -Body $login
+$headers = @{ Authorization = "Bearer $($session.access_token)" }
+Invoke-RestMethod "$api/api/v1/auth/me" -Headers $headers
+Invoke-RestMethod "$api/api/v1/documents?limit=20&offset=0" -Headers $headers
+```
+
+Загрузка существующего скана, чтение документа и постановка задания:
+
+```powershell
+$document = curl.exe --fail-with-body -sS "$api/api/v1/documents" -H "Authorization: Bearer $($session.access_token)" -F 'file=@scan.png' -F 'kind=metric_book' -F 'title=Test source' | ConvertFrom-Json
+$documentId = $document.id
+Invoke-RestMethod "$api/api/v1/documents/$documentId" -Headers $headers
+$job = Invoke-RestMethod "$api/api/v1/documents/$documentId/process" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{ kind = 'recognition' } | ConvertTo-Json)
+Invoke-RestMethod "$api/api/v1/jobs/$($job.id)" -Headers $headers
+Invoke-RestMethod "$api/api/v1/auth/logout" -Method Post -Headers $headers
+```
+
+Замените `scan.png` путём к своему PNG/JPEG/TIFF. В локальном режиме задание останется
+в ожидании обработчика. Остальные маршруты и схемы доступны в Swagger UI.
+
+## Автоматические проверки
+
+После установки DevBridge и зависимостей backend по инструкции
+[API](examples/genealogy-service/apps/api/README.md):
+
+```sh
+python -m pytest
+python -m pytest examples/genealogy-service/apps/api/tests
+python -m ruff check .
+python -m ruff format --check .
+docker compose config --quiet
+```
+
+Тесты проверяют включение и отключение HTTP-документации, схему OpenAPI, параметры,
+аутентификацию и локальный Compose. Миграции проверяются на временной SQLite БД,
+включая сохранение данных при повторном upgrade. Реальные PostgreSQL/Redis и проверки
+готовых образов запускаются только при явной настройке интеграционного окружения.
+`docker compose config` проверяет конфигурацию без запуска контейнеров.
+
+---
+
+## DevBridge 0.3.0
 
 GitAdapter поддерживает ветки `devbridge/A/T-A`, отдельные worktrees, diff от точного commit, контроль путей и конфликтов. Завершённые циклы закрепляют Git SHA; смена коммита делает результаты тестов устаревшими. GitHubAdapter готовит draft PR офлайн, а сведения Issues/PR/checks/reviews получает только с явным `--network` и токеном из окружения. Автоматического merge нет. Локальный режим 0.2.0 сохранён.
 
-Репозиторий содержит сам DevBridge. Управляемый сервис создаётся отдельно через `devbridge init`, без реализации OCR/родства. Git-режим требует `.git` в корне управляемого проекта; вложенный пример внутри репозитория инструмента автоматически остаётся локальным.
+Репозиторий содержит DevBridge и приложение «Истоки» в `examples/genealogy-service`. Команда `devbridge init` создаёт отдельный демонстрационный проект с контрактами и заглушками, без реализации OCR/родства. Git-режим требует `.git` в корне управляемого проекта; вложенный пример внутри репозитория инструмента автоматически остаётся локальным.
 
 [Руководство трёх разработчиков, GitHub и защита main](docs/github-integration.md). CI для PR в main: Windows/Ubuntu, Python 3.12, pytest, Ruff, контракты, сквозные сценарии и совместимость модулей.
 

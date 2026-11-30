@@ -2,6 +2,8 @@ import type { Document, Job, User } from '../src/api/types';
 export const researcher: User = { id: 'researcher', login: 'researcher', role: 'researcher' };
 export const viewer: User = { id: 'viewer', login: 'viewer', role: 'viewer' };
 export const document: Document = {
+  visibility: 'shared',
+  owner_id: null,
   id: 'doc-1',
   title: 'Метрическая книга 1897',
   kind: 'metric_book',

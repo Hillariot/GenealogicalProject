@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/v1/relationships", tags=["relationships"])
 
 
 def service(request):
-    return RelationshipService(request.app.state.database, request.app.state.settings)
+    return RelationshipService(request.state.database, request.app.state.settings)
 
 
 @router.get("", response_model=RelationList)

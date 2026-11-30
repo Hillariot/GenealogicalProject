@@ -63,6 +63,7 @@ export function StructuredReviewPanel({
   onSource,
   revision,
   textVersionId,
+  readOnly = false,
 }: {
   documentId: string;
   pageId: string;
@@ -73,6 +74,7 @@ export function StructuredReviewPanel({
   onSource: () => void;
   revision: number;
   textVersionId?: string;
+  readOnly?: boolean;
 }) {
   const [retained, setRetained] = useState<StructuredPage | undefined>(data);
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -95,7 +97,7 @@ export function StructuredReviewPanel({
   const track = useCallback((value: boolean) => guard.track(source, value), [guard.track, source]);
   const current = data ?? retained;
   const review = current?.review;
-  const writable = user?.role === 'researcher';
+  const writable = user?.role === 'researcher' && !readOnly;
   const initial =
     edit?.operation === 'mention_name'
       ? edit.target.name

@@ -1,6 +1,13 @@
 # Infrastructure for «Истоки»
 
+For the complete application, run `docker compose up --build` from the repository root. That local configuration includes the frontend and automatic Alembic migrations without a required `.env`.
+
+The commands below describe the separate opt-in backend/production configurations in this directory.
+
 See [API setup and configuration](../apps/api/README.md).
+External llama.cpp/Qwen settings, independent NLP switches and saved-text processing:
+[Qwen integration](../apps/api/docs/qwen-integration.md). Both base Compose configurations
+forward the existing QWEN__* environment settings; no model server is added.
 For a future central/edge deployment, use the [deployment runbook](deployment.md).
 The [GPU OCR Worker guide](gpu-ocr.md) describes the remote option and rollout order.
 

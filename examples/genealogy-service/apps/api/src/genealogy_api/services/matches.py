@@ -640,7 +640,7 @@ class MatchingService:
 
         try:
             assessed, ranked_truncated = await run_in_threadpool(judge)
-        except QwenUnavailable:
+        except (QwenUnavailable, TimeoutError, ConnectionError):
             raise ServiceError(
                 503, "Qwen server is not configured or temporarily unavailable"
             ) from None

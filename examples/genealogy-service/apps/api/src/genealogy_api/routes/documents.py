@@ -86,7 +86,7 @@ def metadata(form, model):
 
 def service(request: Request) -> DocumentService:
     return DocumentService(
-        request.app.state.database, request.app.state.file_storage, request.app.state.settings
+        request.state.database, request.app.state.file_storage, request.app.state.settings
     )
 
 
@@ -98,6 +98,7 @@ async def create_document(
     form: FormData = Depends(upload_form, scope="function"),
     user: Principal = Depends(researcher),
 ):
+    """Загрузить оригинал и архивные реквизиты (researcher); нужен title или description."""
     return await service(request).create(
         form["file"].file,
         metadata(form, DocumentUpload),
@@ -130,10 +131,13 @@ async def add_page(
 @router.get("", response_model=DocumentList)
 async def list_documents(
     request: Request,
-    kind: DocumentKind | None = None,
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0, le=9223372036854775807),
+    kind: DocumentKind | None = Query(default=None, description="Вид исторического документа"),
+    limit: int = Query(default=20, ge=1, le=100, description="Размер страницы каталога"),
+    offset: int = Query(
+        default=0, ge=0, le=9223372036854775807, description="Число пропускаемых документов"
+    ),
 ):
+    """Просмотреть общий каталог документов с фильтром вида и постраничной выдачей."""
     return await service(request).list(kind=kind, limit=limit, offset=offset)
 
 
@@ -275,7 +279,7 @@ async def delete_document(
     document_id: str, request: Request, user: Principal = Depends(researcher)
 ):
     return await DocumentDeletionService(
-        request.app.state.database, request.app.state.file_storage, request.app.state.settings
+        request.state.database, request.app.state.file_storage, request.app.state.settings
     ).delete(document_id, user)
 
 
@@ -339,7 +343,7 @@ class OriginalResponse(StreamingResponse):
 )
 async def get_image(document_id: str, page_id: str, request: Request):
     images = OriginalImageService(
-        request.app.state.database,
+        request.state.database,
         request.app.state.file_storage,
         verify=request.app.state.settings.verify_file_integrity_on_read,
     )
@@ -353,7 +357,7 @@ async def get_image(document_id: str, page_id: str, request: Request):
 @router.get("/{document_id}/pages/{page_id}/original", response_class=StreamingResponse)
 async def download_original(document_id: str, page_id: str, request: Request):
     originals = OriginalImageService(
-        request.app.state.database,
+        request.state.database,
         request.app.state.file_storage,
         verify=request.app.state.settings.verify_file_integrity_on_read,
     )

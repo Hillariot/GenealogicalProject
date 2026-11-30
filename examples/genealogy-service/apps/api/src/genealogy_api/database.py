@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import Request
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from genealogy_api.auth import document_access
 from genealogy_api.config import Settings
 
 
@@ -42,8 +43,10 @@ class Database:
         await self.engine.dispose()
 
 
-async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+async def get_session(
+    request: Request, _access=Depends(document_access)
+) -> AsyncIterator[AsyncSession]:
     # Future routes should use Depends(get_session, scope="function") so commit errors
     # are handled before the HTTP response is sent. No routes are added in A-01.2.
-    async with request.app.state.database.transaction() as session:
+    async with request.state.database.transaction() as session:
         yield session

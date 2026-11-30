@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/v1", tags=["archive-search"])
 
 
 def service(request):
-    return ArchiveSearchService(request.app.state.database, request.app.state.settings)
+    return ArchiveSearchService(request.state.database, request.app.state.settings)
 
 
 @router.post(

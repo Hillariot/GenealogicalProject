@@ -1,6 +1,7 @@
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from genealogy_api.document_access import AccessibleDatabase
 from genealogy_api.services.auth import AuthService, Principal, unauthorized
 from genealogy_api.session_cookies import check_csrf, cookie_name
 
@@ -21,6 +22,8 @@ async def current_user(
     user = await AuthService(request.app.state.database, settings).authenticate(token)
     if using_cookie and request.method not in {"GET", "HEAD", "OPTIONS"}:
         check_csrf(request, user.token_hash)
+    request.state.database = AccessibleDatabase(request.app.state.database, user.id)
+    request.state.user = user
     return user
 
 
@@ -31,6 +34,6 @@ async def researcher(user: Principal = Depends(current_user)) -> Principal:
 
 
 async def document_access(request: Request, user: Principal = Depends(current_user)):
-    # Shared authenticated catalog, not document-owner ACLs. Every current data route uses this gate.
+    # Roles still control mutations. Resource reads are filtered by the request database.
     if request.method not in {"GET", "HEAD", "OPTIONS"} and user.role != "researcher":
         raise HTTPException(403, "Researcher role required")

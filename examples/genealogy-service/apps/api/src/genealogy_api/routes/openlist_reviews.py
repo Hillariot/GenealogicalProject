@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/v1/openlist/decisions", tags=["openlist"])
 
 
 def service(request: Request):
-    db = request.app.state.database
+    db = request.state.database
     return OpenListReviewService(db, MatchingService(db, request.app.state.settings))
 
 

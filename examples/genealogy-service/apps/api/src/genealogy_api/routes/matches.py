@@ -16,7 +16,7 @@ search_router = APIRouter(prefix="/api/v1", tags=["matching"])
 
 
 def service(request):
-    return MatchingService(request.app.state.database, request.app.state.settings)
+    return MatchingService(request.state.database, request.app.state.settings)
 
 
 @router.post("/matches/index")

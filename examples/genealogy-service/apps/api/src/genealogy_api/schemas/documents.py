@@ -19,6 +19,9 @@ class PageUpload(BaseModel):
 
 
 class DocumentUpload(PageUpload):
+    visibility: Literal["shared", "private"] = Field(
+        default="shared", description="shared: общий каталог; private: только владелец"
+    )
     page_number: int = Field(default=1, ge=1, le=2147483647)
     kind: DocumentKind
     title: str | None = Field(default=None, max_length=1000)
@@ -69,6 +72,8 @@ class PageRead(BaseModel):
 
 
 class DocumentRead(BaseModel):
+    visibility: Literal["shared", "private"] = "shared"
+    owner_id: str | None = None
     id: str
     kind: DocumentKind
     title: str
@@ -80,6 +85,8 @@ class DocumentRead(BaseModel):
 
 
 class DocumentSummary(BaseModel):
+    visibility: Literal["shared", "private"] = "shared"
+    owner_id: str | None = None
     model_config = ConfigDict(from_attributes=True)
     id: str
     kind: DocumentKind

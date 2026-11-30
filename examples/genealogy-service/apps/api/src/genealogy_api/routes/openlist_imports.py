@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/v1/openlist/imports", tags=["openlist"])
 
 
 def service(request: Request):
-    db, settings = request.app.state.database, request.app.state.settings
+    db, settings = request.state.database, request.app.state.settings
 
     async def load_record(criteria):
         return await advanced_adapter(request).get_record(criteria)

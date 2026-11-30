@@ -1,0 +1,146 @@
+# Local development only. Production configuration remains in infra/compose*.yaml.
+name: istoki-local
+
+x-backend: &backend
+  build:
+    context: ./examples/genealogy-service
+    dockerfile: apps/api/Dockerfile
+    target: default
+    args:
+      OCR_COMPONENTS: none
+  environment: &local-backend-environment
+    APP_NAME: Истоки API
+    DOCS_ENABLED: "${DOCS_ENABLED:-true}"
+    AUTH_COOKIE_SECURE: "false"
+    CORS_ORIGINS: '[]'
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: 5432
+    POSTGRES_DB: genealogy
+    POSTGRES_USER: genealogy
+    POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-istoki-local-only}"
+    REDIS_URL: redis://redis:6379/0
+    ALEMBIC_CONFIG_PATH: /app/alembic.ini
+    FILE_STORAGE_ROOT: /data/files
+    RESULT_STORAGE_ROOT: /data/results
+    PROCESSING_ENABLED: "${PROCESSING_ENABLED:-false}"
+    AUTO_PROCESS_UPLOADS: "${AUTO_PROCESS_UPLOADS:-false}"
+    AUTO_RELATIONSHIP_INFERENCE: "false"
+    NLP_EXTRACTION_ENABLED: "${NLP_EXTRACTION_ENABLED:-false}"
+    NLP_MATCHING_ENABLED: "${NLP_MATCHING_ENABLED:-false}"
+    OPENLIST_ENABLED: "false"
+    OCR_NODE_URL: "${OCR_NODE_URL:-}"
+    OCR_NODE_ENGINE: "${OCR_NODE_ENGINE:-manuscript}"
+    PROCESSING_HANDLER: "${PROCESSING_HANDLER:-}"
+    QWEN__URL: "${QWEN__URL:-}"
+    QWEN__MODEL: "${QWEN__MODEL:-qwen3-8b}"
+    QWEN__CONTEXT_TOKENS: ${QWEN__CONTEXT_TOKENS:-4096}
+    QWEN__MAX_TOKENS: ${QWEN__MAX_TOKENS:-1536}
+    QWEN__TEMPERATURE: ${QWEN__TEMPERATURE:-0}
+    QWEN__TIMEOUT_SECONDS: ${QWEN__TIMEOUT_SECONDS:-60}
+    QWEN__CONNECT_TIMEOUT_SECONDS: ${QWEN__CONNECT_TIMEOUT_SECONDS:-3}
+    QWEN__RETRIES: ${QWEN__RETRIES:-1}
+    QWEN__PARALLEL_REQUESTS: ${QWEN__PARALLEL_REQUESTS:-1}
+    QWEN__JSON_MODE: "${QWEN__JSON_MODE:-schema}"
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  migrate:
+    <<: *backend
+    command: ["python", "-m", "alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *backend
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - files_data:/data/files
+      - results_data:/data/results
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=8)"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  worker:
+    <<: *backend
+    environment:
+      <<: *local-backend-environment
+      OCR_NODE_TOKEN: "${OCR_NODE_TOKEN:-}"
+    command: ["python", "-m", "genealogy_api.worker"]
+    volumes:
+      - files_data:/data/files:ro
+      - results_data:/data/results
+    stop_grace_period: 330s
+
+  dispatcher:
+    <<: *backend
+    command: ["python", "-m", "genealogy_api.dispatcher"]
+    volumes:
+      - files_data:/data/files
+      - results_data:/data/results
+    stop_grace_period: 35s
+
+  web:
+    build:
+      context: ./examples/genealogy-service/apps/web
+    environment:
+      NGINX_ENVSUBST_FILTER: '^NGINX_(MAX_BODY_BYTES|BODY_TIMEOUT|PROXY_TIMEOUT)$'
+      NGINX_MAX_BODY_BYTES: 33619968
+      NGINX_BODY_TIMEOUT: 65s
+      NGINX_PROXY_TIMEOUT: 90s
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17.6-bookworm
+    environment:
+      POSTGRES_DB: genealogy
+      POSTGRES_USER: genealogy
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-istoki-local-only}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.5-bookworm
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  files_data:
+  results_data:

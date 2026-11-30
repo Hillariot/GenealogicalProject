@@ -82,7 +82,13 @@ class Document(Identity, Created, Base):
         CheckConstraint(
             "kind IN ('newspaper', 'metric_book', 'revision_list', 'other')", name="kind"
         ),
+        CheckConstraint("visibility IN ('shared', 'private')", name="visibility"),
+        CheckConstraint("visibility <> 'private' OR owner_id IS NOT NULL", name="private_owner"),
+        Index("ix_documents_visibility_created", "visibility", "created_at", "id"),
+        Index("ix_documents_owner_created", "owner_id", "created_at", "id"),
     )
+    visibility: Mapped[str] = mapped_column(String(10), default="shared", server_default="shared")
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     kind: Mapped[str] = mapped_column(String(30), index=True)
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
@@ -171,6 +177,11 @@ class ProcessingJob(Identity, Created, Base):
             "(status = 'failed' AND error IS NOT NULL AND length(error) > 0) OR (status <> 'failed' AND error IS NULL)",
             name="error_status",
         ),
+        ForeignKeyConstraint(
+            ["document_id", "ocr_page_id"],
+            ["document_pages.document_id", "document_pages.id"],
+            ondelete="RESTRICT",
+        ),
         Index("ix_processing_jobs_status_created", "status", "created_at"),
     )
     document_id: Mapped[str] = mapped_column(
@@ -183,7 +194,7 @@ class ProcessingJob(Identity, Created, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
     input_version_ids: Mapped[list[str] | None] = mapped_column(JSON)
-    ocr_page_id: Mapped[str | None] = mapped_column(ForeignKey("document_pages.id"))
+    ocr_page_id: Mapped[str | None] = mapped_column(Text)
     max_attempts: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     lease_token: Mapped[str | None] = mapped_column(String(32))
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
@@ -463,6 +474,8 @@ class OpenListReview(Identity, Created, Base):
         CheckConstraint("sequence > 0 AND external_page_id > 0 AND revision_id > 0", name="ids"),
         Index("ix_openlist_reviews_mention_history", "mention_id", "created_at", "id"),
     )
+    # Snapshot the source document ID without an FK: audit survives document deletion.
+    document_id: Mapped[str | None] = mapped_column(Text, index=True)
     # Snapshot local IDs so normal document deletion can preserve the audit trail.
     mention_id: Mapped[str] = mapped_column(Text)
     local_record_id: Mapped[str] = mapped_column(Text)

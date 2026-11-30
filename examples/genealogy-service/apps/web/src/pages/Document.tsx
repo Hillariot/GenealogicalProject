@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { api, errorText, isAbort } from '../api/client';
 import type { Document as DocumentData } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
+import { canEditDocument } from '../auth/documentAccess';
 import { ArchiveLine, date, ErrorBox, kinds } from '../components/common';
 import { OcrWorkspace } from '../components/OcrWorkspace';
 import { useDraftGuard } from '../navigation/DraftGuard';
@@ -91,6 +92,9 @@ export function DocumentPage() {
         <div>
           <p className="eyebrow">{kinds[document.kind]}</p>
           <h1>{document.title}</h1>
+          <span className="badge neutral">
+            {document.visibility === 'private' ? 'Приватный документ' : 'Общий документ'}
+          </span>
           <p className="muted">
             Загружен {date(document.created_at)} · {document.pages.length} стр.
           </p>
@@ -120,7 +124,7 @@ export function DocumentPage() {
           {notice}
         </p>
       )}
-      {user?.role === 'researcher' && !imported && (
+      {canEditDocument(user, document) && !imported && (
         <details className="panel form-panel add-page">
           <summary>Добавить страницу</summary>
           {guard.dirty ? (

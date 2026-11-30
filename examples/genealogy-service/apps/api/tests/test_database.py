@@ -465,7 +465,7 @@ def test_migration_empty_upgrade_repeat_and_metadata(empty_store):
     with engine.connect() as connection:
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0012_openlist_imports"
+            == "0014_a052_job_page_integrity"
         )
         assert (
             connection.scalar(text("SELECT title FROM documents WHERE id='preserved'")) == "Retain"
@@ -541,6 +541,10 @@ def test_fastapi_session_dependency_and_shutdown(store):
         return {"count": await session.scalar(select(func.count()).select_from(Document))}
 
     with TestClient(app, backend_options={"loop_factory": asyncio.SelectorEventLoop}) as client:
+        from auth_test_helpers import provision
+
+        assert client.post("/test/persist").status_code == 401
+        provision(client, engine)
         assert client.post("/test/persist").status_code == 200
         duplicate = client.post("/test/persist")
         assert duplicate.status_code == 500

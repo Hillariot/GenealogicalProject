@@ -203,6 +203,16 @@ export function UploadForm({
               </label>
             )}
             <label className="wide">
+              Доступ к документу
+              <select aria-label="Доступ к документу" name="visibility" defaultValue="shared">
+                <option value="shared">Общий — для всех пользователей</option>
+                <option value="private">Приватный — только для меня</option>
+              </select>
+              <small>
+                Страницы и результаты наследуют доступ. Видимость выбирается при создании.
+              </small>
+            </label>
+            <label className="wide">
               Описание
               <textarea name="description" rows={3} maxLength={4000} />
             </label>

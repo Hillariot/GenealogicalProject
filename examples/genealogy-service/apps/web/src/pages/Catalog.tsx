@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorText, isAbort } from '../api/client';
 import type { Document, DocumentList, Kind, Summary } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
+import { canEditDocument } from '../auth/documentAccess';
 import { ArchiveLine, date, ErrorBox, kinds } from '../components/common';
 import { Icon } from '../components/Icon';
 import { Jobs } from '../components/Jobs';
@@ -39,6 +40,9 @@ function DocumentRow({
           {document.title}
         </Link>
         <span className="document-type">{kinds[document.kind]}</span>
+        <span className="badge neutral">
+          {document.visibility === 'private' ? 'Приватный' : 'Общий'}
+        </span>
       </td>
       <td className="archive-cell">
         {error ? (
@@ -136,7 +140,7 @@ export function Catalog() {
         <div className="catalog-toolbar">
           <div>
             <h2>Все документы</h2>
-            <p className="muted">Оригиналы и состояние обработки</p>
+            <p className="muted">Общие документы и ваши приватные материалы</p>
           </div>
           <label className="filter">
             Тип документа
@@ -195,7 +199,7 @@ export function Catalog() {
                   <DocumentRow
                     key={document.id}
                     document={document}
-                    onDelete={user?.role === 'researcher' ? setDeleting : undefined}
+                    onDelete={canEditDocument(user, document) ? setDeleting : undefined}
                   />
                 ))}
               </tbody>

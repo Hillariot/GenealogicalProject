@@ -3,6 +3,7 @@ services:
     image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to the selected release}
     environment: &https-environment
       AUTH_COOKIE_SECURE: "true"
+      DOCS_ENABLED: "false"
       CORS_ORIGINS: "[]"
     restart: unless-stopped
   worker:

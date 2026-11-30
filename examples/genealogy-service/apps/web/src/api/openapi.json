@@ -1152,6 +1152,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
           "pages": {
             "items": {
               "$ref": "#/components/schemas/PageRead"
@@ -1166,6 +1177,15 @@
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
+            "type": "string"
+          },
+          "visibility": {
+            "default": "shared",
+            "enum": [
+              "shared",
+              "private"
+            ],
+            "title": "Visibility",
             "type": "string"
           }
         },
@@ -1214,6 +1234,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -1221,6 +1252,15 @@
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
+            "type": "string"
+          },
+          "visibility": {
+            "default": "shared",
+            "enum": [
+              "shared",
+              "private"
+            ],
+            "title": "Visibility",
             "type": "string"
           }
         },
@@ -1960,12 +2000,14 @@
         "additionalProperties": false,
         "properties": {
           "login": {
+            "description": "Логин, созданный оператором",
             "maxLength": 255,
             "minLength": 1,
             "title": "Login",
             "type": "string"
           },
           "password": {
+            "description": "Пароль учётной записи",
             "format": "password",
             "maxLength": 1024,
             "minLength": 1,
@@ -6945,6 +6987,7 @@
     }
   },
   "info": {
+    "description": "REST API сервиса «Истоки»: исторические документы, упоминания, персоны и подтверждаемые исследователем связи. Войдите через POST /api/v1/auth/login и укажите access_token в Authorize. Общие документы видны авторизованным пользователям, приватные — только владельцу. viewer читает доступные документы и выполняет поисковые запросы; researcher также загружает документы и подтверждает изменения. При выключенной обработке задания ожидают обработчик (awaiting_handler). Публичные Swagger UI и OpenAPI отключаются через DOCS_ENABLED=false.",
     "title": "Genealogy API",
     "version": "0.1.0"
   },
@@ -7079,6 +7122,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
+        "description": "Создать сессию. По умолчанию возвращает Bearer-токен; заголовок X-Session-Mode: cookie включает браузерную сессию.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -7138,6 +7182,7 @@
     },
     "/api/v1/auth/logout": {
       "post": {
+        "description": "Отозвать текущую сессию и удалить браузерную cookie.",
         "operationId": "logout_api_v1_auth_logout_post",
         "responses": {
           "204": {
@@ -7177,6 +7222,7 @@
     },
     "/api/v1/auth/me": {
       "get": {
+        "description": "Получить текущую учётную запись и роль по действующей сессии.",
         "operationId": "me_api_v1_auth_me_get",
         "responses": {
           "200": {
@@ -7264,9 +7310,11 @@
     },
     "/api/v1/documents": {
       "get": {
+        "description": "Просмотреть общий каталог документов с фильтром вида и постраничной выдачей.",
         "operationId": "list_documents_api_v1_documents_get",
         "parameters": [
           {
+            "description": "Вид исторического документа",
             "in": "query",
             "name": "kind",
             "required": false,
@@ -7285,15 +7333,18 @@
                   "type": "null"
                 }
               ],
+              "description": "Вид исторического документа",
               "title": "Kind"
             }
           },
           {
+            "description": "Размер страницы каталога",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
               "default": 20,
+              "description": "Размер страницы каталога",
               "maximum": 100,
               "minimum": 1,
               "title": "Limit",
@@ -7301,11 +7352,13 @@
             }
           },
           {
+            "description": "Число пропускаемых документов",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
               "default": 0,
+              "description": "Число пропускаемых документов",
               "maximum": 9223372036854775807,
               "minimum": 0,
               "title": "Offset",
@@ -7426,6 +7479,7 @@
         ]
       },
       "post": {
+        "description": "Загрузить оригинал и архивные реквизиты (researcher); нужен title или description.",
         "operationId": "create_document_api_v1_documents_post",
         "requestBody": {
           "content": {
@@ -7561,6 +7615,16 @@
                       }
                     ],
                     "title": "Title"
+                  },
+                  "visibility": {
+                    "default": "shared",
+                    "description": "shared: общий каталог; private: только владелец",
+                    "enum": [
+                      "shared",
+                      "private"
+                    ],
+                    "title": "Visibility",
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -7825,6 +7889,16 @@
                       }
                     ],
                     "title": "Title"
+                  },
+                  "visibility": {
+                    "default": "shared",
+                    "description": "shared: общий каталог; private: только владелец",
+                    "enum": [
+                      "shared",
+                      "private"
+                    ],
+                    "title": "Visibility",
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -8230,6 +8304,16 @@
                       }
                     ],
                     "title": "Title"
+                  },
+                  "visibility": {
+                    "default": "shared",
+                    "description": "shared: общий каталог; private: только владелец",
+                    "enum": [
+                      "shared",
+                      "private"
+                    ],
+                    "title": "Visibility",
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -9813,6 +9897,7 @@
     },
     "/api/v1/documents/{document_id}/process": {
       "post": {
+        "description": "Поставить документ в очередь (researcher). Без обработчика возвращает processing_enabled=false и stage=awaiting_handler.",
         "operationId": "process_api_v1_documents__document_id__process_post",
         "parameters": [
           {
@@ -10424,6 +10509,7 @@
     },
     "/api/v1/jobs/{job_id}": {
       "get": {
+        "description": "Получить состояние задания, доступность обработки и историю попыток.",
         "operationId": "job_status_api_v1_jobs__job_id__get",
         "parameters": [
           {
@@ -11256,6 +11342,85 @@
           }
         ],
         "summary": "Refresh",
+        "tags": [
+          "matching"
+        ]
+      }
+    },
+    "/api/v1/mentions/{mention_id}/matches/assessment": {
+      "post": {
+        "operationId": "assess_api_v1_mentions__mention_id__matches_assessment_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mention_id",
+            "required": true,
+            "schema": {
+              "title": "Mention Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 5,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_score",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Min Score",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Assess",
         "tags": [
           "matching"
         ]

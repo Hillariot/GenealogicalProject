@@ -15,6 +15,7 @@ router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 
 @router.post("/login", response_model=TokenRead | SessionRead)
 async def login(body: LoginRequest, request: Request, response: Response):
+    """Создать сессию. По умолчанию возвращает Bearer-токен; заголовок X-Session-Mode: cookie включает браузерную сессию."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     settings = request.app.state.settings
@@ -60,11 +61,13 @@ async def session(request: Request):
 
 @router.get("/me", response_model=UserRead)
 async def me(user: Principal = Depends(current_user)):
+    """Получить текущую учётную запись и роль по действующей сессии."""
     return UserRead(id=user.id, login=user.login, role=user.role)
 
 
 @router.post("/logout", status_code=204)
 async def logout(request: Request, user: Principal = Depends(current_user)):
+    """Отозвать текущую сессию и удалить браузерную cookie."""
     await AuthService(request.app.state.database, request.app.state.settings).logout(user)
     response = Response(status_code=204, headers={"Cache-Control": "no-store"})
     clear_session_cookie(response, request.app.state.settings)

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, errorText, isAbort } from '../api/client';
 import type { Artifact, Document, Job, StructuredResult } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
+import { canEditDocument } from '../auth/documentAccess';
 import { useDraftGuard } from '../navigation/DraftGuard';
 import {
   currentTextVersion,
@@ -36,6 +37,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
   const processLock = useRef(false);
   const completedJobs = useRef(new Set<string>());
   const { user } = useAuth();
+  const canEdit = canEditDocument(user, document);
   const guard = useDraftGuard();
   const { jobs, error: jobsError, refresh: refreshJobs } = useJobs(document.id, revision);
   const page = pages.find((value) => value.id === pageId) || pages[0];
@@ -132,7 +134,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
   };
   async function startProcessing(action: 'integration' | 'extraction' | { retryJobId: string }) {
     const kind = typeof action === 'string' ? action : 'retry';
-    if (!canStart || processLock.current || user?.role !== 'researcher') return;
+    if (!canStart || processLock.current || !canEdit) return;
     if (kind === 'extraction' && !inputIds) return;
     processLock.current = true;
     setReprocessing(true);
@@ -313,7 +315,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
             <OcrEditor
               key={page.id + ':' + current.id}
               version={current}
-              readOnly={imported}
+              readOnly={imported || !canEdit}
               onRefresh={reload}
               onSaved={(saved) => {
                 setVersions((value) => [saved, ...value.filter((item) => item.id !== saved.id)]);
@@ -357,6 +359,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
       <StructuredReviewPanel
         key={page.id}
         documentId={document.id}
+        readOnly={!canEdit}
         pageId={page.id}
         pageNumber={page.page_number}
         data={extracted}
@@ -377,7 +380,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
       )}
       {!imported && (
         <section className="panel reprocess-panel">
-          {missingText && document.kind !== 'other' && user?.role === 'researcher' && (
+          {missingText && document.kind !== 'other' && canEdit && (
             <button
               className="primary"
               onClick={() => void startProcessing('integration')}
@@ -429,7 +432,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
                   {job.kind} · {job.stage}
                 </span>
                 <JobFeedback job={job} />
-                {user?.role === 'researcher' &&
+                {canEdit &&
                   job.status === 'failed' &&
                   (job.attempt_count < job.max_attempts ? (
                     <button
@@ -450,7 +453,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
             </p>
           )}
           {processError && <ErrorBox message={processError} />}
-          {user?.role === 'researcher' ? (
+          {canEdit ? (
             <button
               className="primary"
               onClick={() => void startProcessing('extraction')}

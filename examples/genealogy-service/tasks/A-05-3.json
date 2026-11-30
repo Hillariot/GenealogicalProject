@@ -1,0 +1,36 @@
+{
+  "id": "A-05-3",
+  "title": "A-05.3 — завершение Backend интеграции Qwen3-8B",
+  "description": "Использовать клиент и NLP EXT-09/EXT-10 без повторной реализации. Проверить nested-конфигурацию API/worker/Compose, независимые NLP-флаги, ошибки модели, сохранение OCR, повторы и неизменность решений. Изменяются apps/api и infra; корневые compose.yaml/.env.example/README обновляются по явному поручению о Docker Compose и настройке внешнего GPU-сервера. devbridge.yaml, контракты и реализация библиотек B/C не меняются. В рабочей папке нет .git; используется локальный workflow. Реальный сервер и production NLP не включать.\nРезультаты: целевые API/Qwen/Compose тесты 38 passed / 2 skipped; библиотека Qwen 87 passed; DevBridge 278 passed / 7 skipped. Полный API: 416 passed с учётом успешного повтора обновлённого теста / 326 skipped / 14 прежних failures, без новых ошибок. Ruff, workspace check и trusted stub-demo passed. Реальные Docker/GPU/PostgreSQL и production не запускались. Отчёт: .verification/a053/verification.json в корне. Руководство: apps/api/docs/qwen-integration.md.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "infra"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Все существующие настройки Qwen передаются в Backend и worker через Compose с безопасными opt-in значениями",
+    "Сохранённые OCR и результаты доступны через существующие API при успехе и сбоях модели",
+    "Одинаковые повторные извлечения не создают лишние версии и не меняют решения",
+    "Независимость этапов, HTTP ошибки, ретраи и сохранение проверены MockTransport без реальной сети"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-30T09:41:40.241822+00:00"
+    }
+  ],
+  "updated_at": "2026-11-30T09:41:41.054699+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

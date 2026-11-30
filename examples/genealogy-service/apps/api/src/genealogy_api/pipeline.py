@@ -455,3 +455,10 @@ def check_configuration(settings):
     weight_inventory(profile.adapter, settings.ocr_weights_root)
     if engine == "tesseract" and shutil.which(profile.adapter.executable) is None:
         raise ValueError("Configured Tesseract executable is unavailable")
+
+
+async def process_extraction(context):
+    """Existing frozen-text NLP pipeline without an OCR provider startup requirement."""
+    if context.kind != "extraction":
+        raise PermanentProcessingError("Extraction-only handler requires an extraction job")
+    return await process(context)

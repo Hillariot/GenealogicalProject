@@ -40,7 +40,7 @@ def matching(api, tmp_path):
     return api
 
 
-def seed_page(m, text, label=None, raw_extraction=None):
+def seed_page(m, text, label=None, raw_extraction=None, *, valid_ocr=False):
     doc = upload(m).json()
     page = doc["pages"][0]["id"]
     token = label or uuid4().hex
@@ -88,6 +88,20 @@ def seed_page(m, text, label=None, raw_extraction=None):
         },
     }
 
+    recognition_data = None
+    if valid_ocr:
+        from types import SimpleNamespace
+
+        from genealogy_api.services.documents import OriginalImageService
+        from test_results import make_payload
+
+        ctx = SimpleNamespace(
+            attempt_id=attempt_id,
+            document_id=doc["id"],
+            originals=OriginalImageService(m.database, m.storage),
+        )
+        recognition_data = make_payload(m, ctx, page, text=text)
+
     async def write():
         async with m.database.transaction() as s:
             await m.results._record(
@@ -99,7 +113,8 @@ def seed_page(m, text, label=None, raw_extraction=None):
                 {
                     "stage": "recognition",
                     "source_snapshot": snapshot,
-                    "data": {
+                    "data": recognition_data
+                    or {
                         "status": "completed",
                         "quality_status": "not_evaluated",
                         "processing_id": token,

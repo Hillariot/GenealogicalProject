@@ -281,7 +281,12 @@ def test_one_extraction_failure_keeps_other_pages_and_retry_has_no_effective_dup
     monkeypatch.setattr(pipeline, "extract_page", original)
     _, delivery = execute(r, doc, "extraction")
     after = artifacts(r, doc)
-    assert after["total"] == 8
+    # Identical frozen-input extractions on pages 1 and 3 are reused.
+    # Only the formerly failed page publishes a new result.
+    assert after["total"] == before["total"] + 1
+    old_ids = {artifact["id"] for artifact in before["artifacts"]}
+    added = [artifact for artifact in after["artifacts"] if artifact["id"] not in old_ids]
+    assert len(added) == 1 and added[0]["kind"] == "extraction" and added[0]["page_id"] == second
     for artifact in before["artifacts"]:
         assert (
             r.client.get(f"/api/v1/documents/{doc['id']}/results/{artifact['id']}").json()

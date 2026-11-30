@@ -225,3 +225,17 @@ it('does not send an invalid file or create an OCR request', () => {
   expect(upload).not.toHaveBeenCalled();
   expect(screen.getByRole('alert')).toHaveTextContent('Неподдерживаемый формат файла');
 });
+
+it('sends selected private visibility only for a new document', async () => {
+  const upload = vi.spyOn(api, 'upload').mockResolvedValue(document);
+  renderForm();
+  await userEvent.upload(
+    screen.getByLabelText(/Скан документа/),
+    new File(['png'], 'scan.png', { type: 'image/png' }),
+  );
+  await userEvent.type(screen.getByLabelText('Название документа'), 'Private source');
+  await userEvent.selectOptions(screen.getByLabelText('Доступ к документу'), 'private');
+  fireEvent.submit(screen.getByRole('form'));
+  await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+  expect(upload.mock.calls[0][0].get('visibility')).toBe('private');
+});

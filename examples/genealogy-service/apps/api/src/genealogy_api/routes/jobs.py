@@ -17,12 +17,13 @@ router = APIRouter(
 
 def service(request):
     return JobQueueService(
-        request.app.state.database, request.app.state.file_storage, request.app.state.settings
+        request.state.database, request.app.state.file_storage, request.app.state.settings
     )
 
 
 @router.post("/documents/{document_id}/process", response_model=JobRead, status_code=202)
 async def process(document_id: str, request: Request, body: ProcessRequest | None = None):
+    """Поставить документ в очередь (researcher). Без обработчика возвращает processing_enabled=false и stage=awaiting_handler."""
     return await service(request).request(document_id, (body or ProcessRequest()).kind)
 
 
@@ -37,6 +38,7 @@ async def reprocess_page(document_id: str, page_id: str, request: Request):
 
 @router.get("/jobs/{job_id}", response_model=JobRead)
 async def job_status(job_id: str, request: Request):
+    """Получить состояние задания, доступность обработки и историю попыток."""
     return await service(request).get(job_id)
 
 

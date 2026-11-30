@@ -173,7 +173,15 @@ class DocumentDeletionService:
             "relation_revisions": revisions,
             "relation_runs": run_ids,
         }
-        session.add(DocumentDeletion(document_id=document_id, actor_id=actor.id))
+        document = await DocumentRepository(session).get(document_id)
+        session.add(
+            DocumentDeletion(
+                document_id=document_id,
+                actor_id=actor.id,
+                visibility=document.visibility,
+                owner_id=document.owner_id,
+            )
+        )
         await session.flush()
         entries = [
             {"document_id": document_id, "table_name": name, "row_id": value}

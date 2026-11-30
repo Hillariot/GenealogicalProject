@@ -82,5 +82,5 @@ it('lets a viewer search within a document and hides upload and processing', asy
 it('uses the existing missing-document error instead of another viewer route', async () => {
   const click = start(false, true);
   await click();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Запись не найдена.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Запись не найдена или недоступна.');
 });

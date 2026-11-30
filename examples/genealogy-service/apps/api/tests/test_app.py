@@ -185,14 +185,15 @@ def test_deployment_factory_has_no_public_documentation(monkeypatch, tmp_path):
     from pathlib import Path
 
     dockerfile = Path(__file__).resolve().parents[1] / "Dockerfile"
-    command = next(
+    command = [
         line[4:]
         for line in dockerfile.read_text(encoding="utf-8").splitlines()
         if line.startswith("CMD ")
-    )
+    ][-1]
     argv = json.loads(command)
     assert argv[0] == "uvicorn" and "--factory" in argv
     module, name = argv[1].split(":")
+    monkeypatch.setenv("DOCS_ENABLED", "false")
     monkeypatch.setenv("POSTGRES_PASSWORD", "test-only-docs-factory")
     monkeypatch.setenv("FILE_STORAGE_ROOT", str(tmp_path / "originals"))
     monkeypatch.setenv("RESULT_STORAGE_ROOT", str(tmp_path / "results"))

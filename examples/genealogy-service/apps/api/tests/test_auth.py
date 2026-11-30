@@ -245,7 +245,10 @@ def test_migration_from_0003_preserves_existing_users_and_results(empty_store):
         assert c.scalar(select(ArtifactPayload.payload)) == {"retained": "unchanged"}
         assert c.scalar(select(ArtifactVersion.id)) == "legacy-result"
         assert c.scalar(select(func.count()).select_from(AuthSession)) == 0
-        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0012_openlist_imports"
+        assert (
+            c.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0014_a052_job_page_integrity"
+        )
 
 
 def test_database_errors_are_safe_and_unknown_paths_are_not_logged(api, monkeypatch, caplog):

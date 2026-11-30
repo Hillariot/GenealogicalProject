@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     openlist_max_record_calls: int = Field(default=5, ge=1, le=50)
     openlist_max_concurrent_operations: int = Field(default=2, ge=1, le=8)
 
+    # Public documentation is opt-in; the root local Compose enables it.
+    docs_enabled: bool = False
+
     app_name: str = "Genealogy API"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: list[str] = ["http://localhost:3000"]

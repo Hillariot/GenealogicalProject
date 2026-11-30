@@ -47,6 +47,8 @@ def page_read(page: DocumentPage, original: StoredFile) -> PageRead:
 
 def document_read(document: Document) -> DocumentRead:
     return DocumentRead(
+        visibility=document.visibility,
+        owner_id=document.owner_id,
         id=document.id,
         kind=document.kind,
         title=document.title,
@@ -107,8 +109,14 @@ class DocumentService:
         except Exception:
             logger.error("Upload compensation incomplete; pending intent retained")
 
-    async def new_document(self, session, metadata: DocumentUpload, document_id=None):
+    async def new_document(
+        self, session, metadata: DocumentUpload, document_id=None, *, author_id=None
+    ):
+        if metadata.visibility == "private" and author_id is None:
+            raise ServiceError(403, "Private documents require an authenticated owner")
         document = Document(
+            visibility=metadata.visibility,
+            owner_id=author_id,
             kind=metadata.kind,
             title=metadata.title
             if metadata.title and metadata.title.strip()
@@ -182,6 +190,9 @@ class DocumentService:
             import_id = stable_id("gedcom-import", author_id, confirmed.digest)
         elif confirmed:
             import_id = stable_id("tabular-import", author_id, confirmed.review_sha256)
+        if import_id and metadata.visibility == "private":
+            # A private import must never replay a previously shared import.
+            import_id = stable_id("private-import", import_id)
         staged = (
             await run_in_threadpool(self.storage.stage, source, text_mime=expected_mime)
             if source_upload
@@ -204,7 +215,9 @@ class DocumentService:
                 await repository.lock_upload(staged.metadata.key)
                 if document_id is None:
                     assert isinstance(metadata, DocumentUpload)
-                    document = await self.new_document(session, metadata, import_id)
+                    document = await self.new_document(
+                        session, metadata, import_id, author_id=author_id
+                    )
                 else:
                     document = await repository.lock_document(document_id)
                     if document is None:

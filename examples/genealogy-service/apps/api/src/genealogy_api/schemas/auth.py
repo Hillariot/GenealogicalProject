@@ -6,8 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    login: str = Field(min_length=1, max_length=255)
-    password: SecretStr = Field(min_length=1, max_length=1024)
+    login: str = Field(min_length=1, max_length=255, description="Логин, созданный оператором")
+    password: SecretStr = Field(min_length=1, max_length=1024, description="Пароль учётной записи")
 
 
 class UserRead(BaseModel):

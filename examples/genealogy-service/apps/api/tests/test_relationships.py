@@ -700,9 +700,11 @@ def test_migration_0005_to_0006_preserves_existing_ledgers(empty_store):
                 id="reviewer", login="retained", role="researcher", password_hash="retained-hash"
             )
         )
+        # Seed the historical schema without defaults from the current ORM.
         c.execute(
-            Document.__table__.insert().values(
-                id="doc", kind="metric_book", title="Retained document", source_id="src"
+            text(
+                "INSERT INTO documents(id,kind,title,source_id) "
+                "VALUES ('doc','metric_book','Retained document','src')"
             )
         )
         for fid in ("original", "ocr-file", "extraction-file"):
@@ -816,10 +818,20 @@ def test_migration_0005_to_0006_preserves_existing_ledgers(empty_store):
             MatchRevision,
             MatchDecision,
         ]
-        before = {t.__tablename__: list(c.execute(select(t.__table__)).mappings()) for t in tables}
+        from sqlalchemy import MetaData, Table
+
+        historical = MetaData()
+        projections = {
+            t.__tablename__: Table(t.__tablename__, historical, autoload_with=c) for t in tables
+        }
+        before = {
+            name: list(c.execute(select(table)).mappings()) for name, table in projections.items()
+        }
         command.upgrade(cfg, "head")
         command.upgrade(cfg, "head")
-        after = {t.__tablename__: list(c.execute(select(t.__table__)).mappings()) for t in tables}
+        after = {
+            name: list(c.execute(select(table)).mappings()) for name, table in projections.items()
+        }
         assert after == before
 
 

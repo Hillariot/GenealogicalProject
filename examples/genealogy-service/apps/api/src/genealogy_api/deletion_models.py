@@ -8,6 +8,12 @@ from genealogy_api.models import Base, Created
 
 class DocumentDeletion(Created, Base):
     __tablename__ = "document_deletions"
+    __table_args__ = (
+        CheckConstraint("visibility IN ('shared', 'private')", name="visibility"),
+        CheckConstraint("visibility <> 'private' OR owner_id IS NOT NULL", name="private_owner"),
+    )
+    visibility: Mapped[str] = mapped_column(String(10), default="shared", server_default="shared")
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     document_id: Mapped[str] = mapped_column(Text, primary_key=True)
     actor_id: Mapped[str] = mapped_column(Text)
 

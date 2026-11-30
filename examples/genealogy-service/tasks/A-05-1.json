@@ -1,0 +1,37 @@
+{
+  "id": "A-05-1",
+  "title": "A-05.1 — единые стандарты и локальный запуск Истоков",
+  "description": "Использовать существующие FastAPI, React, worker и dispatcher. Добавить управляемые Swagger UI/OpenAPI, корневой локальный Compose с Alembic и конфигурацией без моделей, документацию и автоматические проверки. Корневые README.md, compose.yaml и .env.example изменяются по прямому поручению пользователя вне области вложенного управляемого проекта. devbridge.yaml и контракты не изменяются. Рабочая папка не содержит .git; исходная вложенная архивная копия не изменяется.\nПроверки A-05.1: новые тесты 10 passed / 1 skipped (Docker CLI отсутствует); конфигурация/OpenAPI/миграции 47 passed / 29 skipped; DevBridge 278 passed / 7 skipped; Ruff и workspace check пройдены. Исправлен существующий тест выбора CMD Dockerfile. Оставшиеся 14 сбоев полного backend-набора в test_ocr_documents.py/test_results.py воспроизведены на исходной копии с проверенными по snapshot SHA-256. Docker build/up и развёртывание на сервере не выполнялись. Подробные локальные результаты: .verification/a051/verification.json в корне репозитория.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web",
+    "infra"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Документация FastAPI формируется из маршрутов и отключается конфигурацией",
+    "Корневой Compose запускает существующие компоненты после миграций и сохраняет данные",
+    "README описывает приложение, роли, тестовые записи и REST, сохраняя DevBridge",
+    "Автоматические проверки конфигурации, OpenAPI и Compose пройдены либо ограничения явно зафиксированы"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-11-30T08:00:25.965631+00:00"
+    }
+  ],
+  "updated_at": "2026-11-30T08:00:26.846962+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

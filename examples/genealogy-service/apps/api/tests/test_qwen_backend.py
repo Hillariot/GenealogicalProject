@@ -1,0 +1,414 @@
+"""Existing llama.cpp client -> real worker/storage -> authenticated REST; no network."""
+
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+import yaml
+from genealogy_api import dispatcher, pipeline, worker
+from genealogy_api.config import Settings
+from genealogy_api.models import JobOutbox, MatchDecision, ProcessingJobAttempt
+from genealogy_api.services import matches
+from genealogy_extraction.qwen import QwenClient, QwenSettings
+from pydantic import ValidationError
+from sqlalchemy import func, select
+from test_database import empty_store as empty_store
+from test_database import store as store
+from test_extraction_pipeline import artifacts, document
+from test_matches import matching as matching
+from test_queue import run
+from test_qwen_pipeline import morphology_when_available as morphology_when_available
+from test_remote_ocr import gateway_page, install_transport, remote_settings
+from test_results import api as api
+from test_results import q as q
+from test_results import r as r
+
+ROOT = Path(__file__).resolve().parents[5]
+NAME = "Петровъ Иванъ Петровичъ"
+TEXT = NAME + " родился 1860 года."
+
+
+@pytest.fixture
+def redis_endpoint():
+    return None, False
+
+
+class LlamaAPI:
+    def __init__(self):
+        self.mode = "success"
+        self.chat = []
+        self.requests = []
+        self.fail_second_page = False
+
+    def __call__(self, request):
+        self.requests.append(request)
+        if self.mode == "connection":
+            raise httpx.ConnectError("private upstream detail", request=request)
+        if request.url.path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "formatted prompt"})
+        if request.url.path == "/tokenize":
+            return httpx.Response(
+                200, json={"tokens": list(range(4096)) if self.mode == "context" else [1, 2]}
+            )
+        assert request.url.path == "/v1/chat/completions"
+        body = json.loads(request.content)
+        source = json.loads(body["messages"][1]["content"].removesuffix("\n/no_think"))
+        self.chat.append(source)
+        if self.mode == "timeout":
+            raise httpx.ReadTimeout("private timeout detail", request=request)
+        if self.mode == "unavailable" or (self.fail_second_page and len(self.chat) == 2):
+            return httpx.Response(503, json={"error": "private model detail"})
+        if self.mode == "busy_once" and len(self.chat) == 1:
+            return httpx.Response(429, json={"error": "busy"})
+        if self.mode == "invalid_envelope":
+            return httpx.Response(200, content=b"not JSON")
+        if "left" in source:
+            result = {"decision": "uncertain", "supporting": [], "conflicts": []}
+        else:
+            result = {
+                "mentions": [{"id": "p1", "name": NAME, "quote": NAME}],
+                "facts": [
+                    {
+                        "subject": "p1",
+                        "related": None,
+                        "value": "1860 года",
+                        "predicate": "birth_date",
+                        "quote": TEXT,
+                    }
+                ],
+            }
+        content = "{" if self.mode == "invalid_json" else json.dumps(result, ensure_ascii=False)
+        return httpx.Response(
+            200, json={"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+        )
+
+
+@pytest.fixture
+def nlp(r, monkeypatch):
+    settings = remote_settings(
+        file_storage_root=r.settings.file_storage_root,
+        result_storage_root=r.settings.result_storage_root,
+        qwen=QwenSettings(url="http://nlp.internal:8080/v1", retries=0),
+        nlp_extraction_enabled=True,
+        nlp_matching_enabled=False,
+        processing_max_attempts=1,
+        retry_base_seconds=0,
+        retry_max_seconds=0,
+        job_lease_seconds=3600,
+        job_heartbeat_seconds=1,
+    )
+    r.settings = r.service.settings = r.results.settings = r.app.state.settings = settings
+    r.llama = LlamaAPI()
+    r.ocr_calls = []
+    r.ocr_texts = [TEXT]
+
+    def ocr(request):
+        r.ocr_calls.append(request)
+        return httpx.Response(
+            200, json=gateway_page(r.ocr_texts[min(len(r.ocr_calls) - 1, len(r.ocr_texts) - 1)])
+        )
+
+    install_transport(monkeypatch, ocr)
+    client = QwenClient(settings.qwen, transport=httpx.MockTransport(r.llama))
+    monkeypatch.setattr(pipeline, "qwen_client", lambda settings: client)
+    monkeypatch.setattr(matches, "qwen_client", lambda settings: client)
+    r.qwen_client = client
+    return r
+
+
+def delivery(app, job_id):
+    with app.engine.connect() as connection:
+        return connection.scalar(
+            select(JobOutbox.id)
+            .join(ProcessingJobAttempt, ProcessingJobAttempt.id == JobOutbox.attempt_id)
+            .where(ProcessingJobAttempt.job_id == job_id)
+            .order_by(ProcessingJobAttempt.attempt_number.desc())
+            .limit(1)
+        )
+
+
+def start(app, doc, *, kind="integration", completed=True):
+    response = app.client.post(f"/api/v1/documents/{doc['id']}/process", json={"kind": kind})
+    assert response.status_code == 202, response.text
+    job_id = response.json()["id"]
+    assert run(worker.run_delivery(delivery(app, job_id), app.service)) is completed
+    return app.client.get(f"/api/v1/jobs/{job_id}").json()
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize(
+    "mode,code",
+    [
+        ("timeout", "QWEN_UNAVAILABLE"),
+        ("connection", "QWEN_UNAVAILABLE"),
+        ("unavailable", "QWEN_UNAVAILABLE"),
+        ("context", "QWEN_CONTEXT_EXCEEDED"),
+        ("invalid_json", "QWEN_INVALID_OUTPUT"),
+        ("invalid_envelope", "QWEN_INVALID_OUTPUT"),
+    ],
+)
+def test_model_errors_preserve_ocr_and_expose_only_safe_errors(nlp, mode, code, caplog):
+    app = nlp
+    app.llama.mode = mode
+    doc = document(app, replay=False, kind="metric_book")
+    job = start(app, doc, completed=False)
+    assert job["attempts"][0]["failure_code"] == code
+    saved = artifacts(app, doc)
+    assert saved["total"] == 1 and saved["artifacts"][0]["kind"] == "recognition"
+    response = app.client.get(f"/api/v1/documents/{doc['id']}/ocr")
+    assert (
+        response.status_code == 200
+        and response.json()["pages"][0]["result"]["recognized_text"] == TEXT
+    )
+    public = json.dumps(job) + response.text + caplog.text
+    assert "private upstream detail" not in public and "private model detail" not in public
+    assert "private timeout detail" not in public
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_existing_http_client_retries_capacity_failure_and_saves_real_results(nlp, monkeypatch):
+    app = nlp
+    settings = app.settings.model_copy(
+        update={"qwen": app.settings.qwen.model_copy(update={"retries": 1})}
+    )
+    app.settings = app.service.settings = app.app.state.settings = settings
+    client = QwenClient(settings.qwen, transport=httpx.MockTransport(app.llama))
+    monkeypatch.setattr(pipeline, "qwen_client", lambda settings: client)
+    monkeypatch.setattr("genealogy_extraction.qwen.sleep", lambda _: None)
+    app.llama.mode = "busy_once"
+    doc = document(app, replay=False, kind="metric_book")
+    job = start(app, doc)
+    assert job["status"] == "completed" and len(app.llama.chat) == 2
+    saved = artifacts(app, doc)
+    assert saved["total"] == 2
+    extraction = next(row for row in saved["artifacts"] if row["kind"] == "extraction")
+    assert extraction["payload"]["data"]["facts"][0]["status"] == "proposed"
+    structured = app.client.get(f"/api/v1/documents/{doc['id']}/structured")
+    assert structured.status_code == 200 and structured.json()["pages"][0]["facts"]
+    for request in app.llama.requests:
+        assert request.url.host == "nlp.internal"
+        assert request.extensions["timeout"]["read"] == settings.qwen.timeout_seconds
+        assert request.extensions["timeout"]["connect"] == settings.qwen.connect_timeout_seconds
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_worker_retry_reuses_successful_pages_and_ocr(nlp):
+    app = nlp
+    settings = app.settings.model_copy(update={"processing_max_attempts": 2})
+    app.settings = app.service.settings = app.app.state.settings = settings
+    app.llama.fail_second_page = True
+    doc = document(app, count=2, replay=False, kind="metric_book")
+    job = start(app, doc, completed=False)
+    before = artifacts(app, doc)
+    assert before["total"] == 3
+    assert job["attempt_count"] == 2 and job["status"] == "queued"
+    app.llama.fail_second_page = False
+    assert run(worker.run_delivery(delivery(app, job["id"]), app.service, pipeline.process))
+    after = artifacts(app, doc)
+    assert after["total"] == 4
+    assert {row["id"] for row in before["artifacts"]} <= {row["id"] for row in after["artifacts"]}
+    assert len(app.ocr_calls) == 2 and len(app.llama.chat) == 3
+    assert not run(worker.run_delivery(delivery(app, job["id"]), app.service, pipeline.process))
+    assert artifacts(app, doc) == after and len(app.llama.chat) == 3
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_frozen_reextraction_reuses_identical_result_and_keeps_confirmed_decision(nlp):
+    app = nlp
+    a, b = (
+        document(app, replay=False, kind="metric_book"),
+        document(app, replay=False, kind="metric_book"),
+    )
+    start(app, a)
+    start(app, b)
+    mention = app.client.get("/api/v1/mentions", params={"document_id": a["id"]}).json()["items"][
+        0
+    ]["mention_id"]
+    pairs = app.client.post(f"/api/v1/mentions/{mention}/matches", json={})
+    assert pairs.status_code == 200 and pairs.json()["match_ids"], pairs.text
+    pid = pairs.json()["match_ids"][0]
+    detail = app.client.get(f"/api/v1/matches/{pid}").json()
+    decision = app.client.post(
+        f"/api/v1/matches/{pid}/decision",
+        json={"action": "confirm", "revision_id": detail["revision_id"]},
+    )
+    assert decision.status_code == 200, decision.text
+    confirmed = app.client.get(f"/api/v1/matches/{pid}").json()
+    before = artifacts(app, a)
+    start(app, a, kind="extraction")
+    assert artifacts(app, a) == before
+    assert app.client.get(f"/api/v1/matches/{pid}").json() == confirmed
+    with app.engine.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(MatchDecision)) == 1
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize(
+    "extract_enabled,match_enabled", [(False, False), (True, False), (False, True), (True, True)]
+)
+def test_nlp_flags_control_independent_existing_stages(nlp, extract_enabled, match_enabled):
+    app = nlp
+    a, b = (
+        document(app, replay=False, kind="metric_book"),
+        document(app, replay=False, kind="metric_book"),
+    )
+    start(app, a)
+    start(app, b)
+    mention = app.client.get("/api/v1/mentions", params={"document_id": a["id"]}).json()["items"][
+        0
+    ]["mention_id"]
+    settings = app.settings.model_copy(
+        update={"nlp_extraction_enabled": extract_enabled, "nlp_matching_enabled": match_enabled}
+    )
+    app.settings = app.service.settings = app.app.state.settings = settings
+    before = len(app.llama.chat)
+    assessment = app.client.post(
+        f"/api/v1/mentions/{mention}/matches/assessment", params={"limit": 1}
+    )
+    assert assessment.status_code == (200 if match_enabled else 503), assessment.text
+    assert len(app.llama.chat) == before + int(match_enabled)
+    if match_enabled:
+        assert assessment.json()["items"][0]["status"] == "proposed"
+    before = len(app.llama.chat)
+    job = start(app, a, kind="extraction", completed=extract_enabled)
+    assert len(app.llama.chat) == before + int(extract_enabled)
+    if not extract_enabled:
+        assert job["attempts"][0]["failure_code"] == "NLP_EXTRACTION_DISABLED"
+
+
+def test_all_existing_qwen_settings_reach_api_worker_and_dispatcher(monkeypatch):
+    values = {
+        "URL": "http://nlp.internal:8080/v1",
+        "MODEL": "qwen-custom",
+        "CONTEXT_TOKENS": "8192",
+        "MAX_TOKENS": "2048",
+        "TEMPERATURE": "0.2",
+        "TIMEOUT_SECONDS": "90",
+        "CONNECT_TIMEOUT_SECONDS": "4",
+        "RETRIES": "2",
+        "PARALLEL_REQUESTS": "2",
+        "JSON_MODE": "object",
+    }
+    for key, value in values.items():
+        monkeypatch.setenv("QWEN__" + key, value)
+    settings = [
+        factory(_env_file=None, postgres_password="config-test")
+        for factory in (Settings, worker.Settings, dispatcher.Settings)
+    ]
+    assert settings[0].qwen == settings[1].qwen == settings[2].qwen
+    assert (
+        settings[0].qwen.url == "http://nlp.internal:8080"
+        and settings[0].qwen.model == "qwen-custom"
+    )
+    for key in values:
+        assert getattr(settings[0].qwen, key.lower()) == getattr(
+            QwenSettings(**{key.lower(): value for key, value in values.items()}), key.lower()
+        )
+    with pytest.raises(ValidationError):
+        QwenSettings(context_tokens=1024, max_tokens=1024)
+    with pytest.raises(ValidationError):
+        QwenSettings(url="http://user:password@nlp.internal")
+
+
+def test_compose_forwards_qwen_settings_and_keeps_local_nlp_opt_in():
+    root = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+    infra = yaml.safe_load(
+        (ROOT / "examples/genealogy-service/infra/compose.yaml").read_text(encoding="utf-8")
+    )
+    fields = {"QWEN__" + name.upper() for name in QwenSettings.model_fields}
+    for compose in (root, infra):
+        for name in ("api", "worker", "dispatcher"):
+            env = compose["services"][name]["environment"]
+            assert fields <= env.keys()
+            assert {key: env[key] for key in fields} == {
+                key: compose["services"]["api"]["environment"][key] for key in fields
+            }
+            assert env["QWEN__URL"] == "${QWEN__URL:-}"
+            assert env["NLP_EXTRACTION_ENABLED"] == "${NLP_EXTRACTION_ENABLED:-false}"
+            assert env["NLP_MATCHING_ENABLED"] == "${NLP_MATCHING_ENABLED:-false}"
+    assert "qwen" not in root["services"]
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_saved_text_worker_needs_no_ocr_gateway_and_changed_text_gets_new_version(nlp):
+    app = nlp
+    doc = document(app, replay=False, kind="metric_book")
+    start(app, doc)
+    before = artifacts(app, doc)
+    values = app.settings.model_dump()
+    values.update(
+        processing_handler="genealogy_api.pipeline:process_extraction",
+        ocr_node_url=None,
+        ocr_node_token=None,
+    )
+    settings = Settings(_env_file=None, **values)
+    app.settings = app.service.settings = app.app.state.settings = settings
+    start(app, doc, kind="extraction")
+    assert artifacts(app, doc) == before and len(app.ocr_calls) == 1
+    original = next(row for row in before["artifacts"] if row["kind"] == "recognition")
+    corrected = app.client.post(
+        f"/api/v1/documents/{doc['id']}/results/{original['id']}/corrections",
+        json={
+            "correction_id": "nlp-current-text",
+            "based_on_sha256": original["sha256"],
+            "text": TEXT + " Проверено исследователем.",
+        },
+    )
+    assert corrected.status_code == 201, corrected.text
+    start(app, doc, kind="extraction")
+    after = artifacts(app, doc)
+    assert after["total"] == 4 and len(app.ocr_calls) == 1
+    assert any(
+        row["kind"] == "extraction" and row["parent_version_id"] == corrected.json()["id"]
+        for row in after["artifacts"]
+    )
+    unsupported = start(app, doc, kind="recognition", completed=False)
+    assert unsupported["attempts"][0]["failure_code"] == "HANDLER_PERMANENT"
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_identical_reextraction_reuses_both_pages_of_continued_record(nlp):
+    app = nlp
+    app.ocr_texts = ["Запись №12. Рождение\n" + TEXT, "Продолжение записи №12. Рождение\n" + TEXT]
+    doc = document(app, count=2, replay=False, kind="metric_book")
+    start(app, doc)
+    before = artifacts(app, doc)
+    pages = sorted(
+        (row for row in before["artifacts"] if row["kind"] == "extraction"),
+        key=lambda row: row["payload"]["data"]["request"]["page_number"],
+    )
+    assert len(pages) == 2
+    first, second = (row["payload"]["data"]["records"][0] for row in pages)
+    assert second["continuation_of"] and first["id"] == second["id"]
+    start(app, doc, kind="extraction")
+    assert artifacts(app, doc) == before and len(app.ocr_calls) == 2
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize(
+    "mode", ["timeout", "connection", "unavailable", "context", "invalid_json", "invalid_envelope"]
+)
+def test_matching_model_errors_return_safe_http_without_changing_results(nlp, mode):
+    app = nlp
+    a, b = (
+        document(app, replay=False, kind="metric_book"),
+        document(app, replay=False, kind="metric_book"),
+    )
+    start(app, a)
+    start(app, b)
+    mention = app.client.get("/api/v1/mentions", params={"document_id": a["id"]}).json()["items"][
+        0
+    ]["mention_id"]
+    before = artifacts(app, a), artifacts(app, b)
+    app.app.state.settings = app.settings.model_copy(update={"nlp_matching_enabled": True})
+    app.llama.mode = mode
+    response = app.client.post(
+        f"/api/v1/mentions/{mention}/matches/assessment", params={"limit": 1}
+    )
+    expected = 422 if mode == "context" else 502 if mode.startswith("invalid_") else 503
+    assert response.status_code == expected, response.text
+    assert "private" not in response.text
+    assert (artifacts(app, a), artifacts(app, b)) == before
+    with app.engine.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(MatchDecision)) == 0

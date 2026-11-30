@@ -13,44 +13,39 @@ EXT-06 details, partial-page recovery and independent control-report preparation
 [extraction pipeline](docs/extraction-pipeline.md). Actual checks and limitations:
 [EXT-06 report](EXT-06-report.md). No extra service or frontend is required.
 
-## Local Docker launch (PowerShell, from repository root)
+## Local Docker launch
 
-Requires Docker Engine / Docker Desktop with Linux containers and Compose v2.
+From the repository root, run `docker compose up --build`. This starts the existing
+React/Nginx frontend, FastAPI backend, PostgreSQL, Redis, worker and dispatcher.
+A one-shot `migrate` service applies `alembic upgrade head` before backend processes start.
+Named volumes retain database rows, originals and results between runs.
 
-```powershell
-cd examples/genealogy-service/infra
-Copy-Item .env.example .env
-# Set a disposable POSTGRES_PASSWORD in .env before continuing.
-docker compose up -d --wait postgres redis
-docker compose run --rm --no-deps api alembic upgrade head
-docker compose up --build -d api dispatcher worker
-docker compose ps
-Invoke-RestMethod http://localhost:8000/health/live
-Invoke-RestMethod http://localhost:8000/health/ready
-```
+Frontend: http://localhost:3000. API: http://localhost:8000.
+Swagger UI: http://localhost:8000/docs. OpenAPI: http://localhost:8000/openapi.json.
+The root local Compose explicitly enables `DOCS_ENABLED=true`; `Settings` defaults to
+false, so production and the existing infra configuration keep public documentation off.
+Set `DOCS_ENABLED=false` in the root `.env` and recreate the API to disable both endpoints.
+ReDoc and the unused OAuth redirect stay disabled in either mode.
 
-Public documentation is disabled: `/docs`, `/redoc`, `/openapi.json` and the OAuth redirect return 404.
-GET http://localhost:8000/api/v1 returns the actual service name and version.
-Internal contract generation remains available through `create_app(...).openapi()` and the existing `apps/web/scripts/export_openapi.py`; no schema is served over HTTP.
+No `.env`, GPU, model weights, external API or production secrets are required for the
+root local configuration. Processing stays disabled and jobs report `awaiting_handler`.
+Create test accounts with `docker compose exec api python -m genealogy_api.users create
+--login viewer-test --role viewer` (and similarly for `researcher`). Passwords are prompted.
+See the [root README](../../../../README.md) for complete instructions and REST examples.
 
-`/health/live` returns 200 when the API can serve requests, independent of dependencies.
-`/health/ready` compares all PostgreSQL Alembic revisions with the deployed migration heads and executes Redis PING concurrently, with per-dependency
-limits. Both must pass for 200; otherwise it returns 503 and per-dependency `unavailable`.
-Failures recover automatically on the next request. Internal connection details are never returned.
-Compose waits for database/cache healthchecks before starting the API.
+`/health/live` checks the process; `/health/ready` verifies migration heads, PostgreSQL
+and Redis. The latter returns 503 while dependencies are unavailable.
+`docker compose down` preserves data; `docker compose down --volumes` deletes it.
+Changing database credentials does not change the password in an existing database volume.
 
-Only the API port is published, on loopback. PostgreSQL and Redis use the internal Compose network.
-The API runs as a non-root user. Named volumes `postgres_data`, `redis_data`, and `files_data`
-persist across rebuilds and `docker compose down`. A-01.3 stores immutable originals in the existing
-`files_data` volume at `/data/files`; no user filenames become server paths.
+The separate `infra/compose*.yaml` files remain available for explicit OCR and release
+configurations; their required credentials and manual migration procedures still apply.
 
-```powershell
-docker compose logs -f api
-docker compose down
-```
+## Qwen3-8B / llama.cpp
 
-`docker compose down --volumes` deletes all local data; use it only when intentionally resetting.
-Changing database credentials in .env does not update an already initialized PostgreSQL volume.
+Existing EXT-09/EXT-10 client, extraction and matching are reused. Both Compose configurations
+forward all nested Qwen settings; NLP stages remain independently opt-in. Frozen-text
+extraction can run without an OCR gateway. See [configuration, REST, failures and retries](docs/qwen-integration.md).
 
 ## Configuration
 
@@ -61,6 +56,7 @@ Environment variables take precedence over `.env`. The sample password is for lo
 |---|---|---|
 | API_PORT | 8000 | Host port (Compose only) |
 | APP_NAME | Genealogy API | OpenAPI/service title |
+| DOCS_ENABLED | false (true in root local Compose) | Serve `/docs` and `/openapi.json` |
 | LOG_LEVEL | INFO | DEBUG, INFO, WARNING, ERROR, CRITICAL |
 | CORS_ORIGINS | ["http://localhost:3000"] | JSON array of allowed web origins |
 | POSTGRES_HOST | postgres in Compose; localhost directly | PostgreSQL hostname |
@@ -119,3 +115,12 @@ Health migration-head checks, optional RapidOCR Docker target, Central smoke che
 ## Archive search
 
 Researcher-only `POST /api/v1/archive-search` reuses C-03.1–C-03.5 in this application. See [request/response, authorization, pagination and C-01 review](docs/archive-search.md).
+
+
+## Document privacy (A-05.2)
+
+New documents accept multipart `visibility=shared|private`, defaulting to shared.
+The server sets the owner from the current session. Private pages, originals,
+results, jobs, search hits and derived evidence are isolated by the request database;
+`viewer` remains read-only. Existing documents keep shared visibility.
+See [ownership, migrations and API access](docs/document-access.md).

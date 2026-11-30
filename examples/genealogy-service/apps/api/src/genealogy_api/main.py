@@ -110,9 +110,19 @@ def create_app(
         title=settings.app_name,
         version=__version__,
         lifespan=lifespan,
-        docs_url=None,
+        description=(
+            "REST API сервиса «Истоки»: исторические документы, упоминания, "
+            "персоны и подтверждаемые исследователем связи. "
+            "Войдите через POST /api/v1/auth/login и укажите access_token в Authorize. "
+            "Общие документы видны авторизованным пользователям, приватные — только владельцу. "
+            "viewer читает доступные документы и выполняет поисковые запросы; "
+            "researcher также загружает документы и подтверждает изменения. "
+            "При выключенной обработке задания ожидают обработчик (awaiting_handler). "
+            "Публичные Swagger UI и OpenAPI отключаются через DOCS_ENABLED=false."
+        ),
+        docs_url="/docs" if settings.docs_enabled else None,
         redoc_url=None,
-        openapi_url=None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
         swagger_ui_oauth2_redirect_url=None,
         responses={422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}},
     )

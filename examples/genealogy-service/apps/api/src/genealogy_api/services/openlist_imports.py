@@ -226,13 +226,22 @@ class OpenListImportService:
     async def write_evidence(self, session, card, user, review, staged, selected, receipt_id, plan):
         repository = DocumentRepository(session)
         await repository.lock_upload(staged.metadata.key)
+        # Keep evidence imported from a private local comparison private as well.
+        from genealogy_api.models import Document
+
+        local_document = None
+        if review.document_id is not None:
+            local_document = await session.get(Document, review.document_id)
+            if local_document is None:
+                raise ServiceError(404, "Document not found")
         metadata = DocumentUpload(
+            visibility=local_document.visibility if local_document else "shared",
             kind="other",
             title=f"{card.source_name}: {card.record.source.title}",
             description=f"Карточка {review.external_page_id}, редакция {review.revision_id}",
         )
         document = await self.documents.new_document(
-            session, metadata, stable_id("openlist-import-document", receipt_id)
+            session, metadata, stable_id("openlist-import-document", receipt_id), author_id=user.id
         )
         document.source_id = stable_id("source", document.id)
         page, original = await self.documents.add_original(session, document, metadata, staged)

@@ -29,7 +29,7 @@ class ArchiveSearchService:
         self.engine = backend_combined_search(self.results)
 
     async def references(self, query):
-        # Existing access policy is a shared authenticated catalog, not owner ACLs.
+        # The request database scopes both these IDs and search candidates.
         # Do not treat a misspelled explicit resource ID as an empty archive.
         groups = (
             (Document.id, {c.value for c in query.sources if c.field == "document_id"}, "Document"),
