@@ -27,12 +27,15 @@ RELATIONS = {
     "witness",
     "guarantor",
     "other_kinship",
+    "adoptive_parent",
+    "adoptive_child",
 }
 NAME_FIELDS = {"given_name", "patronymic", "surname"}
 EVENT_ROLES = {
     "birth_date": {"child"},
     "baptism_date": {"child"},
     "death_date": {"deceased"},
+    "burial_date": {"deceased"},
     "marriage_date": {"groom", "bride"},
 }
 DATE_CUES = re.compile(
@@ -41,6 +44,7 @@ DATE_CUES = re.compile(
     r"|(?P<marriage_date>\b(?:дата брака|брак(?: заключен)?|венчани[ея]|венчаны|обвенчаны|"
     r"женился|вышла замуж|поженились)\b)"
     r"|(?P<death_date>\b(?:дата смерти|умер(?:ла)?|скончал(?:ся|ась)|умерш(?:ий|ая)|смерть)\b)"
+    r"|(?P<burial_date>\b(?:дата погребения|погребен[ао]?|погребение|похоронен[ао]?|похороны)\b)"
     r"|(?P<document_date>\b(?:дата документа|составлен[ао]?|запись от)\b)",
     re.I,
 )
@@ -56,6 +60,14 @@ ROLE_WORDS = {
     "witness": r"свидетел[ьи]|свидетельница",
     "guarantor": r"поручител[ьи]|поручительница",
     "head": r"глава двора|хозяин",
+    "wife": r"жена|супруга",
+    "husband": r"муж|супруг",
+    "son": r"сын",
+    "daughter": r"дочь",
+    "brother": r"брат",
+    "sister": r"сестра",
+    "widow": r"вдова",
+    "widower": r"вдовец",
 }
 ROLE_LABEL = re.compile(
     r"^\s*(?:\d+[.):]\s*)?(?:"
@@ -78,10 +90,10 @@ LINK = {
     "father": r"отец|отцом",
     "mother": r"мать|матерью",
     "parent": r"родитель|отец|мать|сын|дочь",
-    "child": r"сын|дочь|ребенок",
+    "child": r"сын|дочь|ребенок|отец|мать|родитель",
     "spouse": (
         r"(?:(?:и\s+)?(?:законн(?:ая|ый)\s+)?(?:его\s+|ее\s+)?)?"
-        r"(?:жена|муж|супруга?)|женился на|вышла замуж за|вступил[аи]? в брак с"
+        r"(?:жена|муж|супруга?|вдова|вдовец)|женился на|вышла замуж за|вступил[аи]? в брак с"
     ),
     "sibling": r"брат|сестра",
     "other_kinship": r"дед|бабушка|внук|внучка|дядя|тетя|племянник|племянница",
@@ -103,6 +115,7 @@ ATTRIBUTES = {
     "marriage_place": r"место брака|венчани[ея] в",
     "death_place": r"место смерти|умер(?:ла)? в|скончал(?:ся|ась) в",
     "baptism_place": r"место крещения|крещен[ао]? в",
+    "burial_place": r"место погребения|погребен[ао]? в|похоронен[ао]? в",
     "archive_reference": r"архивный шифр|архивная ссылка",
     "source_reference": r"ссылка на источник|источник",
 }
@@ -197,7 +210,7 @@ def _clear_name_gap(text):
     text = DATE_CUES.sub("", source_view(text))
     for start, end, _ in reversed(list(temporal_evidence(text))):
         text = text[:start] + text[end:]
-    return text.strip(" \t()—–-.,") in {"", "в", "младенец", "младеница"}
+    return text.strip(" \t()—–-.,") in {"", "в", "и", "младенец", "младеница"}
 
 
 class RecordProof:
@@ -228,6 +241,18 @@ class RecordProof:
         return next(
             (field for field in self.fields if field.start <= start < end <= field.end), None
         )
+
+    def _listed_members(self, members):
+        # A person's relative mentioned inside a list is not automatically another
+        # witness/parent in that list. Keep the unresolved tail for source review.
+        for index in range(1, len(members)):
+            gap = source_view(self.text[members[index - 1].end : members[index].start])
+            if re.search(
+                r"\b(?:сын|дочь|отец|отца|мать|матери|брат|брата|сестра|сестры|внук|внучка|дед|бабушка)\b",
+                gap,
+            ):
+                return members[:index]
+        return members
 
     def _event_owner(self, field, cue):
         low, high = field.absolute(cue.start(), cue.end())
@@ -261,7 +286,13 @@ class RecordProof:
         if field.column in ROLE_WORDS:
             # The aligned native header is preserved in HistoricalRecord evidence.
             role = field.column
-            for member in members if role in SOCIAL else members[:1] if len(members) == 1 else ():
+            for member in (
+                self._listed_members(members)
+                if role in SOCIAL
+                else members[:1]
+                if len(members) == 1
+                else ()
+            ):
                 self.roles[member.entity_id][role] = None
             return
         if label := ROLE_LABEL.match(field.shadow):
@@ -269,7 +300,8 @@ class RecordProof:
             low, high = field.absolute(*label.span(role))
             proof = Role(role, low, high)
             if role in SOCIAL or role == "parent":
-                for member in members:
+                members = self._listed_members(members)
+                for member in self._listed_members(members):
                     self.roles[member.entity_id][role] = proof
                 if role == "parent" and (wife := re.search(r"\b(?:жена|супруга)\b", field.shadow)):
                     low, high = field.absolute(*wife.span())
@@ -326,7 +358,7 @@ class RecordProof:
             not in {
                 "birth": {"birth_date", "baptism_date"},
                 "marriage": {"marriage_date"},
-                "death": {"death_date"},
+                "death": {"death_date", "burial_date"},
             }[self.kind]
         ):
             return False
@@ -461,6 +493,10 @@ class RecordProof:
         if target_field is None or NEGATED.search(target_field.shadow):
             return False
         target_roles = self.roles[target.id]
+        if predicate in {"father", "mother", "parent", "child"} and re.search(
+            r"\b(?:приемн\w*|усынов\w*|удочер\w*)\b", target_field.shadow
+        ):
+            return False
         if self.part and predicate in SOCIAL and predicate in target_roles:
             side = SIDE.search(target_field.shadow)
             if side or self.kind == "marriage":
@@ -492,12 +528,32 @@ class RecordProof:
         between = source_view(self.text[left.end : right.start]).strip(" —-–:,")
         if NEGATED.search(field.shadow):
             return False
+        if predicate in {"adoptive_parent", "adoptive_child"}:
+            parent_first = re.fullmatch(
+                r"усыновил[аи]?|удочерил[аи]?|приемный отец|приемная мать|усыновитель|усыновительница",
+                between,
+            )
+            child_first = re.fullmatch(
+                r"приемный сын|приемная дочь|усыновленный сын|удочеренная дочь", between
+            )
+            if not (parent_first or child_first):
+                return False
+            child_id = right.entity_id if parent_first else left.entity_id
+            return (
+                (subject.id == child_id)
+                if predicate == "adoptive_parent"
+                else (target.id == child_id)
+            )
         connector = LINK.get(predicate)
         if connector and re.fullmatch(connector, between):
             if predicate in {"spouse", "sibling", "other_kinship"}:
                 return True
             if predicate == "child":
-                return left.entity_id == subject.id
+                return (
+                    (right.entity_id == subject.id)
+                    if re.fullmatch(r"сын|дочь|ребенок", between)
+                    else (left.entity_id == subject.id)
+                )
             if predicate == "parent" and DESCENDANT.fullmatch(between):
                 return left.entity_id == subject.id
             return left.entity_id == target.id
@@ -577,6 +633,38 @@ class RecordProof:
             raise EvidenceError("Укажите полное дословное значение из цитаты")
         field = self._field_for(start + match.start(), start + match.end())
         value_start = start + match.start()
+        # A labeled event-place field can belong to the unique primary participant
+        # of this explicit record, just like its date. Never apply this to ages,
+        # sex or social status, whose owner may be another participant.
+        event = item.predicate.removesuffix("_place") + "_date"
+        if (
+            field is not None
+            and item.predicate.endswith("_place")
+            and not self._members(field)
+            and not NEGATED.search(field.shadow)
+            and any(self._unique_role(person, role) for role in EVENT_ROLES.get(event, ()))
+            and event
+            in {
+                "birth": {"birth_date", "baptism_date"},
+                "marriage": {"marriage_date"},
+                "death": {"death_date", "burial_date"},
+            }.get(self.kind, set())
+            and re.fullmatch(
+                r"(?:" + ATTRIBUTES[item.predicate] + r")",
+                source_view(self.text[field.start : value_start]).strip(" \t,:—–-"),
+            )
+            and not self.text[start + match.end() : field.end].strip(" .\t")
+        ):
+            unknown = bool(UNKNOWN.fullmatch(source_view(item.value)))
+            return (
+                Uncertain(
+                    value=None if unknown else item.value,
+                    original=item.value,
+                    precision="unknown" if unknown else "exact",
+                ),
+                min(start, field.start),
+                max(end, field.end),
+            )
         if (
             field is None
             or not field.start <= span.start < span.end <= value_start
@@ -598,9 +686,15 @@ class RecordProof:
 def link_conflicting_values(facts):
     groups = defaultdict(list)
     for fact in facts:
-        if (fact.predicate.endswith("_date") or fact.predicate in {"age", "age_previous"}) and (
-            fact.value.precision == "exact" and fact.value.value
-        ):
+        # A participant may marry more than once. Without event identity,
+        # different marriage dates are alternatives, not a proven contradiction.
+        if fact.predicate == "marriage_date":
+            continue
+        if (
+            fact.predicate.endswith("_date")
+            or fact.predicate
+            in {"age", "age_previous", "sex", "birth_place", "death_place", "burial_place"}
+        ) and (fact.value.precision == "exact" and fact.value.value):
             groups[fact.subject_id, fact.predicate].append(fact)
     for group in groups.values():
         for left, right in combinations(group, 2):
@@ -613,10 +707,12 @@ def link_conflicting_values(facts):
                     continue
                 if a.startswith(b) or b.startswith(a):
                     continue
-            else:
+            elif left.predicate in {"age", "age_previous"}:
                 x, y = a.split(), b.split()
                 units = {"год": "лет", "года": "лет", "годов": "лет"}
                 if units.get(x[-1], x[-1]) != units.get(y[-1], y[-1]) or x[0] == y[0]:
                     continue
+            elif a == b:
+                continue
             left.contradicts_ids.append(right.id)
             right.contradicts_ids.append(left.id)
