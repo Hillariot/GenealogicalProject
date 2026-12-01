@@ -16,8 +16,6 @@ from test_structured import body as structured_edit
 from test_uploads import api as api
 from test_uploads import image_bytes, upload
 
-pytestmark = pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
-
 
 def test_operator_role_change_revokes_the_previous_session(api):
     browser_login(api)
@@ -32,13 +30,15 @@ def test_operator_role_change_revokes_the_previous_session(api):
 @pytest.mark.parametrize("transport", ["bearer", "cookie"])
 def test_session_role_controls_search_and_mutations(matching, monkeypatch, transport):
     m = matching
-    source = seed_page(m, "Петров Иван Петрович родился 1860 года.")
+    postgres = m.engine.dialect.name == "postgresql"
+    source = seed_page(m, "Петров Иван Петрович родился 1860 года.", valid_ocr=postgres)
     document = "/api/v1/documents/" + source["document_id"]
     text_path = f"{document}/results/{source['text_id']}"
     mention = "/api/v1/mentions/" + source["mention_id"]
     image = f"{document}/pages/{source['page_id']}/image"
     correction_path = document + "/structured/corrections"
-    search_from_local_index(m, monkeypatch)
+    if not postgres:
+        search_from_local_index(m, monkeypatch)
     archive_query = {"text": {"text": "Петров"}}
     person_query = {"name": "Петров Иван Петрович", "document_id": source["document_id"]}
     read_queries = (

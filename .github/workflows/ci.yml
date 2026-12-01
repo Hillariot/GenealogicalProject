@@ -66,3 +66,80 @@ jobs:
         run: python -m devbridge --project .verification/ci-project doctor
       - name: Module compatibility through contracts
         run: python -m devbridge --project .verification/ci-project test
+
+  api-postgres:
+    name: OpenAPI, migrations and access control (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.6-bookworm
+        env:
+          POSTGRES_DB: genealogy_ci_test
+          POSTGRES_USER: genealogy
+          POSTGRES_PASSWORD: ci-only
+        options: >-
+          --health-cmd "pg_isready -U genealogy -d genealogy_ci_test"
+          --health-interval 5s --health-timeout 3s --health-retries 15
+        ports:
+          - 5432/tcp
+      redis:
+        image: redis:7.4.5-bookworm
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+        ports:
+          - 6379/tcp
+    env:
+      PYTHONPATH: examples/genealogy-service/apps/api/src:examples/genealogy-service/services/recognition/src:examples/genealogy-service/services/extraction/src:examples/genealogy-service/services/genealogy/src:examples/genealogy-service/services/search/src:examples/genealogy-service/integrations/openlist/src
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install locked Backend test dependencies
+        run: python -m pip install -r examples/genealogy-service/apps/api/requirements-test.lock
+      - name: Configure disposable databases for integration tests
+        env:
+          TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+          TEST_REDIS_PORT: ${{ job.services.redis.ports[6379] }}
+        run: |
+          printf 'GENEALOGY_TEST_POSTGRES_URL=postgresql+psycopg://genealogy:ci-only@127.0.0.1:%s/genealogy_ci_test\n' "$TEST_POSTGRES_PORT" >> "$GITHUB_ENV"
+          printf 'GENEALOGY_TEST_REDIS_URL=redis://127.0.0.1:%s/0\n' "$TEST_REDIS_PORT" >> "$GITHUB_ENV"
+      - name: Validate Swagger, OpenAPI and the Frontend schema
+        run: |
+          python -m pytest -q examples/genealogy-service/apps/api/tests/test_local_development.py
+          python examples/genealogy-service/apps/web/scripts/export_openapi.py --check
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Check generated Frontend types and run Frontend tests
+        working-directory: examples/genealogy-service/apps/web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run api:types -- --check
+          npm test
+      - name: Check migrations, constraints and query plans on PostgreSQL
+        run: >-
+          python -m pytest -q -k 'postgres and not sqlite'
+          examples/genealogy-service/apps/api/tests/test_database.py
+          examples/genealogy-service/apps/api/tests/test_privacy_migrations.py
+          examples/genealogy-service/apps/api/tests/test_fulltext_postgres.py
+          examples/genealogy-service/apps/api/tests/test_fulltext_performance.py
+      - name: Check roles, ACL and multi-user isolation on PostgreSQL
+        run: |
+          python -m pytest -q examples/genealogy-service/apps/api/tests/test_document_privacy.py examples/genealogy-service/apps/api/tests/test_access_permissions.py -k 'postgres and not sqlite' --junitxml=postgres-acl.xml
+          python -c "from xml.etree import ElementTree as ET; cases = ET.parse('postgres-acl.xml').findall('.//testcase'); assert cases and all(case.find('skipped') is None for case in cases), 'PostgreSQL access tests must run without skips'"
+
+  compose:
+    name: Clean Compose build, startup and persistence
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify the full root Compose stack
+        run: python3 scripts/verify_local_compose.py
