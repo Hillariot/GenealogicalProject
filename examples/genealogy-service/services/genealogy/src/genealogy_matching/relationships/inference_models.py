@@ -14,7 +14,7 @@ from .models import (
     digest,
 )
 
-INFERENCE_VERSION = "family-inference-0.1"
+INFERENCE_VERSION = "family-inference-0.2"
 
 
 class ConfirmedKinship(Model):
@@ -108,7 +108,21 @@ class ScoredRelationship(RelationshipProposal):
     @computed_field
     @property
     def is_publishable(self) -> bool:
-        return self.confidence_percent >= self.publication_threshold
+        # Contradictions stay reviewable, even with custom weights/thresholds.
+        blocked = any(
+            f.code.endswith("_CONFLICT")
+            or f.code
+            in {
+                "PARENT_CYCLE",
+                "ALTERNATIVE_PARENTS",
+                "SELF_RELATIONSHIP",
+                "SOURCE_CONTRADICTION",
+                "SOURCE_DENIAL",
+                "ADOPTION_UNCERTAIN",
+            }
+            for f in self.factors
+        )
+        return self.confidence_percent >= self.publication_threshold and not blocked
 
 
 class InferenceResult(Model):

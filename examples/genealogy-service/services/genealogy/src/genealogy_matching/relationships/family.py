@@ -75,6 +75,13 @@ def validate_family(proposals, *, confirmed_links=(), participants=None):
                 "conflict",
             )
     for kinds in pair_kinds.values():
+        if "sibling" in kinds and "parent" in kinds:
+            add(
+                "PARENT_SIBLING_CONFLICT",
+                "У одной пары указаны родительство и сиблинговое родство; требуется проверка.",
+                kinds["parent"] + kinds["sibling"],
+                "conflict",
+            )
         if "parent" in kinds and "adoptive_parent" in kinds:
             add(
                 "PARENTAGE_TYPES_DIFFER",

@@ -238,6 +238,24 @@ class _Run:
                         facts=tuple(f for _, fs in deaths + births_b for f in fs),
                     )
                 )
+        if spec.kind == "adoptive_parent":
+            # Birth-age heuristics for biological parents do not apply to adoption.
+            # Both participants must nevertheless have overlapping possible lives.
+            impossible = []
+            for deceased, unborn in ((a, b), (b, a)):
+                for death, death_facts in self.dates(deceased, "death_date"):
+                    for birth, birth_facts in self.birth(unborn):
+                        if death[1] < birth[0]:
+                            impossible.extend((*death_facts, *birth_facts))
+            if impossible:
+                factors.append(
+                    self.factor(
+                        "ADOPTION_LIFETIME_CONFLICT",
+                        "Возможные периоды жизни участников усыновления не пересекаются.",
+                        -c.conflict_penalty,
+                        facts=tuple({f.id: f for f in impossible}.values()),
+                    )
+                )
         if spec.kind == "spouse":
             event = _interval(spec.date, c.approximate_years)
             if event:

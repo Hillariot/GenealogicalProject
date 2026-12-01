@@ -7,7 +7,7 @@ from pydantic import Field, model_validator
 from ..models import Digest, Identifier, MatchingDataset, MentionFacts, Model
 from ..relationships.models import ProvenanceRef, RelationshipSpec, ReviewStatus
 
-VERSION = "genealogy-graph-0.1"
+VERSION = "genealogy-graph-0.2"
 
 
 class IdentityDecision(Model):
@@ -124,6 +124,15 @@ class GraphSnapshot(Model):
                 for a in edge.assertions
                 if a.status != "rejected"
                 and (a.current or include_stale)
+                and (
+                    a.status == "confirmed"
+                    or a.origin == "manual"
+                    or include_weak
+                    or all(
+                        record.get("c02_proposal", {}).get("is_publishable", True)
+                        for record in a.evidence
+                    )
+                )
                 and (
                     a.status == "confirmed"
                     or include_weak

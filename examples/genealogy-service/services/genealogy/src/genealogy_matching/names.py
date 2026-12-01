@@ -44,7 +44,7 @@ CONFUSABLES = str.maketrans(
 )
 CONSONANTS = "бвгджзйклмнпрстфхцчшщ"
 MAX_NAME_LENGTH = 512
-NORMALIZER_VERSION = "ru-search-0.2"
+NORMALIZER_VERSION = "ru-search-0.3"
 MAX_VARIANTS = 32
 
 
@@ -165,7 +165,7 @@ class VariantDictionary(Model):
 
 
 DEFAULT_DICTIONARY = VariantDictionary(
-    version="ru-given-names-0.1",
+    version="ru-given-names-0.2",
     entries=(
         VariantEntry(
             left="иоанн",
@@ -184,6 +184,30 @@ DEFAULT_DICTIONARY = VariantDictionary(
             source="https://lexicography.online/onomastics/petrovsky/ф/фёдор",
             left_forms=("феодора", "феодору", "феодором", "феодоре"),
             right_forms=("федора", "федору", "федором", "федоре"),
+        ),
+        VariantEntry(
+            left="михаил",
+            right="мих",
+            kind="abbreviation",
+            reason="Explicit given-name abbreviation; requires corroborating facts",
+        ),
+        VariantEntry(
+            left="николай",
+            right="никол",
+            kind="abbreviation",
+            reason="Explicit given-name abbreviation; requires corroborating facts",
+        ),
+        VariantEntry(
+            left="александр",
+            right="алекс",
+            kind="tentative",
+            reason="Abbreviation may also denote Алексей; search hypothesis only",
+        ),
+        VariantEntry(
+            left="алексей",
+            right="алекс",
+            kind="tentative",
+            reason="Abbreviation may also denote Александр; search hypothesis only",
         ),
         VariantEntry(
             left="александр",
@@ -281,6 +305,27 @@ def _personal_forms(token, component):
         if nominative:
             forms.add(normalize_text(nominative.word).key)
     return tuple(sorted(forms))
+
+
+@lru_cache(maxsize=8192)
+def _personal_inflections(token, component):
+    """Finite dictionary forms for indexed query expansion; no suffix guessing."""
+    if not _personal_forms(token, component):
+        return ()
+    required = {"given_name": {"Name"}, "patronymic": {"Patr"}, "surname": {"Surn"}}.get(
+        component, {"Name", "Patr", "Surn"}
+    )
+    return tuple(
+        sorted(
+            {
+                normalize_text(form.word).key
+                for parsed in _morphology().parse(token)
+                if parsed.is_known and "sing" in parsed.tag and parsed.tag.grammemes & required
+                for form in parsed.lexeme
+                if "sing" in form.tag
+            }
+        )
+    )
 
 
 class RussianNameNormalizer:
@@ -521,6 +566,14 @@ class RussianNameNormalizer:
                 1.0,
                 "Equality of spelling is not equality of people",
             )
+        if component == "full" and (
+            set(a.key.split()) < set(b.key.split()) or set(b.key.split()) < set(a.key.split())
+        ):
+            return result(
+                "insufficient",
+                None,
+                "One source supplies only a subset of the full-name tokens; missing parts are not a contradiction",
+            )
         if component == "given_name":
             for value, entry in self.dictionary.links(a.key):
                 if value == b.key:
@@ -533,6 +586,31 @@ class RussianNameNormalizer:
                         None,
                         entry.reason,
                     )
+        # Only a direct reading of one source spelling as the other is accepted.
+        # Shared tentative variants (e.g. two names linked to Саша) are not equality.
+        if not damage:
+            readings = [
+                v
+                for source, target in ((a, b), (b, a))
+                for v in source.variants
+                if v.value == target.key and v.kind in {"morphological", "tentative"}
+            ]
+            # Two different cases may share a dictionary nominative without
+            # sharing a tentative nickname. Keep this linguistic reading uncertain.
+            shared_forms = {v.value for v in a.variants if v.kind == "morphological"} & {
+                v.value for v in b.variants if v.kind == "morphological"
+            }
+            if readings or shared_forms:
+                return result(
+                    "tentative",
+                    None,
+                    "Direct case or historical reading; ambiguity retained",
+                    *(v.explanation for v in readings),
+                    *(
+                        "Shared dictionary nominative hypothesis: " + form
+                        for form in sorted(shared_forms)
+                    ),
+                )
         aa, bb = _ocr_key(a.key), _ocr_key(b.key)
         if aa == bb and not damage:
             return result(
