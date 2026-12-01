@@ -1675,6 +1675,7 @@ export interface components {
              */
             status: "queued" | "running" | "completed" | "failed";
         };
+        JsonValue: unknown;
         /** KinshipCriterion */
         KinshipCriterion: {
             /** Mention Id */
@@ -1972,6 +1973,10 @@ export interface components {
              * @enum {string}
              */
             status: "completed" | "partial" | "failed";
+            /** Structure */
+            structure?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
         };
         /** OpenListError */
         OpenListError: {

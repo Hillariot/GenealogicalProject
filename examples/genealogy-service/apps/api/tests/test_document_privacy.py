@@ -28,8 +28,6 @@ from test_structured import body as structured_body
 from test_uploads import api as api
 from test_uploads import image_bytes
 
-pytestmark = pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
-
 
 @pytest.fixture
 def users(matching):
@@ -270,12 +268,16 @@ def test_relationships_hide_entire_cross_document_provenance(users):
 
 def test_archive_search_filters_candidates_before_the_budget(users, monkeypatch):
     app = users
+    postgres = app.engine.dialect.name == "postgresql"
     public = seed_page(app, "Петров Иван Петрович родился 1860 года.", valid_ocr=True)
     private = private_evidence(app)
     original = archive_search.service
 
     def service(request):
         current = original(request)
+        if postgres:
+            current.engine.config = current.engine.config.model_copy(update={"candidate_budget": 1})
+            return current
 
         async def search(query, *, cursor):
             async with current.database.transaction() as session:
@@ -294,8 +296,7 @@ def test_archive_search_filters_candidates_before_the_budget(users, monkeypatch)
                     .mappings()
                     .all()
                 )
-                # PostgreSQL drivers decode native JSON; this SQLite-only
-                # candidate adapter decodes the raw textual query explicitly.
+                # The SQLite fixture supplies the same index rows as the PostgreSQL engine.
                 decoded = [
                     {
                         **row,

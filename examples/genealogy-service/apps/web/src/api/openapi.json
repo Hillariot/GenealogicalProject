@@ -1950,6 +1950,7 @@
         "title": "JobRead",
         "type": "object"
       },
+      "JsonValue": {},
       "KinshipCriterion": {
         "additionalProperties": false,
         "properties": {
@@ -2898,6 +2899,20 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "structure": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure"
           }
         },
         "required": [
