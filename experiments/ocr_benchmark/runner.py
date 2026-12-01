@@ -1,5 +1,6 @@
 """Sequential composition only: processing, recognition and metrics belong to existing tools."""
 
+import hashlib
 import importlib.metadata
 import json
 import logging
@@ -16,7 +17,10 @@ from experiments.image_preparation.prepare import Batch, Page, Region, prepare
 from experiments.ocr_adapters.adapters import run_ocr
 from experiments.ocr_benchmark.config import Manifest, Plan
 from experiments.ocr_benchmark.reporting import report_and_export
-from tests.ocr_benchmark.benchmark import Result, Sample, digest_file, digest_json, load_sample
+from experiments.ocr_evaluation.evaluate import evaluate_dataset, export_report
+from experiments.ocr_evaluation.markdown import quality_markdown
+from experiments.ocr_evaluation.references import read_reference, verify_image
+from tests.ocr_benchmark.benchmark import Result, Sample, digest_file, digest_json
 
 LOGGER = logging.getLogger(__name__)
 MISSING = {"status": "missing_reference", "original_text": None}
@@ -93,10 +97,19 @@ def selected_samples(root: Path, plan: Plan) -> tuple[list[Sample], dict]:
     manifest = Manifest.model_validate_json(manifest_path.read_text(encoding="utf-8-sig"))
     if len(manifest.samples) > plan.limits.max_samples:
         raise ValueError("Manifest exceeds max_samples")
-    samples, hashes = [], {}
+    samples, hashes, reference_errors, ids = [], {}, [], set()
     for relative in manifest.samples:
         path = safe_path(dataset, relative)
-        sample = load_sample(path, dataset)
+        sample, checksum, issue = read_reference(path, relative)
+        image_id = path.stem
+        if image_id in ids:
+            raise ValueError("Duplicate image ID")
+        ids.add(image_id)
+        if issue:
+            reference_errors.append(issue)
+        if sample is None:
+            continue
+        verify_image(dataset, sample)
         if relative != f"samples/{sample.document_type}/{sample.image_id}.json":
             raise ValueError("Manifest must select canonical samples/CATEGORY/IMAGE_ID.json")
         if sample.image_id in hashes:
@@ -109,7 +122,7 @@ def selected_samples(root: Path, plan: Plan) -> tuple[list[Sample], dict]:
         if sample.image.width * sample.image.height > plan.preparation.max_pixels:
             raise ValueError("Source exceeds max_pixels")
         hashes[sample.image_id] = {
-            "sample_sha256": digest_file(path),
+            "sample_sha256": checksum,
             "image_sha256": sample.image.sha256,
         }
         samples.append(sample)
@@ -117,6 +130,7 @@ def selected_samples(root: Path, plan: Plan) -> tuple[list[Sample], dict]:
         "manifest": manifest.model_dump(),
         "manifest_sha256": digest_file(manifest_path),
         "samples": hashes,
+        "reference_errors": reference_errors,
     }
 
 
@@ -126,8 +140,6 @@ def snapshot_samples(
     for sample in samples:
         raw = safe_path(safe_path(root, plan.dataset_root), sample.image.path).read_bytes()
         # Detect replacement between preflight validation and snapshot.
-        import hashlib
-
         if hashlib.sha256(raw).hexdigest() != sample.image.sha256:
             raise ValueError("Source changed while taking input snapshot")
         store.write_bytes("inputs/" + sample.image.path, raw)
@@ -136,10 +148,20 @@ def snapshot_samples(
         if (
             hashlib.sha256(reference_bytes).hexdigest()
             != provenance["samples"][sample.image_id]["sample_sha256"]
-            or Sample.model_validate_json(reference_bytes).model_dump() != sample.model_dump()
         ):
             raise ValueError("Reference changed while taking input snapshot")
         store.write_bytes("inputs/" + key, reference_bytes)
+    for issue in provenance.get("reference_errors", []):
+        if issue["excluded"]:
+            try:
+                raw = safe_path(safe_path(root, plan.dataset_root), issue["path"]).read_bytes()
+            except OSError:
+                continue
+            if issue["sample_sha256"] is None:
+                continue
+            if hashlib.sha256(raw).hexdigest() != issue["sample_sha256"]:
+                raise ValueError("Invalid reference changed while taking input snapshot")
+            store.write_bytes("inputs/" + issue["path"], raw)
 
 
 def empty_result(sample: Sample, engine: str, version: str, code: str) -> Result:
@@ -244,8 +266,12 @@ def execute(
         )
         for s in samples
     ]
-    prepared = prepare(
-        Batch(pages=pages), plan.preparation, store.root / "inputs", store.root / "prepared"
+    prepared = (
+        prepare(
+            Batch(pages=pages), plan.preparation, store.root / "inputs", store.root / "prepared"
+        )
+        if pages
+        else {"pages": []}
     )
     errors = [
         {"stage": "prepare", "image_id": p["image_id"], **e}
@@ -383,8 +409,11 @@ def plan_signature(plan: Plan) -> str:
 
 
 def run(root: Path, plan: Plan, mode: str, run_id: str | None = None) -> Path:
+    plan = Plan.model_validate(plan.model_dump(mode="json"))
     if mode not in {"smoke", "inference", "evaluate"}:
         raise ValueError("Unknown benchmark mode")
+    if plan.saved_results and mode != "evaluate":
+        raise ValueError("saved_results is only valid for evaluate")
     root = root.resolve()
     samples, provenance = selected_samples(root, plan)
     job_count = (
@@ -397,7 +426,7 @@ def run(root: Path, plan: Plan, mode: str, run_id: str | None = None) -> Path:
     if mode == "inference" and not plan.models:
         raise ValueError("Inference requires explicit models")
     source_run, prior = None, None
-    if mode == "evaluate":
+    if mode == "evaluate" and not plan.saved_results:
         if plan.input_run is None:
             raise ValueError("Evaluate requires input_run or --input-run")
         source_run = safe_path(root, plan.input_run)
@@ -406,9 +435,13 @@ def run(root: Path, plan: Plan, mode: str, run_id: str | None = None) -> Path:
             raise ValueError("Input run must be a finished smoke/inference run")
         if prior["plan_signature"] != plan_signature(plan):
             raise ValueError("Models, target and preparation must match the input run")
-        if {s.image_id: s.image.sha256 for s in samples} != {
-            k: v["image_sha256"] for k, v in prior["inputs"]["samples"].items()
-        }:
+        if set(provenance["manifest"]["samples"]) != set(
+            prior["inputs"]["manifest"]["samples"]
+        ) or any(
+            s.image_id not in prior["inputs"]["samples"]
+            or s.image.sha256 != prior["inputs"]["samples"][s.image_id]["image_sha256"]
+            for s in samples
+        ):
             raise ValueError("Input run image selection or checksums differ")
     run_id = RunId(
         value=run_id or "run-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%S") + "-" + uuid4().hex[:8]
@@ -433,15 +466,35 @@ def run(root: Path, plan: Plan, mode: str, run_id: str | None = None) -> Path:
         "inputs": provenance,
         "environment": environment(root),
         "records": [],
-        "errors": [],
+        "errors": [{"stage": "reference", **issue} for issue in provenance["reference_errors"]],
         "source_run": plan.input_run if mode == "evaluate" else None,
     }
     store.write("run.json", state)
     try:
         snapshot_samples(store, root, plan, samples, provenance)
+        if plan.saved_results:
+            state["execution_kind"] = "SAVED_RESULTS_NO_INFERENCE"
+            report = evaluate_dataset(
+                store.root / "inputs",
+                [safe_path(root, value) for value in plan.saved_results],
+                plan.evaluation,
+                sample_paths=provenance["manifest"]["samples"],
+            )
+            report.update(run_id=run_id, mode=mode, execution_kind=state["execution_kind"])
+            state["errors"].extend(report["input_errors"])
+            state["models"] = report["models"]
+            export_report(report, output / "evaluation", markdown=True)
+            store.write_text("summary.md", quality_markdown(report))
+            store.write(
+                "summary.json",
+                [{"group_id": m["group_id"], "summary": m["summary"]} for m in report["models"]],
+            )
+            store.write_bytes("summary.csv", (output / "evaluation/aggregates.csv").read_bytes())
+            state["status"] = "partial" if state["errors"] else "success"
+            return output
         if mode == "evaluate":
             records, models = prior["records"], prior["models"]
-            state["errors"] = list(prior["errors"])
+            state["errors"].extend(prior["errors"])
             state["source_run_sha256"] = digest_file(source_run / "run.json")
         else:
             source_run = output

@@ -19,6 +19,11 @@ def main() -> int:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--run-id")
     parser.add_argument(
+        "--results",
+        action="append",
+        help="Canonical Result JSON or flat model directory relative to --root; repeat for multiple models (evaluate only)",
+    )
+    parser.add_argument(
         "--input-run", help="Relative path to completed smoke/inference run (evaluate only)"
     )
     args = parser.parse_args()
@@ -30,6 +35,12 @@ def main() -> int:
                 parser.error("--input-run is only valid for evaluate")
             plan = Plan.model_validate(
                 {**plan.model_dump(mode="json"), "input_run": args.input_run}
+            )
+        if args.results:
+            if args.mode != "evaluate":
+                parser.error("--results is only valid for evaluate")
+            plan = Plan.model_validate(
+                {**plan.model_dump(mode="json"), "saved_results": args.results}
             )
         output = run(args.root, plan, args.mode, args.run_id)
         state = json.loads((output / "run.json").read_text(encoding="utf-8"))

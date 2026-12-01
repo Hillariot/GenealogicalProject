@@ -21,13 +21,14 @@ from pydantic import Field, model_validator
 
 from devbridge.config import Identifier, Model
 from devbridge.storage import LocalStorage
+from experiments.ocr_evaluation.errors import aggregate_errors, classify_errors
+from experiments.ocr_evaluation.references import read_reference, unavailable_row, verify_image
 from tests.ocr_benchmark.benchmark import (
     Category,
     Result,
     Sample,
     digest_file,
     digest_json,
-    load_sample,
     reference_digest,
     validate_result,
 )
@@ -174,11 +175,26 @@ def compare(
         ]
     )
     rows = []
+    if not targets:
+        row = unavailable_row(
+            {
+                "image_id": sample.image_id,
+                "document_type": sample.document_type,
+                "synthetic": sample.synthetic,
+                "code": "NO_REFERENCE_REGIONS",
+            },
+            config.track,
+        )
+        row.update(result_status="missing" if result is None else result.status, limitations=[])
+        layout.pop("matches")
+        return [row], layout
     for unit_id, transcript, region in targets:
         reasons = []
         limits = list(common_limits)
         if transcript.status != "approved":
             reasons.append("REFERENCE_NOT_APPROVED")
+            if transcript.status == "missing_reference":
+                reasons.append("REFERENCE_MISSING")
         if unavailable_reason:
             reasons.append(unavailable_reason)
         elif result is None:
@@ -204,6 +220,8 @@ def compare(
             "reasons": sorted(set(reasons)),
             "limitations": limits,
             "metrics": None,
+            "error_analysis": None,
+            "result_status": "missing" if result is None else result.status,
             "reference_sha256": reference_digest(sample, region)
             if transcript.status == "approved"
             else None,
@@ -216,7 +234,13 @@ def compare(
                     config.normalization.apply(transcript.original_text),
                     config.normalization.apply(hypothesis),
                 )
-            row.update(status="EVALUATED", metrics=metrics)
+            row.update(
+                status="EVALUATED",
+                metrics=metrics,
+                error_analysis=classify_errors(
+                    transcript.original_text, hypothesis, CHARACTERS, WORDS
+                ),
+            )
         rows.append(row)
     layout.pop("matches")
     return rows, layout
@@ -225,6 +249,9 @@ def compare(
 def aggregate(rows: list[dict]) -> dict:
     scored = [r for r in rows if r["status"] == "EVALUATED"]
     approved = sum(r["reference_status"] == "approved" for r in rows)
+    by_page = defaultdict(list)
+    for row in rows:
+        by_page[row["image_id"]].append(row)
     summary = {
         "status": "EVALUATED" if scored else "NOT_EVALUATED",
         "units_total": len(rows),
@@ -236,6 +263,13 @@ def aggregate(rows: list[dict]) -> dict:
         and not any(r["limitations"] for r in scored),
         "not_evaluated_reasons": dict(Counter(reason for r in rows for reason in r["reasons"])),
         "metrics": None,
+        "error_analysis": aggregate_errors(rows),
+        "pages_total": len({r["image_id"] for r in rows}),
+        "pages_recognized": sum(
+            all(r.get("result_status") == "success" for r in page) for page in by_page.values()
+        ),
+        "pages_evaluated": len({r["image_id"] for r in scored}),
+        "pages_skipped": len({r["image_id"] for r in rows} - {r["image_id"] for r in scored}),
     }
     if not scored:
         return summary
@@ -399,8 +433,9 @@ def operational(pages):
     }
 
 
-def paired_comparisons(models, rows):
+def paired_comparisons(models, rows, *, include_coverage=False):
     by_model = defaultdict(dict)
+    page_types = {row["image_id"]: row["document_type"] for row in rows}
     for row in rows:
         if row["status"] == "EVALUATED":
             key = (row["image_id"], row["unit_id"], row["reference_sha256"])
@@ -412,14 +447,46 @@ def paired_comparisons(models, rows):
         ids = (left["group_id"], right["group_id"])
         first, second = (by_model[group_id] for group_id in ids)
         shared = sorted(first.keys() & second.keys())
-        if not shared:
+        if not shared and not include_coverage:
             continue
-        for category in sorted({first[key]["document_type"] for key in shared}):
-            keys = [key for key in shared if first[key]["document_type"] == category]
+        categories = (
+            ["__all__", "newspaper", "metric_book", "revision_list"]
+            if include_coverage
+            else sorted({first[key]["document_type"] for key in shared})
+        )
+        for category in categories:
+            keys = [
+                key
+                for key in shared
+                if category == "__all__" or first[key]["document_type"] == category
+            ]
+            selected = [
+                {
+                    key
+                    for key, row in group.items()
+                    if category == "__all__" or row["document_type"] == category
+                }
+                for group in (first, second)
+            ]
             comparisons.append(
                 {
                     "document_type": category,
                     "groups": ids,
+                    "evaluated_units": [len(keys) for keys in selected],
+                    "same_evaluated_units": selected[0] == selected[1],
+                    "processed_pages": [
+                        sorted(
+                            {
+                                e["image_id"]
+                                for e in model.get("executions", [])
+                                if category == "__all__"
+                                or page_types.get(e["image_id"]) == category
+                            }
+                        )
+                        for model in (left, right)
+                    ],
+                    "only_left": [list(key) for key in sorted(selected[0] - selected[1])],
+                    "only_right": [list(key) for key in sorted(selected[1] - selected[0])],
                     "shared_units": [
                         {"image_id": image_id, "unit_id": unit_id, "reference_sha256": digest}
                         for image_id, unit_id, digest in keys
@@ -437,31 +504,48 @@ def reject_nonfinite(value: str):
 
 
 def load_corpus(
-    root: Path, document_type: Category | None = None
+    root: Path, document_type: Category | None = None, *, sample_paths=None, input_errors=None
 ) -> tuple[dict[str, Sample], dict[str, str], dict[str, str]]:
     root = root.resolve()
-    if not (root / "samples").is_dir():
+    if not (root / "samples").is_dir() and sample_paths is None:
         raise ValueError("Canonical benchmark samples directory is missing")
     samples, sample_hashes, image_checks = {}, {}, {}
-    for path in sorted((root / "samples").glob("*/*.json")):
+    paths = (
+        [safe_path(root, p) for p in sample_paths]
+        if sample_paths is not None
+        else sorted((root / "samples").glob("*/*.json"))
+    )
+    for path in paths:
         if not path.resolve().is_relative_to(root):
             raise ValueError("Sample path escapes benchmark root")
         if document_type and path.parent.name != document_type:
             continue
-        sample = load_sample(path, root)
+        sample, checksum, issue = read_reference(path, path.relative_to(root).as_posix())
+        if issue:
+            if input_errors is None:
+                raise ValueError(issue["message"])
+            input_errors.append(issue)
+        if sample is None:
+            continue
+        verify_image(root, sample)
         if path.stem != sample.image_id or path.parent.name != sample.document_type:
             raise ValueError("Sample path/category/image_id mismatch")
         if sample.image_id in samples:
             raise ValueError("Duplicate registered image_id")
         samples[sample.image_id] = sample
-        sample_hashes[sample.image_id] = digest_file(path)
+        sample_hashes[sample.image_id] = checksum
         image_checks[sample.image_id] = check_image_dimensions(root, sample)
     return samples, sample_hashes, image_checks
 
 
-def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> dict:
+def evaluate_dataset(
+    root: Path, runs: list[Path], config: EvaluationConfig, *, sample_paths=None
+) -> dict:
     config = EvaluationConfig.model_validate(config.model_dump())
-    registered, sample_hashes, image_checks = load_corpus(root, config.document_type)
+    reference_errors = []
+    registered, sample_hashes, image_checks = load_corpus(
+        root, config.document_type, sample_paths=sample_paths, input_errors=reference_errors
+    )
     samples = (
         {
             key: sample
@@ -471,7 +555,7 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
         if config.approved_pages_only
         else registered
     )
-    groups, input_errors, provenance = {}, [], []
+    groups, input_errors, provenance = {}, list(reference_errors), []
     for index, run in enumerate(runs):
         run = run.resolve()
         if not run.exists():
@@ -518,7 +602,8 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
             candidates = group["by_image"].get(sample.image_id, [])
             reason = "DUPLICATE_RESULT" if len(candidates) > 1 else None
             result = candidates[0][0] if len(candidates) == 1 else None
-            compared, layout = compare(sample, result, config, reason)
+            issue = next((e for e in reference_errors if e["image_id"] == sample.image_id), None)
+            compared, layout = compare(sample, result, config, issue["code"] if issue else reason)
             for row in compared:
                 row.update(
                     model_group_id=group_id,
@@ -557,6 +642,18 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
                         "runtime_versions": candidate.configuration.get("runtime_versions"),
                     }
                 )
+        for issue in reference_errors:
+            if issue["excluded"] and issue.get("synthetic") in {
+                None,
+                identity["cohort"] == "synthetic",
+            }:
+                rows.append(
+                    {
+                        **unavailable_row(issue, config.track),
+                        "model_group_id": group_id,
+                        "run_id": identity["run_id"],
+                    }
+                )
         by_type = {
             category: {
                 **aggregate([r for r in rows if r["document_type"] == category]),
@@ -592,7 +689,10 @@ def evaluate_dataset(root: Path, runs: list[Path], config: EvaluationConfig) -> 
         "input_errors": input_errors,
         "models": models,
         "units": all_rows,
+        "reference_errors": reference_errors,
+        "dataset_pages_total": len(registered) + sum(e["excluded"] for e in reference_errors),
         "paired_comparisons": paired_comparisons(models, all_rows),
+        "quality_comparisons": paired_comparisons(models, all_rows, include_coverage=True),
         "not_evaluated_explanation": "No comparable approved units in the selected cohort/track"
         if not any(r["status"] == "EVALUATED" for r in all_rows)
         else None,
@@ -633,11 +733,15 @@ def csv_text(rows: list[dict], columns: list[str]) -> str:
     return stream.getvalue()
 
 
-def export_report(report: dict, output: Path):
+def export_report(report: dict, output: Path, *, markdown=False):
+    from experiments.ocr_evaluation.markdown import quality_markdown
+
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     store = LocalStorage(output)
     store.write("report.json", report)
+    if markdown:
+        store.write_text("report.md", quality_markdown(report))
     metrics = list(metric_columns(None))
     unit_fields = [
         "model_group_id",
@@ -651,6 +755,8 @@ def export_report(report: dict, output: Path):
         "track",
         "unit_id",
         "reference_status",
+        "result_status",
+        "error_analysis",
         "status",
         "reasons",
         "limitations",
@@ -719,6 +825,11 @@ def export_report(report: dict, output: Path):
                 "approved_units_not_evaluated",
                 "comparison_complete",
                 "not_evaluated_reasons",
+                "pages_total",
+                "pages_recognized",
+                "pages_evaluated",
+                "pages_skipped",
+                "error_analysis",
                 *operational([]),
                 *metrics,
             ],

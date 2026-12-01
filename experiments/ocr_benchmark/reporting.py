@@ -13,8 +13,11 @@ from experiments.ocr_evaluation.evaluate import (
     csv_text,
     export_report,
     metric_columns,
+    paired_comparisons,
     resource_summary,
 )
+from experiments.ocr_evaluation.markdown import quality_markdown
+from experiments.ocr_evaluation.references import unavailable_row
 from tests.ocr_benchmark.benchmark import (
     Result,
     digest_file,
@@ -99,6 +102,8 @@ def identity(raw: Result) -> dict:
 
 def report_and_export(store, source, samples, records, models, plan, state, project):
     grouped, input_errors = load_records(source, records, samples)
+    reference_errors = state["inputs"].get("reference_errors", [])
+    input_errors.extend(reference_errors)
     state["errors"].extend(input_errors)
     all_rows, report_models, summary_rows, execution_rows = [], [], [], []
     cohorts = sorted(
@@ -143,11 +148,15 @@ def report_and_export(store, source, samples, records, models, plan, state, proj
                     }
                     rows, pages, executions = [], [], []
                     for sample in selected:
+                        issue = next(
+                            (e for e in reference_errors if e["image_id"] == sample.image_id), None
+                        )
                         targets = (
                             ["page"]
                             if plan.target == "page"
                             else [r.region_id for r in sample.regions]
                         )
+                        targets = targets or ["page"]
                         page_rows = []
                         for unit in targets:
                             pairs = grouped.get(
@@ -160,7 +169,9 @@ def report_and_export(store, source, samples, records, models, plan, state, proj
                             if raw is not None and digest_json(identity(raw)) != actual_id:
                                 raw, reason = None, "OTHER_MODEL_VERSION_OR_DEVICE"
                             view = project(sample, raw, record) if raw is not None else None
-                            compared, _ = compare(sample, view, plan.evaluation, reason)
+                            compared, _ = compare(
+                                sample, view, plan.evaluation, issue["code"] if issue else reason
+                            )
                             if plan.target == "regions":
                                 compared = [r for r in compared if r["unit_id"] == unit]
                             for row in compared:
@@ -198,6 +209,15 @@ def report_and_export(store, source, samples, records, models, plan, state, proj
                                 "summary": aggregate(page_rows),
                             }
                         )
+                    for issue in reference_errors:
+                        if issue["excluded"] and issue.get("synthetic") in {None, synthetic}:
+                            rows.append(
+                                {
+                                    **unavailable_row(issue, plan.evaluation.track),
+                                    **common,
+                                    "script": "unknown",
+                                }
+                            )
                     summary = aggregate(rows)
                     cohort = "synthetic" if synthetic else "real"
                     entry = {
@@ -274,6 +294,10 @@ def report_and_export(store, source, samples, records, models, plan, state, proj
         "input_errors": input_errors,
         "models": report_models,
         "units": all_rows,
+        "reference_errors": reference_errors,
+        "dataset_pages_total": len(state["inputs"]["manifest"]["samples"]),
+        "paired_comparisons": paired_comparisons(report_models, all_rows),
+        "quality_comparisons": paired_comparisons(report_models, all_rows, include_coverage=True),
         "run_id": state["run_id"],
         "mode": state["mode"],
         "execution_kind": state["execution_kind"],
@@ -281,7 +305,7 @@ def report_and_export(store, source, samples, records, models, plan, state, proj
         "versions": state["environment"]["packages"],
         "summary": summary_rows,
     }
-    export_report(report, store.root / "evaluation")
+    export_report(report, store.root / "evaluation", markdown=True)
     store.write("summary.json", summary_rows)
     columns = [
         "run_id",
@@ -346,4 +370,4 @@ def report_and_export(store, source, samples, records, models, plan, state, proj
             "Execution errors, environment and total duration: run.json. Per-unit timing/errors: executions.csv.",
         ]
     )
-    store.write_text("summary.md", "\n".join(markdown) + "\n")
+    store.write_text("summary.md", "\n".join(markdown) + "\n\n" + quality_markdown(report))

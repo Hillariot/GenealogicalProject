@@ -49,6 +49,12 @@ class Plan(Model):
     limits: Limits = Field(default_factory=Limits)
     smoke_predictions: str | None = None
     input_run: str | None = None
+    saved_results: list[str] = Field(default_factory=list)
+
+    @field_validator("saved_results")
+    @classmethod
+    def result_paths(cls, values):
+        return [relative_path(value) for value in values]
 
     @field_validator(
         "dataset_root", "manifest", "weights_root", "output_root", "smoke_predictions", "input_run"
@@ -59,6 +65,8 @@ class Plan(Model):
 
     @model_validator(mode="after")
     def coherent(self):
+        if self.input_run and self.saved_results:
+            raise ValueError("Select input_run or saved_results, not both")
         if len({m.name for m in self.models}) != len(self.models):
             raise ValueError("Model aliases must be unique")
         if self.target == "regions" and self.evaluation.track != "regions":
