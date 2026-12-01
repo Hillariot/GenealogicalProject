@@ -111,7 +111,9 @@ def test_worker_recovers_gpu_page_and_api_reads_results_without_gpu_token(r, mon
 
 @pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
 def test_gpu_comparison_keeps_its_own_versions_and_primary_extraction(r, monkeypatch):
-    _, raw = line_scan(small=True)
+    _, raw = line_scan()
+    monkeypatch.setattr(r.storage, "max_dimension", 200)
+    monkeypatch.setattr(r.storage, "max_pixels", 25_000)
     response = upload(r, content=raw, fields={"kind": "metric_book", "title": "Synthetic ledger"})
     assert response.status_code == 201, response.text
     doc = response.json()
