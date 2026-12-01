@@ -7,8 +7,15 @@ from dataclasses import dataclass, replace
 from itertools import combinations, pairwise
 
 from genealogy_extraction.core import ExtractionRequest
-from genealogy_extraction.records import EVENT_START, Line, Part, record_layout
-from genealogy_extraction.source_text import historical_shadow
+from genealogy_extraction.records import (
+    EVENT_START,
+    Line,
+    Part,
+    _discover,
+    _lines,
+    record_layout,
+)
+from genealogy_extraction.source_text import aligned_fragments, historical_shadow
 from genealogy_extraction.source_values import DATE
 
 HISTORICAL_TYPES = {"metric_book", "revision_list"}
@@ -204,6 +211,8 @@ def record_units(request: ExtractionRequest) -> list[RecordUnit]:
     text = request.text
     if not text.strip():
         return []
+    if request.structure is not None:
+        return structured_units(request)
     if request.document_type not in HISTORICAL_TYPES:
         return [RecordUnit([(0, len(text))])]
     lines, parts = record_layout(request)
@@ -214,3 +223,149 @@ def record_units(request: ExtractionRequest) -> list[RecordUnit]:
     ]
     units.extend(_unassigned(text, covered, lines, bool(parts)))
     return sorted(units, key=lambda unit: unit.ranges[0][0])
+
+
+def structured_units(request):
+    """Use B-06.2 candidates as bounded scopes, never as established genealogy."""
+    text = request.text
+    lines = _lines(request)
+
+    def unresolved(reason):
+        marker = lines[0] if lines else Line(0, len(text))
+        part = Part("ocr-unresolved", "unknown", marker, False, lines, issues={reason})
+        return [RecordUnit([(0, len(text))], part, review_only=True)]
+
+    structure = request.structure
+    if structure.get("status") != "ready" or structure.get("assignment_status") != "assigned":
+        return unresolved("unresolved_ocr_structure")
+    try:
+        areas = structure["areas"]
+        members = structure["fragments"]
+        candidates = structure["records"]
+        if not all(
+            isinstance(value, list) and len(value) <= 10000
+            for value in (areas, members, candidates)
+        ):
+            raise ValueError
+        area_ids = {a["area_id"] for a in areas}
+        if len(area_ids) != len(areas):
+            raise ValueError
+        area_by_id = {a["area_id"]: a for a in areas}
+        native = {}
+        for fragment, start, end in aligned_fragments(request):
+            if fragment.kind in {"line", "word", "fragment"} and fragment.fragment_id:
+                if fragment.fragment_id in native:
+                    raise ValueError
+                native[fragment.fragment_id] = (fragment, start, end)
+        mapping = {}
+        for member in members:
+            fid = member["fragment_id"]
+            if fid in mapping or fid not in native or member["area_id"] not in area_ids:
+                raise ValueError
+            if member.get("boundary_status") == "uncertain":
+                raise ValueError
+            if any(
+                member.get(key) is not None and (type(member[key]) is not int or member[key] < 0)
+                for key in ("row", "column")
+            ):
+                raise ValueError
+            area = area_by_id[member["area_id"]]
+            if member.get("row") != area.get("row") or member.get("column") != area.get("column"):
+                raise ValueError
+            if any(
+                type(member.get(key, 1)) is not int or member.get(key, 1) < 1
+                for key in ("row_span", "column_span")
+            ):
+                raise ValueError
+            mapping[fid] = member
+        if request.document_type == "newspaper" and not candidates:
+            candidates = [
+                {
+                    "record_id": a["area_id"],
+                    "status": "candidate",
+                    "evidence": "column_scope",
+                    "fragment_ids": [
+                        fid for fid, member in mapping.items() if member["area_id"] == a["area_id"]
+                    ],
+                }
+                for a in areas
+                if a["kind"] in {"column", "block", "heading"}
+            ]
+        units, covered, used_ids = [], [], set()
+        for candidate in candidates:
+            ids = candidate["fragment_ids"]
+            if (
+                not isinstance(ids, list)
+                or not ids
+                or len(ids) != len(set(ids))
+                or used_ids.intersection(ids)
+                or not set(ids) <= mapping.keys()
+            ):
+                raise ValueError
+            used_ids.update(ids)
+            if candidate.get("evidence") != "column_scope" and any(
+                mapping[fid].get("record_id") != candidate["record_id"] for fid in ids
+            ):
+                raise ValueError
+            if candidate.get("evidence") == "table_row_boundaries" and any(
+                mapping[fid].get("row") is None or mapping[fid].get("row") != candidate.get("row")
+                for fid in ids
+            ):
+                raise ValueError
+            bounds = sorted((native[fid][1], native[fid][2]) for fid in ids)
+            selected = []
+            for line in lines:
+                overlaps = any(start < line.end and line.start < end for start, end in bounds)
+                if not overlaps:
+                    continue
+                if any(
+                    not text[i].isspace() and not any(a <= i < b for a, b in bounds)
+                    for i in range(line.start, line.end)
+                ):
+                    raise ValueError
+                refs = [
+                    mapping[fid]
+                    for fid in ids
+                    if native[fid][1] < line.end and line.start < native[fid][2]
+                ]
+                rows = {member.get("row") for member in refs}
+                cols = {member.get("column") for member in refs}
+                selected.append(
+                    replace(
+                        line,
+                        block=f"ocr:{candidate['record_id']}",
+                        row=str(next(iter(rows))) if len(rows) == 1 and None not in rows else None,
+                        column=f"column:{next(iter(cols))}"
+                        if len(cols) == 1 and None not in cols
+                        else None,
+                    )
+                )
+            if not selected:
+                raise ValueError
+            # Reuse the text-marker/section interpretation from EXT-10.
+            discovered = _discover(request, selected, historical_shadow, separate=True)
+            if len(discovered) == 1:
+                part = discovered[0]
+                part.lines = selected
+            else:
+                kind = "household" if request.document_type == "revision_list" else "unknown"
+                part = Part(str(candidate["record_id"]), kind, selected[0], False, selected)
+            part.issues.add("ocr_record_candidate")
+            ambiguous = (
+                candidate.get("status") != "candidate"
+                or len(discovered) > 1
+                or any(
+                    native[fid][0].review_status is not None or mapping[fid].get("row_span", 1) != 1
+                    for fid in ids
+                )
+            )
+            if ambiguous:
+                part.issues.add("ambiguous_ocr_record")
+            unit = _part_unit(part, text, set())
+            unit.review_only |= ambiguous
+            units.append(unit)
+            covered.extend(unit.ranges)
+        units.extend(_unassigned(text, covered, lines, bool(units)))
+        return sorted(units, key=lambda unit: unit.ranges[0][0])
+    except (KeyError, TypeError, ValueError, IndexError):
+        return unresolved("invalid_ocr_structure")

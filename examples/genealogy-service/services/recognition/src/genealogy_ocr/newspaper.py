@@ -48,7 +48,10 @@ def prepare_raster(image, settings):
 
 def restore_geometry(payload, inverse, width, height):
     a, b, c, d, e, f = inverse
-    for entries in (payload["fragments"], payload.get("text_layout", [])):
+    structure = payload.get("document_structure")
+    areas = structure.get("areas", []) if isinstance(structure, dict) else []
+    line_entries = [{"bbox": box} for area in areas for box in area.get("lines", [])]
+    for entries in (payload["fragments"], payload.get("text_layout", []), areas, line_entries):
         for entry in entries:
             polygon = entry.get("polygon")
             corners = polygon
@@ -68,3 +71,14 @@ def restore_geometry(payload, inverse, width, height):
                     if entry["bbox"] is not None
                     else None
                 )
+    if isinstance(structure, dict):
+        if isinstance(structure.get("separator_ranges"), dict):
+            structure["separator_ranges"]["coordinate_space"] = "prepared_raster"
+            structure["separator_ranges"]["effective_to_original_affine"] = list(inverse)
+        index = 0
+        for area in areas:
+            count = len(area.get("lines", []))
+            area["lines"] = [entry["bbox"] for entry in line_entries[index : index + count]]
+            index += count
+        structure["image_size"] = [width, height]
+        structure["effective_to_original_affine"] = list(inverse)

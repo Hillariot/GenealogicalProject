@@ -9,7 +9,14 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Literal
 
-from genealogy_matching.names import CONFUSABLES, RussianNameNormalizer, normalize_text
+from genealogy_matching.names import (
+    CONFUSABLES,
+    DEFAULT_DICTIONARY,
+    NORMALIZER_VERSION,
+    RussianNameNormalizer,
+    _personal_inflections,
+    normalize_text,
+)
 from pydantic import Field, model_validator
 
 from .engine import EvidenceAssembler
@@ -68,7 +75,9 @@ class PreparedNames:
     @property
     def identity(self):
         value = [
-            "c-03.4",
+            "c-03.4-2",
+            NORMALIZER_VERSION,
+            DEFAULT_DICTIONARY.model_dump(mode="json"),
             self.query.model_dump(mode="json", exclude={"limit"}),
             self.config.model_dump(mode="json"),
         ]
@@ -152,6 +161,13 @@ def prepare_names(query: SearchQuery, config: NameSearchConfig | None = None):
                         if key == alias.right:
                             aliases.add(alias.left)
             lexemes = {key, *aliases}
+            if query.mode == "fuzzy":
+                lexemes.update(_personal_inflections(key, role))
+                lexemes.update(
+                    v.value
+                    for v in normalizer.search_variants(original, component=role)
+                    if v.kind in {"morphological", "abbreviation", "tentative"}
+                )
             if query.mode == "fuzzy" and len(key) >= config.min_fuzzy_length:
                 # Fuzzy applies only to the requested spelling, never transitively to aliases.
                 lexemes.update(v for v in one_edit(key) if v)
@@ -193,6 +209,8 @@ def compare_term(term, original, prepared):
         return (
             (100.0, "exact_match") if result.kind == "exact" else (98.0, "historical_normalization")
         )
+    if prepared.query.mode == "fuzzy" and result.kind in {"tentative", "abbreviation"}:
+        return (70.0 if result.kind == "tentative" else 85.0), "name_variant"
     if (
         result.kind == "fuzzy"
         and prepared.query.mode == "fuzzy"

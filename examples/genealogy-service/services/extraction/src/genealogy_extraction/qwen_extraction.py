@@ -54,6 +54,16 @@ quote и related (id второго участника или null). Цитир�
 принадлежность нужному участнику. Для связей нужны два подтверждённых упоминания этой записи
 и явное основание. Поручители, свидетели и крёстные сами по себе не родственники.
 Если continued=true, используйте только сведения, подтверждаемые на текущей странице.
+Выявляйте всех названных людей, включая свидетелей, поручителей, восприемников и умерших супругов.
+Одинаковые имена в разных местах — разные mentions: не объединяйте их. Инициалы и падежные
+формы сохраняйте дословно, неизвестные части не восстанавливайте. Возраст, место, сословие
+и пол принадлежат только указанному в свидетельстве участнику; не определяйте пол по имени.
+father/mother/parent означают родителя subject; child означает ребёнка subject.
+adoptive_parent/adoptive_child имеют то же направление, но требуют явного усыновления.
+Погребение — burial_date, не death_date. Вдовство не создаёт неназванного супруга.
+Совместное проживание, возраст и социальные роли сохраняйте как признаки, не как доказанное
+родство. Разные браки и их участники остаются отдельными; не превращайте усыновление в
+биологическое родство. Все результаты — предложения для проверки, не решения исследователя.
 """.strip()
 
 EVENT_PROMPTS = {
@@ -78,6 +88,7 @@ Predicate = Literal[
     "marriage_date",
     "death_date",
     "baptism_date",
+    "burial_date",
     "document_date",
     "age",
     "age_previous",
@@ -90,6 +101,7 @@ Predicate = Literal[
     "marriage_place",
     "death_place",
     "baptism_place",
+    "burial_place",
     "father",
     "mother",
     "parent",
@@ -100,6 +112,8 @@ Predicate = Literal[
     "witness",
     "guarantor",
     "other_kinship",
+    "adoptive_parent",
+    "adoptive_child",
     "record_role",
     "archive_reference",
     "source_reference",
@@ -205,6 +219,31 @@ class QwenExtractor:
             else [],
             "segments": [request.text[start:end] for start, end in unit.ranges],
         }
+        if request.structure is not None and unit.part:
+            payload["structure"] = {
+                "uncertain": bool(unit.part.issues),
+                "segments": [
+                    {
+                        "row": next(
+                            (
+                                line.row
+                                for line in unit.part.lines
+                                if line.start <= start < line.end
+                            ),
+                            None,
+                        ),
+                        "column": next(
+                            (
+                                line.column
+                                for line in unit.part.lines
+                                if line.start <= start < line.end
+                            ),
+                            None,
+                        ),
+                    }
+                    for start, _ in unit.ranges
+                ],
+            }
         first = self._attempt(request, unit, instruction, payload)
         if not first.issues:
             return first, False, True
@@ -365,7 +404,7 @@ def project(request, unit, response):
                 if any(a <= low < high <= b for a, b in unit.ranges):
                     # A contiguous span preserves the subject along with the source assertion.
                     start, end = low, high
-            key = (
+            value_key = (
                 subject,
                 item.predicate,
                 target,
@@ -375,7 +414,8 @@ def project(request, unit, response):
                 value.latest,
                 value.original if value.precision == "unknown" else None,
             )
-            fact_id = identifier(request, f"qwen:{key!r}", start, end)
+            key = (*value_key, start, end)
+            fact_id = identifier(request, f"qwen:{value_key!r}", start, end)
             grounded.facts.setdefault(
                 key,
                 (

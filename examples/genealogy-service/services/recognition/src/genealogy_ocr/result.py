@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from typing import Annotated, Literal
 
-from pydantic import Field, model_serializer, model_validator
+from pydantic import Field, JsonValue, model_serializer, model_validator
 
 from genealogy_ocr.contracts import EntityId, RecognitionOutcome
 from genealogy_ocr.data import Box, Category, Digest, Result, RunError, Text
@@ -60,12 +60,15 @@ class OCRPageResult(Model):
     status: Status
     errors: list[RunError] = Field(default_factory=list)
     quality_note: str | None = None
+    structure: dict[str, JsonValue] | None = None
 
     @model_serializer(mode="wrap")
     def omit_unused_quality_note(self, handler):
         data = handler(self)
         if self.quality_note is None:
             data.pop("quality_note", None)
+        if self.structure is None:
+            data.pop("structure", None)
         return data
 
     @model_validator(mode="after")
@@ -264,6 +267,9 @@ def project_page(
         model_version=None if result.model_version == "unavailable" else result.model_version,
         status=outcome.status,
         quality_note=_quality_note(result, source.document_type),
+        structure=result.configuration.get("document_structure")
+        if outcome.status != "failed"
+        else None,
         errors=[
             *result.errors,
             *([selected.acceptance_error] if selected.acceptance_error else []),

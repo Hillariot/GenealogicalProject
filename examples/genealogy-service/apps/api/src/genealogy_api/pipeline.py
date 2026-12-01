@@ -37,15 +37,15 @@ from genealogy_api.services.results import current_text_version, stable_id, text
 logger = logging.getLogger(__name__)
 
 
-def extraction_input(payload, page_number):
+def extraction_input(payload, page_number, *, include_structure=False):
     """Corrections have new offsets; never reuse geometry from an older OCR version."""
     text = text_of(payload)
     fragments = []
+    structure = None
     if payload["stage"] == "recognition" and text is not None:
-        fragments = project_page(
-            PageOutcome.model_validate(payload["data"]), page_number, None
-        ).fragments
-    return text, fragments
+        page = project_page(PageOutcome.model_validate(payload["data"]), page_number, None)
+        fragments, structure = page.fragments, page.structure
+    return (text, fragments, structure) if include_structure else (text, fragments)
 
 
 def extraction_provider(settings):
@@ -130,8 +130,10 @@ async def process(context):
         async with results.database.transaction() as session:
             for id in frozen:
                 version, _, payload = await results._load(session, id, context.document_id)
-                text, fragments = extraction_input(payload, pages[version.page_id])
-                texts[version.page_id] = (id, text, fragments)
+                text, fragments, structure = extraction_input(
+                    payload, pages[version.page_id], include_structure=True
+                )
+                texts[version.page_id] = (id, text, fragments, structure)
         if set(texts) != set(context.page_ids):
             raise PermanentProcessingError("Incomplete frozen inputs")
     else:
@@ -143,8 +145,10 @@ async def process(context):
                 if version is None:
                     raise PermanentProcessingError("Source text is unavailable")
                 _, _, payload = await results._load(session, version.id, context.document_id)
-                text, fragments = extraction_input(payload, pages[page_id])
-                texts[page_id] = (version.id, text, fragments)
+                text, fragments, structure = extraction_input(
+                    payload, pages[page_id], include_structure=True
+                )
+                texts[page_id] = (version.id, text, fragments, structure)
     if context.kind != "extraction" and image_pages:
         catalog = {}
         profile_name = remote_profile(settings.ocr_node_engine)
@@ -278,17 +282,21 @@ async def process(context):
                 ocr_errors.update(
                     error["code"] for error in payload["data"]["attempts"][-1]["result"]["errors"]
                 )
-            text, fragments = extraction_input(payload, pages[page_id])
+            text, fragments, structure = extraction_input(
+                payload, pages[page_id], include_structure=True
+            )
             if text is not None:
-                texts[page_id] = (payload["artifact_version_id"], text, fragments)
+                texts[page_id] = (payload["artifact_version_id"], text, fragments, structure)
     if image_pages and context.kind in {"integration", "recognition"}:
         async with results.database.transaction() as session:
             for page_id in context.page_ids:
                 current = await current_text_version(session, page_id)
                 if current is not None and current.artifact_kind == "correction":
                     _, _, payload = await results._load(session, current.id, context.document_id)
-                    text, fragments = extraction_input(payload, pages[page_id])
-                    texts[page_id] = (current.id, text, fragments)
+                    text, fragments, structure = extraction_input(
+                        payload, pages[page_id], include_structure=True
+                    )
+                    texts[page_id] = (current.id, text, fragments, structure)
     # Preserve successful/partial page outputs and extract available text even if other pages fail.
     extraction_failed = None
     extraction_temporary = None
@@ -303,10 +311,11 @@ async def process(context):
                 input_version_id=version,
                 text=text,
                 fragments=fragments,
+                structure=structure,
                 document_type=kind,
                 page_number=pages[page_id],
             )
-            for page_id, (version, text, fragments) in sorted(
+            for page_id, (version, text, fragments, structure) in sorted(
                 texts.items(), key=lambda item: pages[item[0]]
             )
         ]

@@ -10,7 +10,14 @@ from pydantic import ConfigDict, Field
 from .models import Model
 from .names import RussianNameNormalizer, normalize_text
 from .preparation import PreparedRecord
-from .ranking import CandidateMatch, ScoreConfig, compare_records, period
+from .ranking import (
+    ALGORITHM_VERSION,
+    CandidateMatch,
+    ScoreConfig,
+    _age_periods,
+    compare_records,
+    period,
+)
 
 
 class SearchConfig(Model):
@@ -89,10 +96,23 @@ class CollectionCandidateSource:
                     keys.add(("token", token))
                     if len(token) >= 3:
                         keys.update(("gram", token[i : i + 3]) for i in range(len(token) - 2))
+        # Birth and age-derived periods share a blocking family; missing names
+        # can still be found without scanning records outside the inverted index.
+        for interval, _ in _age_periods(record, self.score_config):
+            keys.update(
+                ("birth_period", str(y)) for y in range(interval[0] // 10, interval[1] // 10 + 1)
+            )
         for fact in record.record.facts:
+            if fact.related_mention_id:
+                keys.add(("relative_id", fact.related_mention_id))
             if fact.predicate in {"birth_date", "death_date", "document_date"}:
                 p = period(fact, self.score_config)
                 if p:
+                    if fact.predicate == "birth_date":
+                        keys.update(
+                            ("birth_period", str(y))
+                            for y in range(p[0][0] // 10, p[1][0] // 10 + 1)
+                        )
                     # Decade buckets bound index size even for very broad intervals.
                     keys.update(
                         (fact.predicate, str(y)) for y in range(p[0][0] // 10, p[1][0] // 10 + 1)
@@ -134,13 +154,18 @@ class CollectionCandidateSource:
                 raise ValueError("Empty or uninformative query")
             return CandidateBatch(records=(), pool_size=0, postings_visited=0, truncated=False)
         votes, visited = Counter(), 0
+        family_votes = defaultdict(dict)
         for key in sorted(keys):
             posting = self._index.get(key, ())
             visited += len(posting)
             weight = (1 if key[0] == "gram" else 4) / max(1, len(posting))
             for mid in sorted(posting):
                 if mid != query.record.mention.id:
-                    votes[mid] += weight
+                    # Correlated trigrams/variants cannot overwhelm a rare date,
+                    # place or relative. Each blocking family casts one best vote.
+                    family = key[0]
+                    family_votes[mid][family] = max(family_votes[mid].get(family, 0), weight)
+        votes.update({mid: sum(families.values()) for mid, families in family_votes.items()})
         truncated = len(votes) > config.max_candidates
         if truncated and config.ambiguous_query == "error":
             raise ValueError("Ambiguous query exceeds candidate budget")
@@ -163,7 +188,7 @@ class SearchResult(Model):
     postings_visited: int
     truncated: bool
     search_config: SearchConfig
-    algorithm_version: str = "c-01.3-1+c-01.4-1"
+    algorithm_version: str = "c-01.3-2+" + ALGORITHM_VERSION
     score_config_version: str
     score_config_sha256: str
     status: Literal["proposed"] = "proposed"

@@ -10,8 +10,8 @@ from genealogy_extraction.source_text import historical_shadow
 from genealogy_extraction.source_values import ATOM, UNKNOWN
 
 NAME_WORD = r"[^\W\d_]+(?:[-‐][^\W\d_]+)*"
-NAME_TOKEN = re.compile(NAME_WORD)
-NAME_RUN = re.compile(rf"{NAME_WORD}(?:\s+{NAME_WORD})*")
+NAME_COMPONENT = rf"(?:[А-ЯЁѢІѲѴA-Z]\.|{NAME_WORD})"
+NAME_TOKEN = re.compile(NAME_COMPONENT)
 APPROX = re.compile(r"^(?:около|ок\.|приблизительно)\s+")
 YEAR_UNIT = r"г(?:од(?:ами|а|у)?|\.)?"
 YEAR_SUFFIX = re.compile(rf"\s+{YEAR_UNIT}$")
@@ -52,16 +52,28 @@ def name_key(text):
 
 
 def name_spans(quote, name) -> Iterator[tuple[int, int]]:
-    if not NAME_RUN.fullmatch(name.strip()):
+    def joined(text, tokens):
+        return bool(tokens) and all(
+            text[a.end() : b.start()].isspace()
+            or (a.group().endswith(".") and a.end() == b.start())
+            for a, b in zip(tokens, tokens[1:], strict=False)
+        )
+
+    target_tokens = list(NAME_TOKEN.finditer(name.strip()))
+    if (
+        not joined(name.strip(), target_tokens)
+        or target_tokens[0].start() != 0
+        or target_tokens[-1].end() != len(name.strip())
+    ):
         return
-    target = name_key(name).split()
+    target = [name_key(token.group()) for token in target_tokens]
     tokens = list(NAME_TOKEN.finditer(quote))
     keys = [name_key(token.group()) for token in tokens]
     for i in range(len(tokens) - len(target) + 1):
         if keys[i : i + len(target)] != target:
             continue
         start, end = tokens[i].start(), tokens[i + len(target) - 1].end()
-        if NAME_RUN.fullmatch(quote[start:end]):
+        if joined(quote, tokens[i : i + len(target)]):
             yield start, end
 
 

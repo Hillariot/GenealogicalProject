@@ -2,6 +2,7 @@
 
 import math
 import subprocess
+from bisect import bisect_left
 from dataclasses import dataclass
 from statistics import median
 
@@ -76,24 +77,37 @@ def find_gutter(lines: list[Line], height: float) -> int | None:
     # A gutter needs repeated text on both sides at comparable heights. Measuring
     # support near the cut avoids mistaking a ragged right margin for a gutter.
     reach = max(3 * height, (x1 - x0) / 4)
-    rows = [(line.box, int(line.center_y / (2 * height))) for line in lines]
+    rows = [(line.box, line.center_y) for line in lines]
     step = max(1, int(height / 4), (x1 - x0) // 512)
     best = (0, 0.0)
     gutter = None
     for x in range(x0 + step, x1, step):
-        left, right, crossing = {}, {}, 0
+        left, right, crossing = [], [], 0
         for (start, _, end, _), row in rows:
             if end <= x <= end + reach:
-                left[row] = min(left.get(row, reach), x - end)
+                left.append((row, x - end))
             elif start - reach <= x <= start:
-                right[row] = min(right.get(row, reach), start - x)
+                right.append((row, start - x))
             elif start < x < end:
                 crossing += 1
-        shared = left.keys() & right.keys()
-        if len(shared) < 3 or crossing * 3 > len(shared):
+        right.sort()
+        ys = [y for y, _ in right]
+        used, clearances = set(), []
+        for y, distance in sorted(left):
+            at = bisect_left(ys, y)
+            choices = [
+                i
+                for i in (at - 1, at, at + 1)
+                if 0 <= i < len(right) and i not in used and abs(right[i][0] - y) <= height
+            ]
+            if choices:
+                match = min(choices, key=lambda i: (abs(right[i][0] - y), i))
+                used.add(match)
+                clearances.append(min(distance, right[match][1]))
+        if len(clearances) < 3 or crossing * 3 > len(clearances):
             continue
-        clearance = median(min(left[row], right[row]) for row in shared)
-        score = (len(shared) - 3 * crossing, clearance)
+        clearance = median(clearances)
+        score = (len(clearances) - 3 * crossing, clearance)
         if score > best:
             gutter, best = x, score
     return gutter

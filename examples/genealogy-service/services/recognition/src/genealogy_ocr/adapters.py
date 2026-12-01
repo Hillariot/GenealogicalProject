@@ -26,10 +26,17 @@ from genealogy_ocr.data import (
     digest_json,
     validate_result,
 )
-from genealogy_ocr.layout import LayoutUnavailable, detect_layout, recognize_lines
+from genealogy_ocr.layout import (
+    LayoutSettings,
+    LayoutUnavailable,
+    detect_layout,
+    prepare_layout_raster,
+    recognize_lines,
+)
 from genealogy_ocr.local import LocalStorage, Model, relative_path, safe_path
 from genealogy_ocr.newspaper import NewspaperSettings, prepare_raster, restore_geometry
 from genealogy_ocr.newspaper_columns import recognize_columns
+from genealogy_ocr.structure import attach_structure
 
 LOGGER = logging.getLogger(__name__)
 MODEL_IDS = {
@@ -70,12 +77,15 @@ class EngineConfig(Model):
     max_new_tokens: Annotated[int, Field(strict=True, ge=16, le=2048)] = 512
     max_pixels: Annotated[int, Field(strict=True, ge=4096, le=1048576)] = 262144
     newspaper: NewspaperSettings | None = None
+    layout: LayoutSettings | None = None
 
     @model_serializer(mode="wrap")
     def omit_unused_newspaper(self, handler):
         data = handler(self)
         if self.newspaper is None:
             data.pop("newspaper", None)
+        if self.layout is None:
+            data.pop("layout", None)
         return data
 
     @property
@@ -91,6 +101,13 @@ class EngineConfig(Model):
 
     @model_validator(mode="after")
     def cpu_tesseract(self):
+        if (
+            self.layout
+            and self.newspaper
+            and (self.layout.auto_deskew or self.layout.enhance_contrast)
+            and (self.newspaper.deskew_degrees or self.newspaper.enhance_contrast)
+        ):
+            raise ValueError("Select raster preparation in layout or newspaper settings, not both")
         if self.newspaper is not None and (
             self.input_scope != "page"
             or self.engine not in {"tesseract", "rapidocr"}
@@ -496,6 +513,12 @@ def run_ocr(
                 inverse = None
                 if config.newspaper:
                     raster, inverse = prepare_raster(raster, config.newspaper)
+                if config.layout:
+                    raster, layout_inverse, preparation = prepare_layout_raster(
+                        raster, config.layout
+                    )
+                    inverse = layout_inverse or inverse
+                    configuration["layout_preparation"] = preparation
                 raster.save(buffer, format="PNG")
             LocalStorage(work).write_bytes("input.png", buffer.getvalue())
             configuration["effective_input_sha256"] = digest_file(work / "input.png")
@@ -521,12 +544,16 @@ def run_ocr(
                     return backend(region_config, region_work / "input.png", weights, region_work)
 
             if segment_lines and config.input_scope == "line":
-                layout = detect_layout(raster, sample.document_type)
+                layout = detect_layout(raster, sample.document_type, config.layout)
                 configuration["line_segmentation"] = layout.metadata()
                 if layout.status != "ready":
                     raise LayoutUnavailable(layout.reason)
                 payload = recognize_lines(
-                    layout, raster, lambda crop: recognize_region(crop, psm=7), config.device
+                    layout,
+                    raster,
+                    lambda crop: recognize_region(crop, psm=7),
+                    config.device,
+                    sample.document_type,
                 )
             else:
                 payload = backend(config, work / "input.png", weights, work)
@@ -548,9 +575,18 @@ def run_ocr(
                 payload = recognize_columns(
                     payload, raster, config.engine, lambda crop: recognize_region(crop, psm=4)
                 )
+            if config.layout and not (segment_lines and config.input_scope == "line"):
+                payload = attach_structure(
+                    payload,
+                    detect_layout(raster, sample.document_type, config.layout),
+                    sample.document_type,
+                    config.engine,
+                )
             if inverse is not None:
                 restore_geometry(payload, inverse, sample.image.width, sample.image.height)
                 configuration["effective_to_original_affine"] = list(inverse)
+                if configuration.get("line_segmentation") and payload.get("document_structure"):
+                    configuration["line_segmentation"] = payload["document_structure"]
             configuration.update(
                 {k: v for k, v in payload.items() if k not in {"text", "fragments"}}
             )

@@ -7,10 +7,16 @@ from typing import Literal
 from pydantic import ConfigDict, Field, model_validator
 
 from .models import Fact, Model, SourceRef
-from .names import NameComparison, NormalizedName, RussianNameNormalizer, normalize_text
+from .names import (
+    NORMALIZER_VERSION,
+    NameComparison,
+    NormalizedName,
+    RussianNameNormalizer,
+    normalize_text,
+)
 from .preparation import PreparedRecord
 
-ALGORITHM_VERSION = "c-01.4-1"
+ALGORITHM_VERSION = "c-01.4-2"
 
 
 class ScoreConfig(Model):
@@ -466,10 +472,46 @@ def compare_records(
             emit(
                 label + "_MISSING", "Недостаточно сведений: " + label + ".", "missing", lf=lf, rf=rf
             )
+    # Different mention IDs alone do not prove different parents. Compare only
+    # unambiguous, exact, multi-token source names, preserving every assertion.
+    for role in ("father", "mother"):
+        left_parents, right_parents = [], []
+        for rec, bucket in ((left, left_parents), (right, right_parents)):
+            facts = rec.record.assertions(role)
+            if facts and all(
+                f.value.precision == "exact"
+                and not f.contradicts_ids
+                and f.value.value
+                and len(f.value.value) <= 512
+                and re.fullmatch(
+                    r"[а-яѵ]+(?:[- ][а-яѵ]+)+", normalize_text(f.value.value).key or ""
+                )
+                and len((normalize_text(f.value.value).key or "").split()) >= 2
+                and all(len(t) >= 2 for t in (normalize_text(f.value.value).key or "").split())
+                for f in facts
+            ):
+                keys = {normalize_text(f.value.value).key for f in facts}
+                if len(keys) == 1:
+                    bucket.extend(facts)
+        if (
+            left_parents
+            and right_parents
+            and norm.compare(left_parents[0].value.value, right_parents[0].value.value).full.kind
+            == "different"
+        ):
+            emit(
+                role.upper() + "_CONFLICT",
+                "Различаются однозначно записанные имена родителя одной роли.",
+                "serious_conflict",
+                -cfg.date_penalty,
+                tuple(left_parents),
+                tuple(right_parents),
+            )
     # Same-source copies cannot provide extra support. Even different sources are not
     # claimed independent; this only measures provenance availability, capped once.
     supported = any(
         e.kind == "positive"
+        and e.impact > 0
         and e.code.startswith(("BIRTH_", "DEATH_", "AGE_", "LOCATION_", "RELATIVE_", "SOCIAL_"))
         for e in explanations
     )
@@ -504,6 +546,19 @@ def compare_records(
             emit("STALE_INPUT", "Использована устаревшая версия входных данных.", "uncertain")
     if not supported:
         emit("INSUFFICIENT_EVIDENCE", "Недостаточно отличительных сведений сверх ФИО.", "uncertain")
+    raw_score = sum(e.impact for e in explanations)
+    # Configurable weights cannot turn names alone or a contradicted identity into
+    # a high score. Keep the reduction in the same auditable additive explanation.
+    cap = 25 if any(e.kind == "serious_conflict" for e in explanations) else 100
+    if not supported:
+        cap = min(cap, 40)
+    if raw_score > cap:
+        emit(
+            "CONFLICT_SCORE_CAP" if cap == 25 else "NAME_ONLY_SCORE_CAP",
+            "Оценка ограничена существенным противоречием или отсутствием биографической поддержки.",
+            "uncertain",
+            (cap - raw_score) * cfg.total / 100,
+        )
     score = round(max(0, min(100, sum(e.impact for e in explanations))), 6)
     return CandidateMatch(
         source_id=lm.id,
@@ -520,6 +575,8 @@ def compare_records(
         config_sha256=cfg.fingerprint,
         dictionary_version=norm.dictionary.version,
         normalizer_sha256=hashlib.sha256(
-            (norm.dictionary.model_dump_json() + str(norm.fuzzy_threshold)).encode()
+            (
+                NORMALIZER_VERSION + norm.dictionary.model_dump_json() + str(norm.fuzzy_threshold)
+            ).encode()
         ).hexdigest(),
     )

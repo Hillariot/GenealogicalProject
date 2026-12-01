@@ -202,6 +202,112 @@ shape is not a linguistic proof of a person. The claimed name's following line s
 to 600 characters; text request limit is 2 million characters. Source text is never normalized.
 Recall and the 75% threshold have NOT been measured on an agreed real control sample.
 
+## B-06.3: Qwen, несколько участников и структура OCR
+
+Используются прежние `QwenExtractor`, `QwenClient`, DTO `mentions/facts`, record-local
+repair, `PersonMention`, `FactAssertion`, `ExtractionResult`, SourceRef и Span.
+HTTP endpoint, Qwen3-8B, ограничения токенов, retries, non-thinking режим и инфраструктура
+не изменены. Новых моделей и зависимостей runtime нет.
+
+`ExtractionRequest` принимает необязательное `structure` из B-06.2
+`OCRPageResult.structure`/`Result.configuration.document_structure`. Без него применяется
+прежняя сегментация EXT-10. В Backend структура передаётся вместе с текстом и фрагментами;
+после ручной коррекции geometry/structure предыдущей версии не переиспользуются.
+Старый двухэлементный результат `pipeline.extraction_input` сохранён;
+внутренний `include_structure=True` добавляет третий элемент.
+
+Для B-06.2 проверяются ready/assigned, существование fragment/area IDs, соответствие
+строк/колонок, принадлежность записи и непересечение её состава с соседними записями.
+Фрагменты сопоставляются с точным текстом существующим `aligned_fragments`.
+Кандидатные строки/номерные записи становятся ограниченными областями запроса;
+семейная принадлежность из их геометрии не выводится. `HistoricalRecord` остаётся
+`uncertain` с `ocr_record_candidate`. Непокрытый текст сохраняется для проверки.
+Неоднозначная/несогласованная структура не расширяет запрос до всей страницы:
+текст и источники сохраняются без inference. Газетные области обрабатываются отдельно;
+это не восстановление связей статей между колонками.
+
+В промпт передаются только локальные segments и короткие row/column-подсказки,
+а не полный массив геометрии. Один чистый ответ требует одного запроса генерации;
+при ошибке остаётся максимум одно локальное уточнение. При увеличении числа реально
+разделённых записей число запросов зависит от их количества, как в EXT-10.
+Промпт увеличен с 1226 до 2120 символов; это размер строки, не измерение числа токенов
+или производительности. Бюджет проверяется прежним `/apply-template` → `/tokenize`.
+
+Участники с одинаковыми именами в разных source spans сохраняются раздельно,
+`person_id=null`. Инициалы с пробелами и без, неполные имена, падежные и исторические
+формы принимаются только при буквальном/прежнем historical-shadow сопоставлении.
+Исходная форма хранится в original_text/name.original; name.value — отдельное
+поисковое представление. Инициал не подтверждает полное имя или отсутствующее отчество.
+Номинативные формы и отсутствующие сведения не восстанавливаются.
+
+Существующие неполные/приблизительные даты и интервалы сохранены. Добавлены
+`burial_date`, `burial_place`, отдельно от death_date/death_place. Подписанное место
+события может относиться к единственному участнику соответствующей роли в ограниченной
+записи; оно не переносится от ребёнка к отцу. Для пола, возраста и социального положения
+такое расширение не применяется. «Неизвестно» остаётся unknown/null с исходной строкой.
+Календарь не конвертируется, отсутствующие компоненты не дополняются, год рождения
+по возрасту Qwen не вычисляет.
+
+Направления совместимы с существующим relationship engine:
+
+| Predicate | Subject → related |
+|---|---|
+| father/mother/parent | ребёнок → родитель |
+| child | родитель → ребёнок |
+| adoptive_parent | усыновлённый ребёнок → усыновитель |
+| adoptive_child | усыновитель → усыновлённый ребёнок |
+| spouse/sibling | симметричная явно засвидетельствованная связь |
+
+Приёмное родство требует прямого текста; биологическое не подставляется вместо него.
+Вдова/вдовец, сын/дочь, брат/сестра могут сохраняться как record_role без создания
+неназванного родственника. Родственник свидетеля внутри списка не становится ещё одним
+свидетелем; явная sibling/other_kinship связь стороннего участника допускается по своей цитате.
+Поручители, восприемники, общая фамилия и проживание не доказывают родство.
+Явные косвенные признаки (возраст, места, статус и роли) остаются для существующих
+алгоритмов анализа; сама система родства не ограничена только прямыми фактами.
+
+Точные несовместимые даты, возраст, пол и некоторые однозначные места сохраняются
+альтернативами с contradicts_ids. Разные даты брака не считаются автоматически
+противоречием: возможны несколько браков, а отдельной идентичности события в этом DTO нет.
+Повторные одинаковые значения в разных исходных свидетельствах не теряют свои spans.
+Между разными mentions/источниками противоречия и совпадения разрешает существующая
+идентификация с участием исследователя. Все факты остаются proposed; высокая оценка модели
+не заменяет проверку. Ранее опубликованные результаты и решения не перезаписываются.
+
+Локальные проверки из корня:
+
+```text
+python -m pytest examples/genealogy-service/services/extraction/tests/test_qwen.py examples/genealogy-service/services/extraction/tests/test_qwen_quality.py examples/genealogy-service/services/extraction/tests/test_qwen_identity.py examples/genealogy-service/services/extraction/tests/test_qwen_b063.py
+python -m pytest examples/genealogy-service/apps/api/tests/test_qwen_backend.py examples/genealogy-service/apps/api/tests/test_qwen_pipeline.py examples/genealogy-service/apps/api/tests/test_qwen_structure_b063.py
+python -m pytest tests examples/genealogy-service/services/recognition/tests --basetemp=.verification/regression-tests
+python -m ruff check .
+python -m ruff format --check .
+```
+
+API-тестам нужны существующие зависимости API/test; они используют SQLite, FakeRedis и
+MockTransport. Реальная Qwen, GPU и сервер не требуются. В Windows sandbox может
+блокироваться внутренний socketpair asyncio; это не ошибка HTTP-протокола Qwen.
+
+Последующая проверка оператором на отдельно доступной Qwen3-8B:
+
+```text
+python -m genealogy_extraction.benchmark --provider qwen --gold LOCAL_CONTROL.json --audit-only
+python -m genealogy_extraction.benchmark --provider qwen --qwen-url http://QWEN_HOST:8080 --gold LOCAL_CONTROL.json --repeats 1 --context-tokens 4096 --max-tokens 1536
+```
+
+LOCAL_CONTROL.json — подготовленный оператором независимый набор, QWEN_HOST — уже
+настроенный внутренний сервер. Команды не запускают развёртывание и не скачивают веса.
+Для before/after нужны одинаковые source/эталоны, модель, параметры и версии входов;
+сохраняйте отчёт существующего benchmark отдельно для каждой версии кода.
+Его extraction-метрики не заменяют итоговую оценку уникальных персон и семейных связей.
+
+В B-06.3 использованы фиксированные искусственные ответы, поэтому рост качества реальной
+Qwen и достижение 38 уникальных персон из 50 либо более 75% верных связей не заявляются.
+Нулевое число предложенных связей не означает успешную приёмку. Критерии проекта
+проверяются до ручных правок на независимой выборке; её ответы не включаются в промпты.
+Сложная анафора, пропущенные части имён, неподписанные ячейки и ненадёжная структура
+могут приводить к отклонению и требуют проверки; синтаксически верный JSON не доказывает факт.
+
 IDs bind the input artifact, page/document, rule and text span; reruns on another corrected
 artifact get new IDs. ExtractionResult validates text hash, source identity, spans/quotes and
 fact dependencies. Future C must consume proposed data and explicit dependencies; this package

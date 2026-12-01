@@ -384,7 +384,10 @@ def reassess(
             applied=False,
             diagnostics=plan.diagnostics,
         )
-    if not contexts:
+    scoped = [
+        d for d in latest.datasets if {v.document_id for v in d.inputs} & set(plan.document_ids)
+    ]
+    if not contexts and scoped:
         return GraphUpdate(
             previous=previous,
             snapshot=previous,
@@ -393,9 +396,6 @@ def reassess(
             applied=False,
             diagnostics=(*plan.diagnostics, "CONTEXT_REQUIRED: reanalyze_scope action for caller"),
         )
-    scoped = [
-        d for d in latest.datasets if {v.document_id for v in d.inputs} & set(plan.document_ids)
-    ]
     inputs = {v.id: v for d in scoped for v in d.inputs}
     mentions = {m.id: m for d in scoped for m in d.mentions}
     facts = {f.id: f for d in scoped for f in d.facts}
@@ -409,7 +409,15 @@ def reassess(
         if old_pages.get(v.page_id) != dataset_fingerprint(ds)
     }
     fresh_relations = []
+    current_mentions = {m.id for ds in latest.datasets for m in ds.mentions}
     for relation in latest.relations:
+        if not {relation.subject_id, relation.object_id} <= current_mentions:
+            if relation.relation_id not in old_relations:
+                raise ValueError("New relation refers to missing mention")
+            # A source deletion may reach the caller before its old relation rows
+            # disappear. Their historical evidence remains in previous, not as a
+            # dangling edge in the new source snapshot.
+            continue
         if old_relations.get(relation.relation_id) == relation and any(
             ref.document_id in changed_docs for ref in relation.source_refs
         ):
@@ -544,7 +552,11 @@ def reassess(
         raise ValueError("Incomplete inference input context")
     old_relations = {r.relation_id: r for e in previous.edges for r in e.assertions}
     # Latest trusted reviewed state wins over the old decision, never overlaid by inference.
-    retained = {**old_relations, **effective_relations}
+    retained = {
+        rid: relation
+        for rid, relation in {**old_relations, **effective_relations}.items()
+        if {relation.subject_id, relation.object_id} <= current_mentions
+    }
     for rid in plan.affected_relation_ids:
         if rid in retained and retained[rid].status == "proposed":
             retained[rid] = retained[rid].model_copy(update={"current": False})

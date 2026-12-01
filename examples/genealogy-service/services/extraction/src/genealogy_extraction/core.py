@@ -5,7 +5,7 @@ import re
 from typing import Literal, Protocol
 
 from genealogy_ocr.result import OCRFragment
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_serializer, model_validator
 
 ID = r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
 
@@ -121,6 +121,14 @@ class ExtractionRequest(Model):
     fragments: list[OCRFragment] = Field(default_factory=list)
     document_type: Literal["newspaper", "metric_book", "revision_list", "other"] | None = None
     page_number: int | None = Field(default=None, ge=1)
+    structure: dict[str, JsonValue] | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_missing_structure(self, handler):
+        data = handler(self)
+        if self.structure is None:
+            data.pop("structure", None)
+        return data
 
 
 class ExtractionResult(Model):

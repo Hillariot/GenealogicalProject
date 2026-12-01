@@ -494,3 +494,9 @@ python benchmarks/relationship_inference.py --families 10 50 100 --repeats 3
 
 Подробности, лицензии и ограничения: [docs/direct-kinship.md](docs/direct-kinship.md).
 Проверки и изменённые файлы: [EXT-05-report.md](EXT-05-report.md).
+
+## Уточнение сопоставления и актуальности графа
+
+[Изменения, совместимость и регрессионные проверки](docs/accuracy-improvements.md):
+падежи и сокращения, консервативная оценка одноимёнцев, противоречия родства
+и обновление графа после удаления источника.
