@@ -313,6 +313,9 @@ OUTPUT_CONFIG_KEYS = {
     "executable_sha256",
     "text_layout",
     "line_segmentation",
+    "document_structure",
+    "layout_preparation",
+    "order_policy",
     "errors",
     "effective_to_original_affine",
 }

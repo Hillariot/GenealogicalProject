@@ -192,6 +192,17 @@
             }
           ],
           "default": null
+        },
+        "layout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LayoutSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -234,6 +245,50 @@
       "type": "object"
     },
     "JsonValue": {},
+    "LayoutSettings": {
+      "additionalProperties": false,
+      "description": "Optional preparation; source pixels and diplomatic text remain immutable.",
+      "properties": {
+        "adaptive_threshold": {
+          "default": false,
+          "title": "Adaptive Threshold",
+          "type": "boolean"
+        },
+        "enhance_contrast": {
+          "default": false,
+          "title": "Enhance Contrast",
+          "type": "boolean"
+        },
+        "auto_deskew": {
+          "default": false,
+          "title": "Auto Deskew",
+          "type": "boolean"
+        },
+        "max_skew_degrees": {
+          "default": 3,
+          "exclusiveMinimum": 0,
+          "maximum": 5,
+          "title": "Max Skew Degrees",
+          "type": "number"
+        },
+        "threshold_delta": {
+          "default": 30,
+          "maximum": 80,
+          "minimum": 3,
+          "title": "Threshold Delta",
+          "type": "integer"
+        },
+        "rule_gap": {
+          "default": 2,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Rule Gap",
+          "type": "integer"
+        }
+      },
+      "title": "LayoutSettings",
+      "type": "object"
+    },
     "NewspaperSettings": {
       "additionalProperties": false,
       "properties": {
