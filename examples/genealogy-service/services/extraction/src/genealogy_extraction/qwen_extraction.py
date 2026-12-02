@@ -1,7 +1,7 @@
 """Project source-grounded Qwen output into the existing extraction artifacts."""
 
 import hashlib
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -23,6 +23,7 @@ from genealogy_extraction.evidence_values import name_spans, normalized_name
 from genealogy_extraction.qwen import (
     QwenClient,
     QwenContextExceeded,
+    QwenGenerationLimit,
     QwenInvalidOutput,
     QwenResponseError,
     QwenUnavailable,
@@ -35,7 +36,7 @@ from genealogy_extraction.qwen_evidence import (
     source_quote,
     source_ref,
 )
-from genealogy_extraction.segmentation import record_units
+from genealogy_extraction.segmentation import newspaper_unit, record_units
 from genealogy_extraction.source_text import locate
 
 EXTRACTOR = "qwen3-8b-1.0"
@@ -79,6 +80,12 @@ EVENT_PROMPTS = {
     "и смерти различны. Одинаковая фамилия, соседняя строка и проживание в одном дворе "
     "не доказывают родство.",
 }
+NEWSPAPER_PROMPT = (
+    "Газетные заголовки в headers задают контекст. Извлекайте людей и факты только из segments. "
+    "Не переносите сведения из заголовка или соседней строки на человека без прямого основания "
+    "в его записи. Для каждого поля используйте кратчайшую однозначную дословную цитату. "
+    "Достаточно одного упоминания на каждое вхождение имени и одного факта на каждое утверждение."
+)
 
 Predicate = Literal[
     "given_name",
@@ -191,6 +198,8 @@ class QwenExtractor:
         try:
             response = self.client.complete(instruction, payload, ExtractedRecord)
         except QwenResponseError as exc:
+            if request.document_type == "newspaper" and isinstance(exc, QwenGenerationLimit):
+                raise
             # Independently valid items still undergo strict DTO and source checks.
             error, response = str(exc), recover_items(exc.payload)
         grounded = project(request, unit, response) if response else Projection()
@@ -206,6 +215,8 @@ class QwenExtractor:
     def _extract_unit(self, request, unit):
         kind = unit.part.kind if unit.part else None
         instruction = EXTRACTION_PROMPT
+        if request.document_type == "newspaper":
+            instruction += "\n" + NEWSPAPER_PROMPT
         if specialized := EVENT_PROMPTS.get(
             kind or ("household" if request.document_type == "revision_list" else None)
         ):
@@ -252,38 +263,88 @@ class QwenExtractor:
         correction += "\n".join(first.issues[:5])
         try:
             second = self._attempt(request, unit, instruction + correction, payload, repair=True)
+        except QwenGenerationLimit as exc:
+            first.issues.insert(0, str(exc))
+            return first, True, False
         except (QwenUnavailable, QwenInvalidOutput, QwenContextExceeded):
             first.issues.append("Уточнение недоступно или не поместилось в допустимый бюджет")
             return first, True, False
-        first.merge(second)
+        first.merge(second, deduplicate_overlap=request.document_type == "newspaper")
         return first, True, not second.issues
 
     def extract(self, request: ExtractionRequest) -> ExtractionResult:
         result = Projection()
         records = []
-        units = record_units(request)
+        newspaper = request.document_type == "newspaper"
+        settings = self.client.settings
+        if newspaper:
+            selected = record_units(
+                request,
+                newspaper_chars=min(650, settings.context_tokens - settings.max_tokens),
+                newspaper_people=min(5, max(1, settings.max_tokens // 380)),
+            )
+        else:
+            selected = record_units(request)
+        units = deque(selected)
         limitations = [
             f"Qwen model: {self.client.settings.model}",
             "Proposed extraction requires review; facts retain verbatim evidence.",
         ]
         usable = not any(not unit.review_only for unit in units)
-        for unit in units:
+        withheld = 0
+        failure = None
+        while units:
+            unit = units.popleft()
             if unit.review_only:
                 records.append(historical_record(request, unit, [], []))
+                withheld += 1
                 continue
-            grounded, repaired, clean = self._extract_unit(request, unit)
+            position = unit.ranges[0][0]
+            try:
+                grounded, repaired, clean = self._extract_unit(request, unit)
+            except (
+                QwenGenerationLimit,
+                QwenContextExceeded,
+                QwenInvalidOutput,
+                QwenUnavailable,
+            ) as exc:
+                if not newspaper:
+                    raise
+                reason = {
+                    QwenGenerationLimit: "qwen_generation_limit",
+                    QwenContextExceeded: "qwen_context_exceeded",
+                    QwenUnavailable: "qwen_unavailable",
+                }.get(type(exc), "qwen_unresolved_output")
+                if len(unit.ranges) > 1 and isinstance(
+                    exc, (QwenGenerationLimit, QwenContextExceeded)
+                ):
+                    at = len(unit.ranges) // 2
+                    for ranges in (unit.ranges[at:], unit.ranges[:at]):
+                        units.appendleft(
+                            newspaper_unit(
+                                ranges, unit.part.lines, unit.part.headers, unit.part.issues
+                            )
+                        )
+                    limitations.append(f"Qwen, смещение {position}: {exc}. Пакет разделён.")
+                    continue
+                failure = failure or exc
+                unit.part.issues.add(reason)
+                limitations.append(f"Qwen, смещение {position}: {reason}. {exc}")
+                records.append(historical_record(request, unit, [], []))
+                continue
             usable |= clean or bool(grounded.mentions)
             facts = [fact for fact, _ in grounded.facts.values()]
             link_conflicting_values(facts)
             if repaired:
-                position = unit.ranges[0][0]
                 status = (
                     "проверка после уточнения пройдена"
                     if clean
                     else "часть ответа отклонена после уточнения"
                 )
                 limitations.append(f"Qwen, смещение {position}: {status}")
-                limitations.extend(grounded.issues[:5])
+                limitations.extend(
+                    f"Qwen, смещение {position}: {issue}" for issue in grounded.issues[:5]
+                )
                 if unit.part and not clean:
                     unit.part.issues.add("qwen_unresolved_output")
             if unit.part:
@@ -299,9 +360,11 @@ class QwenExtractor:
                 )
             result.merge(grounded)
         if not usable:
+            if failure is not None:
+                raise failure
             diagnostic = result.issues[0] if result.issues else "Непроверяемый ответ"
             raise QwenInvalidOutput(diagnostic)
-        if withheld := sum(unit.review_only for unit in units):
+        if withheld:
             limitations.append(
                 f"{withheld} unresolved source fragment(s) retained for review without inference"
             )
@@ -324,10 +387,18 @@ class Projection:
     facts: dict[tuple, tuple[FactAssertion, Span]] = field(default_factory=dict)
     issues: list[str] = field(default_factory=list)
 
-    def merge(self, other):
+    def has_overlapping_fact(self, key):
+        return any(
+            key[:-2] == existing[:-2] and max(key[-2], existing[-2]) < min(key[-1], existing[-1])
+            for existing in self.facts
+        )
+
+    def merge(self, other, *, deduplicate_overlap=False):
         for key, value in other.mentions.items():
             self.mentions.setdefault(key, value)
         for key, value in other.facts.items():
+            if deduplicate_overlap and self.has_overlapping_fact(key):
+                continue
             self.facts.setdefault(key, value)
         self.issues.extend(other.issues)
 
@@ -415,6 +486,8 @@ def project(request, unit, response):
                 value.original if value.precision == "unknown" else None,
             )
             key = (*value_key, start, end)
+            if request.document_type == "newspaper" and grounded.has_overlapping_fact(key):
+                continue
             fact_id = identifier(request, f"qwen:{value_key!r}", start, end)
             grounded.facts.setdefault(
                 key,

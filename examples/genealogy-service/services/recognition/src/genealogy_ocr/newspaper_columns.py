@@ -3,7 +3,8 @@
 import math
 import subprocess
 from bisect import bisect_left
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import pairwise
 from statistics import median
 
 from PIL import ImageOps
@@ -17,6 +18,7 @@ class Line:
     text: str
     fragments: list[dict]
     role: str | None = None
+    review_status: str | None = None
 
     @property
     def center_y(self):
@@ -104,13 +106,85 @@ def find_gutter(lines: list[Line], height: float) -> int | None:
                 match = min(choices, key=lambda i: (abs(right[i][0] - y), i))
                 used.add(match)
                 clearances.append(min(distance, right[match][1]))
-        if len(clearances) < 3 or crossing * 3 > len(clearances):
+        if len(clearances) < 3 or crossing >= len(clearances):
             continue
         clearance = median(clearances)
-        score = (len(clearances) - 3 * crossing, clearance)
+        if clearance < height / 3:
+            continue
+        score = (len(clearances) - crossing, clearance)
         if score > best:
             gutter, best = x, score
     return gutter
+
+
+def edge_strip(lines: list[Line], width: int, height: float) -> list[Line]:
+    """Flag a narrow, detached strip at a raster edge for review."""
+    for mirrored in (False, True):
+        boxes = [
+            (width - line.box[2], width - line.box[0], index)
+            if mirrored
+            else (line.box[0], line.box[2], index)
+            for index, line in enumerate(lines)
+        ]
+        boxes.sort()
+        if boxes[0][0] > height:
+            continue
+        end = 0
+        for i, ((_, right, _), (next_left, _, _)) in enumerate(pairwise(boxes), 1):
+            end = max(end, right)
+            if end > width * 0.13 or len(boxes) - i < 4:
+                break
+            if (
+                next_left - end >= max(5 * height, width * 0.12)
+                and max(box[1] for box in boxes[i:]) - next_left >= width * 0.45
+            ):
+                return [lines[index] for _, _, index in boxes[:i]]
+    return []
+
+
+def separate_crossing_rows(lines, gutter, height, size):
+    """Split only at a measured gap between native words; retain uncertain rows."""
+    if gutter is None:
+        return lines, []
+    left = [line.center_y for line in lines if line.box[2] <= gutter]
+    right = [line.center_y for line in lines if line.box[0] >= gutter]
+    top, bottom = max(min(left), min(right)), min(max(left), max(right))
+    clean, review = [], []
+    for line in lines:
+        if (
+            not line.box[0] < gutter < line.box[2]
+            or line.role in {"heading", "heading_candidate"}
+            or (line.text.isupper() and len(line.text.split()) < 6)
+            or line.box[3] - line.box[1] > 1.25 * height
+            or not top < line.center_y < bottom
+            or any(
+                min(abs(y - line.center_y) for y in side) > 2.5 * height for side in (left, right)
+            )
+        ):
+            clean.append(line)
+            continue
+        words = [(box_of(word, size), word) for word in line.fragments]
+        split = next((i for i, (box, _) in enumerate(words) if box[0] >= gutter), len(words))
+        if (
+            0 < split < len(words)
+            and max(box[2] for box, _ in words[:split]) <= gutter
+            and all(box[0] >= gutter for box, _ in words[split:])
+            and min(box[0] for box, _ in words[split:]) - max(box[2] for box, _ in words[:split])
+            >= height
+        ):
+            for row in (words[:split], words[split:]):
+                boxes, fragments = zip(*row, strict=True)
+                x0, y0, x1, y1 = zip(*boxes, strict=True)
+                clean.append(
+                    Line(
+                        (min(x0), min(y0), max(x1), max(y1)),
+                        " ".join(word["text"] for word in fragments),
+                        list(fragments),
+                    )
+                )
+        else:
+            review.append(replace(line, review_status="review_required"))
+    return clean, review
 
 
 def reading_groups(
@@ -208,16 +282,46 @@ def recognize_crop(raster, crop: Box, padding: int, seeds: list[Line], engine: s
     return sorted(lines, key=lambda line: (line.center_y, line.box[0]))
 
 
-def recognize_columns(payload: dict, raster, engine: str, recognize) -> dict:
-    lines = native_lines(payload, engine, raster.size)
-    if len(lines) < 6:
-        return payload
-    height = median(line.box[3] - line.box[1] for line in lines)
-    groups = reading_groups(lines, height)
-    if len(groups) == 1:
-        return payload
+def recover_crossing_rows(lines, raster, gutter, padding, engine, recognize):
+    """Verify a split of indivisible provider lines using disjoint raster crops."""
+    recovered, unresolved = [], []
+    for line in lines:
+        x0, y0, x1, y1 = line.box
+        left = recognize_crop(raster, (x0, y0, gutter, y1), padding, [], engine, recognize)
+        right = recognize_crop(raster, (gutter, y0, x1, y1), padding, [], engine, recognize)
+        if (
+            len(left) == len(right) == 1
+            and (left[0].text + " " + right[0].text).split() == line.text.split()
+        ):
+            recovered.extend(left + right)
+        else:
+            unresolved.append(line)
+    return recovered, unresolved
 
+
+def recognize_columns(payload: dict, raster, engine: str, recognize) -> dict:
+    native = native_lines(payload, engine, raster.size)
+    if not native:
+        return payload
+    height = median(line.box[3] - line.box[1] for line in native)
+    strip = edge_strip(native, raster.width, height)
+    strip_ids = {id(line) for line in strip}
+    lines = [line for line in native if id(line) not in strip_ids]
+    gutter = find_gutter(lines, height)
+    clean, mixed = separate_crossing_rows(lines, gutter, height, raster.size)
     pad = max(2, int(height / 2))
+    if mixed and engine != "tesseract":
+        recovered, mixed = recover_crossing_rows(mixed, raster, gutter, pad, engine, recognize)
+        clean.extend(recovered)
+    groups = reading_groups(clean, height, hint=gutter)
+    if len(groups) == 1 and not (strip or mixed):
+        return payload
+    if gutter is None and len(groups) == 1:
+        groups = [(clean, False)]
+    groups.extend(([line], False) for line in mixed)
+    if strip:
+        groups.append(([replace(line, review_status="review_required") for line in strip], False))
+
     bounds = [envelope(group) for group, _ in groups]
     expanded = [
         (
@@ -235,12 +339,26 @@ def recognize_columns(payload: dict, raster, engine: str, recognize) -> dict:
         region_lines = []
         for boxes in (expanded, bounds):
             crop = boxes[index]
-            if not any(intersection(crop, box) for i, box in enumerate(boxes) if i != index):
+            if (
+                gutter is not None
+                and not any(line.review_status for line in seeds)
+                and not any(intersection(crop, box) for i, box in enumerate(boxes) if i != index)
+            ):
                 region_lines = recognize_crop(raster, crop, pad, seeds, engine, recognize)
                 break
         chosen = region_lines or seeds
-        areas.append({"source": "crop" if region_lines else "page", "spanning": spanning})
+        review_reason = (
+            "possible_adjacent_page"
+            if strip and index == len(groups) - 1
+            else "unresolved_crossing_row"
+            if any(line.review_status for line in chosen)
+            else None
+        )
         block = f"block-1-{index + 1}"
+        area = {"source": "crop" if region_lines else "page", "spanning": spanning}
+        if review_reason:
+            area.update(block_id=block, review_reason=review_reason)
+        areas.append(area)
         paragraph = "\n".join(line.text for line in chosen)
         paragraphs.append(paragraph)
         layout.append(
@@ -249,6 +367,8 @@ def recognize_columns(payload: dict, raster, engine: str, recognize) -> dict:
                 "text": paragraph,
                 "bbox": list(envelope(chosen)),
                 "fragment_id": block,
+                "role": "heading_candidate" if spanning else None,
+                "review_status": chosen[0].review_status,
             }
         )
         for row, line in enumerate(chosen, 1):
@@ -263,11 +383,22 @@ def recognize_columns(payload: dict, raster, engine: str, recognize) -> dict:
                         "fragment_id": line_id,
                         "parent_id": block,
                         "role": role,
+                        "review_status": line.review_status,
                     }
                 )
-                fragments.extend(dict(word, parent_id=line_id) for word in line.fragments)
+                fragments.extend(
+                    dict(word, parent_id=line_id, review_status=line.review_status)
+                    for word in line.fragments
+                )
             else:
-                fragments.append(dict(line.fragments[0], parent_id=block, role=role))
+                fragments.append(
+                    dict(
+                        line.fragments[0],
+                        parent_id=block,
+                        role=role,
+                        review_status=line.review_status,
+                    )
+                )
     return {
         **payload,
         "text": "\n\n".join(paragraphs),
@@ -275,4 +406,9 @@ def recognize_columns(payload: dict, raster, engine: str, recognize) -> dict:
         "text_layout": layout,
         "order_policy": "Newspaper columns left to right, lines top to bottom, spanning text between sections",
         "newspaper_areas": areas,
+        "newspaper_native": {
+            "text": payload["text"],
+            "fragments": [entry.copy() for entry in payload["fragments"]],
+            "text_layout": [entry.copy() for entry in payload.get("text_layout", [])],
+        },
     }

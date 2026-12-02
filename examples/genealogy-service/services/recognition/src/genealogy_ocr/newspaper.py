@@ -51,7 +51,15 @@ def restore_geometry(payload, inverse, width, height):
     structure = payload.get("document_structure")
     areas = structure.get("areas", []) if isinstance(structure, dict) else []
     line_entries = [{"bbox": box} for area in areas for box in area.get("lines", [])]
-    for entries in (payload["fragments"], payload.get("text_layout", []), areas, line_entries):
+    native = payload.get("newspaper_native", {})
+    for entries in (
+        payload["fragments"],
+        payload.get("text_layout", []),
+        areas,
+        line_entries,
+        native.get("fragments", []),
+        native.get("text_layout", []),
+    ):
         for entry in entries:
             polygon = entry.get("polygon")
             corners = polygon
