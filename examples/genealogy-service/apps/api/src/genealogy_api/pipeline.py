@@ -9,6 +9,7 @@ from time import monotonic
 from genealogy_extraction import ExtractionRequest, ExtractionResult
 from genealogy_extraction.qwen import (
     QwenContextExceeded,
+    QwenGenerationLimit,
     QwenInvalidOutput,
     QwenUnavailable,
     qwen_client,
@@ -348,6 +349,8 @@ async def process(context):
                     extraction_temporary = extraction_temporary or TemporaryExtraction()
                 elif isinstance(exc, QwenContextExceeded):
                     extraction_failed = extraction_failed or QwenRecordTooLarge()
+                elif isinstance(exc, QwenGenerationLimit):
+                    extraction_failed = extraction_failed or QwenGenerationExceeded()
                 elif isinstance(exc, QwenInvalidOutput):
                     extraction_failed = extraction_failed or InvalidQwenExtraction()
                 else:
@@ -416,6 +419,10 @@ class ExtractionDisabled(PermanentProcessingError):
 
 class QwenRecordTooLarge(PermanentProcessingError):
     code = "QWEN_CONTEXT_EXCEEDED"
+
+
+class QwenGenerationExceeded(PermanentProcessingError):
+    code = "QWEN_GENERATION_LIMIT"
 
 
 class InvalidQwenExtraction(PermanentProcessingError):

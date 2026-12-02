@@ -18,6 +18,7 @@ SAFE_ERRORS = {
     "NLP_EXTRACTION_DISABLED": "Qwen extraction is disabled",
     "QWEN_UNAVAILABLE": "Qwen server is not configured or temporarily unavailable",
     "QWEN_CONTEXT_EXCEEDED": "A source record exceeds Qwen's context budget",
+    "QWEN_GENERATION_LIMIT": "Qwen reached its generation limit before returning a complete result",
     "QWEN_INVALID_OUTPUT": "Qwen returned invalid or unsupported extraction evidence",
     "EXTRACTION_TEMPORARY": "Page extraction is temporarily unavailable",
     "RESULT_STORAGE_UNAVAILABLE": "Result storage is temporarily unavailable",

@@ -130,6 +130,7 @@ async def run_delivery(delivery_id, service, handler=None):
             "RELATIONSHIPS_PARTIAL",
             "NLP_EXTRACTION_DISABLED",
             "QWEN_CONTEXT_EXCEEDED",
+            "QWEN_GENERATION_LIMIT",
             "QWEN_INVALID_OUTPUT",
         }:
             code = "HANDLER_PERMANENT"

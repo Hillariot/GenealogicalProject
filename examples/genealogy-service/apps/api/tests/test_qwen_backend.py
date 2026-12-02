@@ -39,7 +39,7 @@ class LlamaAPI:
         self.mode = "success"
         self.chat = []
         self.requests = []
-        self.fail_second_page = False
+        self.fail_second_completion = False
 
     def __call__(self, request):
         self.requests.append(request)
@@ -57,12 +57,14 @@ class LlamaAPI:
         self.chat.append(source)
         if self.mode == "timeout":
             raise httpx.ReadTimeout("private timeout detail", request=request)
-        if self.mode == "unavailable" or (self.fail_second_page and len(self.chat) == 2):
+        if self.mode == "unavailable" or (self.fail_second_completion and len(self.chat) == 2):
             return httpx.Response(503, json={"error": "private model detail"})
         if self.mode == "busy_once" and len(self.chat) == 1:
             return httpx.Response(429, json={"error": "busy"})
         if self.mode == "invalid_envelope":
             return httpx.Response(200, content=b"not JSON")
+        if self.mode == "length":
+            return httpx.Response(200, json={"choices": [{"finish_reason": "length"}]})
         if "left" in source:
             result = {"decision": "uncertain", "supporting": [], "conflicts": []}
         else:
@@ -197,13 +199,13 @@ def test_worker_retry_reuses_successful_pages_and_ocr(nlp):
     app = nlp
     settings = app.settings.model_copy(update={"processing_max_attempts": 2})
     app.settings = app.service.settings = app.app.state.settings = settings
-    app.llama.fail_second_page = True
+    app.llama.fail_second_completion = True
     doc = document(app, count=2, replay=False, kind="metric_book")
     job = start(app, doc, completed=False)
     before = artifacts(app, doc)
     assert before["total"] == 3
     assert job["attempt_count"] == 2 and job["status"] == "queued"
-    app.llama.fail_second_page = False
+    app.llama.fail_second_completion = False
     assert run(worker.run_delivery(delivery(app, job["id"]), app.service, pipeline.process))
     after = artifacts(app, doc)
     assert after["total"] == 4
@@ -211,6 +213,49 @@ def test_worker_retry_reuses_successful_pages_and_ocr(nlp):
     assert len(app.ocr_calls) == 2 and len(app.llama.chat) == 3
     assert not run(worker.run_delivery(delivery(app, job["id"]), app.service, pipeline.process))
     assert artifacts(app, doc) == after and len(app.llama.chat) == 3
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite", "postgres"], indirect=True)
+def test_newspaper_worker_publishes_verified_evidence_when_another_article_fails(nlp):
+    app = nlp
+    failed_article = "Редакция объявила об открытии школы."
+    text = f"ЗАМЕТКА\n{TEXT}\n\nОБЪЯВЛЕНИЕ\n{failed_article}"
+    app.ocr_texts = [text]
+    app.llama.fail_second_completion = True
+    doc = document(app, replay=False, kind="newspaper")
+
+    job = start(app, doc)
+
+    assert job["status"] == "completed"
+    assert [prompt["segments"] for prompt in app.llama.chat] == [[TEXT], [failed_article]]
+    saved = {row["kind"]: row for row in artifacts(app, doc)["artifacts"]}
+    recognition = saved["recognition"]
+    extraction = saved["extraction"]
+    assert extraction["parent_version_id"] == recognition["id"]
+    data = extraction["payload"]["data"]
+    assert data["request"]["input_version_id"] == recognition["id"]
+    assert [mention["original_text"] for mention in data["mentions"]] == [NAME]
+    (fact,) = data["facts"]
+    assert fact["source_refs"][0]["quote"] == TEXT
+    assert recognition["id"] in fact["depends_on_ids"]
+    assert data["records"][1]["issues"] == ["qwen_unavailable"]
+    structured = app.client.get(f"/api/v1/documents/{doc['id']}/structured")
+    assert structured.status_code == 200 and structured.json()["pages"][0]["facts"]
+    ocr = app.client.get(f"/api/v1/documents/{doc['id']}/ocr")
+    assert ocr.json()["pages"][0]["result"]["recognized_text"] == text
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite", "postgres"], indirect=True)
+def test_newspaper_worker_reports_exhausted_generation_budget(nlp):
+    app = nlp
+    app.llama.mode = "length"
+    doc = document(app, replay=False, kind="newspaper")
+
+    job = start(app, doc, completed=False)
+
+    assert job["attempts"][0]["failure_code"] == "QWEN_GENERATION_LIMIT"
+    assert [prompt["segments"] for prompt in app.llama.chat] == [[TEXT]]
+    assert [row["kind"] for row in artifacts(app, doc)["artifacts"]] == ["recognition"]
 
 
 @pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
