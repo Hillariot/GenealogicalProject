@@ -1,5 +1,6 @@
 """Verify the root Compose stack with disposable containers, ports and volumes."""
 
+import argparse
 import base64
 import json
 import os
@@ -111,6 +112,11 @@ def verify_services(compose, api, web, *, docs_enabled):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build-timeout", type=int, default=1200, metavar="SECONDS")
+    args = parser.parse_args()
+    if args.build_timeout < 1:
+        parser.error("--build-timeout must be positive")
     project = "istoki-check-" + uuid4().hex[:12]
     api_port, web_port = local_ports()
     api, web = (f"http://127.0.0.1:{port}" for port in (api_port, web_port))
@@ -151,29 +157,36 @@ def main():
             str(ROOT / "compose.yaml"),
         ]
 
-        def compose(*args, stdin=None, timeout=180, check=True):
+        def compose(*args, stdin=None, timeout=180, check=True, capture=True):
             output = subprocess.run(
                 [*command, *args],
                 cwd=ROOT,
                 env=env,
                 input=stdin,
-                capture_output=True,
+                capture_output=capture,
                 encoding="utf-8",
                 errors="replace",
                 timeout=timeout,
                 shell=False,
             )
             if check and output.returncode:
-                raise RuntimeError(
-                    f"Compose {args[0]} failed ({output.returncode})\n{output.stdout}{output.stderr}"
-                )
+                details = (output.stdout or "") + (output.stderr or "")
+                raise RuntimeError(f"Compose {args[0]} failed ({output.returncode})\n{details}")
             return output.stdout
 
         compose("version")
         compose("config", "--quiet")
         try:
             print(f"Building and starting {project} with empty volumes.", flush=True)
-            compose("up", "--build", "--wait", "--wait-timeout", "150", timeout=1200)
+            compose(
+                "up",
+                "--build",
+                "--wait",
+                "--wait-timeout",
+                "150",
+                timeout=args.build_timeout,
+                capture=False,
+            )
             verify_services(compose, api, web, docs_enabled=True)
             print("The initial stack is ready. Checking REST and access control.", flush=True)
             password = token_urlsafe(24)
@@ -232,7 +245,7 @@ def main():
             compose("down")
             env["DOCS_ENABLED"] = "false"
             print("Starting the same project again with its existing volumes.", flush=True)
-            compose("up", "--no-build", "--wait", "--wait-timeout", "150")
+            compose("up", "--no-build", "--wait", "--wait-timeout", "150", capture=False)
             verify_services(compose, api, web, docs_enabled=False)
             assert json.loads(request(web, path, token=owner))["id"] == doc["id"]
             assert request(web, original, token=owner) == PNG
