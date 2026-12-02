@@ -74,8 +74,8 @@ CHECK constraints cannot enforce equality across rows. The low-level service its
 error/state consistency are checked in both job and attempt tables. Terminal job failures in
 this initial state machine must have a started_at time; pre-start cancellation is not modeled.
 
-`/health/live` checks the API process. `/health/ready` checks PostgreSQL and Redis
-connectivity. Alembic revision is checked separately with `alembic current`.
+`/health/live` checks the API process. `/health/ready` checks Redis and compares
+the Alembic revisions stored in PostgreSQL with the deployed migration heads.
 
 ## Migration commands
 

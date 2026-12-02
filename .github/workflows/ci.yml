@@ -145,6 +145,11 @@ jobs:
         run: |
           python -m pytest -q examples/genealogy-service/apps/api/tests/test_document_privacy.py examples/genealogy-service/apps/api/tests/test_access_permissions.py -k 'postgres and not sqlite' --junitxml=postgres-acl.xml
           python -c "from xml.etree import ElementTree as ET; cases = ET.parse('postgres-acl.xml').findall('.//testcase'); assert cases and all(case.find('skipped') is None for case in cases), 'PostgreSQL access tests must run without skips'"
+      - name: Check archive search and relationship filters on PostgreSQL
+        run: |
+          python -m pytest -q examples/genealogy-service/apps/api/tests/test_archive_search.py \
+            -k 'postgres and not sqlite' --junitxml=postgres-archive.xml
+          python -c "from xml.etree import ElementTree as ET; cases = ET.parse('postgres-archive.xml').findall('.//testcase'); assert cases and all(case.find('skipped') is None for case in cases), 'PostgreSQL archive tests must run without skips'"
       - name: Check newspaper result publication and generation limits on PostgreSQL
         run: |
           python -m pytest -q examples/genealogy-service/apps/api/tests/test_qwen_backend.py \

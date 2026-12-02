@@ -202,7 +202,7 @@ async def read_backend_relationships(session, mids, config, deadline, service):
     Respect the EXACT decision revision (not latest) for confirmed relationships.
     current_many is C-02's existing read-only freshness check; no sync/infer call.
     """
-    from genealogy_api.models import RelationRun
+    from genealogy_api.models import DocumentPage, RelationRun
     from genealogy_matching.relationships.models import ProvenanceRef
     from sqlalchemy import select, text
 
@@ -257,9 +257,10 @@ async def read_backend_relationships(session, mids, config, deadline, service):
         raise SearchBudgetExceeded("Зависимости решений C-02 превышают бюджет")
     documents = sorted({r.document_id for r in runs.values() if r.document_id})
     doc_pages = (
-        await session.execute(
-            text("SELECT id FROM document_pages WHERE document_id=ANY(:documents) LIMIT :take"),
-            {"documents": documents, "take": config.relationship_budget + 1},
+        await session.scalars(
+            select(DocumentPage.id)
+            .where(DocumentPage.document_id.in_(documents))
+            .limit(config.relationship_budget + 1)
         )
     ).all()
     if len(doc_pages) > config.relationship_budget:
