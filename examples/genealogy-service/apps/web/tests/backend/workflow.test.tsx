@@ -300,7 +300,7 @@ it('reviews persistent relationships, follows a source and retains a reviewed re
   expect(updated.status).toBe('confirmed');
   expect(updated.reviewed_revision_id).toBe(reviewed);
   expect(updated.revision_id).not.toBe(reviewed);
-  await userEvent.click(screen.getByRole('link', { name: '♧ Родственные связи' }));
+  await userEvent.click(screen.getByRole('link', { name: 'Родственные связи' }));
   await userEvent.click(await screen.findByRole('link', { name: 'Родитель → ребёнок' }));
   await screen.findByText(
     'Новый результат алгоритма ещё не проверен. Решение относится к другой ревизии.',
@@ -351,10 +351,10 @@ it('restores a cookie session, follows the OCR arrow, cancels and confirms delet
   await expect(api.document(doc.id)).rejects.toMatchObject({ status: 404 });
   await userEvent.click(screen.getByRole('button', { name: 'Выйти' }));
   await screen.findByRole('heading', { name: 'Вход в архив' });
-  expect(screen.getByRole('link', { name: 'support@barbarisnetwork.com' })).toHaveAttribute(
-    'href',
-    'mailto:support@barbarisnetwork.com',
-  );
+  const support = screen.getByRole('button', { name: 'support@barbarisnetwork.com' });
+  const clipboardUser = userEvent.setup();
+  await clipboardUser.click(support);
+  expect(await navigator.clipboard.readText()).toBe('support@barbarisnetwork.com');
   cleanup();
   api.clearSession();
   mount();
