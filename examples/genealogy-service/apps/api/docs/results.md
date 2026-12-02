@@ -18,7 +18,10 @@ python -m pip install --no-deps --no-build-isolation ./examples/genealogy-servic
 ```
 
 Apply `alembic upgrade head` from apps/api using the intended local PostgreSQL settings.
-Current head is 0005_c015 (matching), following unchanged 0004_a016 (auth) and 0003_a015 (results). Initial 0001_a012 and 0002_a014 are unchanged. No automatic migration. See [matching](matching.md).
+Result storage was introduced in `0003_a015`. Use `alembic heads` for the
+revision shipped with the current checkout. The root development Compose applies
+pending migrations before starting the API. Follow the [deployment guide](../../../infra/README.md)
+when updating an existing environment.
 0003 adds nullable frozen `processing_jobs.input_version_ids`, immutable `artifact_payloads`
 JSON mirrors and a unique automatic attempt/page/kind index. Existing artifacts are preserved;
 duplicate legacy automatic page/kind/attempt tuples explicitly block upgrade before changes.

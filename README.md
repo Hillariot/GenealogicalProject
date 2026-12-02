@@ -45,7 +45,7 @@ API не нужны. Чтобы освободить терминал, можн�
 | [http://localhost:8000/docs](http://localhost:8000/docs) | Интерактивный Swagger UI |
 | [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json) | Автоматически сформированная схема OpenAPI |
 | [http://localhost:8000/health/live](http://localhost:8000/health/live) | Состояние процесса API |
-| [http://localhost:8000/health/ready](http://localhost:8000/health/ready) | PostgreSQL, миграции и Redis; 503 при неготовности |
+| [http://localhost:8000/health/ready](http://localhost:8000/health/ready) | Доступность PostgreSQL и Redis. При неготовности API возвращает 503 |
 
 Compose запускает PostgreSQL и Redis, ждёт их healthcheck и выполняет разовую задачу
 `migrate` с `alembic upgrade head`. После успешных миграций запускаются API, worker и
@@ -183,10 +183,30 @@ docker compose config --quiet
 ```
 
 Тесты проверяют включение и отключение HTTP-документации, схему OpenAPI, параметры,
-аутентификацию и локальный Compose. Миграции проверяются на временной SQLite БД,
-включая сохранение данных при повторном upgrade. Реальные PostgreSQL/Redis и проверки
-готовых образов запускаются только при явной настройке интеграционного окружения.
-`docker compose config` проверяет конфигурацию без запуска контейнеров.
+аутентификацию и локальный Compose. Актуальность схемы Frontend отдельно проверяет
+команда `python examples/genealogy-service/apps/web/scripts/export_openapi.py --check`.
+После изменения API запустите экспорт без `--check`, затем `npm run api:types`
+в каталоге `apps/web`.
+
+Для интеграционных тестов задайте `GENEALOGY_TEST_POSTGRES_URL` с адресом loopback и
+именем отдельной тестовой базы, оканчивающимся на `_test`. Тесты создают и удаляют
+в ней собственные схемы. `GENEALOGY_TEST_REDIS_URL` указывает на отдельный локальный
+Redis. CI запускает миграции с нуля и поверх тестовых данных, проверяет индексы,
+права ролей и изоляцию пользователей на PostgreSQL.
+
+Доступный локальный Docker-процесс можно проверить той же командой, что и в CI:
+
+```sh
+python scripts/verify_local_compose.py
+```
+
+Скрипт собирает образы, поднимает отдельный Compose-проект с пустыми томами и проверяет
+API, Frontend, доступ к приватному документу и сохранение данных после повторного
+запуска. Скрипт использует свободные loopback-порты и удаляет только тома созданного
+им проекта. Если сборка или запуск завершаются ошибкой, скрипт печатает состояния
+сервисов и последние строки журналов.
+При медленной первой загрузке образов можно задать время на сборку и запуск
+в секундах через `--build-timeout`.
 
 ---
 

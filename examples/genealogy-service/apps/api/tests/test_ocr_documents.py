@@ -9,17 +9,19 @@ import pytest
 from fastapi.testclient import TestClient
 from genealogy_api import pipeline
 from genealogy_api.main import create_app
-from genealogy_api.models import Document, DocumentPage, User
+from genealogy_api.models import Document, DocumentPage, ProcessingJob, User
 from genealogy_api.worker import run_delivery
 from genealogy_ocr.api import OCRService, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.data import Result
 from genealogy_ocr.local import LocalStorage
+from sqlalchemy import update
 from test_database import empty_store as empty_store
 from test_database import store as store
 from test_queue import deliveries, run
 from test_queue import q as q
 from test_queue import redis_endpoint as redis_endpoint
+from test_results import enable_extraction
 from test_results import r as r
 from test_uploads import api as api
 from test_uploads import count, image_bytes, upload
@@ -92,9 +94,10 @@ def submit(api, path, kind="recognition"):
 
 
 @pytest.mark.parametrize(
-    "failure,error", [("timeout", "timeout"), ("invalid", "OCR_INVALID_OUTPUT")]
+    "failure,error,job_error",
+    [("timeout", "timeout", "OCR_TIMEOUT"), ("invalid", "OCR_INVALID_OUTPUT", "OCR_PARTIAL")],
 )
-def test_ordered_document_partial_and_page_retry(ocr, failure, error):
+def test_ordered_document_partial_and_page_retry(ocr, failure, error, job_error):
     api, calls, failures = ocr
     scans = {number: image_bytes(size=(number + 8, 8)) for number in (1, 2, 3)}
     response = upload(
@@ -138,11 +141,17 @@ def test_ordered_document_partial_and_page_retry(ocr, failure, error):
 
     failures[2] = failure
     job = submit(api, path)
+    if failure == "timeout":
+        # Preserve the first partial result for subsequent page-scoped recovery.
+        with api.engine.begin() as connection:
+            connection.execute(
+                update(ProcessingJob).where(ProcessingJob.id == job["id"]).values(max_attempts=1)
+            )
     assert not run(run_delivery(deliveries(api)[-1], api.service))
     assert calls == [1, 2, 3]
     assert (
         api.client.get(f"/api/v1/jobs/{job['id']}").json()["attempts"][0]["failure_code"]
-        == "OCR_PARTIAL"
+        == job_error
     )
     partial = api.client.get(f"{path}/ocr").json()
     assert partial["status"] == partial["result"]["status"] == "partial"
@@ -167,8 +176,12 @@ def test_ordered_document_partial_and_page_retry(ocr, failure, error):
     assert repeat.status_code == 202, repeat.text
     assert api.client.post(f"{page_path}/reprocess").status_code == 409
     assert not run(run_delivery(deliveries(api)[-1], api.service))
-    retry = api.client.post(f"/api/v1/jobs/{repeat.json()['id']}/retry")
-    assert retry.status_code == 202, retry.text
+    retry_path = f"/api/v1/jobs/{repeat.json()['id']}"
+    if failure == "timeout":
+        assert api.client.get(retry_path).json()["status"] == "queued"
+    else:
+        retry = api.client.post(retry_path + "/retry")
+        assert retry.status_code == 202, retry.text
     del failures[2]
     assert run(run_delivery(deliveries(api)[-1], api.service))
     assert calls == [1, 2, 3, 2, 2]
@@ -190,8 +203,9 @@ def test_ordered_document_partial_and_page_retry(ocr, failure, error):
 
 
 @pytest.mark.parametrize("category", ["newspaper", "metric_book", "revision_list"])
-def test_ocr_quality_api_round_trip(ocr, category):
+def test_ocr_quality_api_round_trip(ocr, monkeypatch, category):
     api, calls, _ = ocr
+    enable_extraction(api, monkeypatch)
     scans = [image_bytes(size=(width, 8)) for width in (9, 11)]
     response = upload(api, fields={"kind": category, "title": "Test OCR"}, content=scans[0])
     assert response.status_code == 201, response.text
@@ -369,5 +383,8 @@ def test_upload_during_scoped_job_defers_full_document(ocr):
     del failures[1]
     assert len(deliveries(api)) == 2
     assert run(run_delivery(deliveries(api)[-1], api.service))
-    assert calls == [1, 1, 2]
+    assert calls == [1, 1]
+    assert len(deliveries(api)) == 3
+    assert run(run_delivery(deliveries(api)[-1], api.service))
+    assert calls == [1, 1, 1, 2]
     assert api.client.get(f"{path}/ocr").json()["status"] == "completed"

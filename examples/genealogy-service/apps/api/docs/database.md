@@ -3,7 +3,27 @@
 A-01.2 extends the existing A-01.1 application. A-01.4 subsequently adds queue services and migration 0002_a014; see [processing](processing.md).
 PostgreSQL is the runtime database. SQLite is used only for additional portable/offline tests.
 
-## Models
+## Current schema
+
+The transactional core follows third normal form. Documents, pages, storage records,
+users, sessions, job attempts and artifact versions each have their own keys and
+references. Composite foreign keys keep page, job and version references within the
+same document. The current Alembic chain ends at `0014_a052_job_page_integrity`.
+
+Two parts intentionally duplicate data:
+
+- `processing_jobs` holds the current attempt summary for scheduling and status
+  queries. The queue service updates the summary and the attempt in one transaction
+  under a row lock.
+- `search_pages`, `search_text_chunks` and `search_mentions` project current versions
+  with normalized text, name components and source metadata for search. They can be
+  rebuilt from the stored artifacts and domain records. B-tree indexes support
+  access and name filters, while GIN indexes support full-text search.
+
+The repository root Compose runs `alembic upgrade head` in the `migrate` service
+before the API and background processes start.
+
+## Initial A-01.2 models
 
 | Table | Purpose and relationships |
 |---|---|
@@ -54,8 +74,8 @@ CHECK constraints cannot enforce equality across rows. The low-level service its
 error/state consistency are checked in both job and attempt tables. Terminal job failures in
 this initial state machine must have a started_at time; pre-start cancellation is not modeled.
 
-Existing /health/live and /health/ready keep A-01.1 behavior. Readiness checks connectivity,
-not migration revision. No create_all, automatic schema creation or automatic migration on startup.
+`/health/live` checks the API process. `/health/ready` checks PostgreSQL and Redis
+connectivity. Alembic revision is checked separately with `alembic current`.
 
 ## Migration commands
 
@@ -144,7 +164,7 @@ B-03/A-01.5 adds revision `0003_a015`: frozen extraction inputs and append-only 
 
 A-01.6 adds migration `0004_a016` for hashed session verifiers and login rate windows; users and immutable history remain unchanged. See [operations](auth-operations.md).
 
-C-01 adds head `0005_c015`: stable mention cards, per-page input selection, immutable matching records/keys, canonical proposals, revisions and authenticated decisions. Existing 0001–0004 data/migrations are unchanged. Run explicit projection backfill after upgrade; see [matching](matching.md).
+C-01 adds revision `0005_c015`: stable mention cards, per-page input selection, immutable matching records/keys, canonical proposals, revisions and authenticated decisions. Existing 0001–0004 data/migrations are unchanged. Run explicit projection backfill after upgrade; see [matching](matching.md).
 
 
 ## Unicode locale for the person catalogue

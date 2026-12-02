@@ -12,6 +12,7 @@ from test_database import empty_store as empty_store
 from test_database import store as store
 from test_extraction_pipeline import document, execute
 from test_queue import deliveries, run
+from test_queue import redis_endpoint as redis_endpoint
 from test_remote_ocr import (
     HANDLER,
     NODE,
@@ -25,11 +26,6 @@ from test_results import api as api
 from test_results import q as q
 from test_results import r as r
 from test_uploads import upload
-
-
-@pytest.fixture
-def redis_endpoint():
-    return None, False
 
 
 def test_worker_settings_and_local_rapidocr_remain_selectable(tmp_path):
@@ -111,7 +107,9 @@ def test_worker_recovers_gpu_page_and_api_reads_results_without_gpu_token(r, mon
 
 @pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
 def test_gpu_comparison_keeps_its_own_versions_and_primary_extraction(r, monkeypatch):
-    _, raw = line_scan(small=True)
+    _, raw = line_scan()
+    monkeypatch.setattr(r.storage, "max_dimension", 200)
+    monkeypatch.setattr(r.storage, "max_pixels", 25_000)
     response = upload(r, content=raw, fields={"kind": "metric_book", "title": "Synthetic ledger"})
     assert response.status_code == 201, response.text
     doc = response.json()

@@ -1,5 +1,6 @@
 """Export a deterministic subset of the existing FastAPI OpenAPI without a server."""
 
+import argparse
 import json
 import os
 import tempfile
@@ -12,6 +13,11 @@ WEB = Path(__file__).resolve().parents[1]
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--check", action="store_true", help="Fail if the checked-in export is stale"
+    )
+    args = parser.parse_args()
     schema = create_app(Settings(_env_file=None, postgres_password="unused-openapi-only")).openapi()
     schema["paths"] = {
         path: definition
@@ -57,10 +63,14 @@ def main():
             break
     schema["components"]["schemas"] = {name: components[name] for name in sorted(references)}
     destination = WEB / "src/api/openapi.json"
+    content = json.dumps(schema, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    if args.check:
+        if destination.read_text(encoding="utf-8") != content:
+            parser.exit(1, "Frontend OpenAPI is stale. Run scripts/export_openapi.py again.\n")
+        return
     fd, temporary = tempfile.mkstemp(dir=destination.parent, suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
-        json.dump(schema, stream, ensure_ascii=False, indent=2, sort_keys=True)
-        stream.write("\n")
+        stream.write(content)
     os.replace(temporary, destination)
     print("Exported existing FastAPI contract:", len(schema["paths"]), "paths")
 

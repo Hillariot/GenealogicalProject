@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from genealogy_api import pipeline
 from genealogy_api.json_storage import JsonStorage
 from genealogy_api.models import ArtifactPayload, ArtifactVersion, Document, ProcessingJob, User
 from genealogy_api.ocr_process import run_process
@@ -16,6 +17,7 @@ from genealogy_api.service_errors import ServiceError
 from genealogy_api.services.documents import OriginalImageService
 from genealogy_api.services.results import ResultService, stable_id
 from genealogy_api.worker import run_delivery
+from genealogy_extraction import BaselineExtractor
 from genealogy_ocr.adapters import EngineConfig
 from genealogy_ocr.api import OCRService, PageRequest
 from genealogy_ocr.contracts import Profile
@@ -51,6 +53,20 @@ def r(q, tmp_path):
     q.app.state.settings = settings
     q.results = ResultService(q.database, settings, q.service)
     return q
+
+
+def enable_extraction(api, monkeypatch, provider=BaselineExtractor):
+    settings = api.settings.model_copy(update={"nlp_extraction_enabled": True})
+    api.settings = api.service.settings = api.results.settings = api.app.state.settings = settings
+    monkeypatch.setattr(pipeline, "extraction_provider", lambda settings: provider())
+
+
+@pytest.fixture
+def legacy_extraction(r, monkeypatch):
+    pytest.importorskip("natasha")
+    from genealogy_extraction import person_extractor
+
+    enable_extraction(r, monkeypatch, person_extractor)
 
 
 def context(r, claim):
@@ -155,6 +171,7 @@ def start(r, pages=1):
 
 
 def test_publish_read_correction_and_frozen_reextraction(r, tmp_path, monkeypatch):
+    enable_extraction(r, monkeypatch)
     doc, ctx = start(r, 2)
     versions = []
     for page in ctx.page_ids:
@@ -263,8 +280,6 @@ def test_publish_read_correction_and_frozen_reextraction(r, tmp_path, monkeypatc
     assert current["input_version_id"] == corrected["id"] and current["status"] == "available"
 
     # A full integration job also uses the correction after publishing fresh OCR.
-    import genealogy_api.pipeline as pipeline
-
     catalog = tmp_path / "catalog.json"
     catalog.write_text(
         '{"test":{"adapter":{"engine":"tesseract","weights":"test"}}}', encoding="utf-8"
@@ -633,8 +648,6 @@ def test_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypatch
 def test_pipeline_partial_then_retry_with_noncanonical_temp(r, tmp_path, monkeypatch):
     from contextlib import contextmanager
 
-    import genealogy_api.pipeline as pipeline
-
     temporary_directory = pipeline.TemporaryDirectory
 
     @contextmanager
@@ -655,10 +668,9 @@ def _check_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypat
     """Explicit mocked process transport; model output is a synthetic fixture, not real OCR."""
     from types import SimpleNamespace
 
-    import genealogy_api.pipeline as pipeline
-
+    enable_extraction(r, monkeypatch)
     doc = upload(r).json()
-    queued = r.client.post(f"/api/v1/documents/{doc['id']}/process", json={"kind": "recognition"})
+    queued = r.client.post(f"/api/v1/documents/{doc['id']}/process", json={"kind": "integration"})
     assert queued.status_code == 202
     ctx = SimpleNamespace(job_id=queued.json()["id"])
     config = tmp_path / "fixture-catalog.json"
@@ -715,7 +727,7 @@ def _check_pipeline_partial_then_retry_keeps_all_versions(r, tmp_path, monkeypat
     assert state["status"] == "failed", state
     assert state["attempts"][0]["failure_code"] == "OCR_PARTIAL", state
     first = r.client.get(f"/api/v1/documents/{doc['id']}/results").json()
-    assert first["total"] == 2  # Recognition now automatically produces extraction as well.
+    assert first["total"] == 2  # Integration retains extraction for usable partial OCR.
     assert (
         next(a for a in first["artifacts"] if a["kind"] == "recognition")["payload"]["data"][
             "status"
@@ -827,6 +839,7 @@ def test_authenticated_correction_author_cannot_be_spoofed_and_history_is_immuta
     assert r.client.get(f"/api/v1/documents/{doc['id']}/results").json()["total"] == 3
 
 
+@pytest.mark.usefixtures("legacy_extraction")
 def test_ext01_multiple_pages_mentions_geometry_and_corrected_text(r, monkeypatch):
     """Real Natasha -> existing immutable artifacts -> structured API, without identity merge."""
     import socket
@@ -909,6 +922,7 @@ def test_ext01_multiple_pages_mentions_geometry_and_corrected_text(r, monkeypatc
     assert all(any(current["id"] == old["id"] for current in artifacts) for old in extracted)
 
 
+@pytest.mark.usefixtures("legacy_extraction")
 def test_ext03_facts_pass_real_extraction_storage_structured_and_matching_adapters(r):
     from genealogy_api.processing import HandlerResult
     from genealogy_matching import from_artifact
@@ -994,6 +1008,7 @@ def historical_pages(r, continuation_title="Продолжение записи 
     return doc, ctx, texts, originals
 
 
+@pytest.mark.usefixtures("legacy_extraction")
 def test_ext04_pipeline_persists_record_continuation_and_independent_source_facts(r):
     from genealogy_matching import from_artifact
 
@@ -1100,6 +1115,7 @@ def test_ext04_publication_rejects_forged_continuation_evidence(r, title):
 
 
 @pytest.mark.parametrize("action", ["confirm", "reject"])
+@pytest.mark.usefixtures("legacy_extraction")
 def test_ext05_real_reextraction_keeps_human_decision_and_reviewed_revision(r, action):
     from genealogy_api.processing import HandlerResult
 
@@ -1149,6 +1165,7 @@ def test_ext05_real_reextraction_keeps_human_decision_and_reviewed_revision(r, a
     assert history["revisions"][0]["result"] == before["result"]
 
 
+@pytest.mark.usefixtures("legacy_extraction")
 def test_ext05_source_records_feed_persisted_relationship_engine(r):
     from genealogy_api.processing import HandlerResult
 
