@@ -45,7 +45,7 @@ API не нужны. Чтобы освободить терминал, можн�
 | [http://localhost:8000/docs](http://localhost:8000/docs) | Интерактивный Swagger UI |
 | [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json) | Автоматически сформированная схема OpenAPI |
 | [http://localhost:8000/health/live](http://localhost:8000/health/live) | Состояние процесса API |
-| [http://localhost:8000/health/ready](http://localhost:8000/health/ready) | PostgreSQL, миграции и Redis; 503 при неготовности |
+| [http://localhost:8000/health/ready](http://localhost:8000/health/ready) | Доступность PostgreSQL и Redis. При неготовности API возвращает 503 |
 
 Compose запускает PostgreSQL и Redis, ждёт их healthcheck и выполняет разовую задачу
 `migrate` с `alembic upgrade head`. После успешных миграций запускаются API, worker и
