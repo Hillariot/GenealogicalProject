@@ -37,6 +37,8 @@ def client(reply, *, tokens=30, **settings):
         if reply is None:
             raise httpx.ReadTimeout("test-only")
         output = reply(body) if callable(reply) else reply
+        if isinstance(output, httpx.Response):
+            return output
         return httpx.Response(
             200,
             json={
@@ -606,9 +608,211 @@ def test_saved_revision_ocr_without_household_boundaries_keeps_text_and_geometry
     assert any(e.fragment and e.fragment.bbox for e in record.evidence)
 
 
-def test_newspaper_keeps_existing_extraction_input():
+def test_short_newspaper_note_without_coordinates_keeps_native_order():
     text = "Архивная заметка\nПечатное объявление"
     runtime, calls = client({"mentions": [], "facts": []})
     result = QwenExtractor(runtime).extract(source(text, "newspaper"))
     assert [p["segments"] for p in prompts(calls)] == [[text]]
-    assert not result.records
+    (record,) = result.records
+    assert any(reference.quote == text for reference in record.source_refs)
+
+
+NAMES = (
+    "Иван Иванович Иванов",
+    "Мария Петровна Никитина",
+    "Сергей Львович Воронов",
+    "Анна Семёновна Волкова",
+    "Егор Дмитриевич Корнев",
+    "Николай Григорьевич Соколов",
+    "Пётр Николаевич Ларин",
+    "Евдокия Павловна Фролова",
+    "Василий Захарович Орлов",
+    "Елизавета Фёдоровна Уварова",
+)
+
+
+def list_reply(body):
+    mentions, facts = [], []
+    for index, segment in enumerate(prompt_input(body)["segments"]):
+        begin = segment.partition(". ")[2] if segment[0].isdigit() else segment
+        name = begin.rstrip(",;")
+        key = str(index)
+        surname = name.split()[-1]
+        mentions.append({"id": key, "name": name, "quote": name})
+        facts.append(
+            {
+                "subject": key,
+                "predicate": "surname",
+                "value": surname,
+                "quote": name,
+                "related": None,
+            }
+        )
+    return {"mentions": mentions, "facts": facts}
+
+
+def test_newspaper_list_batches_keep_wrapped_names_and_verbatim_evidence():
+    heading = "ДЕПУТАТЫ СЕЛЬСКОГО СОВЕТА"
+    wrapped = NAMES[3].replace(" ", "\n", 1)
+    text = heading + "\n\n" + ", ".join(NAMES[:3]) + ";\n" + "\n".join((wrapped, *NAMES[4:]))
+    req = source(text, "newspaper")
+    runtime, calls = client(list_reply)
+    result = QwenExtractor(runtime).extract(req)
+    batches = prompts(calls)
+    assert [len(batch["segments"]) for batch in batches] == [4, 4, 2]
+    assert all(batch["headers"] == [heading] for batch in batches)
+    assert batches[0]["segments"][-1] == wrapped
+    assert [mention.original_text for mention in result.mentions] == [
+        *NAMES[:3],
+        wrapped,
+        *NAMES[4:],
+    ]
+    assert len({mention.id for mention in result.mentions}) == len(NAMES) == len(result.facts)
+    assert all(fact.depends_on_ids[0] == req.input_version_id for fact in result.facts)
+    for span, entity in zip(result.spans, [*result.mentions, *result.facts], strict=True):
+        assert entity.source_refs[0].quote == text[span.start : span.end]
+    assert all(heading in {ref.quote for ref in record.source_refs} for record in result.records)
+    assert ExtractionResult.model_validate_json(result.model_dump_json()) == result
+
+
+def test_newspaper_list_with_inline_heading_and_descriptions_keeps_small_batches():
+    heading = "Список избранных:"
+    entries = [name + ", житель села" for name in NAMES[:8]]
+    text = heading + " " + ";\n".join("; ".join(entries[i : i + 2]) for i in range(0, 8, 2))
+    runtime, calls = client({"mentions": [], "facts": []})
+    QwenExtractor(runtime).extract(source(text, "newspaper"))
+    assert [p["segments"] for p in prompts(calls)] == [
+        [entry + ";" for entry in entries[:4]],
+        [*(entry + ";" for entry in entries[4:7]), entries[7]],
+    ]
+    assert all(p["headers"] == [heading] for p in prompts(calls))
+
+
+def test_newspaper_scopes_headings_to_columns_and_withholds_detached_text():
+    heading = "ДЕПУТАТЫ СЕЛЬСКИХ СОВЕТОВ"
+    left, right = "В Первом сельсовете:", "Во Втором сельсовете:"
+    other = "Екатерина Егоровна Назарова"
+    req = native_columns(
+        heading, "\n".join((left, *NAMES[:5])), "\n".join((right, *NAMES[5:])), other
+    ).model_copy(update={"document_type": "newspaper"})
+    for fragment in req.fragments:
+        if fragment.text == heading:
+            fragment.bbox = (0, 0, 600, 20)
+            fragment.role = "heading_candidate"
+        elif fragment.bbox:
+            x0, y0, x1, y1 = fragment.bbox
+            fragment.bbox = (x0, y0 + 25, x1, y1 + 25)
+        if fragment.text == other:
+            fragment.review_status = "review_required"
+
+    runtime, calls = client(list_reply)
+    result = QwenExtractor(runtime).extract(req)
+    assert [p["segments"] for p in prompts(calls)] == [
+        list(NAMES[:4]),
+        [NAMES[4]],
+        list(NAMES[5:9]),
+        [NAMES[9]],
+    ]
+    assert [p["headers"] for p in prompts(calls)] == [
+        [heading, left],
+        [heading, left],
+        [heading, right],
+        [heading, right],
+    ]
+    assert [m.original_text for m in result.mentions] == list(NAMES)
+    location = next(loc for loc in result.locations if loc.entity_id == result.mentions[0].id)
+    assert location.fragment.text == NAMES[0] and location.fragment.bbox == (200, 50, 380, 70)
+    assert all(record.evidence and not record.uncertain for record in result.records[:-1])
+    assert any(e.fragment and e.fragment.text == heading for e in result.records[3].evidence)
+    detached = result.records[-1]
+    assert detached.issues == ["newspaper_ocr_review_required"] and not detached.mention_ids
+    assert detached.marker.fragment.bbox == (600, 25, 780, 45)
+
+
+def test_newspaper_partial_responses_keep_verified_memos_and_deduplicate_repair():
+    text = "\n".join((*NAMES, NAMES[0]))
+    calls_by_entry = {}
+
+    def reply(body):
+        value = prompt_input(body)["segments"][0]
+        calls_by_entry[value] = calls_by_entry.get(value, 0) + 1
+        attempt = calls_by_entry[value]
+        if value == NAMES[4]:
+            return "неполный JSON"
+        response = list_reply(body)
+        if value == NAMES[0] and attempt == 1:
+            response["facts"].append({**response["facts"][0], "quote": "Иванов"})
+            response["facts"].append(
+                {
+                    "subject": "0",
+                    "predicate": "occupation",
+                    "value": "кузнец",
+                    "quote": "несуществующая цитата",
+                    "related": None,
+                }
+            )
+        if value == NAMES[0] and attempt == 2:
+            response["facts"][0]["quote"] = "Иванов"
+        return response
+
+    runtime, _ = client(reply)
+    result = QwenExtractor(runtime).extract(source(text, "newspaper"))
+    assert [m.original_text for m in result.mentions] == [*NAMES[:4], *NAMES[8:], NAMES[0]]
+    assert len(result.facts) == len(result.mentions) == 7
+    assert result.mentions[0].id != result.mentions[-1].id
+    assert result.records[1].issues == ["qwen_unresolved_output"]
+    assert any("Дословная цитата отсутствует" in note for note in result.limitations)
+    assert any("полным корректным JSON" in note for note in result.limitations)
+
+
+def test_newspaper_generation_limit_retries_smaller_batches_and_keeps_other_results():
+    text = "\n".join(NAMES[:5])
+
+    def reply(body):
+        segments = prompt_input(body)["segments"]
+        if len(segments) > 2 or segments == [NAMES[4]]:
+            return httpx.Response(200, json={"choices": [{"finish_reason": "length"}]})
+        return list_reply(body)
+
+    runtime, calls = client(reply, max_tokens=1536)
+    result = QwenExtractor(runtime).extract(source(text, "newspaper"))
+    assert [p["segments"] for p in prompts(calls)] == [
+        list(NAMES[:4]),
+        list(NAMES[:2]),
+        list(NAMES[2:4]),
+        [NAMES[4]],
+    ]
+    assert [m.original_text for m in result.mentions] == list(NAMES[:4])
+    assert all(body["max_tokens"] == 1536 for path, body in calls if path.endswith("completions"))
+    assert result.records[-1].issues == ["qwen_generation_limit"]
+    assert any("1536 токенов" in note and "Пакет разделён" in note for note in result.limitations)
+
+
+def test_newspaper_notes_and_independent_http_error():
+    first = "В газете напечатали обращение Ивана Соколова."
+    second = "Письмо подписала Анна Фёдорова."
+    text = "ЗАМЕТКА\n" + first + "\n\nПИСЬМО\n" + second
+
+    def reply(body):
+        if prompt_input(body)["segments"] == [first]:
+            return httpx.Response(400)
+        name = "Анна Фёдорова"
+        return {"mentions": [{"id": "p1", "name": name, "quote": name}], "facts": []}
+
+    runtime, calls = client(reply)
+    result = QwenExtractor(runtime).extract(source(text, "newspaper"))
+    assert [p["segments"] for p in prompts(calls)] == [[first], [second]]
+    assert [p["headers"] for p in prompts(calls)] == [["ЗАМЕТКА"], ["ПИСЬМО"]]
+    assert [mention.original_text for mention in result.mentions] == ["Анна Фёдорова"]
+    assert "qwen_unresolved_output" in result.records[0].issues
+
+
+def test_newspaper_ambiguous_interleaved_layout_uses_independent_source_lines():
+    request = native_columns(
+        "\n".join(NAMES[:3]), "\n".join(NAMES[3:6]), parented=False, interleaved=True
+    ).model_copy(update={"document_type": "newspaper"})
+    runtime, calls = client(list_reply)
+    result = QwenExtractor(runtime).extract(request)
+    assert [p["segments"] for p in prompts(calls)] == [[line] for line in request.text.splitlines()]
+    assert all(record.issues == ["ambiguous_newspaper_layout"] for record in result.records)
+    assert result.request.text == request.text

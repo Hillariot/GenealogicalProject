@@ -112,6 +112,10 @@ def _layout_id(value):
     )
 
 
+def _review_status(value):
+    return value if value in ("review_required", "unrecognized") else None
+
+
 def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
     # Match native observations to validated geometry by ID, never by array position.
     regions = {region.region_id: region for region in result.regions}
@@ -121,7 +125,9 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
         "rapidocr": "line",
         "metric-htr": "line",
     }.get(result.engine, "fragment")
-    if result.configuration.get("line_segmentation"):
+    if result.configuration.get("line_segmentation") or (
+        kind == "fragment" and result.configuration.get("newspaper_areas")
+    ):
         kind = "line"
     observations = result.configuration.get("observations")
     scale = result.configuration.get("confidence_scale")
@@ -171,7 +177,8 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
                 order=order,
                 text=text,
                 fragment_id=fragment_id,
-                review_status=reviews.get(fragment_id),
+                review_status=reviews.get(fragment_id)
+                or _review_status(observation.get("review_status")),
                 parent_id=_layout_id(observation.get("parent_id")),
                 role=observation.get("role")
                 if observation.get("role") in ("heading", "heading_candidate")
@@ -215,6 +222,7 @@ def _fragments(result: Result, width: int, height: int) -> list[OCRFragment]:
                 role=entry["role"]
                 if entry.get("role") in ("heading", "heading_candidate")
                 else None,
+                review_status=_review_status(entry.get("review_status")),
                 order=orders[layout_kind],
                 text=text,
                 bbox=bbox if valid_box else None,

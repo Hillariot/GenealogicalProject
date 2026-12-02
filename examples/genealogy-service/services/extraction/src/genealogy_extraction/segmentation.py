@@ -4,7 +4,7 @@ import re
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
-from itertools import combinations, pairwise
+from itertools import combinations, groupby, pairwise
 
 from genealogy_extraction.core import ExtractionRequest
 from genealogy_extraction.records import (
@@ -39,6 +39,24 @@ ROLE_GROUPS = {
     "умершая": "умерший",
     "хозяин": "глава двора",
 }
+CAPITAL_NAME = r"[А-ЯЁѢІѲѴ][а-яёѣіѳѵ]+(?:-[А-ЯЁѢІѲѴ][а-яёѣіѳѵ]+)*"
+NAME_ITEM = rf"(?:{CAPITAL_NAME}|[А-ЯЁѢІѲѴ]\.)"
+NAME_SEPARATOR = r"(?:\s+|(?<=\.))"
+NAME_TRIPLE = re.compile(rf"(?<!\w)(?=({NAME_ITEM}(?:{NAME_SEPARATOR}{NAME_ITEM}){{2}})(?!\w))")
+PATRONYMIC = re.compile(r"\b\w+(?:вич|вна|ична|инич)[ъ]?\b", re.I)
+ENTRY_MARKER = r"(?:№\s*\d+|\d+[.):]|[—–-])"
+LIST_NAME = re.compile(
+    rf"\s*(?:(?:{ENTRY_MARKER}\s*)?{NAME_ITEM}(?:{NAME_SEPARATOR}{NAME_ITEM}){{1,2}}"
+    rf"|{ENTRY_MARKER}\s*{CAPITAL_NAME})\s*[.,;]?\s*"
+)
+UPPER_LIST_NAME = re.compile(r"\s*(?:[А-ЯЁѢІѲѴ-]+\s+){2}[А-ЯЁѢІѲѴ-]+\s*[.,;]?\s*")
+LIST_ENTRY_WITH_DETAIL = re.compile(
+    rf"\s*(?:{ENTRY_MARKER}\s*)?(?P<name>{NAME_ITEM}(?:{NAME_SEPARATOR}{NAME_ITEM}){{2}})"
+    r"\s*[,:(—–]\s*\S.*",
+    re.S,
+)
+PARAGRAPH_BREAK = re.compile(r"\n[ \t\r]*\n")
+SENTENCE_BREAK = re.compile(r"(?:(?<=[а-яёѣ]{3}\.)|(?<=[!?]))[ \t]+(?=[А-ЯЁѢІ])")
 
 
 @dataclass
@@ -207,10 +225,257 @@ def _unassigned(text, covered, lines, has_records):
         cursor = max(cursor, end)
 
 
-def record_units(request: ExtractionRequest) -> list[RecordUnit]:
+def _list_ranges(text, start, end):
+    last = start + len(text[start:end].rstrip())
+    if last <= start:
+        return []
+    for separator, allow_detail in ((r"[,;]", False), (";", True)):
+        cuts = [
+            start,
+            *(start + m.end() for m in re.finditer(separator, text[start : last - 1])),
+            end,
+        ]
+        ranges = []
+        for low, high in pairwise(cuts):
+            value = text[low:high]
+            if not (
+                LIST_NAME.fullmatch(value)
+                or UPPER_LIST_NAME.fullmatch(value)
+                and PATRONYMIC.search(value)
+                or allow_detail
+                and (entry := LIST_ENTRY_WITH_DETAIL.fullmatch(value))
+                and PATRONYMIC.search(entry["name"])
+            ):
+                break
+            ranges.append((low + len(value) - len(value.lstrip()), low + len(value.rstrip())))
+        else:
+            return ranges
+    return []
+
+
+def _wrapped_name(text, left, right):
+    if _list_ranges(text, left.start, left.end) and _list_ranges(text, right.start, right.end):
+        return False
+    value = text[left.start : right.end]
+    boundary = left.end - left.start
+    return any(
+        m.start(1) < boundary < m.end(1) and (PATRONYMIC.search(m[1]) or "." in m[1])
+        for m in NAME_TRIPLE.finditer(value)
+    )
+
+
+def _newspaper_entries(text, lines):
+    # Keep a complete name across a line break and use only visible separators
+    # to divide several people printed on the same line.
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        start, end = line.start, line.end
+        index += 1
+        while index < len(lines) and _wrapped_name(text, lines[index - 1], lines[index]):
+            end = lines[index].end
+            index += 1
+        if entries := _list_ranges(text, start, end):
+            yield from ((a, b, True) for a, b in entries)
+        else:
+            cuts = [
+                start,
+                *(start + m.end() for m in SENTENCE_BREAK.finditer(text[start:end])),
+                end,
+            ]
+            yield from ((a, b, False) for a, b in pairwise(cuts))
+
+
+def newspaper_unit(ranges, lines, headers, issues=(), *, review_only=False):
+    selected = [line for line in lines if any(a <= line.start < line.end <= b for a, b in ranges)]
+    start, end = ranges[0]
+    marker = next((line for line in selected if line.start == start), Line(start, end))
+    part = Part(
+        f"newspaper-{start}", "unknown", marker, False, selected, headers[:], issues=set(issues)
+    )
+    return RecordUnit(ranges, part, review_only)
+
+
+def _newspaper_batches(text, lines, headers, chars, people, issues):
+    budget = max(1, chars - sum(header.end - header.start for header in headers))
+    starts = [line.start for line in lines]
+
+    def scoped_unit(ranges, unit_issues, *, review_only=False):
+        low, high = bisect_left(starts, ranges[0][0]), bisect_left(starts, ranges[-1][1])
+        return newspaper_unit(
+            ranges, lines[low:high], headers, unit_issues, review_only=review_only
+        )
+
+    for is_list, entries in groupby(_newspaper_entries(text, lines), key=lambda entry: entry[2]):
+        batch, size = [], 0
+        for start, end, _ in entries:
+            extra = end - start + 1
+            if not is_list and batch:
+                extra = end - batch[-1][1]
+            if batch and (size + extra > budget or len(batch) == people):
+                yield scoped_unit(batch, issues)
+                batch, size = [], 0
+                extra = end - start + 1
+            if end - start > budget:
+                yield scoped_unit(
+                    [(start, end)],
+                    {*issues, "newspaper_fragment_too_large"},
+                    review_only=True,
+                )
+                continue
+            if is_list or not batch:
+                batch.append((start, end))
+            else:
+                batch[-1] = (batch[-1][0], end)
+            size += extra
+        if batch:
+            yield scoped_unit(batch, issues)
+
+
+def _newspaper_units(request, chars, people):
+    text = request.text
+    lines = _lines(request)
+    blocks = {f.fragment_id: f for f in request.fragments if f.kind == "block"}
+    heading_blocks = {
+        key: fragment.bbox
+        for key, fragment in blocks.items()
+        if key and fragment.role == "heading_candidate" and fragment.bbox
+    }
+    uncertain_starts = set()
+    if request.structure is not None:
+        # Older line-crop artifacts can carry their column membership only here.
+        structured = structured_units(request)
+        mapped = {
+            line.start: line
+            for unit in structured
+            if not unit.review_only
+            for line in unit.part.lines
+        }
+        uncertain_starts = {
+            line.start
+            for unit in structured
+            if unit.review_only and "ambiguous_ocr_record" in unit.part.issues
+            for line in unit.part.lines
+        }
+        lines = [mapped.get(line.start, line) if line.block is None else line for line in lines]
+        if mapped:
+            mapped_blocks = {line.block for line in mapped.values()}
+            for area in request.structure["areas"]:
+                box = area.get("bbox")
+                block_id = f"ocr:{area['area_id']}"
+                if (
+                    block_id in mapped_blocks
+                    and area.get("kind") == "heading"
+                    and isinstance(box, list)
+                    and len(box) == 4
+                    and all(type(v) is int for v in box)
+                    and 0 <= box[0] < box[2]
+                    and 0 <= box[1] < box[3]
+                ):
+                    heading_blocks[block_id] = box
+                    heading_blocks[area["area_id"]] = box
+    unsafe = _unresolved_layout(lines)
+    units, body, local_headers, spanning_headers = [], [], [], []
+
+    def flush():
+        if not body:
+            return
+        box = _box(body[0])
+        block = blocks.get(body[0].block)
+        column = block.bbox if block and block.bbox else box
+        global_headers = [
+            header
+            for header in spanning_headers
+            if box
+            and (h := heading_blocks[header.block])
+            and h[3] <= box[1]
+            and h[0] < column[2]
+            and column[0] < h[2]
+        ]
+        headers = [*global_headers, *local_headers]
+        units.extend(_newspaper_batches(text, body, headers, chars, people, ()))
+        body.clear()
+
+    previous = None
+    for line in lines:
+        if previous is not None:
+            block_change = previous.block != line.block
+            paragraph_break = PARAGRAPH_BREAK.search(text[previous.end : line.start])
+            if paragraph_break and _list_ranges(text, previous.start, previous.end):
+                paragraph_break = not _list_ranges(text, line.start, line.end)
+            if block_change or paragraph_break:
+                had_body = bool(body)
+                flush()
+                if block_change or had_body:
+                    local_headers.clear()
+        block = blocks.get(line.block)
+        fragment = line.fragment
+        value = text[line.start : line.end].strip()
+        previous = line
+        if (
+            (fragment and fragment.review_status)
+            or (block and block.review_status)
+            or line.start in uncertain_starts
+        ):
+            flush()
+            local_headers.clear()
+            units.append(
+                newspaper_unit(
+                    [(line.start, line.end)],
+                    [line],
+                    [],
+                    {"newspaper_ocr_review_required"},
+                    review_only=True,
+                )
+            )
+            continue
+        if line.start in unsafe:
+            flush()
+            local_headers.clear()
+            units.extend(
+                _newspaper_batches(text, [line], [], chars, people, {"ambiguous_newspaper_layout"})
+            )
+            continue
+        if line.block in heading_blocks and fragment and fragment.bbox:
+            flush()
+            if not spanning_headers or spanning_headers[-1].block != line.block:
+                spanning_headers.clear()
+            spanning_headers.append(line)
+            continue
+        prefix, colon, _ = text[line.start : line.end].partition(":")
+        if colon and prefix.strip() and len(prefix) <= 120 and not prefix.strip().isdigit():
+            cut = line.start + len(prefix) + 1
+            if not _list_ranges(text, line.start, cut - 1) and _list_ranges(text, cut, line.end):
+                flush()
+                local_headers[:] = [Line(line.start, cut)]
+                body.append(Line(cut, line.end, block=line.block))
+                continue
+        if not _list_ranges(text, line.start, line.end) and (
+            (fragment and fragment.role)
+            or (len(value) <= 120 and (value.isupper() or value.endswith(":")))
+        ):
+            had_body = bool(body)
+            flush()
+            if had_body:
+                local_headers.clear()
+            local_headers.append(line)
+            continue
+        body.append(line)
+    flush()
+    covered = [bounds for unit in units for bounds in unit.ranges]
+    covered.extend((line.start, line.end) for unit in units for line in unit.part.headers)
+    units.extend(_unassigned(text, covered, lines, bool(units)))
+    return sorted(units, key=lambda unit: unit.ranges[0][0])
+
+
+def record_units(
+    request: ExtractionRequest, *, newspaper_chars: int = 650, newspaper_people: int = 4
+) -> list[RecordUnit]:
     text = request.text
     if not text.strip():
         return []
+    if request.document_type == "newspaper":
+        return _newspaper_units(request, newspaper_chars, newspaper_people)
     if request.structure is not None:
         return structured_units(request)
     if request.document_type not in HISTORICAL_TYPES:

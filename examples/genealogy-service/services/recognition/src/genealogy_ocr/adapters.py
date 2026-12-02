@@ -420,6 +420,8 @@ def fragments_to_regions(payload: dict, width: int, height: int) -> tuple[list, 
             observation["parent_id"] = fragment["parent_id"]
         if fragment.get("role"):
             observation["role"] = fragment["role"]
+        if fragment.get("review_status"):
+            observation["review_status"] = fragment["review_status"]
         if box is not None:
             x0, y0, x1, y1 = box
             bbox = [math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1)]
@@ -567,15 +569,16 @@ def run_ocr(
             if (
                 sample.document_type == "newspaper"
                 and config.input_scope == "page"
-                and (
-                    config.engine == "rapidocr"
-                    or (config.engine == "tesseract" and config.psm == 3)
-                )
+                and config.engine in {"tesseract", "rapidocr", "paddleocr", "easyocr"}
             ):
                 payload = recognize_columns(
                     payload, raster, config.engine, lambda crop: recognize_region(crop, psm=4)
                 )
-            if config.layout and not (segment_lines and config.input_scope == "line"):
+            if (
+                config.layout
+                and not (segment_lines and config.input_scope == "line")
+                and not payload.get("newspaper_areas")
+            ):
                 payload = attach_structure(
                     payload,
                     detect_layout(raster, sample.document_type, config.layout),

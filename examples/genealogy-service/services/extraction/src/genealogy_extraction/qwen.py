@@ -67,6 +67,10 @@ class QwenResponseError(QwenInvalidOutput):
         self.payload = payload
 
 
+class QwenGenerationLimit(QwenResponseError):
+    """The server reported a truncated completion."""
+
+
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -205,7 +209,9 @@ class QwenClient:
                             )
                         choice = response["choices"][0]
                         if choice["finish_reason"] == "length":
-                            raise QwenResponseError("Ответ оборван лимитом генерации")
+                            raise QwenGenerationLimit(
+                                f"Ответ оборван лимитом генерации ({settings.max_tokens} токенов)"
+                            )
                         if choice["finish_reason"] != "stop":
                             raise QwenInvalidOutput("Qwen response did not finish normally")
                         return _generated_response(choice["message"]["content"], response_type)
