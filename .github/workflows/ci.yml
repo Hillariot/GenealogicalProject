@@ -109,7 +109,7 @@ jobs:
           TEST_REDIS_PORT: ${{ job.services.redis.ports[6379] }}
         run: |
           printf 'GENEALOGY_TEST_POSTGRES_URL=postgresql+psycopg://genealogy:ci-only@127.0.0.1:%s/genealogy_ci_test\n' "$TEST_POSTGRES_PORT" >> "$GITHUB_ENV"
-          printf 'GENEALOGY_TEST_REDIS_URL=redis://127.0.0.1:%s/0\n' "$TEST_REDIS_PORT" >> "$GITHUB_ENV"
+          printf 'GENEALOGY_TEST_REDIS_URL=redis://127.0.0.1:%s/15\n' "$TEST_REDIS_PORT" >> "$GITHUB_ENV"
       - name: Validate Swagger, OpenAPI and the Frontend schema
         run: |
           python -m pytest -q examples/genealogy-service/apps/api/tests/test_local_development.py
@@ -124,23 +124,25 @@ jobs:
           npm run api:types -- --check
           npm test
       - name: Check migrations, constraints and query plans on PostgreSQL
-        run: >-
-          python -m pytest -q -k 'postgres and not sqlite'
-          examples/genealogy-service/apps/api/tests/test_database.py
-          examples/genealogy-service/apps/api/tests/test_privacy_migrations.py
-          examples/genealogy-service/apps/api/tests/test_fulltext_postgres.py
-          examples/genealogy-service/apps/api/tests/test_fulltext_performance.py
+        run: |
+          python -m pytest -q -k 'postgres and not sqlite' --junitxml=postgres-schema.xml \
+            examples/genealogy-service/apps/api/tests/test_database.py \
+            examples/genealogy-service/apps/api/tests/test_privacy_migrations.py \
+            examples/genealogy-service/apps/api/tests/test_fulltext_postgres.py \
+            examples/genealogy-service/apps/api/tests/test_fulltext_performance.py
+          python -c "from xml.etree import ElementTree as ET; cases = ET.parse('postgres-schema.xml').findall('.//testcase'); assert cases and all(case.find('skipped') is None for case in cases), 'PostgreSQL schema tests must run without skips'"
       - name: Check roles, ACL and multi-user isolation on PostgreSQL
         run: |
           python -m pytest -q examples/genealogy-service/apps/api/tests/test_document_privacy.py examples/genealogy-service/apps/api/tests/test_access_permissions.py -k 'postgres and not sqlite' --junitxml=postgres-acl.xml
           python -c "from xml.etree import ElementTree as ET; cases = ET.parse('postgres-acl.xml').findall('.//testcase'); assert cases and all(case.find('skipped') is None for case in cases), 'PostgreSQL access tests must run without skips'"
       - name: Check queue retries and immutable results with real Redis
-        run: >-
-          python -m pytest -q
-          examples/genealogy-service/apps/api/tests/test_ocr_documents.py
-          examples/genealogy-service/apps/api/tests/test_remote_ocr_pipeline.py
-          examples/genealogy-service/apps/api/tests/test_results.py
-          -k 'ordered_document or quality_api or defers_full_document or gpu_comparison or publish_read_correction or pipeline_partial'
+        run: |
+          python -m pytest -q --junitxml=redis-queue.xml \
+            examples/genealogy-service/apps/api/tests/test_ocr_documents.py \
+            examples/genealogy-service/apps/api/tests/test_remote_ocr_pipeline.py \
+            examples/genealogy-service/apps/api/tests/test_results.py \
+            -k 'ordered_document or quality_api or defers_full_document or gpu_comparison or publish_read_correction or pipeline_partial'
+          python -c "from xml.etree import ElementTree as ET; cases = ET.parse('redis-queue.xml').findall('.//testcase'); assert cases and all(case.find('skipped') is None for case in cases), 'Redis queue tests must run without skips'"
 
   compose:
     name: Clean Compose build, startup and persistence
