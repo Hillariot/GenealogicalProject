@@ -2,100 +2,90 @@ import json
 import re
 
 STOPWORDS = {
-    "который", "которые", "этого", "своей",
-    "свою", "также", "должны", "данный",
-    "было", "будет", "работы", "работа"
+    "который",
+    "которые",
+    "этого",
+    "своей",
+    "свою",
+    "также",
+    "должны",
+    "данный",
+    "было",
+    "будет",
+    "работы",
+    "работа",
 }
 
 
 def words(text):
     return {
-        word for word in re.findall(
-            r"[а-яёa-z0-9]+", text.casefold()
-        )
+        word
+        for word in re.findall(r"[а-яёa-z0-9]+", text.casefold())
         if len(word) >= 4 and word not in STOPWORDS
     }
 
 
 def select_context(cache, index, fragment):
-    current = words(fragment)
-    candidates = {}
+    verified = []
 
     for path in sorted(cache.glob("chunk_*.json")):
-        report = json.loads(
-            path.read_text(encoding="utf-8")
-        )
+        report = json.loads(path.read_text(encoding="utf-8"))
 
         if report["chunk"] >= index:
             continue
 
-        for fact in report.get("verified", []):
-            value = fact["value"]
-            category = fact["category"]
+        verified.extend(report.get("verified", []))
 
-            if not value or len(value) > 160:
-                continue
+    return select_verified_context(verified, fragment)
 
-            shared = words(value) & current
 
-            if not shared:
-                continue
+def select_verified_context(verified, fragment):
+    """Shared relevance ranking for file reports and document-local Hybrid memory."""
+    current = words(fragment)
+    candidates = {}
 
-            score = len(shared) * 3
+    for fact in verified:
+        value = fact["value"]
+        category = fact["category"]
 
-            if category == "people":
-                score += 2
+        if not value or len(value) > 160:
+            continue
 
-            if value.casefold() in fragment.casefold():
-                score += 5
+        shared = words(value) & current
 
-            key = (category, value.casefold())
+        if not shared:
+            continue
 
-            candidate = {
-                "category": category,
-                "value": value,
-                "score": score
-            }
+        score = len(shared) * 3
 
-            if (
-                key not in candidates
-                or score > candidates[key]["score"]
-            ):
-                candidates[key] = candidate
+        if category == "people":
+            score += 2
+
+        if value.casefold() in fragment.casefold():
+            score += 5
+
+        key = (category, value.casefold())
+
+        candidate = {"category": category, "value": value, "score": score}
+
+        if key not in candidates or score > candidates[key]["score"]:
+            candidates[key] = candidate
 
     ordered = sorted(
-        candidates.values(),
-        key=lambda item: (
-            -item["score"],
-            item["category"],
-            item["value"]
-        )
+        candidates.values(), key=lambda item: (-item["score"], item["category"], item["value"])
     )
 
-    return [
-        {
-            "category": item["category"],
-            "value": item["value"]
-        }
-        for item in ordered[:5]
-    ]
+    return [{"category": item["category"], "value": item["value"]} for item in ordered[:5]]
 
 
 def render_context(fragment, context):
     if not context:
         return fragment
 
-    compact = json.dumps(
-        context,
-        ensure_ascii=False,
-        separators=(",", ":")
-    )
+    compact = json.dumps(context, ensure_ascii=False, separators=(",", ":"))
 
     return (
         "Справка из предыдущих фрагментов "
-        "(не источник новых фактов и цитат):\n"
-        + compact
-        + "\nТекущий фрагмент. "
-        "Извлекай факты и цитаты только из него:\n"
-        + fragment
+        "(не источник новых фактов и цитат):\n" + compact + "\nТекущий фрагмент. "
+        "Извлекай факты и цитаты только из него:\n" + fragment
     )

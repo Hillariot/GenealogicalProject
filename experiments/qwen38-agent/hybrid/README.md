@@ -60,15 +60,15 @@ in the hybrid directory.
 ## Limitations
 
 - Experimental implementation, not deployed to production.
-- Batch mode is limited to unstructured newspaper text.
-- Batch mode is disabled when OCR fragments,
-  structured layout or an observer are present.
+- Native OCR and validated structured newspaper records are supported by later checkpoints;
+  an observer still disables batching.
 - Short documents may be slower in batch mode.
 - Semantic omissions may pass evidence validation.
 - Reviewer does not automatically replace existing names.
 - Reviewer budget defaults to four calls.
 - Overall processing deadlines are not enforced.
-- Persistent caching and contextual memory are not integrated.
+- Persistent caching and contextual memory were added after this checkpoint;
+  see [reuse report and configuration](REUSE-report.md).
 - The configured model alias remains qwen3-8b.
 - General extraction accuracy and relationship quality
   require additional testing.
@@ -109,15 +109,42 @@ Some proposed facts were rejected by evidence validation.
 
 ### Remaining limitations
 
-- Extended request.structure keeps the existing single-record mode.
+- Validated `request.structure` supports batching; see [structured OCR report](STRUCTURE-report.md).
 - Complex or uncertain OCR scopes are not batched.
-- Structured newspaper diagnostics revealed differences
-  between structured_units and record_units review behavior.
+- Hybrid uses one record selection for batch planning and inference, including structural
+  validation and manual-review exclusions.
 - Production deadlines require verification.
 - General genealogical extraction accuracy is not established.
-- Persistent caching and contextual memory are deferred.
+- Persistent caching and contextual memory are now available as opt-in features;
+  see [reuse report and configuration](REUSE-report.md).
 
 Experimental feature development is complete for this checkpoint.
 Further changes should address concrete integration blockers.
 
 No production deployment changes are included.
+
+## Persistent reuse and document context
+
+The single-record, v3 and adaptive extractors accept `reuse=HybridReuseSettings(...)`.
+Both features default to disabled. To process successive pages with shared context,
+use `extract_document(page_requests, user_id=authenticated_user_id)` with the complete
+document snapshot; pages are sorted by their unique `page_number`.
+`extract(request, user_id=...)` creates a fresh session for one page and its record units.
+User identity must come from the trusted caller, not from document text.
+
+Add the parent `experiments/qwen38-agent` directory to `PYTHONPATH`, alongside this
+directory and the existing extraction/recognition service source directories.
+See [REUSE-report.md](REUSE-report.md) for all settings, invalidation and test commands.
+
+## Structured newspaper batching
+
+`HybridV3Extractor` and `AdaptiveHybridExtractor` accept validated `request.structure`.
+Explicit candidate membership keeps multiline and linked fragments in one record.
+Records within one unambiguous OCR column/block and heading scope may share a batch.
+Cross-area linked records and records lacking reliable geometry use single-record inference.
+Invalid structure and manual-review fragments are withheld. Existing evidence verification,
+source offsets, record identifiers and OCR locations apply in both modes.
+
+Adaptive thresholds and model/server configuration remain as documented above.
+Document-specific prompt guidance is shared by single-record and batch inference.
+See [STRUCTURE-report.md](STRUCTURE-report.md) for behavior, validation and limitations.

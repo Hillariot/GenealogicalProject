@@ -1,15 +1,13 @@
 """Experimental batching with independent evidence scopes."""
 
-from pydantic import BaseModel, ConfigDict, Field
-
 from genealogy_extraction.qwen_extraction import (
     EXTRACTION_PROMPT,
     NEWSPAPER_PROMPT,
     ExtractedRecord,
     project,
 )
-
 from hybrid_extractor import NEWSPAPER_EXTENSION
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class BatchRecord(ExtractedRecord):
@@ -17,23 +15,16 @@ class BatchRecord(ExtractedRecord):
 
 
 class BatchResult(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid", strict=True
-    )
+    model_config = ConfigDict(extra="forbid", strict=True)
 
-    records: list[BatchRecord] = Field(
-        min_length=1, max_length=4
-    )
+    records: list[BatchRecord] = Field(min_length=1, max_length=4)
 
 
 def header_key(unit):
     if not unit.part:
         return ()
 
-    return tuple(
-        (h.start, h.end)
-        for h in unit.part.headers
-    )
+    return tuple((h.start, h.end) for h in unit.part.headers)
 
 
 def ocr_scope(request, unit):
@@ -61,9 +52,9 @@ def ocr_scope(request, unit):
         return None
 
     blocks = [
-        item for item in request.fragments
-        if item.kind == "block"
-        and item.fragment_id == line.block
+        item
+        for item in request.fragments
+        if item.kind == "block" and item.fragment_id == line.block
     ]
 
     if len(blocks) != 1:
@@ -71,20 +62,13 @@ def ocr_scope(request, unit):
 
     block = blocks[0]
 
-    if (
-        block.review_status is not None
-        or block.role is not None
-        or not block.bbox
-    ):
+    if block.review_status is not None or block.role is not None or not block.bbox:
         return None
 
     x1, y1, x2, y2 = fragment.bbox
     bx1, by1, bx2, by2 = block.bbox
 
-    if not (
-        bx1 <= x1 < x2 <= bx2
-        and by1 <= y1 < y2 <= by2
-    ):
+    if not (bx1 <= x1 < x2 <= bx2 and by1 <= y1 < y2 <= by2):
         return None
 
     return line.block
@@ -93,13 +77,15 @@ def ocr_scope(request, unit):
 def eligible(request, unit):
     if not (
         request.document_type == "newspaper"
-        and request.structure is None
         and not unit.review_only
         and unit.part is not None
-        and not unit.part.issues
+        and not (unit.part.issues - {"ocr_record_candidate"})
         and not unit.part.continued
     ):
         return False
+
+    if request.structure is not None:
+        return getattr(unit, "batch_scope", None) is not None
 
     if request.fragments:
         return ocr_scope(request, unit) is not None
@@ -110,16 +96,16 @@ def eligible(request, unit):
 def batch_scope(request, unit):
     return (
         header_key(unit),
-        ocr_scope(request, unit)
-        if request.fragments else None,
+        getattr(unit, "batch_scope", None)
+        if request.structure is not None
+        else ocr_scope(request, unit)
+        if request.fragments
+        else None,
     )
 
 
 def unit_size(unit):
-    return (
-        sum(b - a for a, b in unit.ranges)
-        + sum(b - a for a, b in header_key(unit))
-    )
+    return sum(b - a for a, b in unit.ranges) + sum(b - a for a, b in header_key(unit))
 
 
 def plan_batches(
@@ -134,13 +120,9 @@ def plan_batches(
     size = 0
 
     for index, unit in enumerate(units, 1):
-
         cost = unit_size(unit)
 
-        if (
-            not eligible(request, unit)
-            or cost > max_chars
-        ):
+        if not eligible(request, unit) or cost > max_chars:
             if current:
                 batches.append(current)
                 current = []
@@ -149,17 +131,11 @@ def plan_batches(
             batches.append([(index, unit)])
             continue
 
-        incompatible = (
-            current
-            and batch_scope(request, current[-1][1])
-            != batch_scope(request, unit)
+        incompatible = current and batch_scope(request, current[-1][1]) != batch_scope(
+            request, unit
         )
 
-        if current and (
-            incompatible
-            or len(current) >= max_records
-            or size + cost > max_chars
-        ):
+        if current and (incompatible or len(current) >= max_records or size + cost > max_chars):
             batches.append(current)
             current = []
             size = 0
@@ -178,45 +154,36 @@ def extract_batch(client, request, batch):
     if not 1 <= len(batch) <= 4:
         raise ValueError("Invalid batch size")
 
-    if any(
-        not eligible(request, unit)
-        for _, unit in batch
-    ):
+    if any(not eligible(request, unit) for _, unit in batch):
         raise ValueError("Ineligible batch unit")
 
-    if len({
-        batch_scope(request, unit)
-        for _, unit in batch
-    }) != 1:
+    if len({batch_scope(request, unit) for _, unit in batch}) != 1:
         raise ValueError("Incompatible batch scopes")
 
     source = {"records": []}
     by_id = {}
 
     for index, unit in batch:
-
         record_id = f"r{index}"
         by_id[record_id] = unit
 
-        source["records"].append({
-            "record_id": record_id,
-            "document_type": request.document_type,
-            "record_type": unit.part.kind,
-            "continued": False,
-            "headers": [
-                request.text[a:b]
-                for a, b in header_key(unit)
-            ],
-            "segments": [
-                request.text[a:b]
-                for a, b in unit.ranges
-            ],
-        })
+        source["records"].append(
+            {
+                "record_id": record_id,
+                "document_type": request.document_type,
+                "record_type": unit.part.kind,
+                "continued": False,
+                "headers": [request.text[a:b] for a, b in header_key(unit)],
+                "segments": [request.text[a:b] for a, b in unit.ranges],
+            }
+        )
+        if hint := getattr(unit, "structure_hint", None):
+            source["records"][-1]["structure"] = hint
 
     instruction = (
         EXTRACTION_PROMPT.replace(
             "Верните только JSON с массивами mentions и facts.",
-            "Для каждой записи сформируйте массивы mentions и facts."
+            "Для каждой записи сформируйте массивы mentions и facts.",
         )
         + "\n"
         + NEWSPAPER_PROMPT
@@ -243,24 +210,16 @@ mentions и facts.
 """
     )
 
-    response = client.complete(
-        instruction, source, BatchResult
-    )
+    response = client.complete(instruction, source, BatchResult)
 
     ids = [r.record_id for r in response.records]
 
-    if (
-        len(ids) != len(by_id)
-        or set(ids) != set(by_id)
-    ):
-        raise ValueError(
-            "Missing, duplicate or unknown record IDs"
-        )
+    if len(ids) != len(by_id) or set(ids) != set(by_id):
+        raise ValueError("Missing, duplicate or unknown record IDs")
 
     results = {}
 
     for record in response.records:
-
         grounded = project(
             request,
             by_id[record.record_id],
@@ -271,5 +230,11 @@ mentions и facts.
         )
 
         results[record.record_id] = grounded
+
+    # JSON validity alone is insufficient: every record must pass its own proof.
+    from hybrid_reuse import HybridReuseSession
+
+    if isinstance(client, HybridReuseSession):
+        client.accept(not any(result.issues for result in results.values()))
 
     return results

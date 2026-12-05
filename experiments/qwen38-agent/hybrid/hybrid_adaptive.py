@@ -4,7 +4,6 @@ from hybrid_v3 import HybridV3Extractor
 
 
 class AdaptiveHybridExtractor(HybridV3Extractor):
-
     def __init__(
         self,
         client,
@@ -13,11 +12,13 @@ class AdaptiveHybridExtractor(HybridV3Extractor):
         max_reviews=4,
         min_batch_chars=1000,
         min_batch_units=8,
+        reuse=None,
     ):
         super().__init__(
             client,
             observe=observe,
             max_reviews=max_reviews,
+            reuse=reuse,
         )
 
         if min_batch_chars < 1:
