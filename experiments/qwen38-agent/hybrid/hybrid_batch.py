@@ -36,15 +36,82 @@ def header_key(unit):
     )
 
 
+def ocr_scope(request, unit):
+    """Return a trusted native block for a complete OCR line."""
+
+    if not unit.part or unit.part.headers:
+        return None
+
+    if len(unit.ranges) != 1 or len(unit.part.lines) != 1:
+        return None
+
+    line = unit.part.lines[0]
+    fragment = line.fragment
+
+    if (
+        fragment is None
+        or fragment.kind != "line"
+        or fragment.review_status is not None
+        or fragment.role is not None
+        or not line.block
+        or fragment.parent_id != line.block
+        or not fragment.bbox
+        or unit.ranges[0] != (line.start, line.end)
+    ):
+        return None
+
+    blocks = [
+        item for item in request.fragments
+        if item.kind == "block"
+        and item.fragment_id == line.block
+    ]
+
+    if len(blocks) != 1:
+        return None
+
+    block = blocks[0]
+
+    if (
+        block.review_status is not None
+        or block.role is not None
+        or not block.bbox
+    ):
+        return None
+
+    x1, y1, x2, y2 = fragment.bbox
+    bx1, by1, bx2, by2 = block.bbox
+
+    if not (
+        bx1 <= x1 < x2 <= bx2
+        and by1 <= y1 < y2 <= by2
+    ):
+        return None
+
+    return line.block
+
+
 def eligible(request, unit):
-    return (
+    if not (
         request.document_type == "newspaper"
         and request.structure is None
-        and not request.fragments
         and not unit.review_only
         and unit.part is not None
         and not unit.part.issues
         and not unit.part.continued
+    ):
+        return False
+
+    if request.fragments:
+        return ocr_scope(request, unit) is not None
+
+    return True
+
+
+def batch_scope(request, unit):
+    return (
+        header_key(unit),
+        ocr_scope(request, unit)
+        if request.fragments else None,
     )
 
 
@@ -84,8 +151,8 @@ def plan_batches(
 
         incompatible = (
             current
-            and header_key(current[-1][1])
-            != header_key(unit)
+            and batch_scope(request, current[-1][1])
+            != batch_scope(request, unit)
         )
 
         if current and (
@@ -116,6 +183,12 @@ def extract_batch(client, request, batch):
         for _, unit in batch
     ):
         raise ValueError("Ineligible batch unit")
+
+    if len({
+        batch_scope(request, unit)
+        for _, unit in batch
+    }) != 1:
+        raise ValueError("Incompatible batch scopes")
 
     source = {"records": []}
     by_id = {}

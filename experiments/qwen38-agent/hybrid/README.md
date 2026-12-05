@@ -75,3 +75,49 @@ in the hybrid directory.
 
 No Central, Edge, OCR or Qwen deployment changes
 are included in this checkpoint.
+
+## Final experimental checkpoint — v3.2
+
+Added:
+- Adaptive selection of single-record and batch modes.
+- Native OCR line batching with validated parent blocks.
+- Independent column scopes and geometry checks.
+- Preservation of source offsets and OCR locations.
+- 29 passing offline regression tests.
+
+Default adaptive thresholds:
+- At least 1000 source characters.
+- At least 8 batch-eligible units.
+
+### Native OCR benchmark
+
+| Metric | Hybrid v2 | Hybrid v3.2 |
+|---|---:|---:|
+| Mentions | 7 | 7 |
+| Historical records | 8 | 8 |
+| OCR locations | 14 | 14 |
+| Generation requests | 11 | 7 |
+| Seconds | 195.31 | 186.75 |
+
+Mention offsets, record IDs, locations and accepted facts
+matched between both modes.
+
+The benchmark used synthetic OCR input and the actual
+Qwen3.8-27B model with forced batch mode.
+One source fragment was withheld for manual review.
+Some proposed facts were rejected by evidence validation.
+
+### Remaining limitations
+
+- Extended request.structure keeps the existing single-record mode.
+- Complex or uncertain OCR scopes are not batched.
+- Structured newspaper diagnostics revealed differences
+  between structured_units and record_units review behavior.
+- Production deadlines require verification.
+- General genealogical extraction accuracy is not established.
+- Persistent caching and contextual memory are deferred.
+
+Experimental feature development is complete for this checkpoint.
+Further changes should address concrete integration blockers.
+
+No production deployment changes are included.

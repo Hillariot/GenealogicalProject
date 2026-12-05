@@ -47,7 +47,6 @@ class HybridV3Extractor(HybridQwenExtractor):
         if (
             request.document_type != "newspaper"
             or request.structure is not None
-            or request.fragments
             or self.observe is not None
         ):
             return
