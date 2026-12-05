@@ -1,0 +1,20 @@
+Runtime: llama.cpp
+Version: b12648
+Commit: 44d50873b
+
+Model: Qwen3.8-27B-UD-IQ3_XXS.gguf
+
+GPU: 2 x NVIDIA P104-100 8 GiB
+CUDA compute capability: 6.1
+
+Context: 4096
+Parallel slots: 1
+Batch: 64
+Microbatch: 32
+CPU threads: 4
+
+RAM cache: disabled
+Context checkpoints: disabled
+
+Service RAM limit: 3 GiB
+Service swap limit: 1 GiB
