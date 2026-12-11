@@ -79,6 +79,8 @@ class HybridV3Extractor(HybridQwenExtractor):
         payload,
         *,
         repair=False,
+        budget=None,
+        diagnostics=None,
     ):
 
         if not repair:
@@ -150,6 +152,8 @@ class HybridV3Extractor(HybridQwenExtractor):
             instruction,
             payload,
             repair=repair,
+            budget=budget,
+            diagnostics=diagnostics,
         )
 
     def extract(self, request, *, user_id=None):

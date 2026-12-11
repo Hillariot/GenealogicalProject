@@ -714,5 +714,7 @@ def link_conflicting_values(facts):
                     continue
             elif a == b:
                 continue
-            left.contradicts_ids.append(right.id)
-            right.contradicts_ids.append(left.id)
+            if right.id not in left.contradicts_ids:
+                left.contradicts_ids.append(right.id)
+            if left.id not in right.contradicts_ids:
+                right.contradicts_ids.append(left.id)

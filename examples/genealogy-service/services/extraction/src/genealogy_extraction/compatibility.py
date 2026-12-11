@@ -1,0 +1,47 @@
+"""Semantic identity excludes execution telemetry; new artifacts have an explicit version."""
+
+from copy import deepcopy
+from functools import lru_cache
+
+
+def semantic_result(data):
+    value = deepcopy(data)
+    value.pop("diagnostics", None)
+    for review in value.get("reviews", []):
+        for field in ("cache_hit", "termination_reason", "priority"):
+            review.pop(field, None)
+    value["limitations"] = [
+        s
+        for s in value.get("limitations", [])
+        if not s.startswith(("Hybrid reuse statistics:", "Reviewer calls:", "Batch statistics:"))
+    ]
+    return value
+
+
+@lru_cache(maxsize=1)
+def runtime_implementation_digest():
+    from genealogy_extraction.hybrid.hybrid_reuse import implementation_digest
+
+    return implementation_digest()
+
+
+def processing_fingerprint(settings):
+    import hashlib
+    import json
+
+    return hashlib.sha256(
+        json.dumps(
+            {
+                "implementation": runtime_implementation_digest(),
+                "qwen": settings.qwen.model_dump(mode="json"),
+                "mode": settings.nlp_extraction_mode,
+                "hybrid": [
+                    settings.hybrid_max_reviews,
+                    settings.hybrid_min_batch_chars,
+                    settings.hybrid_min_batch_units,
+                ],
+                "model_revision": getattr(settings, "nlp_model_revision", None),
+            },
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()

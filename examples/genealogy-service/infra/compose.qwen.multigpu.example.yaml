@@ -1,0 +1,15 @@
+# Optional ALTERNATIVE to compose.qwen.pascal.yaml, never combine both overlays.
+# Requires measured free capacity on BOTH GPUs; UUIDs must be distinct.
+# Set QWEN_DEVICES=CUDA0,CUDA1 QWEN_SPLIT_MODE=layer QWEN_TENSOR_SPLIT=1,1
+# in the site env; confirm container mapping with llama-server --list-devices.
+services:
+  qwen:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids:
+                - "${QWEN_GPU_ID_1:?Set first dedicated GPU UUID}"
+                - "${QWEN_GPU_ID_2:?Set second dedicated GPU UUID}"
+              capabilities: [gpu]

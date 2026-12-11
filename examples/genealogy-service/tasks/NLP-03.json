@@ -1,0 +1,34 @@
+{
+  "id": "NLP-03",
+  "title": "Опциональные профили ресурсов Qwen и ручная проверка",
+  "description": "Изучить локальные шаблоны и официальную документацию; подготовить Economy/Balanced/Quality, офлайн-проверку совместимости, оценку памяти и инструкцию без подключения к GPU-серверу.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "infra"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Три опциональных профиля и проверка их согласованности",
+    "Неизменность существующих серверных шаблонов и OCR",
+    "NLP-03-report.md и NLP-final-report.md"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-12-11T16:08:45.858750+00:00"
+    }
+  ],
+  "updated_at": "2026-12-11T16:08:52.339948+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

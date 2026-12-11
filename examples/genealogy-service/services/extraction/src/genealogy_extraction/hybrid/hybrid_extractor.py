@@ -43,6 +43,8 @@ class HybridQwenExtractor(QwenExtractor):
         payload,
         *,
         repair=False,
+        budget=None,
+        diagnostics=None,
     ):
         if extension := DOCUMENT_EXTENSIONS.get(request.document_type):
             instruction += "\n" + extension
@@ -55,6 +57,8 @@ class HybridQwenExtractor(QwenExtractor):
             instruction,
             payload,
             repair=repair,
+            budget=budget,
+            diagnostics=diagnostics,
         )
         if self._reuse_session is not None:
             self._reuse_session.accept(not grounded.issues)
@@ -83,79 +87,46 @@ class HybridQwenExtractor(QwenExtractor):
         self._reuse_lock = RLock()
         self._reuse_session = None
 
-    def _extract_unit(self, request, unit):
-        result = self._extract_verified_unit(request, unit)
+    def _prepare_unit(self, request, unit, *, review_only=False):
+        prepared = super()._prepare_unit(request, unit, review_only=review_only)
         if self._reuse_session is not None:
-            self._reuse_session.remember(result[0])
-        return result
+            self._reuse_session.remember(prepared[0])
+        return prepared
 
-    def _extract_verified_unit(self, request, unit):
-        from genealogy_extraction.hybrid.hybrid_reviewer import (
-            merge_mentions,
-            review_reasons,
-            review_unit,
-        )
-        from genealogy_extraction.qwen import (
-            QwenContextExceeded,
-            QwenInvalidOutput,
-            QwenUnavailable,
-        )
+    def _review_unit(
+        self,
+        request,
+        unit,
+        first,
+        instruction,
+        payload,
+        signals,
+        budget,
+        diagnostics,
+        request_fingerprint,
+    ):
+        from genealogy_extraction.review_runtime import ReviewBudget
 
-        primary, repaired, clean = super()._extract_unit(request, unit)
-
-        if request.document_type != "newspaper":
-            return primary, repaired, clean
-
-        payload = {"segments": [request.text[a:b] for a, b in unit.ranges]}
-
-        reasons = review_reasons(payload, primary)
-
-        if not reasons:
-            return primary, repaired, clean
-
-        if self.review_calls >= self.max_reviews:
-            self.review_skipped += 1
-            return primary, repaired, clean
-
-        self.review_calls += 1
-        position = unit.ranges[0][0]
-
-        try:
-            secondary = review_unit(
-                self.client,
-                request,
-                unit,
-                payload,
+        # Evidence repair and supplementary review share the hard job budget.
+        # The legacy Hybrid limit only caps supplementary review, as before.
+        selected = (
+            budget
+            if first.issues
+            else getattr(
+                self, "_supplementary_budget", ReviewBudget(self.max_reviews, parent=budget)
             )
-
-        except (
-            QwenUnavailable,
-            QwenInvalidOutput,
-            QwenContextExceeded,
-            ValueError,
-        ) as exc:
-            self.review_notes.append(f"Reviewer at {position}: failed ({type(exc).__name__})")
-
-            return primary, repaired, clean
-
-        if secondary.issues:
-            self.review_notes.append(
-                f"Reviewer at {position}: response rejected by evidence validation"
-            )
-
-            return primary, repaired, clean
-
-        before = len(primary.issues)
-
-        added = merge_mentions(primary, secondary)
-
-        self.review_notes.append(
-            f"Reviewer at {position}: reasons={','.join(reasons)}; added={added}"
         )
-
-        self.review_notes.extend(primary.issues[before:])
-
-        return primary, repaired, clean
+        return super()._review_unit(
+            request,
+            unit,
+            first,
+            instruction,
+            payload,
+            signals,
+            selected,
+            diagnostics,
+            request_fingerprint,
+        )
 
     @contextmanager
     def _reuse_context(self, requests, user_id):
@@ -225,7 +196,19 @@ class HybridQwenExtractor(QwenExtractor):
         self.review_skipped = 0
         self.review_notes = []
 
-        result = super().extract(request)
+        from genealogy_extraction.review_runtime import ReviewBudget
+
+        shared = self.review_budget
+        self.review_budget = (
+            shared if shared is not None else ReviewBudget(self.client.settings.review_max_calls)
+        )
+        self._supplementary_budget = ReviewBudget(self.max_reviews, parent=self.review_budget)
+        try:
+            result = super().extract(request)
+        finally:
+            self.review_budget = shared
+        self.review_calls = result.diagnostics.review_calls
+        self.review_skipped = result.diagnostics.termination_counts.get("budget_exhausted", 0)
 
         result.limitations.extend(self.review_notes)
         if self._reuse_session is not None:

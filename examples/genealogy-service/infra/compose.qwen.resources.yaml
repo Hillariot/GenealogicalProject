@@ -1,0 +1,54 @@
+# Optional override, ONLY after compose.qwen.yaml. No OCR/API routes are changed.
+# Runtime flag reference: llama.cpp b12754; validate the installed binary's --help.
+services:
+  qwen:
+    command:
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8080"
+      - --model
+      - /models/${QWEN_GGUF:?Set the verified local GGUF filename}
+      - --alias
+      - ${QWEN__MODEL:?Set the matching API model alias}
+      - --ctx-size
+      - "${QWEN__CONTEXT_TOKENS:?Choose a resource profile}"
+      - --n-predict
+      - "${QWEN__MAX_TOKENS:?Choose a resource profile}"
+      - --parallel
+      - "${QWEN__PARALLEL_REQUESTS:?Choose a resource profile}"
+      - --batch-size
+      - "${QWEN_BATCH_SIZE:?Choose a resource profile}"
+      - --ubatch-size
+      - "${QWEN_UBATCH_SIZE:?Choose a resource profile}"
+      - --threads
+      - "${QWEN_THREADS:?Choose a resource profile}"
+      - --threads-batch
+      - "${QWEN_THREADS_BATCH:?Choose a resource profile}"
+      - --n-gpu-layers
+      - "${QWEN_GPU_LAYERS:?Choose a resource profile}"
+      - --device
+      - "${QWEN_DEVICES:?Explicitly select CPU or container devices}"
+      - --split-mode
+      - "${QWEN_SPLIT_MODE:-none}"
+      - --tensor-split
+      - "${QWEN_TENSOR_SPLIT:-1}"
+      - --cache-type-k
+      - f16
+      - --cache-type-v
+      - f16
+      - --fit
+      - "off"
+      - --flash-attn
+      - "off"
+      - --reasoning
+      - "off"
+      - --ctx-checkpoints
+      - "0"
+      - --no-context-shift
+      - --no-webui
+      - --no-cache-prompt
+      - --cache-ram
+      - "0"
+    mem_limit: ${QWEN_RAM_LIMIT:?Choose and measure a RAM budget}
+    cpus: ${QWEN_CPUS:?Choose a CPU budget}

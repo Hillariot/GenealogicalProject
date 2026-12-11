@@ -10,6 +10,7 @@ from time import monotonic
 
 from genealogy_extraction import ExtractionRequest, ExtractionResult
 from genealogy_extraction.qwen import (
+    QwenClient,
     QwenContextExceeded,
     QwenGenerationLimit,
     QwenInvalidOutput,
@@ -18,6 +19,7 @@ from genealogy_extraction.qwen import (
 )
 from genealogy_extraction.qwen_extraction import EXTRACTOR, QwenExtractor
 from genealogy_extraction.records import link_continuations
+from genealogy_extraction.review_runtime import ReviewBudget
 from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.local import LocalStorage
@@ -78,6 +80,10 @@ def hybrid_signature(settings):
 
 
 def compatible_extraction(data, settings):
+    from genealogy_extraction.compatibility import processing_fingerprint
+
+    if f"NLP fingerprint: {processing_fingerprint(settings)}" not in data.get("limitations", []):
+        return False
     markers = [s for s in data.get("limitations", []) if s.startswith("Hybrid NLP v3.2")]
     return (
         markers == [hybrid_signature(settings)]
@@ -98,21 +104,49 @@ class CancellableNLPClient:
         self.settings = client.settings
         self.cancelled = cancelled
 
+    def complete_review(self, *args, **kwargs):
+        self._check()
+        original = kwargs["reserve"]
+
+        def reserve():
+            self._check()
+            original()
+
+        result = self.client.complete_review(
+            *args, **{**kwargs, "reserve": reserve, "cancelled": self._check}
+        )
+        self._check()
+        return result
+
+    def _check(self):
+        if self.cancelled.is_set():
+            raise TimeoutError("NLP page cancelled")
+
     def complete(self, *args, **kwargs):
         if self.cancelled.is_set():
             raise TimeoutError("NLP page cancelled")
+        if isinstance(self.client, QwenClient):
+            kwargs["cancelled"] = self._check
         result = self.client.complete(*args, **kwargs)
         if self.cancelled.is_set():
             raise TimeoutError("NLP page cancelled")
         return result
 
 
-async def bounded_extract_page(request, previous, settings):
+async def bounded_extract_page(request, previous, settings, review_budget=None):
+    from genealogy_extraction.compatibility import processing_fingerprint
+
+    processing_fingerprint(settings)
     cancelled = Event()
     try:
         return await asyncio.wait_for(
             asyncio.to_thread(
-                extract_page, request, previous, settings=settings, cancelled=cancelled
+                extract_page,
+                request,
+                previous,
+                settings=settings,
+                cancelled=cancelled,
+                review_budget=review_budget,
             ),
             timeout=settings.nlp_page_timeout_seconds,
         )
@@ -120,13 +154,17 @@ async def bounded_extract_page(request, previous, settings):
         cancelled.set()
 
 
-def extract_page(request, previous=None, *, settings, cancelled=None):
+def extract_page(request, previous=None, *, settings, cancelled=None, review_budget=None):
     provider = extraction_provider(settings)
     if cancelled is not None and isinstance(provider, QwenExtractor):
         provider.client = CancellableNLPClient(provider.client, cancelled)
+    provider.review_budget = review_budget
     result = provider.extract(request)
     if settings.nlp_extraction_mode == "hybrid":
         result.limitations.append(hybrid_signature(settings))
+    from genealogy_extraction.compatibility import processing_fingerprint
+
+    result.limitations.append(f"NLP fingerprint: {processing_fingerprint(settings)}")
     # Revalidate the entire DTO before continuation linking or persistence.
     result = ExtractionResult.model_validate(result.model_dump(mode="json"))
     if result.request != request:
@@ -397,6 +435,7 @@ async def process(context):
             )
         ]
         previous = None
+        review_budget = ReviewBudget(settings.qwen.review_max_calls)
         for request in requests:
             page_id = request.page_id
             version = request.input_version_id
@@ -413,7 +452,7 @@ async def process(context):
                     extracted_ids.append(page_id)
                 continue
             try:
-                extracted = await bounded_extract_page(request, previous, settings)
+                extracted = await bounded_extract_page(request, previous, settings, review_budget)
             except Exception as exc:
                 # Publication/DB/fencing errors remain outside this boundary. A failed
                 # NLP page cannot erase or prevent other immutable page results.

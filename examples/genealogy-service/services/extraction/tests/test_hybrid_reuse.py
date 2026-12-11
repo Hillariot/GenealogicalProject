@@ -246,13 +246,13 @@ def test_corrupt_cache_is_a_miss(tmp_path):
 def test_cache_hits_cannot_bypass_source_verifier(tmp_path):
     client = Client()
     ext = extractor(client, config(tmp_path))
-    ext.extract(source(), user_id="alice")
+    ext.extract(source("Родился Иванов 1860 года."), user_id="alice")
     (path,) = (tmp_path / "cache").rglob("*.json")
     entry = json.loads(path.read_text(encoding="utf-8"))
     entry["response"]["mentions"][0].update(name="Петров", quote="Петров")
     entry["sha256"] = digest(entry["response"])
     path.write_text(json.dumps(entry), encoding="utf-8")
-    result = ext.extract(source(), user_id="alice")
+    result = ext.extract(source("Родился Иванов 1860 года."), user_id="alice")
     assert [m.original_text for m in result.mentions] == ["Иванов"]
     assert len(client.calls) == 2  # A repair, following rejection of the forged cache hit.
     assert not path.exists()
@@ -426,17 +426,17 @@ def test_valid_reviewer_is_cached_without_bypassing_review_logic(tmp_path):
     def reply(instruction, payload):
         return (
             record_reply(payload)
-            if "Ты проверяешь" in instruction
+            if "Дополнительная независимая проверка" in instruction
             else {"mentions": [], "facts": []}
         )
 
     client = Client(reply)
     ext = AdaptiveHybridExtractor(client, reuse=config(tmp_path), max_reviews=1)
-    first = ext.extract(source("Иванов."), user_id="alice")
-    second = ext.extract(source("Иванов."), user_id="alice")
+    first = ext.extract(source("Иван Петрович Сидоров родился 1860 года."), user_id="alice")
+    second = ext.extract(source("Иван Петрович Сидоров родился 1860 года."), user_id="alice")
     assert len(client.calls) == 2  # Primary and reviewer only on the first run.
     assert len(second.mentions) == 1 and first.mentions == second.mentions
-    assert ext.review_calls == 1  # Cached response still traverses reviewer and merge.
+    assert ext.review_calls == 0  # Cache hit is re-resolved without a physical request.
 
 
 def test_cache_write_failure_keeps_verified_extraction(tmp_path, monkeypatch):

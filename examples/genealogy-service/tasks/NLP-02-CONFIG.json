@@ -1,0 +1,33 @@
+{
+  "id": "NLP-02-CONFIG",
+  "title": "Передача параметров Reviewer в окружение backend",
+  "description": "Передать параметры Reviewer в окружение backend и использовать общий лимит дополнительных запросов для страниц попытки задания; не изменять GPU-сервис.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "infra",
+    "apps/api"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Параметры передаются через общий backend environment; настройки GPU неизменны"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-12-11T15:46:31.658377+00:00"
+    }
+  ],
+  "updated_at": "2026-12-11T15:46:38.106871+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

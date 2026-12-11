@@ -2,11 +2,9 @@
 
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
 
 from genealogy_extraction.hybrid.hybrid_extractor import HybridQwenExtractor
 from genealogy_extraction.hybrid.hybrid_reviewer import merge_mentions
-from genealogy_extraction.qwen import QwenUnavailable
 from genealogy_extraction.qwen_extraction import (
     Projection,
     QwenExtractor,
@@ -92,95 +90,74 @@ class MergeTests(unittest.TestCase):
 
 
 class IntegrationTests(unittest.TestCase):
-    def setUp(self):
-        self.extractor = HybridQwenExtractor(Mock(), max_reviews=1)
+    def test_standard_and_hybrid_use_one_source_grounded_review(self):
+        from test_qwen import client, prompts, source
 
-        self.request = SimpleNamespace(
-            document_type="newspaper",
-            text="Гуськова.",
+        text = "Иван Петрович Сидоров родился 1860 года"
+        for kind in (QwenExtractor, HybridQwenExtractor):
+
+            def reply(body):
+                reviewing = "Дополнительная независимая проверка" in body["messages"][0]["content"]
+                return {
+                    "mentions": [
+                        {
+                            "id": "m",
+                            "name": "Иван Петрович Сидоров",
+                            "quote": "Иван Петрович Сидоров",
+                        }
+                    ]
+                    if reviewing
+                    else [],
+                    "facts": [],
+                }
+
+            runtime, calls = client(reply, retries=0)
+            result = kind(runtime).extract(source(text))
+            self.assertEqual(len(prompts(calls)), 2)
+            self.assertEqual(len(result.mentions), 1)
+            self.assertEqual(result.diagnostics.review_calls, 1)
+            self.assertEqual(result.reviews[0].status, "completed")
+
+    def test_hard_budget_is_shared_across_calls(self):
+        from genealogy_extraction.review_runtime import ReviewBudget
+        from test_qwen import client, prompts, source
+
+        runtime, calls = client({"mentions": [], "facts": []}, retries=0)
+        budget = ReviewBudget(1)
+        extractor = HybridQwenExtractor(runtime)
+        extractor.review_budget = budget
+        for page in (1, 2):
+            extractor.extract(source("Иван Петрович Сидоров родился 1860 года", page=page))
+        self.assertEqual(budget.used, 1)
+        self.assertEqual(len(prompts(calls)), 3)
+
+    def test_review_failure_keeps_primary_source(self):
+        import httpx
+        from test_qwen import client, source
+
+        def reply(body):
+            if "Дополнительная независимая проверка" in body["messages"][0]["content"]:
+                return httpx.Response(503)
+            return {
+                "mentions": [
+                    {"id": "m", "name": "Иван Петрович Сидоров", "quote": "Иван Петрович Сидоров"}
+                ],
+                "facts": [],
+            }
+
+        runtime, _ = client(reply, retries=0)
+        result = HybridQwenExtractor(runtime).extract(
+            source("Иван Петрович Сидоров родился 1860 года")
         )
+        self.assertEqual(len(result.mentions), 1)
+        self.assertEqual(result.reviews[0].status, "unavailable")
 
-        self.unit = SimpleNamespace(ranges=[(0, 9)])
+    def test_zero_supplementary_budget_has_no_second_pass(self):
+        from test_qwen import client, prompts, source
 
-    def test_reviewer_connected(self):
-        secondary = Projection()
-        secondary.mentions["a"] = candidate("a", "Гуськова", 0, 8)
-
-        with (
-            patch.object(
-                QwenExtractor,
-                "_extract_unit",
-                return_value=(Projection(), False, True),
-            ),
-            patch(
-                "genealogy_extraction.hybrid.hybrid_reviewer.review_unit",
-                return_value=secondary,
-            ) as reviewer,
-        ):
-            result, _, _ = self.extractor._extract_unit(self.request, self.unit)
-
-            reviewer.assert_called_once()
-
-            self.assertIn("a", result.mentions)
-            self.assertEqual(self.extractor.review_calls, 1)
-
-    def test_review_budget(self):
-        with (
-            patch.object(
-                QwenExtractor,
-                "_extract_unit",
-                side_effect=lambda *a: (Projection(), False, True),
-            ),
-            patch(
-                "genealogy_extraction.hybrid.hybrid_reviewer.review_unit",
-                return_value=Projection(),
-            ) as reviewer,
-        ):
-            self.extractor._extract_unit(self.request, self.unit)
-
-            self.extractor._extract_unit(self.request, self.unit)
-
-            reviewer.assert_called_once()
-
-            self.assertEqual(self.extractor.review_calls, 1)
-            self.assertEqual(self.extractor.review_skipped, 1)
-
-    def test_reviewer_failure_is_nonfatal(self):
-        primary = Projection()
-
-        with (
-            patch.object(
-                QwenExtractor,
-                "_extract_unit",
-                return_value=(primary, False, True),
-            ),
-            patch(
-                "genealogy_extraction.hybrid.hybrid_reviewer.review_unit",
-                side_effect=QwenUnavailable("Test failure"),
-            ),
-        ):
-            result, _, _ = self.extractor._extract_unit(self.request, self.unit)
-
-            self.assertIs(result, primary)
-            self.assertTrue(self.extractor.review_notes)
-
-    def test_non_newspaper_unchanged(self):
-        self.request.document_type = "metric_book"
-
-        with (
-            patch.object(
-                QwenExtractor,
-                "_extract_unit",
-                return_value=(Projection(), False, True),
-            ),
-            patch(
-                "genealogy_extraction.hybrid.hybrid_reviewer.review_unit",
-            ) as reviewer,
-        ):
-            self.extractor._extract_unit(self.request, self.unit)
-
-            reviewer.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
+        runtime, calls = client({"mentions": [], "facts": []}, retries=0)
+        result = HybridQwenExtractor(runtime, max_reviews=0).extract(
+            source("Иван Петрович Сидоров родился 1860 года")
+        )
+        self.assertEqual(len(prompts(calls)), 1)
+        self.assertEqual(result.reviews[0].termination_reason, "disabled")

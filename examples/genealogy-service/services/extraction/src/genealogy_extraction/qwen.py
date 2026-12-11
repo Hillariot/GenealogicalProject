@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from genealogy_extraction.review_runtime import ReviewCache
+
 
 class QwenSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -22,6 +24,10 @@ class QwenSettings(BaseModel):
     timeout_seconds: float = Field(default=60, gt=0, le=300)
     connect_timeout_seconds: float = Field(default=3, gt=0, le=30)
     retries: int = Field(default=1, ge=0, le=3)
+    review_max_calls: int = Field(default=8, ge=0, le=100)
+    review_retries: int = Field(default=0, ge=0, le=1)
+    review_cache_entries: int = Field(default=128, ge=0, le=1024)
+    review_cache_ttl_seconds: float = Field(default=900, gt=0, le=86400)
     parallel_requests: int = Field(default=1, ge=1, le=8)
     json_mode: Literal["schema", "object", "off"] = "schema"
 
@@ -127,6 +133,9 @@ class QwenClient:
         self.telemetry = telemetry
         self.transport = transport
         self.slots = BoundedSemaphore(settings.parallel_requests)
+        self.review_cache = ReviewCache(
+            settings.review_cache_entries, settings.review_cache_ttl_seconds
+        )
 
     def _post(self, client, path, data):
         if self.telemetry:
@@ -141,8 +150,39 @@ class QwenClient:
                 body.extend(chunk)
         return json.loads(body)
 
-    def complete(self, instruction, source, response_type):
+    def complete_review(
+        self, instruction, source, response_type, *, reserve, telemetry, cancelled=None
+    ):
+        return self.complete(
+            instruction,
+            source,
+            response_type,
+            retries=self.settings.review_retries,
+            reserve=reserve,
+            telemetry=telemetry,
+            cancelled=cancelled,
+        )
+
+    def complete(
+        self,
+        instruction,
+        source,
+        response_type,
+        *,
+        retries=None,
+        reserve=None,
+        telemetry=None,
+        cancelled=None,
+    ):
         settings = self.settings
+        retries = settings.retries if retries is None else retries
+
+        def emit(event):
+            if self.telemetry:
+                self.telemetry(event)
+            if telemetry:
+                telemetry(event)
+
         if not settings.url:
             raise QwenUnavailable("Qwen endpoint is not configured")
         schema = response_type.model_json_schema()
@@ -177,8 +217,10 @@ class QwenClient:
                 trust_env=False,
                 transport=self.transport,
             ) as client:
-                for attempt in range(settings.retries + 1):
+                for attempt in range(retries + 1):
                     try:
+                        if cancelled:
+                            cancelled()
                         prompt = self._post(client, "/apply-template", template)["prompt"]
                         if not isinstance(prompt, str) or not prompt:
                             raise QwenInvalidOutput("Qwen chat template did not return a prompt")
@@ -191,20 +233,25 @@ class QwenClient:
                             or any(type(t) is not int for t in tokens)
                         ):
                             raise QwenInvalidOutput("Qwen tokenizer did not return token IDs")
-                        if self.telemetry:
-                            self.telemetry({"preflight_tokens": len(tokens)})
+                        emit({"preflight_tokens": len(tokens)})
                         if len(tokens) + settings.max_tokens > settings.context_tokens:
                             raise QwenContextExceeded("Record exceeds the Qwen context budget")
+                        if cancelled:
+                            cancelled()
+                        if reserve:
+                            reserve()
                         started = perf_counter()
-                        response = self._post(client, "/v1/chat/completions", payload)
-                        if self.telemetry:
+                        try:
+                            response = self._post(client, "/v1/chat/completions", payload)
+                        finally:
+                            emit({"generation_seconds": perf_counter() - started})
+                        if self.telemetry or telemetry:
                             usage = response.get("usage") if isinstance(response, dict) else None
                             usage = usage if isinstance(usage, dict) else {}
-                            self.telemetry(
+                            emit(
                                 {
-                                    "prompt_tokens": usage.get("prompt_tokens", len(tokens)),
+                                    "prompt_tokens": usage.get("prompt_tokens"),
                                     "completion_tokens": usage.get("completion_tokens"),
-                                    "generation_seconds": perf_counter() - started,
                                 }
                             )
                         choice = response["choices"][0]
@@ -227,7 +274,7 @@ class QwenClient:
                         raise QwenInvalidOutput(
                             "Qwen returned invalid JSON or response schema"
                         ) from None
-                    if attempt == settings.retries:
+                    if attempt == retries:
                         raise QwenUnavailable("Qwen server is unavailable")
                     sleep(0.25 * 2**attempt)
         finally:
