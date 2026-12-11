@@ -46,10 +46,27 @@ class ReviewBudget:
         ):
             raise ValueError("Review budget requires nonnegative integer limits and usage")
 
+    @property
+    def exhausted(self):
+        return self.used >= self.limit or (self.parent is not None and self.parent.exhausted)
+
+    @property
+    def circuit_open(self):
+        return self.unavailable or (self.parent is not None and self.parent.circuit_open)
+
+    @property
+    def disabled(self):
+        return self.limit == 0 or (self.parent is not None and self.parent.disabled)
+
+    def stop(self):
+        self.unavailable = True
+        if self.parent is not None:
+            self.parent.stop()
+
     def reserve(self):
         # Called immediately before each physical completion attempt, including retries.
         with self.lock:
-            if self.used >= self.limit:
+            if self.used >= self.limit or self.circuit_open:
                 raise ReviewLimitReached()
             if self.parent is not None:
                 self.parent.reserve()

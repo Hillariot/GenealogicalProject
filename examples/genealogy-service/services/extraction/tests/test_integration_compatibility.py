@@ -40,3 +40,54 @@ def test_old_artifact_and_explicit_new_version_roundtrip():
     new = QwenExtractor(runtime).extract(request)
     assert new.schema_version == "1.1"
     assert ExtractionResult.model_validate_json(new.model_dump_json()) == new
+
+
+def test_hybrid_parent_budget_avoids_extra_preflight_after_limit():
+    from genealogy_extraction.hybrid.hybrid_extractor import HybridQwenExtractor
+    from genealogy_extraction.review_runtime import ReviewBudget
+    from test_qwen import prompts
+
+    output = {
+        "mentions": [
+            {"id": "m", "name": "Иван Петрович Сидоров", "quote": "Иван Петрович Сидоров"}
+        ],
+        "facts": [],
+    }
+    runtime, calls = client(output, retries=0)
+    extractor = HybridQwenExtractor(runtime)
+    budget = ReviewBudget(1)
+    extractor.review_budget = budget
+    for page in (1, 2):
+        result = extractor.extract(source("Иван Петрович Сидоров родился 1860 года", page=page))
+        assert result.mentions
+    assert budget.used == 1
+    assert len(prompts(calls)) == 3 and len(calls) == 9
+    assert result.reviews[0].termination_reason == "budget_exhausted"
+
+
+def test_hybrid_outage_opens_shared_document_review_circuit():
+    import httpx
+    from genealogy_extraction.hybrid.hybrid_extractor import HybridQwenExtractor
+    from genealogy_extraction.review_runtime import ReviewBudget
+    from test_qwen import prompts
+
+    def reply(body):
+        if "Дополнительная независимая проверка" in body["messages"][0]["content"]:
+            return httpx.Response(503)
+        return {
+            "mentions": [
+                {"id": "m", "name": "Иван Петрович Сидоров", "quote": "Иван Петрович Сидоров"}
+            ],
+            "facts": [],
+        }
+
+    runtime, calls = client(reply, retries=0)
+    extractor = HybridQwenExtractor(runtime)
+    budget = ReviewBudget(8)
+    extractor.review_budget = budget
+    for page in (1, 2):
+        result = extractor.extract(source("Иван Петрович Сидоров родился 1860 года", page=page))
+        assert result.mentions
+    assert budget.unavailable and budget.used == 1
+    assert len(prompts(calls)) == 3 and len(calls) == 9
+    assert result.reviews[0].termination_reason == "provider_circuit_open"

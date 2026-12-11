@@ -427,16 +427,16 @@ class QwenExtractor:
         with self.review_cache.scope(key):
             if (cached := self.review_cache.get(key)) is not None:
                 return finish(cached, reason="cache_hit", cache_hit=True)
-            if budget.unavailable:
+            if budget.circuit_open:
                 return finish(
                     status="unavailable",
                     reason="provider_circuit_open",
                     issue="Дополнительная обработка остановлена после недоступности модели",
                 )
-            if budget.used >= budget.limit:
+            if budget.exhausted:
                 return finish(
                     status="deferred",
-                    reason="disabled" if budget.limit == 0 else "budget_exhausted",
+                    reason="disabled" if budget.disabled else "budget_exhausted",
                 )
             try:
                 second = self._attempt(
@@ -457,7 +457,7 @@ class QwenExtractor:
                 QwenContextExceeded,
             ) as exc:
                 if isinstance(exc, QwenUnavailable):
-                    budget.unavailable = True
+                    budget.stop()
                 reason = {
                     QwenGenerationLimit: "generation_limit",
                     QwenUnavailable: "provider_unavailable",
