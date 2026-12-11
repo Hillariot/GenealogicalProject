@@ -145,7 +145,7 @@ class ReviewFinding(Model):
 
 
 class RecordReview(Model):
-    """Advisory source review; proposals never replace extracted or researcher data."""
+    """Source review and additive resolver decisions; researcher data is separate."""
 
     input_version_id: str = Field(pattern=ID)
     status: Literal["completed", "partial", "unavailable", "deferred"]
@@ -156,6 +156,30 @@ class RecordReview(Model):
     facts: list[FactAssertion] = Field(default_factory=list)
     spans: list[Span] = Field(default_factory=list)
     issues: list[str] = Field(default_factory=list)
+    priority: int = 0
+    cache_hit: bool = False
+    termination_reason: str | None = None
+    accepted_ids: list[str] = Field(default_factory=list)
+    rejected_ids: list[str] = Field(default_factory=list)
+    resolution_reasons: dict[str, int] = Field(default_factory=dict)
+
+
+class NLPDiagnostics(Model):
+    records_screened: int = Field(default=0, ge=0)
+    selected_records: int = Field(default=0, ge=0)
+    sent_records: int = Field(default=0, ge=0)
+    reviewed_records: int = Field(default=0, ge=0)
+    review_calls: int = Field(default=0, ge=0)
+    cache_hits: int = Field(default=0, ge=0)
+    accepted_changes: int = Field(default=0, ge=0)
+    rejected_changes: int = Field(default=0, ge=0)
+    duplicates: int = Field(default=0, ge=0)
+    reason_counts: dict[str, int] = Field(default_factory=dict)
+    termination_counts: dict[str, int] = Field(default_factory=dict)
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    preflight_tokens: int | None = None
+    generation_seconds: float | None = None
 
 
 class ExtractionResult(Model):
@@ -177,12 +201,15 @@ class ExtractionResult(Model):
     records: list[HistoricalRecord] = Field(default_factory=list)
 
     reviews: list[RecordReview] = Field(default_factory=list)
+    diagnostics: NLPDiagnostics | None = None
 
     @model_serializer(mode="wrap")
     def omit_empty_reviews(self, handler):
         data = handler(self)
         if not self.reviews:
             data.pop("reviews", None)
+        if self.diagnostics is None:
+            data.pop("diagnostics", None)
         return data
 
     @model_validator(mode="after")
@@ -308,6 +335,11 @@ class ExtractionResult(Model):
                 limitations=[],
             )
             proposal_ids = {item.id for item in [*review.mentions, *review.facts]}
+            if (
+                not set(review.accepted_ids) <= set(entities)
+                or not set(review.rejected_ids) <= proposal_ids
+            ):
+                raise ValueError("Resolver decision references an unknown entity")
             if any(
                 not set(fact.depends_on_ids) <= proposal_ids | {self.request.input_version_id}
                 for fact in review.facts

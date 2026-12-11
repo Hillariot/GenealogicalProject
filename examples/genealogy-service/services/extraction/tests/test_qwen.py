@@ -278,7 +278,10 @@ def test_two_births_with_same_child_name_and_multiple_godparents():
             for ref in f.source_refs
         )
     rerun = QwenExtractor(runtime).extract(req)
-    assert rerun == result
+    assert rerun.model_dump(exclude={"reviews", "diagnostics"}) == result.model_dump(
+        exclude={"reviews", "diagnostics"}
+    )
+    assert rerun.diagnostics.review_calls == 0 and rerun.diagnostics.cache_hits == 2
     assert ExtractionResult.model_validate_json(result.model_dump_json()) == result
 
 

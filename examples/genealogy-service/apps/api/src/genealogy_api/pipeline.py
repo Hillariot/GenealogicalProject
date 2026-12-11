@@ -16,6 +16,7 @@ from genealogy_extraction.qwen import (
 )
 from genealogy_extraction.qwen_extraction import EXTRACTOR, QwenExtractor
 from genealogy_extraction.records import link_continuations
+from genealogy_extraction.review_runtime import ReviewBudget
 from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.local import LocalStorage
@@ -53,8 +54,11 @@ def extraction_provider(settings):
     return QwenExtractor(qwen_client(settings.qwen))
 
 
-def extract_page(request, previous=None, *, settings):
-    result = extraction_provider(settings).extract(request)
+def extract_page(request, previous=None, *, settings, review_budget=None):
+    extractor = extraction_provider(settings)
+    if isinstance(extractor, QwenExtractor):
+        extractor.review_budget = review_budget
+    result = extractor.extract(request)
     return link_continuations([previous, result])[-1] if previous else result
 
 
@@ -321,6 +325,7 @@ async def process(context):
             )
         ]
         previous = None
+        review_budget = ReviewBudget(settings.qwen.review_max_calls)
         for request in requests:
             page_id = request.page_id
             version = request.input_version_id
@@ -336,7 +341,7 @@ async def process(context):
                 continue
             try:
                 extracted = await run_in_threadpool(
-                    extract_page, request, previous, settings=settings
+                    extract_page, request, previous, settings=settings, review_budget=review_budget
                 )
             except Exception as exc:
                 # Publication/DB/fencing errors remain outside this boundary. A failed

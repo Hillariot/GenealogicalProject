@@ -457,3 +457,59 @@ def test_matching_model_errors_return_safe_http_without_changing_results(nlp, mo
     assert (artifacts(app, a), artifacts(app, b)) == before
     with app.engine.connect() as connection:
         assert connection.scalar(select(func.count()).select_from(MatchDecision)) == 0
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_review_budget_is_shared_across_job_pages_and_keeps_primary_results(nlp, monkeypatch):
+    app = nlp
+    config = app.settings.qwen.model_copy(update={"review_max_calls": 1})
+    app.settings = app.service.settings = app.app.state.settings = app.settings.model_copy(
+        update={"qwen": config}
+    )
+    completions = []
+
+    def model(request):
+        if request.url.path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "test"})
+        if request.url.path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1, 2]})
+        body = json.loads(request.content)
+        reviewing = "Дополнительная независимая проверка" in body["messages"][0]["content"]
+        completions.append(reviewing)
+        result = {"mentions": [{"id": "p", "name": NAME, "quote": NAME}], "facts": []}
+        if reviewing:
+            result["facts"].append(
+                {
+                    "subject": "p",
+                    "predicate": "birth_date",
+                    "value": "1860",
+                    "quote": TEXT,
+                    "related": None,
+                }
+            )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(result)}}]
+            },
+        )
+
+    client = QwenClient(config, transport=httpx.MockTransport(model))
+    monkeypatch.setattr(pipeline, "qwen_client", lambda settings: client)
+    doc = document(app, count=2, replay=False, kind="metric_book")
+    state = start(app, doc)
+    assert state["status"] == "completed"
+    extracted = [
+        row["payload"]["data"]
+        for row in artifacts(app, doc)["artifacts"]
+        if row["kind"] == "extraction"
+    ]
+    assert len(extracted) == 2 and all(len(row["mentions"]) == 1 for row in extracted)
+    assert sum(row["diagnostics"]["review_calls"] for row in extracted) == 1
+    assert completions.count(True) == 1 and len(completions) == 3
+    assert sum(len(row["facts"]) for row in extracted) == 1
+    assert {review["termination_reason"] for row in extracted for review in row["reviews"]} == {
+        "completed",
+        "budget_exhausted",
+    }
+    assert all(f["status"] == "proposed" for row in extracted for f in row["facts"])

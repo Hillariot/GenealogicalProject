@@ -33,7 +33,7 @@ def test_complete_source_dates_and_uncalibrated_half_confidence_do_not_trigger_r
     assert result.facts[0].value.original == date
 
 
-def test_empty_first_pass_with_a_person_cue_is_reviewed_and_new_data_stays_advisory():
+def test_empty_first_pass_with_a_person_cue_accepts_verified_additions_as_proposed():
     text = "Иванъ Петровичъ Сидоровъ родился около 1860 года"
     second = {
         "mentions": [mention("p", "Иванъ Петровичъ Сидоровъ")],
@@ -41,7 +41,7 @@ def test_empty_first_pass_with_a_person_cue_is_reviewed_and_new_data_stays_advis
     }
     result, calls = run(text, {"mentions": [], "facts": []}, second)
     assert len(prompts(calls)) == 2
-    assert result.mentions == result.facts == []
+    assert len(result.mentions) == len(result.facts) == 1
     (review,) = result.reviews
     assert review.status == "completed" and "missing_person" in review.reasons
     assert len(review.mentions) == len(review.facts) == 1
@@ -97,7 +97,7 @@ def test_missing_dates_places_and_events_use_existing_fact_schema(predicate, val
     result, calls = run(text, first, second)
     assert len(prompts(calls)) == 2
     assert "missing_information" in result.reviews[0].reasons
-    assert not result.facts and result.reviews[0].facts[0].predicate == predicate
+    assert result.facts[0].predicate == result.reviews[0].facts[0].predicate == predicate
     assert any(f.assessment == "confirmed" for f in result.reviews[0].findings)
 
 
@@ -135,7 +135,7 @@ def test_name_components_and_explicit_family_relations_are_reviewed_with_both_pa
     }
     fragment = OCRFragment(kind="line", text=text, order=0, confidence=0.3)
     result, _ = run(text, first, second, fragments=[fragment])
-    assert not result.facts
+    assert {f.predicate for f in result.facts} == {"surname", "parent"}
     assert {f.predicate for f in result.reviews[0].facts} == {"surname", "parent"}
     relation = next(f for f in result.reviews[0].facts if f.predicate == "parent")
     assert relation.value.original == "Иванъ Сидоровъ"
@@ -200,9 +200,9 @@ def test_safe_unassigned_line_without_people_is_checked_without_neighbor_context
     line = name + " место жительства: село Козловка"
     result, calls = run(line, {"mentions": [mention("p", name)], "facts": []}, kind="metric_book")
     assert len(prompts(calls)) == 1
-    assert result.mentions == result.facts == []
+    assert len(result.mentions) == 1 and not result.facts
     assert result.reviews[0].mentions[0].original_text == name
-    assert result.records[0].mention_ids == []
+    assert result.records[0].mention_ids == [result.mentions[0].id]
 
 
 def test_ambiguous_multiple_records_are_not_reinterpreted_as_one_review_scope():
@@ -303,7 +303,7 @@ def test_missed_second_person_in_a_role_list_is_selected():
     result, calls = run(text, first, second)
     assert len(prompts(calls)) == 2
     assert "missing_person" in result.reviews[0].reasons
-    assert len(result.mentions) == 1 and len(result.reviews[0].mentions) == 2
+    assert len(result.mentions) == len(result.reviews[0].mentions) == 2
 
 
 def test_parent_born_after_child_gets_chronology_review_without_resolving_identity():

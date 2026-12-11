@@ -263,7 +263,7 @@ def test_neither_same_surname_nor_witness_role_proves_kinship_across_households(
 
     result, calls = infer(first + "\n" + second, model, "revision_list")
     assert [f.predicate for f in result.facts] == ["age"]
-    assert [p["segments"] for p in prompts(calls)] == [[first], [first], [second], [second]]
+    assert [p["segments"] for p in prompts(calls)] == [[first], [second], [first], [second]]
     assert len(result.mentions) == 2
 
 
@@ -409,22 +409,24 @@ def test_failed_correction_does_not_erase_another_record():
 def test_malformed_json_repair_sends_only_the_same_record_and_diagnostic():
     first = "28 июня 1879 г. родился Иванъ"
     second = "29 июня 1879 г. родился Николай"
-    replies = iter(
-        [
-            'broken {"private_output":',
-            {
+
+    def reply(body):
+        (segment,) = prompt_input(body)["segments"]
+        reviewing = "Дополнительная независимая проверка" in body["messages"][0]["content"]
+        if segment == first:
+            if not reviewing:
+                return 'broken {"private_output":'
+            return {
                 "mentions": [mention("i", "Иванъ")],
                 "facts": [claim("i", "birth_date", "1879-06-28", first)],
-            },
-            {"mentions": [mention("n", "Николай")], "facts": []},
-            {"mentions": [mention("n", "Николай")], "facts": []},
-        ]
-    )
-    result, calls = infer(first + "\n" + second, lambda _: next(replies))
-    assert [p["segments"] for p in prompts(calls)] == [[first], [first], [second], [second]]
+            }
+        return {"mentions": [mention("n", "Николай")], "facts": []}
+
+    result, calls = infer(first + "\n" + second, reply)
+    assert [p["segments"] for p in prompts(calls)] == [[first], [second], [first], [second]]
     generated = [body for path, body in calls if path == "/v1/chat/completions"]
-    assert "корректным JSON" in generated[1]["messages"][0]["content"]
-    assert "private_output" not in str(generated[1]) and second not in str(generated[1])
+    assert "корректным JSON" in generated[2]["messages"][0]["content"]
+    assert "private_output" not in str(generated[2]) and second not in str(generated[2])
     assert [fact.value.value for fact in result.facts] == ["1879-06-28"]
 
 

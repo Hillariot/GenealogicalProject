@@ -1,0 +1,51 @@
+{
+  "id": "NLP-02",
+  "title": "Безопасный Resolver и лимит проверок NLP",
+  "description": "Продолжить NLP-01: объединение доказанных предложений, бюджет, приоритеты, кеш и диагностика без изменения ручных решений.",
+  "assignee": "B",
+  "direction": "recognition",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "services/extraction"
+  ],
+  "required_contracts": [
+    "PersonMention",
+    "FactAssertion",
+    "DocumentPage"
+  ],
+  "contract_pins": {
+    "PersonMention": {
+      "version": "1.0.0",
+      "sha256": "a16eacd03ba0fdaba50ed6a4484207ad204c3f16cf77d1a1effbaaea8ceb81f0"
+    },
+    "FactAssertion": {
+      "version": "1.0.0",
+      "sha256": "88612b7312b3255dea347b8649027a161491ba5988f3cfb83d011e2fd9644541"
+    },
+    "DocumentPage": {
+      "version": "1.0.0",
+      "sha256": "b5c5f881ad73c62217e1ad564527f9d3960d5726091783ff4e3a0e6b6851cd19"
+    }
+  },
+  "completion_criteria": [
+    "Безопасное объединение с сохранением источников и альтернатив",
+    "Ограниченные выборочные проверки с кешем и диагностикой",
+    "Офлайн-тесты и NLP-02-report.md"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-12-11T15:46:49.094048+00:00"
+    }
+  ],
+  "updated_at": "2026-12-11T15:46:55.621896+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}
