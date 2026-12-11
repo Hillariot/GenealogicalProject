@@ -150,6 +150,7 @@ class HybridQwenExtractor(QwenExtractor):
                 "min_batch_units": getattr(self, "min_batch_units", None),
                 "observer": self.observe is not None,
             },
+            cache_storage=getattr(self, "cache_storage", None),
         )
         self.client = self._reuse_session = session
         try:

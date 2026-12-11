@@ -82,5 +82,19 @@
     "Implementation digest context_memory path adjusted for package layout",
     "Existing QwenExtractor record selection extension point carried over",
     "Ruff import ordering and formatting; algorithm unchanged"
-  ]
+  ],
+  "integration": {
+    "base": "49679da244a72d0d717c3562c97a303ac5cacdb9",
+    "backend_source": "6f2b526bff694ca0ed6201a107851176baec4051",
+    "review_source": "598277d85d9ad8157d503be8bb6ec6bfb19b160d",
+    "changes": [
+      "Shared Reviewer/Resolver policy and hard physical completion budget",
+      "Preserved structured record selection and batch fallback",
+      "Cancellation-aware complete_review and bounded page execution",
+      "Explicit ExtractionResult 1.1 and semantic replay comparison",
+      "Trusted job principal and additive migration 0015_nlp_reuse_scope",
+      "Backend DB-managed cache and bounded page-local copies of document memory"
+    ],
+    "defaults": "reuse disabled; production model/runtime unchanged"
+  }
 }

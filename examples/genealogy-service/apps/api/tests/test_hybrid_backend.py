@@ -104,7 +104,7 @@ def test_page_deadline_retries_without_publishing_late_result(hybrid, monkeypatc
 
     def slow(*args, **kwargs):
         cancellations.append(kwargs["cancelled"])
-        time.sleep(0.06)
+        assert kwargs["cancelled"].wait(2)
         return original(*args, **kwargs)
 
     monkeypatch.setattr(pipeline, "extract_page", slow)
@@ -115,6 +115,11 @@ def test_page_deadline_retries_without_publishing_late_result(hybrid, monkeypatc
     assert backend.artifacts(hybrid, doc)["total"] == 1  # OCR remains; no late extraction
     assert not hybrid.llama.chat
     monkeypatch.setattr(pipeline, "extract_page", original)
+    # Recovery checks behavior, not a 20 ms host performance assumption.
+    recovered = hybrid.settings.model_copy(update={"nlp_page_timeout_seconds": 1})
+    hybrid.settings = hybrid.service.settings = hybrid.results.settings = (
+        hybrid.app.state.settings
+    ) = recovered
     assert backend.run(
         backend.worker.run_delivery(
             backend.delivery(hybrid, job["id"]), hybrid.service, pipeline.process
@@ -214,6 +219,17 @@ def test_compose_propagates_hybrid_configuration():
             assert env["NLP_EXTRACTION_MODE"] == "${NLP_EXTRACTION_MODE:-standard}"
             assert env["NLP_PAGE_TIMEOUT_SECONDS"] == "${NLP_PAGE_TIMEOUT_SECONDS:-180}"
             assert env["HYBRID_MAX_REVIEWS"] == "${HYBRID_MAX_REVIEWS:-4}"
+            for key, default in {
+                "NLP_HYBRID_CACHE_ENABLED": "false",
+                "NLP_HYBRID_MEMORY_ENABLED": "false",
+                "NLP_MODEL_REVISION": "",
+                "HYBRID_MAX_MEMORY_ITEMS": "256",
+                "HYBRID_MAX_MEMORY_CHARS": "900",
+                "NLP_CACHE_MAX_ENTRIES": "128",
+                "NLP_CACHE_MAX_BYTES": "1048576",
+                "NLP_CACHE_TTL_SECONDS": "900",
+            }.items():
+                assert env[key] == "${" + key + ":-" + default + "}"
 
 
 def test_backend_adapter_preserves_structured_ocr_and_batches(monkeypatch):
@@ -404,3 +420,214 @@ def test_cache_buffer_bounds_and_private_reviewer_clear():
     cache.put("x", {"private": "source"})
     cache.clear()
     assert cache.get("x") is None
+
+
+def reuse_settings(app, **changes):
+    settings = app.settings.model_copy(
+        update={
+            "nlp_extraction_mode": "hybrid",
+            "nlp_hybrid_cache_enabled": True,
+            "nlp_hybrid_memory_enabled": True,
+            "nlp_model_revision": "test-immutable-weights",
+            **changes,
+        }
+    )
+    app.settings = app.service.settings = app.results.settings = app.app.state.settings = settings
+    return settings
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_backend_document_cache_memory_and_semantic_replay(hybrid):
+    from genealogy_api.models import NLPCacheEntry
+    from sqlalchemy import func, select
+
+    reuse_settings(hybrid)
+    doc = backend.document(hybrid, count=2, replay=False, kind="metric_book")
+    backend.start(hybrid, doc)
+    before = backend.artifacts(hybrid, doc)
+    calls = len(hybrid.llama.chat)
+    assert calls == 2 and "context_memory" not in hybrid.llama.chat[0]
+    assert hybrid.llama.chat[1]["context_memory"]
+    backend.start(hybrid, doc, kind="extraction")
+    assert len(hybrid.llama.chat) == calls
+    assert backend.artifacts(hybrid, doc) == before
+    assert not hybrid.qwen_client.review_cache.entries
+    with hybrid.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(NLPCacheEntry)) == 2
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_backend_reuse_isolates_users_documents_and_model_revision(hybrid):
+    from auth_test_helpers import HASH, PASSWORD
+    from genealogy_api.models import NLPCacheEntry, User
+    from sqlalchemy import select
+
+    reuse_settings(hybrid)
+    first = backend.document(hybrid, replay=False, kind="metric_book")
+    backend.start(hybrid, first)
+    with hybrid.engine.begin() as c:
+        c.execute(
+            User.__table__.insert().values(
+                id="bob", login="bob", password_hash=HASH, role="researcher", is_active=True
+            )
+        )
+    login = hybrid.client.post("/api/v1/auth/login", json={"login": "bob", "password": PASSWORD})
+    assert login.status_code == 200
+    hybrid.client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
+    backend.start(hybrid, first, kind="extraction")
+    assert len(hybrid.llama.chat) == 2 and "context_memory" not in hybrid.llama.chat[-1]
+    with hybrid.engine.connect() as c:
+        assert set(c.scalars(select(NLPCacheEntry.user_id))) == {"api-researcher", "bob"}
+    reuse_settings(hybrid, nlp_model_revision="test-other-weights")
+    backend.start(hybrid, first, kind="extraction")
+    assert len(hybrid.llama.chat) == 3
+    second = backend.document(hybrid, replay=False, kind="metric_book")
+    backend.start(hybrid, second)
+    assert len(hybrid.llama.chat) == 4 and "context_memory" not in hybrid.llama.chat[-1]
+    deletion = hybrid.client.delete(f"/api/v1/documents/{first['id']}")
+    assert deletion.status_code == 200, deletion.text
+    with hybrid.engine.connect() as c:
+        assert set(c.scalars(select(NLPCacheEntry.document_id))) == {second["id"]}
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_late_page_cache_cannot_commit_after_timeout(hybrid, monkeypatch):
+    from genealogy_api.models import NLPCacheEntry
+    from sqlalchemy import func, select
+
+    reuse_settings(hybrid, nlp_page_timeout_seconds=0.25, processing_max_attempts=2)
+    original = pipeline.extract_page
+    release = Event()
+    entered = Event()
+
+    def delayed(*args, **kwargs):
+        result = original(*args, **kwargs)
+        entered.set()
+        release.wait(2)
+        return result
+
+    monkeypatch.setattr(pipeline, "extract_page", delayed)
+    doc = backend.document(hybrid, replay=False, kind="metric_book")
+    job = backend.start(hybrid, doc, completed=False)
+    assert entered.is_set() and job["status"] == "queued"
+    with hybrid.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(NLPCacheEntry)) == 0
+    release.set()
+    monkeypatch.setattr(pipeline, "extract_page", original)
+    assert backend.run(
+        backend.worker.run_delivery(backend.delivery(hybrid, job["id"]), hybrid.service)
+    )
+    with hybrid.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(NLPCacheEntry)) == 1
+    assert len(hybrid.ocr_calls) == 1
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_late_page_cache_cannot_resurrect_deleted_document(hybrid, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from genealogy_api.models import NLPCacheEntry
+    from sqlalchemy import func, select
+
+    reuse_settings(hybrid)
+    original = pipeline.extract_page
+    entered, release = Event(), Event()
+
+    def delayed(*args, **kwargs):
+        result = original(*args, **kwargs)
+        entered.set()
+        release.wait(5)
+        return result
+
+    monkeypatch.setattr(pipeline, "extract_page", delayed)
+    doc = backend.document(hybrid, replay=False, kind="metric_book")
+    response = hybrid.client.post(
+        f"/api/v1/documents/{doc['id']}/process", json={"kind": "integration"}
+    )
+    assert response.status_code == 202
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(
+            backend.run,
+            backend.worker.run_delivery(
+                backend.delivery(hybrid, response.json()["id"]), hybrid.service
+            ),
+        )
+        try:
+            assert entered.wait(5)
+            deletion = hybrid.client.delete(f"/api/v1/documents/{doc['id']}")
+            assert deletion.status_code == 200, deletion.text
+        finally:
+            release.set()
+        assert future.result(timeout=10) is False
+    with hybrid.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(NLPCacheEntry)) == 0
+
+
+def test_complete_review_cancel_stops_physical_retries():
+    import httpx
+    from genealogy_extraction.qwen import QwenClient, QwenSettings
+    from genealogy_extraction.qwen_extraction import ExtractedRecord
+    from genealogy_extraction.review_runtime import ReviewBudget
+
+    cancelled, calls = Event(), []
+
+    def server(request):
+        if request.url.path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "test"})
+        if request.url.path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1]})
+        calls.append(request)
+        cancelled.set()
+        return httpx.Response(429)
+
+    client = QwenClient(
+        QwenSettings(url="http://test.invalid", review_retries=1),
+        transport=httpx.MockTransport(server),
+    )
+    client = pipeline.CancellableNLPClient(client, cancelled)
+    budget = ReviewBudget(2)
+    with pytest.raises(TimeoutError):
+        client.complete_review(
+            "test", {}, ExtractedRecord, reserve=budget.reserve, telemetry=lambda _: None
+        )
+    assert budget.used == len(calls) == 1
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_retry_rebuilds_memory_from_successful_frozen_pages(hybrid):
+    reuse_settings(hybrid)
+    backend.test_worker_retry_reuses_successful_pages_and_ocr(hybrid)
+    assert hybrid.llama.chat[1]["context_memory"] == hybrid.llama.chat[2]["context_memory"]
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_document_memory_cannot_supply_a_missing_source_date(hybrid):
+    reuse_settings(hybrid)
+    hybrid.ocr_texts = [backend.TEXT, backend.NAME + " отмечен в списке."]
+    doc = backend.document(hybrid, count=2, replay=False, kind="metric_book")
+    backend.start(hybrid, doc)
+    pages = [
+        a["payload"]["data"]
+        for a in backend.artifacts(hybrid, doc)["artifacts"]
+        if a["kind"] == "extraction"
+    ]
+    assert len(pages) == 2
+    pages.sort(key=lambda page: page["request"]["page_number"])
+    assert len(pages[0]["facts"]) == 1 and not pages[1]["facts"]
+    assert any(payload.get("context_memory") for payload in hybrid.llama.chat[1:])
+
+
+def test_reuse_configuration_requires_explicit_immutable_revision():
+    for changes in [
+        {"nlp_hybrid_cache_enabled": True},
+        {"nlp_extraction_mode": "hybrid", "nlp_hybrid_memory_enabled": True},
+        {
+            "nlp_extraction_mode": "hybrid",
+            "nlp_hybrid_cache_enabled": True,
+            "nlp_model_revision": "   ",
+        },
+    ]:
+        with pytest.raises(ValidationError):
+            Settings(postgres_password="test", _env_file=None, **changes)
+    settings = Settings(postgres_password="test", _env_file=None)
+    assert not settings.nlp_hybrid_cache_enabled and not settings.nlp_hybrid_memory_enabled

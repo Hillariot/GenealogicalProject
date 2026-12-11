@@ -66,7 +66,10 @@ def test_upgrade_retains_shared_documents_jobs_attempts_and_indexes(empty_store)
             connection.scalar(text("SELECT job_id FROM processing_job_attempts WHERE id='attempt'"))
             == "job"
         )
-        assert connection.scalar(text("SELECT reuse_user_id FROM processing_jobs WHERE id='job'")) is None
+        assert (
+            connection.scalar(text("SELECT reuse_user_id FROM processing_jobs WHERE id='job'"))
+            is None
+        )
         indexes = {index["name"] for index in inspect(connection).get_indexes("documents")}
         assert {
             "ix_documents_kind",

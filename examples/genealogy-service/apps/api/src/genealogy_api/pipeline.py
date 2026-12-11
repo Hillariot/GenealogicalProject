@@ -120,9 +120,13 @@ class CancellableNLPClient:
             self._check()
             original()
 
-        result = self.client.complete_review(
-            *args, **{**kwargs, "reserve": reserve, "cancelled": self._check}
-        )
+        if hasattr(self.client, "complete_review"):
+            result = self.client.complete_review(
+                *args, **{**kwargs, "reserve": reserve, "cancelled": self._check}
+            )
+        else:
+            reserve()
+            result = self.complete(*args)
         self._check()
         return result
 
@@ -141,7 +145,7 @@ class CancellableNLPClient:
         return result
 
 
-async def bounded_extract_page(request, previous, settings, review_budget=None):
+async def bounded_extract_page(request, previous, settings, review_budget=None, reuse_page=None):
     from genealogy_extraction.compatibility import processing_fingerprint
 
     processing_fingerprint(settings)
@@ -155,19 +159,37 @@ async def bounded_extract_page(request, previous, settings, review_budget=None):
                 settings=settings,
                 cancelled=cancelled,
                 review_budget=review_budget,
+                reuse_page=reuse_page,
             ),
             timeout=settings.nlp_page_timeout_seconds,
         )
+    except BaseException:
+        if reuse_page is not None:
+            reuse_page.cancelled.set()
+        raise
     finally:
         cancelled.set()
 
 
-def extract_page(request, previous=None, *, settings, cancelled=None, review_budget=None):
+def extract_page(
+    request, previous=None, *, settings, cancelled=None, review_budget=None, reuse_page=None
+):
     provider = extraction_provider(settings)
     if cancelled is not None and isinstance(provider, QwenExtractor):
         provider.client = CancellableNLPClient(provider.client, cancelled)
     provider.review_budget = review_budget
-    result = provider.extract(request)
+    try:
+        if reuse_page is None:
+            result = provider.extract(request)
+        else:
+            from genealogy_api.reuse_session import extract_reusing
+
+            result = extract_reusing(provider, request, reuse_page)
+    finally:
+        from genealogy_extraction.review_runtime import ReviewCache
+
+        if isinstance(getattr(provider, "review_cache", None), ReviewCache):
+            provider.review_cache.clear()
     if settings.nlp_extraction_mode == "hybrid":
         result.limitations.append(hybrid_signature(settings))
     from genealogy_extraction.compatibility import processing_fingerprint
@@ -444,52 +466,68 @@ async def process(context):
         ]
         previous = None
         review_budget = ReviewBudget(settings.qwen.review_max_calls)
-        for request in requests:
-            page_id = request.page_id
-            version = request.input_version_id
-            await context.report_stage("extraction")
-            existing = await results.published(context, page_id, "extraction", parent_id=version)
-            # When an earlier page recovers, a continuation can acquire new evidence.
-            if (
-                existing
-                and compatible_extraction(existing["data"], settings)
-                and not any(record["continued"] for record in existing["data"].get("records", []))
-            ):
-                previous = ExtractionResult.model_validate(existing["data"])
-                if previous.extractor != EXTRACTOR:
+        from genealogy_api.reuse_session import DocumentReuse
+
+        document_reuse = DocumentReuse(context, settings, requests)
+        try:
+            for request in requests:
+                page_id = request.page_id
+                version = request.input_version_id
+                await context.report_stage("extraction")
+                existing = await results.published(
+                    context, page_id, "extraction", parent_id=version
+                )
+                # When an earlier page recovers, a continuation can acquire new evidence.
+                if (
+                    existing
+                    and compatible_extraction(existing["data"], settings)
+                    and not any(
+                        record["continued"] for record in existing["data"].get("records", [])
+                    )
+                ):
+                    previous = ExtractionResult.model_validate(existing["data"])
+                    document_reuse.remember(previous)
+                    if previous.extractor != EXTRACTOR:
+                        extracted_ids.append(page_id)
+                    continue
+                reuse_page = await document_reuse.page()
+                try:
+                    extracted = await bounded_extract_page(
+                        request, previous, settings, review_budget, reuse_page
+                    )
+                except Exception as exc:
+                    # Publication/DB/fencing errors remain outside this boundary. A failed
+                    # NLP page cannot erase or prevent other immutable page results.
+                    logger.warning("Extraction failed page=%s (%s)", page_id, type(exc).__name__)
+                    if isinstance(exc, TimeoutError):
+                        # Do not start further page threads after a page deadline expires.
+                        extraction_temporary = TemporaryExtraction()
+                        break
+                    elif isinstance(exc, QwenUnavailable):
+                        extraction_temporary = QwenExtractionUnavailable()
+                        break  # A server outage affects the remaining records too.
+                    elif isinstance(exc, (TransientProcessingError, TimeoutError, ConnectionError)):
+                        extraction_temporary = extraction_temporary or TemporaryExtraction()
+                    elif isinstance(exc, QwenContextExceeded):
+                        extraction_failed = extraction_failed or QwenRecordTooLarge()
+                    elif isinstance(exc, QwenGenerationLimit):
+                        extraction_failed = extraction_failed or QwenGenerationExceeded()
+                    elif isinstance(exc, QwenInvalidOutput):
+                        extraction_failed = extraction_failed or InvalidQwenExtraction()
+                    else:
+                        extraction_failed = extraction_failed or IncompleteExtraction()
+                    previous = None
+                    continue
+                await document_reuse.commit(reuse_page)
+                data = extracted.model_dump(mode="json")
+                if not existing or data != existing["data"]:
+                    await results.publish(context, page_id, "extraction", data, parent_id=version)
+                previous = extracted
+                document_reuse.remember(extracted)
+                if extracted.extractor != EXTRACTOR:
                     extracted_ids.append(page_id)
-                continue
-            try:
-                extracted = await bounded_extract_page(request, previous, settings, review_budget)
-            except Exception as exc:
-                # Publication/DB/fencing errors remain outside this boundary. A failed
-                # NLP page cannot erase or prevent other immutable page results.
-                logger.warning("Extraction failed page=%s (%s)", page_id, type(exc).__name__)
-                if isinstance(exc, TimeoutError):
-                    # Do not start further page threads after a page deadline expires.
-                    extraction_temporary = TemporaryExtraction()
-                    break
-                elif isinstance(exc, QwenUnavailable):
-                    extraction_temporary = QwenExtractionUnavailable()
-                    break  # A server outage affects the remaining records too.
-                elif isinstance(exc, (TransientProcessingError, TimeoutError, ConnectionError)):
-                    extraction_temporary = extraction_temporary or TemporaryExtraction()
-                elif isinstance(exc, QwenContextExceeded):
-                    extraction_failed = extraction_failed or QwenRecordTooLarge()
-                elif isinstance(exc, QwenGenerationLimit):
-                    extraction_failed = extraction_failed or QwenGenerationExceeded()
-                elif isinstance(exc, QwenInvalidOutput):
-                    extraction_failed = extraction_failed or InvalidQwenExtraction()
-                else:
-                    extraction_failed = extraction_failed or IncompleteExtraction()
-                previous = None
-                continue
-            data = extracted.model_dump(mode="json")
-            if not existing or data != existing["data"]:
-                await results.publish(context, page_id, "extraction", data, parent_id=version)
-            previous = extracted
-            if extracted.extractor != EXTRACTOR:
-                extracted_ids.append(page_id)
+        finally:
+            document_reuse.clear()
     relationship_result = None
     if settings.auto_relationship_inference and extracted_ids:
         from genealogy_api.relationship_pipeline import process as relationships

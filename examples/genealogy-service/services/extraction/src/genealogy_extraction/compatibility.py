@@ -41,6 +41,12 @@ def processing_fingerprint(settings):
                     settings.hybrid_min_batch_units,
                 ],
                 "model_revision": getattr(settings, "nlp_model_revision", None),
+                "reuse": [
+                    settings.nlp_hybrid_cache_enabled,
+                    settings.nlp_hybrid_memory_enabled,
+                    settings.hybrid_max_memory_items,
+                    settings.hybrid_max_memory_chars,
+                ],
             },
             sort_keys=True,
         ).encode()

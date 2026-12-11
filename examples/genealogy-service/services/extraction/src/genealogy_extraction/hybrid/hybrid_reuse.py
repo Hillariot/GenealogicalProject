@@ -72,7 +72,7 @@ def implementation_digest():
 
 
 class HybridReuseSession:
-    def __init__(self, client, requests, user_id, config, processing):
+    def __init__(self, client, requests, user_id, config, processing, *, cache_storage=None):
         if not isinstance(user_id, str) or not user_id.strip():
             raise ValueError("Reuse requires a user_id supplied by the authenticated caller")
         first = requests[0]
@@ -97,7 +97,15 @@ class HybridReuseSession:
                 "implementation": implementation_digest(),
             }
         )
-        self.storage = LocalStorage(config.cache_root.resolve()) if config.cache_enabled else None
+        self.storage = (
+            (
+                cache_storage
+                if cache_storage is not None
+                else LocalStorage(config.cache_root.resolve())
+            )
+            if config.cache_enabled
+            else None
+        )
         self.memory = []
         self.pending = None
         self.request = None
@@ -145,7 +153,12 @@ class HybridReuseSession:
                 enriched = True
         return result, enriched
 
-    def complete(self, instruction, source, response_type):
+    def complete_review(self, instruction, source, response_type, *, reserve, telemetry):
+        return self.complete(
+            instruction, source, response_type, review=True, reserve=reserve, telemetry=telemetry
+        )
+
+    def complete(self, instruction, source, response_type, **kwargs):
         payload, memory_used = self._context(source)
         if memory_used:
             self.stats["memory_inputs"] += 1
@@ -154,15 +167,16 @@ class HybridReuseSession:
                 instruction + ("\n" + MEMORY_INSTRUCTION if memory_used else ""),
                 payload,
                 response_type,
+                **kwargs,
             )
         except QwenContextExceeded:
             if not memory_used:
                 raise
             # Memory must never displace the current source or prevent extraction.
             self.stats["memory_budget_fallbacks"] += 1
-            return self._complete(instruction, source, response_type)
+            return self._complete(instruction, source, response_type, **kwargs)
 
-    def _complete(self, instruction, source, response_type):
+    def _complete(self, instruction, source, response_type, *, review=False, **kwargs):
         self.pending = None
         key = digest(
             {
@@ -187,7 +201,12 @@ class HybridReuseSession:
                 self.pending = path, key, response, True
                 return response
         self.stats["misses"] += 1
-        response = self.client.complete(instruction, source, response_type)
+        if review and hasattr(self.client, "complete_review"):
+            response = self.client.complete_review(instruction, source, response_type, **kwargs)
+        else:
+            if review:
+                kwargs["reserve"]()
+            response = self.client.complete(instruction, source, response_type)
         self.pending = path, key, response, False
         return response
 
