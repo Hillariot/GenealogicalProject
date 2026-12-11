@@ -33,6 +33,10 @@ async def run(settings, *, once=False):
                 from genealogy_api.services.document_deletion import DocumentDeletionService
 
                 await DocumentDeletionService(database, service.storage, settings).cleanup()
+                from genealogy_api.services.nlp_cache import ManagedNLPCache
+                from genealogy_api.services.results import ResultService
+
+                await ManagedNLPCache(ResultService(database, settings, service)).cleanup()
                 return await service.dispatch_once(transport)
 
             iteration = asyncio.create_task(dispatch_and_clean())

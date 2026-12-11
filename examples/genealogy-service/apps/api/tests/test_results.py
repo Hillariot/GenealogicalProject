@@ -786,7 +786,7 @@ def test_a015_migration_preserves_existing_rows(empty_store):
         assert c.scalar(text("SELECT count(*) FROM artifact_payloads")) == 0
         assert (
             c.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0014_a052_job_page_integrity"
+            == "0015_nlp_reuse_scope"
         )
 
 

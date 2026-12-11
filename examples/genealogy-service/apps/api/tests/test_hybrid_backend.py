@@ -272,3 +272,135 @@ def test_backend_adapter_preserves_structured_ocr_and_batches(monkeypatch):
         result.model_dump(mode="json"),
         settings.model_copy(update={"nlp_extraction_mode": "standard"}),
     )
+
+
+def claimed_reuse_context(app, doc, *, kind="integration"):
+    from genealogy_api.processing import ProcessingContext
+
+    response = app.client.post(f"/api/v1/documents/{doc['id']}/process", json={"kind": kind})
+    assert response.status_code == 202, response.text
+    job_id = response.json()["id"]
+    claimed = backend.run(app.service.claim(backend.delivery(app, job_id)))
+    assert claimed
+    job, attempt, document_id, kind, pages, token = claimed
+
+    async def stage(_):
+        pass
+
+    return ProcessingContext(
+        job,
+        attempt,
+        document_id,
+        kind,
+        pages,
+        token,
+        None,
+        stage,
+        app.results,
+        reuse_user_id=backend.run(app.service.reuse_principal(job, token)),
+    )
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_managed_cache_scope_fencing_and_transactional_document_delete(hybrid):
+    from dataclasses import replace
+
+    from genealogy_api.models import NLPCacheEntry
+    from genealogy_api.processing import LeaseLost
+    from genealogy_api.services.nlp_cache import CacheBuffer, ManagedNLPCache
+    from sqlalchemy import func, select
+
+    context = claimed_reuse_context(hybrid, backend.document(hybrid, replay=False))
+    assert context.reuse_user_id == "api-researcher"
+    cache = ManagedNLPCache(hybrid.results)
+    key, snapshot = "a" * 64 + "/" + "b" * 64 + ".json", "c" * 64
+    pending = CacheBuffer()
+    pending.write(key, {"verified": "source"})
+    assert backend.run(cache.commit(context, snapshot, pending))
+    assert backend.run(cache.snapshot(context, snapshot)).read(key) == {"verified": "source"}
+    with pytest.raises(LeaseLost):
+        backend.run(cache.commit(replace(context, execution_token="stale"), snapshot, pending))
+    assert not backend.run(cache.commit(replace(context, reuse_user_id=None), snapshot, pending))
+    deleted = hybrid.client.delete(f"/api/v1/documents/{context.document_id}")
+    assert deleted.status_code == 200, deleted.text
+    with hybrid.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(NLPCacheEntry)) == 0
+    with pytest.raises(LeaseLost):
+        backend.run(cache.commit(context, snapshot, pending))
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_cancelled_and_legacy_jobs_never_commit_reuse(hybrid):
+    from dataclasses import replace
+
+    from genealogy_api.models import NLPCacheEntry, ProcessingJob
+    from genealogy_api.processing import LeaseLost
+    from genealogy_api.services.nlp_cache import CacheBuffer, ManagedNLPCache
+    from sqlalchemy import func, select, update
+
+    context = claimed_reuse_context(hybrid, backend.document(hybrid, replay=False))
+    cache = ManagedNLPCache(hybrid.results)
+    buffer = CacheBuffer()
+    buffer.write("a" * 64 + "/" + "b" * 64 + ".json", {"data": "private"})
+    cancelled = Event()
+    cancelled.set()
+    with pytest.raises(LeaseLost):
+        backend.run(cache.commit(context, "c" * 64, buffer, cancelled))
+    with hybrid.engine.begin() as c:
+        c.execute(
+            update(ProcessingJob)
+            .where(ProcessingJob.id == context.job_id)
+            .values(reuse_user_id=None)
+        )
+    assert (
+        backend.run(hybrid.service.reuse_principal(context.job_id, context.execution_token)) is None
+    )
+    assert not backend.run(cache.commit(replace(context, reuse_user_id=None), "c" * 64, buffer))
+    with hybrid.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(NLPCacheEntry)) == 0
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_managed_cache_invalidates_snapshot_and_expires(hybrid):
+    from datetime import timedelta
+
+    from genealogy_api.models import NLPCacheEntry
+    from genealogy_api.repositories.queue import QueueRepository
+    from genealogy_api.services.nlp_cache import CacheBuffer, ManagedNLPCache
+    from sqlalchemy import func, select, update
+
+    context = claimed_reuse_context(hybrid, backend.document(hybrid, replay=False))
+    cache = ManagedNLPCache(hybrid.results)
+    key = "a" * 64 + "/" + "b" * 64 + ".json"
+    buffer = CacheBuffer()
+    buffer.write(key, {"data": "source"})
+    backend.run(cache.commit(context, "c" * 64, buffer))
+    with pytest.raises(FileNotFoundError):
+        backend.run(cache.snapshot(context, "d" * 64)).read(key)
+    backend.run(cache.commit(context, "d" * 64, buffer))
+
+    async def expire():
+        async with hybrid.database.transaction() as s:
+            now = await QueueRepository(s).now()
+            await s.execute(update(NLPCacheEntry).values(expires_at=now - timedelta(seconds=1)))
+
+    backend.run(expire())
+    backend.run(cache.cleanup())
+    with hybrid.engine.connect() as c:
+        assert c.scalar(select(func.count()).select_from(NLPCacheEntry)) == 0
+
+
+def test_cache_buffer_bounds_and_private_reviewer_clear():
+    from genealogy_api.services.nlp_cache import CacheBuffer
+    from genealogy_extraction.review_runtime import ReviewCache
+
+    buffer = CacheBuffer(max_bytes=32)
+    key = "a" * 64 + "/" + "b" * 64 + ".json"
+    buffer.write(key, {"data": "x" * 100})
+    assert not buffer.changes
+    with pytest.raises(ValueError):
+        buffer.write("../escape", {})
+    cache = ReviewCache()
+    cache.put("x", {"private": "source"})
+    cache.clear()
+    assert cache.get("x") is None

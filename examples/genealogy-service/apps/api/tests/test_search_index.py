@@ -59,7 +59,7 @@ def test_upgrade_from_previous_head_preserves_data(empty_store):
         assert c.scalar(text("SELECT title FROM documents WHERE id='keep'")) == "Keep"
         assert (
             c.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0014_a052_job_page_integrity"
+            == "0015_nlp_reuse_scope"
         )
         indices = (
             c.execute(

@@ -54,11 +54,15 @@ def extraction_input(payload, page_number, *, include_structure=False):
 
 
 def extraction_provider(settings):
+    from genealogy_extraction.review_runtime import ReviewCache
+
     client = qwen_client(settings.qwen)
+    if isinstance(getattr(client, "review_cache", None), ReviewCache):
+        client.review_cache.clear()
     if settings.nlp_extraction_mode == "hybrid":
         from genealogy_extraction.hybrid import AdaptiveHybridExtractor, HybridReuseSettings
 
-        return AdaptiveHybridExtractor(
+        provider = AdaptiveHybridExtractor(
             client,
             max_reviews=settings.hybrid_max_reviews,
             min_batch_chars=settings.hybrid_min_batch_chars,
@@ -67,7 +71,11 @@ def extraction_provider(settings):
             # Backend integration deliberately never reads experimental reuse env vars.
             reuse=HybridReuseSettings(),
         )
-    return QwenExtractor(client)
+        provider.review_cache = ReviewCache(0)
+        return provider
+    provider = QwenExtractor(client)
+    provider.review_cache = ReviewCache(0)
+    return provider
 
 
 def hybrid_signature(settings):

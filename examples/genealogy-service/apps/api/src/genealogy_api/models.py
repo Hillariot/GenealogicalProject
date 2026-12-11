@@ -193,6 +193,7 @@ class ProcessingJob(Identity, Created, Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
+    reuse_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     input_version_ids: Mapped[list[str] | None] = mapped_column(JSON)
     ocr_page_id: Mapped[str | None] = mapped_column(Text)
     max_attempts: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
@@ -730,3 +731,22 @@ class SearchBackfill(Identity, Created, Base):
 
 # Register deletion bookkeeping in the same metadata without changing genealogy models.
 from genealogy_api import deletion_models as deletion_models  # noqa: E402
+
+
+class NLPCacheEntry(Base):
+    """Private bounded response cache; deletion is transactional with its document."""
+
+    __tablename__ = "nlp_response_cache"
+    __table_args__ = (CheckConstraint("size_bytes >= 0", name="size_nonnegative"),)
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("documents.id", ondelete="RESTRICT"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True
+    )
+    cache_key: Mapped[str] = mapped_column(String(160), primary_key=True)
+    snapshot_id: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict] = mapped_column(JSON)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -76,6 +76,7 @@ async def run_delivery(delivery_id, service, handler=None):
         OriginalImageService(service.database, service.storage),
         report_stage,
         ResultService(service.database, service.settings, service),
+        reuse_user_id=await service.reuse_principal(job_id, token),
     )
 
     heartbeat_stop = asyncio.Event()

@@ -80,6 +80,10 @@ class ReviewCache:
             self.entries[key] = item
             return copy.deepcopy(value)
 
+    def clear(self):
+        with self.lock:
+            self.entries.clear()
+
     def put(self, key, value):
         if not self.capacity:
             return
