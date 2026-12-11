@@ -131,6 +131,33 @@ class ExtractionRequest(Model):
         return data
 
 
+class ReviewCitation(RecordEvidence):
+    source_ref: SourceRef
+
+
+class ReviewFinding(Model):
+    code: str
+    assessment: Literal["confirmed", "doubtful", "correction", "missing"]
+    entity_ids: list[str] = Field(default_factory=list)
+    proposal_ids: list[str] = Field(default_factory=list)
+    message: str
+    citations: list[ReviewCitation] = Field(min_length=1)
+
+
+class RecordReview(Model):
+    """Advisory source review; proposals never replace extracted or researcher data."""
+
+    input_version_id: str = Field(pattern=ID)
+    status: Literal["completed", "partial", "unavailable", "deferred"]
+    reasons: list[str] = Field(min_length=1)
+    context: list[RecordEvidence] = Field(min_length=1)
+    findings: list[ReviewFinding] = Field(default_factory=list)
+    mentions: list[PersonMention] = Field(default_factory=list)
+    facts: list[FactAssertion] = Field(default_factory=list)
+    spans: list[Span] = Field(default_factory=list)
+    issues: list[str] = Field(default_factory=list)
+
+
 class ExtractionResult(Model):
     schema_version: Literal["1.0"] = "1.0"
     request: ExtractionRequest
@@ -148,6 +175,15 @@ class ExtractionResult(Model):
     limitations: list[str]
     locations: list[MentionLocation] = Field(default_factory=list)
     records: list[HistoricalRecord] = Field(default_factory=list)
+
+    reviews: list[RecordReview] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def omit_empty_reviews(self, handler):
+        data = handler(self)
+        if not self.reviews:
+            data.pop("reviews", None)
+        return data
 
     @model_validator(mode="after")
     def provenance(self):
@@ -251,6 +287,56 @@ class ExtractionResult(Model):
                 or self.request.input_version_id not in fact.depends_on_ids
             ):
                 raise ValueError("Fact dependency is not tied to this input and mention")
+        for review in self.reviews:
+            if review.input_version_id != self.request.input_version_id:
+                raise ValueError("Review belongs to another input version")
+            for evidence in review.context:
+                if not 0 <= evidence.start < evidence.end <= len(self.request.text):
+                    raise ValueError("Review context is out of range")
+                if evidence.fragment is not None and (
+                    evidence.fragment not in self.request.fragments
+                    or evidence.fragment.text != self.request.text[evidence.start : evidence.end]
+                ):
+                    raise ValueError("Review context fragment differs from input")
+            # Reuse the artifact validator, including dependencies and exact source spans.
+            ExtractionResult(
+                request=self.request,
+                text_sha256=self.text_sha256,
+                mentions=review.mentions,
+                facts=review.facts,
+                spans=review.spans,
+                limitations=[],
+            )
+            proposal_ids = {item.id for item in [*review.mentions, *review.facts]}
+            if any(
+                not set(fact.depends_on_ids) <= proposal_ids | {self.request.input_version_id}
+                for fact in review.facts
+            ):
+                raise ValueError("Review dependency is outside its proposals")
+            if any(
+                not any(e.start <= s.start < s.end <= e.end for e in review.context)
+                for s in review.spans
+            ):
+                raise ValueError("Review proposal is outside its context")
+            for finding in review.findings:
+                if (
+                    not set(finding.entity_ids) <= set(entities)
+                    or not set(finding.proposal_ids) <= proposal_ids
+                ):
+                    raise ValueError("Review finding references an unknown entity")
+                for citation in finding.citations:
+                    if not any(
+                        e.start <= citation.start < citation.end <= e.end for e in review.context
+                    ):
+                        raise ValueError("Review citation is outside its context")
+                    expected = SourceRef(
+                        source_id=self.request.source_id,
+                        document_id=self.request.document_id,
+                        page_id=self.request.page_id,
+                        quote=self.request.text[citation.start : citation.end],
+                    )
+                    if citation.source_ref != expected:
+                        raise ValueError("Review citation differs from source")
         return self
 
 

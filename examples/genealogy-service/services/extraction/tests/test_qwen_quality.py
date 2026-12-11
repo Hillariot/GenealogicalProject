@@ -161,7 +161,8 @@ def test_contradictory_source_dates_are_preserved_and_linked():
     left, right = result.facts
     assert left.contradicts_ids == [right.id] and right.contradicts_ids == [left.id]
     assert "conflicting_source_values" in result.records[0].issues
-    assert len(prompts(calls)) == 1
+    assert len(prompts(calls)) == 2
+    assert result.reviews
 
 
 def test_kozlovka_parent_citations_can_omit_child_when_both_roles_are_supported():
@@ -240,7 +241,8 @@ def test_kozlovka_keeps_both_guarantor_groups_in_same_marriage():
         result.mentions[1].id,
         result.mentions[1].id,
     ]
-    assert len(prompts(calls)) == 1
+    assert len(prompts(calls)) == 2
+    assert result.reviews
 
 
 def test_neither_same_surname_nor_witness_role_proves_kinship_across_households():
@@ -261,7 +263,7 @@ def test_neither_same_surname_nor_witness_role_proves_kinship_across_households(
 
     result, calls = infer(first + "\n" + second, model, "revision_list")
     assert [f.predicate for f in result.facts] == ["age"]
-    assert [p["segments"] for p in prompts(calls)] == [[first], [first], [second]]
+    assert [p["segments"] for p in prompts(calls)] == [[first], [first], [second], [second]]
     assert len(result.mentions) == 2
 
 
@@ -415,10 +417,11 @@ def test_malformed_json_repair_sends_only_the_same_record_and_diagnostic():
                 "facts": [claim("i", "birth_date", "1879-06-28", first)],
             },
             {"mentions": [mention("n", "Николай")], "facts": []},
+            {"mentions": [mention("n", "Николай")], "facts": []},
         ]
     )
     result, calls = infer(first + "\n" + second, lambda _: next(replies))
-    assert [p["segments"] for p in prompts(calls)] == [[first], [first], [second]]
+    assert [p["segments"] for p in prompts(calls)] == [[first], [first], [second], [second]]
     generated = [body for path, body in calls if path == "/v1/chat/completions"]
     assert "корректным JSON" in generated[1]["messages"][0]["content"]
     assert "private_output" not in str(generated[1]) and second not in str(generated[1])

@@ -15,6 +15,7 @@ from genealogy_extraction.core import (
     Model,
     PersonMention,
     RecordEvidence,
+    RecordReview,
     Span,
     Uncertain,
     identifier,
@@ -35,6 +36,13 @@ from genealogy_extraction.qwen_evidence import (
     link_conflicting_values,
     source_quote,
     source_ref,
+)
+from genealogy_extraction.reviewer import (
+    MAX_REVIEW_CHARS,
+    REVIEW_PROMPT,
+    review_fragments,
+    review_result,
+    select_review,
 )
 from genealogy_extraction.segmentation import newspaper_unit, record_units
 from genealogy_extraction.source_text import locate
@@ -65,6 +73,7 @@ adoptive_parent/adoptive_child имеют то же направление, но
 Совместное проживание, возраст и социальные роли сохраняйте как признаки, не как доказанное
 родство. Разные браки и их участники остаются отдельными; не превращайте усыновление в
 биологическое родство. Все результаты — предложения для проверки, не решения исследователя.
+При сомнении можно указать confidence от 0 до 1 у mentions/facts; это некалиброванная оценка.
 """.strip()
 
 EVENT_PROMPTS = {
@@ -133,6 +142,7 @@ class ModelMention(Model):
     id: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=240)
     quote: str = Field(min_length=1, max_length=1500)
+    confidence: float | None = Field(default=None, ge=0, le=1)
 
 
 class ModelFact(Model):
@@ -142,6 +152,7 @@ class ModelFact(Model):
     predicate: Predicate
     value: str = Field(min_length=1, max_length=512)
     quote: str = Field(min_length=1, max_length=1500)
+    confidence: float | None = Field(default=None, ge=0, le=1)
     related: str | None
 
 
@@ -212,7 +223,7 @@ class QwenExtractor:
             self.observe(unit, response, repair, error, snapshot)
         return grounded
 
-    def _extract_unit(self, request, unit):
+    def _extract_unit(self, request, unit, *, review_only=False):
         kind = unit.part.kind if unit.part else None
         instruction = EXTRACTION_PROMPT
         if request.document_type == "newspaper":
@@ -255,22 +266,56 @@ class QwenExtractor:
                     for start, _ in unit.ranges
                 ],
             }
-        first = self._attempt(request, unit, instruction, payload)
-        if not first.issues:
+        first = Projection() if review_only else self._attempt(request, unit, instruction, payload)
+        signals = select_review(request, unit, first)
+        if not signals:
             return first, False, True
-        # No prior model response or unrelated page text is included in the repair.
-        correction = "\nИсправьте только следующие ошибки в этой записи. Опустите утверждения без доказательств.\n"
-        correction += "\n".join(first.issues[:5])
+        # Share the existing single clarification slot. Never add a third generation.
+        if (
+            not first.issues
+            and sum(len(segment) for segment in payload["segments"] + payload["headers"])
+            > MAX_REVIEW_CHARS
+        ):
+            first.reviews.append(
+                review_result(
+                    request,
+                    unit,
+                    first,
+                    signals,
+                    status="deferred",
+                    issue="Фрагмент требует более узкого контекста для дополнительной проверки",
+                )
+            )
+            return first, False, not first.issues
+        correction = "\n" + REVIEW_PROMPT
+        correction += "\nПричины проверки: " + ", ".join(sorted({s.code for s in signals}))
+        if first.issues:
+            correction += "\nИсправьте только следующие ошибки в этой записи. Опустите утверждения без доказательств.\n"
+            correction += "\n".join(first.issues[:5])
         try:
             second = self._attempt(request, unit, instruction + correction, payload, repair=True)
-        except QwenGenerationLimit as exc:
-            first.issues.insert(0, str(exc))
-            return first, True, False
-        except (QwenUnavailable, QwenInvalidOutput, QwenContextExceeded):
-            first.issues.append("Уточнение недоступно или не поместилось в допустимый бюджет")
-            return first, True, False
-        first.merge(second, deduplicate_overlap=request.document_type == "newspaper")
-        return first, True, not second.issues
+        except (QwenGenerationLimit, QwenUnavailable, QwenInvalidOutput, QwenContextExceeded):
+            message = "Уточнение недоступно или не поместилось в допустимый бюджет"
+            first.reviews.append(
+                review_result(
+                    request,
+                    unit,
+                    first,
+                    signals,
+                    status="unavailable",
+                    issue=message,
+                )
+            )
+            if first.issues:
+                first.issues.append(message)
+            return first, bool(first.issues), False
+        first.reviews.append(review_result(request, unit, first, signals, second))
+        if first.issues:
+            # Preserve the established repair behavior. Advisory-only proposals from a
+            # clean initial extraction are left for the next-stage Resolver/researcher.
+            first.merge(second, deduplicate_overlap=request.document_type == "newspaper")
+            return first, True, not second.issues
+        return first, False, True
 
     def extract(self, request: ExtractionRequest) -> ExtractionResult:
         result = Projection()
@@ -298,6 +343,9 @@ class QwenExtractor:
             if unit.review_only:
                 records.append(historical_record(request, unit, [], []))
                 withheld += 1
+                for candidate in review_fragments(request, unit):
+                    reviewed, _, _ = self._extract_unit(request, candidate, review_only=True)
+                    result.merge(reviewed)
                 continue
             position = unit.ranges[0][0]
             try:
@@ -378,6 +426,7 @@ class QwenExtractor:
             locations=locate(request, [span for _, span in result.mentions.values()]),
             limitations=limitations,
             records=records,
+            reviews=result.reviews,
         )
 
 
@@ -386,6 +435,7 @@ class Projection:
     mentions: dict[str, tuple[PersonMention, Span]] = field(default_factory=dict)
     facts: dict[tuple, tuple[FactAssertion, Span]] = field(default_factory=dict)
     issues: list[str] = field(default_factory=list)
+    reviews: list[RecordReview] = field(default_factory=list)
 
     def has_overlapping_fact(self, key):
         return any(
@@ -401,6 +451,7 @@ class Projection:
                 continue
             self.facts.setdefault(key, value)
         self.issues.extend(other.issues)
+        self.reviews.extend(other.reviews)
 
 
 def recover_items(payload):
@@ -442,6 +493,7 @@ def project(request, unit, response):
                     original_text=raw,
                     name=Uncertain(value=normalized_name(raw), original=raw, precision="exact"),
                     source_refs=[source_ref(request, raw)],
+                    confidence=item.confidence if item.confidence is not None else 0.5,
                 ),
                 Span(entity_id=mid, start=start, end=end),
             )
@@ -499,6 +551,7 @@ def project(request, unit, response):
                         value=value,
                         source_refs=[source_ref(request, request.text[start:end])],
                         basis="Qwen proposal checked against its source record",
+                        confidence=item.confidence if item.confidence is not None else 0.5,
                         depends_on_ids=[
                             request.input_version_id,
                             subject,
