@@ -312,3 +312,11 @@ IDs bind the input artifact, page/document, rule and text span; reruns on anothe
 artifact get new IDs. ExtractionResult validates text hash, source identity, spans/quotes and
 fact dependencies. Future C must consume proposed data and explicit dependencies; this package
 contains no person identity resolution, relationship or tree algorithms.
+
+## Packaged Hybrid NLP v3.2
+
+`genealogy_extraction.hybrid.AdaptiveHybridExtractor` reuses checkpoint `03dbd27`.
+Source provenance: [manifest](hybrid-provenance.json). No imports from experiments
+or additional runtime dependencies. The Backend selects it explicitly; see
+[Backend configuration and rollback](../../apps/api/docs/hybrid-nlp.md).
+Reuse and memory are disabled by the Backend adapter.

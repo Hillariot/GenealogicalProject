@@ -272,20 +272,22 @@ class QwenExtractor:
         first.merge(second, deduplicate_overlap=request.document_type == "newspaper")
         return first, True, not second.issues
 
-    def extract(self, request: ExtractionRequest) -> ExtractionResult:
-        result = Projection()
-        records = []
-        newspaper = request.document_type == "newspaper"
+    def _record_units(self, request):
+        """One selection boundary shared by extraction and optional batch planners."""
         settings = self.client.settings
-        if newspaper:
-            selected = record_units(
+        if request.document_type == "newspaper":
+            return record_units(
                 request,
                 newspaper_chars=min(650, settings.context_tokens - settings.max_tokens),
                 newspaper_people=min(5, max(1, settings.max_tokens // 380)),
             )
-        else:
-            selected = record_units(request)
-        units = deque(selected)
+        return record_units(request)
+
+    def extract(self, request: ExtractionRequest) -> ExtractionResult:
+        result = Projection()
+        records = []
+        newspaper = request.document_type == "newspaper"
+        units = deque(self._record_units(request))
         limitations = [
             f"Qwen model: {self.client.settings.model}",
             "Proposed extraction requires review; facts retain verbatim evidence.",

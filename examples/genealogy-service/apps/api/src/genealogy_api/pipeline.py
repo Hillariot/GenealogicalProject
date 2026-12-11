@@ -1,9 +1,11 @@
 """OCR -> page-local extraction -> existing relationships. Tree construction stays pending."""
 
+import asyncio
 import json
 import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 from time import monotonic
 
 from genealogy_extraction import ExtractionRequest, ExtractionResult
@@ -50,11 +52,85 @@ def extraction_input(payload, page_number, *, include_structure=False):
 
 
 def extraction_provider(settings):
-    return QwenExtractor(qwen_client(settings.qwen))
+    client = qwen_client(settings.qwen)
+    if settings.nlp_extraction_mode == "hybrid":
+        from genealogy_extraction.hybrid import AdaptiveHybridExtractor, HybridReuseSettings
+
+        return AdaptiveHybridExtractor(
+            client,
+            max_reviews=settings.hybrid_max_reviews,
+            min_batch_chars=settings.hybrid_min_batch_chars,
+            min_batch_units=settings.hybrid_min_batch_units,
+            # Reuse needs an authenticated owner and a complete document snapshot.
+            # Backend integration deliberately never reads experimental reuse env vars.
+            reuse=HybridReuseSettings(),
+        )
+    return QwenExtractor(client)
 
 
-def extract_page(request, previous=None, *, settings):
-    result = extraction_provider(settings).extract(request)
+def hybrid_signature(settings):
+    return (
+        "Hybrid NLP v3.2 (03dbd27); "
+        f"reviews={settings.hybrid_max_reviews}; "
+        f"batch_chars={settings.hybrid_min_batch_chars}; "
+        f"batch_units={settings.hybrid_min_batch_units}"
+    )
+
+
+def compatible_extraction(data, settings):
+    markers = [s for s in data.get("limitations", []) if s.startswith("Hybrid NLP v3.2")]
+    return (
+        markers == [hybrid_signature(settings)]
+        if settings.nlp_extraction_mode == "hybrid"
+        else not markers
+    )
+
+
+class CancellableNLPClient:
+    """Stop subsequent model calls when the awaiting page/job has been cancelled.
+
+    An in-flight HTTP operation retains Qwen's bounded transport timeouts. Its
+    late result is discarded and can never publish artifacts from this thread.
+    """
+
+    def __init__(self, client, cancelled):
+        self.client = client
+        self.settings = client.settings
+        self.cancelled = cancelled
+
+    def complete(self, *args, **kwargs):
+        if self.cancelled.is_set():
+            raise TimeoutError("NLP page cancelled")
+        result = self.client.complete(*args, **kwargs)
+        if self.cancelled.is_set():
+            raise TimeoutError("NLP page cancelled")
+        return result
+
+
+async def bounded_extract_page(request, previous, settings):
+    cancelled = Event()
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(
+                extract_page, request, previous, settings=settings, cancelled=cancelled
+            ),
+            timeout=settings.nlp_page_timeout_seconds,
+        )
+    finally:
+        cancelled.set()
+
+
+def extract_page(request, previous=None, *, settings, cancelled=None):
+    provider = extraction_provider(settings)
+    if cancelled is not None and isinstance(provider, QwenExtractor):
+        provider.client = CancellableNLPClient(provider.client, cancelled)
+    result = provider.extract(request)
+    if settings.nlp_extraction_mode == "hybrid":
+        result.limitations.append(hybrid_signature(settings))
+    # Revalidate the entire DTO before continuation linking or persistence.
+    result = ExtractionResult.model_validate(result.model_dump(mode="json"))
+    if result.request != request:
+        raise QwenInvalidOutput("Extraction response differs from the frozen request")
     return link_continuations([previous, result])[-1] if previous else result
 
 
@@ -327,22 +403,26 @@ async def process(context):
             await context.report_stage("extraction")
             existing = await results.published(context, page_id, "extraction", parent_id=version)
             # When an earlier page recovers, a continuation can acquire new evidence.
-            if existing and not any(
-                record["continued"] for record in existing["data"].get("records", [])
+            if (
+                existing
+                and compatible_extraction(existing["data"], settings)
+                and not any(record["continued"] for record in existing["data"].get("records", []))
             ):
                 previous = ExtractionResult.model_validate(existing["data"])
                 if previous.extractor != EXTRACTOR:
                     extracted_ids.append(page_id)
                 continue
             try:
-                extracted = await run_in_threadpool(
-                    extract_page, request, previous, settings=settings
-                )
+                extracted = await bounded_extract_page(request, previous, settings)
             except Exception as exc:
                 # Publication/DB/fencing errors remain outside this boundary. A failed
                 # NLP page cannot erase or prevent other immutable page results.
                 logger.warning("Extraction failed page=%s (%s)", page_id, type(exc).__name__)
-                if isinstance(exc, QwenUnavailable):
+                if isinstance(exc, TimeoutError):
+                    # Do not start further page threads after a page deadline expires.
+                    extraction_temporary = TemporaryExtraction()
+                    break
+                elif isinstance(exc, QwenUnavailable):
                     extraction_temporary = QwenExtractionUnavailable()
                     break  # A server outage affects the remaining records too.
                 elif isinstance(exc, (TransientProcessingError, TimeoutError, ConnectionError)):

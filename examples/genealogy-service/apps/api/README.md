@@ -124,3 +124,5 @@ The server sets the owner from the current session. Private pages, originals,
 results, jobs, search hits and derived evidence are isolated by the request database;
 `viewer` remains read-only. Existing documents keep shared visibility.
 See [ownership, migrations and API access](docs/document-access.md).
+
+Hybrid NLP v3.2: [configuration, deployment and rollback](docs/hybrid-nlp.md).

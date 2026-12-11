@@ -1,0 +1,86 @@
+{
+  "commit": "03dbd27e4b7bcf7f885374d7a63f2377b2478e28",
+  "files": [
+    {
+      "source": "experiments/qwen38-agent/hybrid/hybrid_adaptive.py",
+      "destination": "examples/genealogy-service/services/extraction/src/genealogy_extraction/hybrid/hybrid_adaptive.py",
+      "source_sha256": "fd2cad6a78807ec4fdfc5f56e6394c97f20b2f07f2a2e7942154889a87a915be"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/hybrid_batch.py",
+      "destination": "examples/genealogy-service/services/extraction/src/genealogy_extraction/hybrid/hybrid_batch.py",
+      "source_sha256": "75d40482ac69eb318172e054500b272c5850459e5fd7140b6a59a6fd740f31e7"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/hybrid_extractor.py",
+      "destination": "examples/genealogy-service/services/extraction/src/genealogy_extraction/hybrid/hybrid_extractor.py",
+      "source_sha256": "ee2c592f3fe5839e1ec418dc7f564a3d1b0a3e740add49716282001cac4d19fa"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/hybrid_prompts.py",
+      "destination": "examples/genealogy-service/services/extraction/src/genealogy_extraction/hybrid/hybrid_prompts.py",
+      "source_sha256": "39971175e03839ca3083341304685803c2d2441da1f7f2ed5cc63be1f5f6d32e"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/hybrid_reuse.py",
+      "destination": "examples/genealogy-service/services/extraction/src/genealogy_extraction/hybrid/hybrid_reuse.py",
+      "source_sha256": "53e09e9503ccaf2a735d72bf9bff5f5f42c96df7a57019f74d246669829e0245"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/hybrid_reviewer.py",
+      "destination": "examples/genealogy-service/services/extraction/src/genealogy_extraction/hybrid/hybrid_reviewer.py",
+      "source_sha256": "ccdfbf9e330cb63ccbf69b9c488d341db08725d718550c91d3fe8876e82b0ec8"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/hybrid_structure.py",
+      "destination": "examples/genealogy-service/services/extraction/src/genealogy_extraction/hybrid/hybrid_structure.py",
+      "source_sha256": "729b6b7da6cdf5774ca463b5da079a447d03c803a5fd7a8beb3bcef9416e1e12"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/hybrid_v3.py",
+      "destination": "examples/genealogy-service/services/extraction/src/genealogy_extraction/hybrid/hybrid_v3.py",
+      "source_sha256": "6c59f2347b866f6ca51894f1bd5b48d82f6bca550cd329968c39f7753d31b3c6"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/test_hybrid.py",
+      "destination": "examples/genealogy-service/services/extraction/tests/test_hybrid.py",
+      "source_sha256": "c87cad66825f0a6afcc20eac9a10e6c2cbe917d7d11f7137d096f67681c7bba1"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/test_hybrid_adaptive.py",
+      "destination": "examples/genealogy-service/services/extraction/tests/test_hybrid_adaptive.py",
+      "source_sha256": "9f5b6896fabf27302e52719f093c4d2f1bd2e8747711848e104dec1fe9f6db88"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/test_hybrid_ocr.py",
+      "destination": "examples/genealogy-service/services/extraction/tests/test_hybrid_ocr.py",
+      "source_sha256": "ce37785f0a02e1efbb0ebed9dc26b0b789369270c34f8885fcadba365080217e"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/test_hybrid_reuse.py",
+      "destination": "examples/genealogy-service/services/extraction/tests/test_hybrid_reuse.py",
+      "source_sha256": "0f8440014fc5c1250a3a53f1041ebfe9b9d4cecaec46a58775569a16fbd4f89c"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/test_hybrid_structure.py",
+      "destination": "examples/genealogy-service/services/extraction/tests/test_hybrid_structure.py",
+      "source_sha256": "ee83742216d0bc492717352b462c5af7ca01a50ff490cd25c3cb22c7a10c753e"
+    },
+    {
+      "source": "experiments/qwen38-agent/hybrid/test_hybrid_v3.py",
+      "destination": "examples/genealogy-service/services/extraction/tests/test_hybrid_v3.py",
+      "source_sha256": "1c8fef25e1ea5cc0c5733f94805b8a2afdd92fe65dd707d43b86348232c441e2"
+    },
+    {
+      "source": "experiments/qwen38-agent/context_memory.py",
+      "destination": "examples/genealogy-service/services/extraction/src/genealogy_extraction/hybrid/context_memory.py",
+      "source_sha256": "a8e3ee7cdfbf371fb7d15d59151f3198e2ea4e55323e82a4cf9cfebfd2a5dfcf"
+    }
+  ],
+  "adaptations": [
+    "Package-qualified imports and mock targets",
+    "Implementation digest context_memory path adjusted for package layout",
+    "Existing QwenExtractor record selection extension point carried over",
+    "Ruff import ordering and formatting; algorithm unchanged"
+  ]
+}
