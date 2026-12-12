@@ -41,7 +41,7 @@ Frontend: Node >=22.12, package-lock.json. При наличии npm выпол�
 
 ## Одноразовые PostgreSQL и Redis
 
-Linux, заранее одобренные образы. Убедитесь, что тестовые имена/порты свободны. POSTGRES_PASSWORD — отдельный тестовый пароль из букв/цифр, не production.
+Bash на Linux, заранее одобренные образы. Убедитесь, что тестовые имена/порты свободны. POSTGRES_PASSWORD — отдельный тестовый пароль из букв/цифр, не production.
 
 ~~~sh
 export POSTGRES_USER=genealogy
@@ -49,7 +49,7 @@ export POSTGRES_DB=genealogy_integration_test
 read -r -s -p 'Disposable test PostgreSQL password: ' POSTGRES_PASSWORD
 export POSTGRES_PASSWORD
 docker run -d --name istoki-stage3-postgres --env POSTGRES_USER --env POSTGRES_DB --env POSTGRES_PASSWORD -p 127.0.0.1:55433:5432 postgres:17.6-bookworm
-docker run -d --name istoki-stage3-redis -p 127.0.0.1:56380:6379 redis:7.4.6-bookworm redis-server --appendonly yes
+docker run -d --name istoki-stage3-redis -p 127.0.0.1:56380:6379 redis:7.4.5-bookworm redis-server --appendonly yes
 docker exec istoki-stage3-postgres pg_isready -U genealogy -d genealogy_integration_test
 docker exec istoki-stage3-redis redis-cli ping
 export GENEALOGY_TEST_POSTGRES_URL="postgresql+psycopg://genealogy:$POSTGRES_PASSWORD@127.0.0.1:55433/genealogy_integration_test"
