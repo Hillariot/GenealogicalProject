@@ -436,7 +436,7 @@ def reuse_settings(app, **changes):
     return settings
 
 
-@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize("empty_store", ["sqlite", "postgres"], indirect=True)
 def test_backend_document_cache_memory_and_semantic_replay(hybrid):
     from genealogy_api.models import NLPCacheEntry
     from sqlalchemy import func, select
@@ -456,7 +456,7 @@ def test_backend_document_cache_memory_and_semantic_replay(hybrid):
         assert c.scalar(select(func.count()).select_from(NLPCacheEntry)) == 2
 
 
-@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize("empty_store", ["sqlite", "postgres"], indirect=True)
 def test_backend_reuse_isolates_users_documents_and_model_revision(hybrid):
     from auth_test_helpers import HASH, PASSWORD
     from genealogy_api.models import NLPCacheEntry, User
@@ -490,7 +490,7 @@ def test_backend_reuse_isolates_users_documents_and_model_revision(hybrid):
         assert set(c.scalars(select(NLPCacheEntry.document_id))) == {second["id"]}
 
 
-@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize("empty_store", ["sqlite", "postgres"], indirect=True)
 def test_late_page_cache_cannot_commit_after_timeout(hybrid, monkeypatch):
     from genealogy_api.models import NLPCacheEntry
     from sqlalchemy import func, select
@@ -522,7 +522,7 @@ def test_late_page_cache_cannot_commit_after_timeout(hybrid, monkeypatch):
     assert len(hybrid.ocr_calls) == 1
 
 
-@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize("empty_store", ["sqlite", "postgres"], indirect=True)
 def test_late_page_cache_cannot_resurrect_deleted_document(hybrid, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 

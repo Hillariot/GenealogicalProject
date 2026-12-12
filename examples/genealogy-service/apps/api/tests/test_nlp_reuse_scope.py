@@ -119,3 +119,30 @@ def test_cache_hard_scope_cancel_lease_and_invalidation(store):
         assert not await cache.commit(replace(context, reuse_user_id=None), "d" * 64, buffer)
 
     run_case(store, action)
+
+
+def test_cache_access_rechecked_after_private_transfer_or_user_revocation(store):
+    async def action(database):
+        queue, settings, _, activate = await setup(database)
+        context = await activate()
+        cache = ManagedNLPCache(SimpleNamespace(database=database, settings=settings, queue=queue))
+        buffer = CacheBuffer()
+        buffer.write(KEY, {"source": "alice-private-response"})
+        assert await cache.commit(context, "c" * 64, buffer)
+        async with AccessibleDatabase(database, "bob").transaction() as s:
+            # Even a shared document does not grant Bob access to Alice's response cache.
+            assert list(await s.scalars(select(NLPCacheEntry))) == []
+        async with database.transaction() as s:
+            document = await s.get(Document, "doc")
+            document.visibility, document.owner_id = "private", "bob"
+        snapshot = await cache.snapshot(context, "c" * 64)
+        assert not snapshot.authorized and not snapshot.entries
+        assert not await cache.commit(context, "c" * 64, buffer)
+        async with database.transaction() as s:
+            document = await s.get(Document, "doc")
+            document.visibility, document.owner_id = "shared", "alice"
+            (await s.get(User, "alice")).is_active = False
+        assert not (await cache.snapshot(context, "c" * 64)).authorized
+        assert not await cache.commit(context, "c" * 64, buffer)
+
+    run_case(store, action)
