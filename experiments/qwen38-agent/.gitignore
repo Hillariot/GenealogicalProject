@@ -1,0 +1,14 @@
+cache/
+memory/
+results/
+review/
+logs/
+__pycache__/
+*.backup*
+*.gguf
+*.log
+*.tmp
+.env
+.env.*
+*.key
+*.pem

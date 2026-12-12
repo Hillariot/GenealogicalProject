@@ -1,0 +1,14 @@
+[Unit]
+Description=Istoki Qwen3.8-27B (GPU 1 + GPU 2)
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/istoki-qwen38-start.sh
+MemoryAccounting=yes
+MemoryMax=3G
+MemorySwapMax=1G
+OOMPolicy=stop
+Restart=no
+
+[Install]
+WantedBy=default.target
