@@ -95,7 +95,7 @@ jobs:
         ports:
           - 6379/tcp
     env:
-      PYTHONPATH: examples/genealogy-service/apps/api/src:examples/genealogy-service/services/recognition/src:examples/genealogy-service/services/extraction/src:examples/genealogy-service/services/genealogy/src:examples/genealogy-service/services/search/src:examples/genealogy-service/integrations/openlist/src
+      PYTHONPATH: ${{ github.workspace }}/examples/genealogy-service/apps/api/src:${{ github.workspace }}/examples/genealogy-service/services/recognition/src:${{ github.workspace }}/examples/genealogy-service/services/extraction/src:${{ github.workspace }}/examples/genealogy-service/services/genealogy/src:${{ github.workspace }}/examples/genealogy-service/services/search/src:${{ github.workspace }}/examples/genealogy-service/integrations/openlist/src
     steps:
       - uses: actions/checkout@v7
         with:
