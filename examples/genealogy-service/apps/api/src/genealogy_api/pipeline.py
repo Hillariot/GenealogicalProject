@@ -1,13 +1,16 @@
 """OCR -> page-local extraction -> existing relationships. Tree construction stays pending."""
 
+import asyncio
 import json
 import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 from time import monotonic
 
 from genealogy_extraction import ExtractionRequest, ExtractionResult
 from genealogy_extraction.qwen import (
+    QwenClient,
     QwenContextExceeded,
     QwenGenerationLimit,
     QwenInvalidOutput,
@@ -16,6 +19,7 @@ from genealogy_extraction.qwen import (
 )
 from genealogy_extraction.qwen_extraction import EXTRACTOR, QwenExtractor
 from genealogy_extraction.records import link_continuations
+from genealogy_extraction.review_runtime import ReviewBudget
 from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.local import LocalStorage
@@ -50,11 +54,151 @@ def extraction_input(payload, page_number, *, include_structure=False):
 
 
 def extraction_provider(settings):
-    return QwenExtractor(qwen_client(settings.qwen))
+    from genealogy_extraction.review_runtime import ReviewCache
+
+    client = qwen_client(settings.qwen)
+    if isinstance(getattr(client, "review_cache", None), ReviewCache):
+        client.review_cache.clear()
+    if settings.nlp_extraction_mode == "hybrid":
+        from genealogy_extraction.hybrid import AdaptiveHybridExtractor, HybridReuseSettings
+
+        provider = AdaptiveHybridExtractor(
+            client,
+            max_reviews=settings.hybrid_max_reviews,
+            min_batch_chars=settings.hybrid_min_batch_chars,
+            min_batch_units=settings.hybrid_min_batch_units,
+            # Reuse needs an authenticated owner and a complete document snapshot.
+            # Backend integration deliberately never reads experimental reuse env vars.
+            reuse=HybridReuseSettings(),
+        )
+        provider.review_cache = ReviewCache(0)
+        return provider
+    provider = QwenExtractor(client)
+    provider.review_cache = ReviewCache(0)
+    return provider
 
 
-def extract_page(request, previous=None, *, settings):
-    result = extraction_provider(settings).extract(request)
+def hybrid_signature(settings):
+    return (
+        "Hybrid NLP v3.2 (03dbd27); "
+        f"reviews={settings.hybrid_max_reviews}; "
+        f"batch_chars={settings.hybrid_min_batch_chars}; "
+        f"batch_units={settings.hybrid_min_batch_units}"
+    )
+
+
+def compatible_extraction(data, settings):
+    from genealogy_extraction.compatibility import processing_fingerprint
+
+    if f"NLP fingerprint: {processing_fingerprint(settings)}" not in data.get("limitations", []):
+        return False
+    markers = [s for s in data.get("limitations", []) if s.startswith("Hybrid NLP v3.2")]
+    return (
+        markers == [hybrid_signature(settings)]
+        if settings.nlp_extraction_mode == "hybrid"
+        else not markers
+    )
+
+
+class CancellableNLPClient:
+    """Stop subsequent model calls when the awaiting page/job has been cancelled.
+
+    An in-flight HTTP operation retains Qwen's bounded transport timeouts. Its
+    late result is discarded and can never publish artifacts from this thread.
+    """
+
+    def __init__(self, client, cancelled):
+        self.client = client
+        self.settings = client.settings
+        self.cancelled = cancelled
+
+    def complete_review(self, *args, **kwargs):
+        self._check()
+        original = kwargs["reserve"]
+
+        def reserve():
+            self._check()
+            original()
+
+        if hasattr(self.client, "complete_review"):
+            result = self.client.complete_review(
+                *args, **{**kwargs, "reserve": reserve, "cancelled": self._check}
+            )
+        else:
+            reserve()
+            result = self.complete(*args)
+        self._check()
+        return result
+
+    def _check(self):
+        if self.cancelled.is_set():
+            raise TimeoutError("NLP page cancelled")
+
+    def complete(self, *args, **kwargs):
+        if self.cancelled.is_set():
+            raise TimeoutError("NLP page cancelled")
+        if isinstance(self.client, QwenClient):
+            kwargs["cancelled"] = self._check
+        result = self.client.complete(*args, **kwargs)
+        if self.cancelled.is_set():
+            raise TimeoutError("NLP page cancelled")
+        return result
+
+
+async def bounded_extract_page(request, previous, settings, review_budget=None, reuse_page=None):
+    from genealogy_extraction.compatibility import processing_fingerprint
+
+    processing_fingerprint(settings)
+    cancelled = Event()
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(
+                extract_page,
+                request,
+                previous,
+                settings=settings,
+                cancelled=cancelled,
+                review_budget=review_budget,
+                reuse_page=reuse_page,
+            ),
+            timeout=settings.nlp_page_timeout_seconds,
+        )
+    except BaseException:
+        if reuse_page is not None:
+            reuse_page.cancelled.set()
+        raise
+    finally:
+        cancelled.set()
+
+
+def extract_page(
+    request, previous=None, *, settings, cancelled=None, review_budget=None, reuse_page=None
+):
+    provider = extraction_provider(settings)
+    if cancelled is not None and isinstance(provider, QwenExtractor):
+        provider.client = CancellableNLPClient(provider.client, cancelled)
+    provider.review_budget = review_budget
+    try:
+        if reuse_page is None:
+            result = provider.extract(request)
+        else:
+            from genealogy_api.reuse_session import extract_reusing
+
+            result = extract_reusing(provider, request, reuse_page)
+    finally:
+        from genealogy_extraction.review_runtime import ReviewCache
+
+        if isinstance(getattr(provider, "review_cache", None), ReviewCache):
+            provider.review_cache.clear()
+    if settings.nlp_extraction_mode == "hybrid":
+        result.limitations.append(hybrid_signature(settings))
+    from genealogy_extraction.compatibility import processing_fingerprint
+
+    result.limitations.append(f"NLP fingerprint: {processing_fingerprint(settings)}")
+    # Revalidate the entire DTO before continuation linking or persistence.
+    result = ExtractionResult.model_validate(result.model_dump(mode="json"))
+    if result.request != request:
+        raise QwenInvalidOutput("Extraction response differs from the frozen request")
     return link_continuations([previous, result])[-1] if previous else result
 
 
@@ -321,48 +465,69 @@ async def process(context):
             )
         ]
         previous = None
-        for request in requests:
-            page_id = request.page_id
-            version = request.input_version_id
-            await context.report_stage("extraction")
-            existing = await results.published(context, page_id, "extraction", parent_id=version)
-            # When an earlier page recovers, a continuation can acquire new evidence.
-            if existing and not any(
-                record["continued"] for record in existing["data"].get("records", [])
-            ):
-                previous = ExtractionResult.model_validate(existing["data"])
-                if previous.extractor != EXTRACTOR:
-                    extracted_ids.append(page_id)
-                continue
-            try:
-                extracted = await run_in_threadpool(
-                    extract_page, request, previous, settings=settings
+        review_budget = ReviewBudget(settings.qwen.review_max_calls)
+        from genealogy_api.reuse_session import DocumentReuse
+
+        document_reuse = DocumentReuse(context, settings, requests)
+        try:
+            for request in requests:
+                page_id = request.page_id
+                version = request.input_version_id
+                await context.report_stage("extraction")
+                existing = await results.published(
+                    context, page_id, "extraction", parent_id=version
                 )
-            except Exception as exc:
-                # Publication/DB/fencing errors remain outside this boundary. A failed
-                # NLP page cannot erase or prevent other immutable page results.
-                logger.warning("Extraction failed page=%s (%s)", page_id, type(exc).__name__)
-                if isinstance(exc, QwenUnavailable):
-                    extraction_temporary = QwenExtractionUnavailable()
-                    break  # A server outage affects the remaining records too.
-                elif isinstance(exc, (TransientProcessingError, TimeoutError, ConnectionError)):
-                    extraction_temporary = extraction_temporary or TemporaryExtraction()
-                elif isinstance(exc, QwenContextExceeded):
-                    extraction_failed = extraction_failed or QwenRecordTooLarge()
-                elif isinstance(exc, QwenGenerationLimit):
-                    extraction_failed = extraction_failed or QwenGenerationExceeded()
-                elif isinstance(exc, QwenInvalidOutput):
-                    extraction_failed = extraction_failed or InvalidQwenExtraction()
-                else:
-                    extraction_failed = extraction_failed or IncompleteExtraction()
-                previous = None
-                continue
-            data = extracted.model_dump(mode="json")
-            if not existing or data != existing["data"]:
-                await results.publish(context, page_id, "extraction", data, parent_id=version)
-            previous = extracted
-            if extracted.extractor != EXTRACTOR:
-                extracted_ids.append(page_id)
+                # When an earlier page recovers, a continuation can acquire new evidence.
+                if (
+                    existing
+                    and compatible_extraction(existing["data"], settings)
+                    and not any(
+                        record["continued"] for record in existing["data"].get("records", [])
+                    )
+                ):
+                    previous = ExtractionResult.model_validate(existing["data"])
+                    document_reuse.remember(previous)
+                    if previous.extractor != EXTRACTOR:
+                        extracted_ids.append(page_id)
+                    continue
+                reuse_page = await document_reuse.page()
+                try:
+                    extracted = await bounded_extract_page(
+                        request, previous, settings, review_budget, reuse_page
+                    )
+                except Exception as exc:
+                    # Publication/DB/fencing errors remain outside this boundary. A failed
+                    # NLP page cannot erase or prevent other immutable page results.
+                    logger.warning("Extraction failed page=%s (%s)", page_id, type(exc).__name__)
+                    if isinstance(exc, TimeoutError):
+                        # Do not start further page threads after a page deadline expires.
+                        extraction_temporary = TemporaryExtraction()
+                        break
+                    elif isinstance(exc, QwenUnavailable):
+                        extraction_temporary = QwenExtractionUnavailable()
+                        break  # A server outage affects the remaining records too.
+                    elif isinstance(exc, (TransientProcessingError, TimeoutError, ConnectionError)):
+                        extraction_temporary = extraction_temporary or TemporaryExtraction()
+                    elif isinstance(exc, QwenContextExceeded):
+                        extraction_failed = extraction_failed or QwenRecordTooLarge()
+                    elif isinstance(exc, QwenGenerationLimit):
+                        extraction_failed = extraction_failed or QwenGenerationExceeded()
+                    elif isinstance(exc, QwenInvalidOutput):
+                        extraction_failed = extraction_failed or InvalidQwenExtraction()
+                    else:
+                        extraction_failed = extraction_failed or IncompleteExtraction()
+                    previous = None
+                    continue
+                await document_reuse.commit(reuse_page)
+                data = extracted.model_dump(mode="json")
+                if not existing or data != existing["data"]:
+                    await results.publish(context, page_id, "extraction", data, parent_id=version)
+                previous = extracted
+                document_reuse.remember(extracted)
+                if extracted.extractor != EXTRACTOR:
+                    extracted_ids.append(page_id)
+        finally:
+            document_reuse.clear()
     relationship_result = None
     if settings.auto_relationship_inference and extracted_ids:
         from genealogy_api.relationship_pipeline import process as relationships

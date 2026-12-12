@@ -104,6 +104,9 @@ class DocumentPolicy:
             .exists()
         )
         self.rules = {
+            m.NLPCacheEntry: and_(
+                m.NLPCacheEntry.document_id.in_(self.documents), m.NLPCacheEntry.user_id == actor
+            ),
             m.Document: owned(docs),
             m.DocumentPage: m.DocumentPage.document_id.in_(self.documents),
             m.ArchiveReference: m.ArchiveReference.document_id.in_(self.documents),

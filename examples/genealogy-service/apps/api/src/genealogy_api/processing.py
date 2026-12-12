@@ -74,6 +74,7 @@ class ProcessingContext:
     originals: OriginalImageService
     report_stage: Callable[[str], Awaitable[None]]
     results: object | None = None
+    reuse_user_id: str | None = None
 
 
 class ProcessingHandler(Protocol):

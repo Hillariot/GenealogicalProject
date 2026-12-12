@@ -1,0 +1,741 @@
+{
+  "schema_version": "1.0",
+  "document_id": "doc",
+  "page_id": "page",
+  "source_id": "archive",
+  "input_version_id": "ocr-v1",
+  "text": "ГОРОДСКИЕ ИЗВЕСТИЯ\n\nКорреспондент Иванов сообщил\nоб итогах работы номер 1.\nКорреспондент Петров сообщил\nоб итогах работы номер 2.\nКорреспондент Сидоров сообщил\nоб итогах работы номер 3.\nКорреспондент Кузнецов сообщил\nоб итогах работы номер 4.\n\nКорреспондент Иванов сообщил\nоб итогах работы номер 5.\nКорреспондент Петров сообщил\nоб итогах работы номер 6.\nКорреспондент Сидоров сообщил\nоб итогах работы номер 7.\nКорреспондент Кузнецов сообщил\nоб итогах работы номер 8.",
+  "fragments": [
+    {
+      "kind": "block",
+      "fragment_id": "block-1-1",
+      "text": "ГОРОДСКИЕ ИЗВЕСТИЯ",
+      "role": "heading_candidate",
+      "order": 0,
+      "bbox": [
+        10,
+        5,
+        490,
+        20
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "block",
+      "fragment_id": "block-1-2",
+      "text": "Корреспондент Иванов сообщил\nоб итогах работы номер 1.\nКорреспондент Петров сообщил\nоб итогах работы номер 2.\nКорреспондент Сидоров сообщил\nоб итогах работы номер 3.\nКорреспондент Кузнецов сообщил\nоб итогах работы номер 4.",
+      "order": 1,
+      "bbox": [
+        10,
+        40,
+        230,
+        225
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "block",
+      "fragment_id": "block-1-3",
+      "text": "Корреспондент Иванов сообщил\nоб итогах работы номер 5.\nКорреспондент Петров сообщил\nоб итогах работы номер 6.\nКорреспондент Сидоров сообщил\nоб итогах работы номер 7.\nКорреспондент Кузнецов сообщил\nоб итогах работы номер 8.",
+      "order": 2,
+      "bbox": [
+        260,
+        40,
+        480,
+        225
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000000",
+      "text": "ГОРОДСКИЕ ИЗВЕСТИЯ",
+      "parent_id": "block-1-1",
+      "role": "heading_candidate",
+      "order": 0,
+      "bbox": [
+        10,
+        5,
+        490,
+        20
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000001",
+      "text": "Корреспондент Иванов сообщил",
+      "parent_id": "block-1-2",
+      "order": 1,
+      "bbox": [
+        10,
+        40,
+        230,
+        55
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000002",
+      "text": "об итогах работы номер 1.",
+      "parent_id": "block-1-2",
+      "order": 2,
+      "bbox": [
+        10,
+        60,
+        230,
+        75
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000003",
+      "text": "Корреспондент Петров сообщил",
+      "parent_id": "block-1-2",
+      "order": 3,
+      "bbox": [
+        10,
+        90,
+        230,
+        105
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000004",
+      "text": "об итогах работы номер 2.",
+      "parent_id": "block-1-2",
+      "order": 4,
+      "bbox": [
+        10,
+        110,
+        230,
+        125
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000005",
+      "text": "Корреспондент Сидоров сообщил",
+      "parent_id": "block-1-2",
+      "order": 5,
+      "bbox": [
+        10,
+        140,
+        230,
+        155
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000006",
+      "text": "об итогах работы номер 3.",
+      "parent_id": "block-1-2",
+      "order": 6,
+      "bbox": [
+        10,
+        160,
+        230,
+        175
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000007",
+      "text": "Корреспондент Кузнецов сообщил",
+      "parent_id": "block-1-2",
+      "order": 7,
+      "bbox": [
+        10,
+        190,
+        230,
+        205
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000008",
+      "text": "об итогах работы номер 4.",
+      "parent_id": "block-1-2",
+      "order": 8,
+      "bbox": [
+        10,
+        210,
+        230,
+        225
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000009",
+      "text": "Корреспондент Иванов сообщил",
+      "parent_id": "block-1-3",
+      "order": 9,
+      "bbox": [
+        260,
+        40,
+        480,
+        55
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000010",
+      "text": "об итогах работы номер 5.",
+      "parent_id": "block-1-3",
+      "order": 10,
+      "bbox": [
+        260,
+        60,
+        480,
+        75
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000011",
+      "text": "Корреспондент Петров сообщил",
+      "parent_id": "block-1-3",
+      "order": 11,
+      "bbox": [
+        260,
+        90,
+        480,
+        105
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000012",
+      "text": "об итогах работы номер 6.",
+      "parent_id": "block-1-3",
+      "order": 12,
+      "bbox": [
+        260,
+        110,
+        480,
+        125
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000013",
+      "text": "Корреспондент Сидоров сообщил",
+      "parent_id": "block-1-3",
+      "order": 13,
+      "bbox": [
+        260,
+        140,
+        480,
+        155
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000014",
+      "text": "об итогах работы номер 7.",
+      "parent_id": "block-1-3",
+      "order": 14,
+      "bbox": [
+        260,
+        160,
+        480,
+        175
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000015",
+      "text": "Корреспондент Кузнецов сообщил",
+      "parent_id": "block-1-3",
+      "order": 15,
+      "bbox": [
+        260,
+        190,
+        480,
+        205
+      ],
+      "confidence": null
+    },
+    {
+      "kind": "line",
+      "fragment_id": "fragment-000016",
+      "text": "об итогах работы номер 8.",
+      "parent_id": "block-1-3",
+      "order": 16,
+      "bbox": [
+        260,
+        210,
+        480,
+        225
+      ],
+      "confidence": null
+    }
+  ],
+  "document_type": "newspaper",
+  "page_number": 1,
+  "structure": {
+    "status": "ready",
+    "reason": null,
+    "image_size": [
+      510,
+      270
+    ],
+    "separator_ranges": null,
+    "areas": [
+      {
+        "kind": "heading",
+        "bbox": [
+          5,
+          0,
+          495,
+          25
+        ],
+        "lines": [
+          [
+            10,
+            5,
+            490,
+            20
+          ]
+        ],
+        "area_id": "block-1-1",
+        "row": null,
+        "column": null,
+        "row_span": 1,
+        "column_span": 2,
+        "boundary_status": "detected",
+        "role": null
+      },
+      {
+        "kind": "column",
+        "bbox": [
+          10,
+          30,
+          240,
+          250
+        ],
+        "lines": [
+          [
+            10,
+            40,
+            230,
+            55
+          ],
+          [
+            10,
+            60,
+            230,
+            75
+          ],
+          [
+            10,
+            90,
+            230,
+            105
+          ],
+          [
+            10,
+            110,
+            230,
+            125
+          ],
+          [
+            10,
+            140,
+            230,
+            155
+          ],
+          [
+            10,
+            160,
+            230,
+            175
+          ],
+          [
+            10,
+            190,
+            230,
+            205
+          ],
+          [
+            10,
+            210,
+            230,
+            225
+          ]
+        ],
+        "area_id": "block-1-2",
+        "row": null,
+        "column": 0,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "role": null
+      },
+      {
+        "kind": "column",
+        "bbox": [
+          260,
+          30,
+          490,
+          250
+        ],
+        "lines": [
+          [
+            260,
+            40,
+            480,
+            55
+          ],
+          [
+            260,
+            60,
+            480,
+            75
+          ],
+          [
+            260,
+            90,
+            480,
+            105
+          ],
+          [
+            260,
+            110,
+            480,
+            125
+          ],
+          [
+            260,
+            140,
+            480,
+            155
+          ],
+          [
+            260,
+            160,
+            480,
+            175
+          ],
+          [
+            260,
+            190,
+            480,
+            205
+          ],
+          [
+            260,
+            210,
+            480,
+            225
+          ]
+        ],
+        "area_id": "block-1-3",
+        "row": null,
+        "column": 1,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "role": null
+      }
+    ],
+    "document_type": "newspaper",
+    "fragments": [
+      {
+        "fragment_id": "fragment-000000",
+        "source_order": 0,
+        "area_id": "block-1-1",
+        "line": 0,
+        "row": null,
+        "column": null,
+        "row_span": 1,
+        "column_span": 2,
+        "boundary_status": "detected",
+        "record_id": null
+      },
+      {
+        "fragment_id": "fragment-000001",
+        "source_order": 1,
+        "area_id": "block-1-2",
+        "line": 0,
+        "row": null,
+        "column": 0,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-0-0"
+      },
+      {
+        "fragment_id": "fragment-000002",
+        "source_order": 2,
+        "area_id": "block-1-2",
+        "line": 1,
+        "row": null,
+        "column": 0,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-0-0"
+      },
+      {
+        "fragment_id": "fragment-000003",
+        "source_order": 3,
+        "area_id": "block-1-2",
+        "line": 2,
+        "row": null,
+        "column": 0,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-0-1"
+      },
+      {
+        "fragment_id": "fragment-000004",
+        "source_order": 4,
+        "area_id": "block-1-2",
+        "line": 3,
+        "row": null,
+        "column": 0,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-0-1"
+      },
+      {
+        "fragment_id": "fragment-000005",
+        "source_order": 5,
+        "area_id": "block-1-2",
+        "line": 4,
+        "row": null,
+        "column": 0,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-0-2"
+      },
+      {
+        "fragment_id": "fragment-000006",
+        "source_order": 6,
+        "area_id": "block-1-2",
+        "line": 5,
+        "row": null,
+        "column": 0,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-0-2"
+      },
+      {
+        "fragment_id": "fragment-000007",
+        "source_order": 7,
+        "area_id": "block-1-2",
+        "line": 6,
+        "row": null,
+        "column": 0,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-0-3"
+      },
+      {
+        "fragment_id": "fragment-000008",
+        "source_order": 8,
+        "area_id": "block-1-2",
+        "line": 7,
+        "row": null,
+        "column": 0,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-0-3"
+      },
+      {
+        "fragment_id": "fragment-000009",
+        "source_order": 9,
+        "area_id": "block-1-3",
+        "line": 0,
+        "row": null,
+        "column": 1,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-1-0"
+      },
+      {
+        "fragment_id": "fragment-000010",
+        "source_order": 10,
+        "area_id": "block-1-3",
+        "line": 1,
+        "row": null,
+        "column": 1,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-1-0"
+      },
+      {
+        "fragment_id": "fragment-000011",
+        "source_order": 11,
+        "area_id": "block-1-3",
+        "line": 2,
+        "row": null,
+        "column": 1,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-1-1"
+      },
+      {
+        "fragment_id": "fragment-000012",
+        "source_order": 12,
+        "area_id": "block-1-3",
+        "line": 3,
+        "row": null,
+        "column": 1,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-1-1"
+      },
+      {
+        "fragment_id": "fragment-000013",
+        "source_order": 13,
+        "area_id": "block-1-3",
+        "line": 4,
+        "row": null,
+        "column": 1,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-1-2"
+      },
+      {
+        "fragment_id": "fragment-000014",
+        "source_order": 14,
+        "area_id": "block-1-3",
+        "line": 5,
+        "row": null,
+        "column": 1,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-1-2"
+      },
+      {
+        "fragment_id": "fragment-000015",
+        "source_order": 15,
+        "area_id": "block-1-3",
+        "line": 6,
+        "row": null,
+        "column": 1,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-1-3"
+      },
+      {
+        "fragment_id": "fragment-000016",
+        "source_order": 16,
+        "area_id": "block-1-3",
+        "line": 7,
+        "row": null,
+        "column": 1,
+        "row_span": 1,
+        "column_span": 1,
+        "boundary_status": "detected",
+        "record_id": "article-1-3"
+      }
+    ],
+    "records": [
+      {
+        "record_id": "article-0-0",
+        "status": "candidate",
+        "evidence": "explicit_number_anchor",
+        "fragment_ids": [
+          "fragment-000001",
+          "fragment-000002"
+        ]
+      },
+      {
+        "record_id": "article-0-1",
+        "status": "candidate",
+        "evidence": "explicit_number_anchor",
+        "fragment_ids": [
+          "fragment-000003",
+          "fragment-000004"
+        ]
+      },
+      {
+        "record_id": "article-0-2",
+        "status": "candidate",
+        "evidence": "explicit_number_anchor",
+        "fragment_ids": [
+          "fragment-000005",
+          "fragment-000006"
+        ]
+      },
+      {
+        "record_id": "article-0-3",
+        "status": "candidate",
+        "evidence": "explicit_number_anchor",
+        "fragment_ids": [
+          "fragment-000007",
+          "fragment-000008"
+        ]
+      },
+      {
+        "record_id": "article-1-0",
+        "status": "candidate",
+        "evidence": "explicit_number_anchor",
+        "fragment_ids": [
+          "fragment-000009",
+          "fragment-000010"
+        ]
+      },
+      {
+        "record_id": "article-1-1",
+        "status": "candidate",
+        "evidence": "explicit_number_anchor",
+        "fragment_ids": [
+          "fragment-000011",
+          "fragment-000012"
+        ]
+      },
+      {
+        "record_id": "article-1-2",
+        "status": "candidate",
+        "evidence": "explicit_number_anchor",
+        "fragment_ids": [
+          "fragment-000013",
+          "fragment-000014"
+        ]
+      },
+      {
+        "record_id": "article-1-3",
+        "status": "candidate",
+        "evidence": "explicit_number_anchor",
+        "fragment_ids": [
+          "fragment-000015",
+          "fragment-000016"
+        ]
+      }
+    ],
+    "assignment_status": "assigned",
+    "record_status": "unresolved"
+  }
+}

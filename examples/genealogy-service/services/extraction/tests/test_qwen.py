@@ -130,10 +130,9 @@ def test_revision_groups_are_whole_and_separate():
     runtime, calls = client({"mentions": [], "facts": []})
     result = QwenExtractor(runtime).extract(source(text, "revision_list"))
     assert [record.label for record in result.records] == ["1", "2"]
-    inputs = [
-        body["messages"][1]["content"] for path, body in calls if path == "/v1/chat/completions"
-    ]
+    inputs = [str(payload) for payload in initial_prompts(calls)]
     assert len(inputs) == 2
+    assert len(prompts(calls)) == 4  # Empty extraction omitted explicit household members.
     assert "Марія" in inputs[0] and "Сидоровъ" not in inputs[0]
     assert "Сидоровъ" in inputs[1] and "Марія" not in inputs[1]
 
@@ -201,6 +200,16 @@ def prompts(calls):
     return [prompt_input(body) for path, body in calls if path == "/v1/chat/completions"]
 
 
+def initial_prompts(calls):
+    """Segmentation assertions inspect the first pass; Reviewer scopes are tested separately."""
+    return [
+        prompt_input(body)
+        for path, body in calls
+        if path == "/v1/chat/completions"
+        and "Дополнительная независимая проверка" not in body["messages"][0]["content"]
+    ]
+
+
 def reply_with_relatives(primary, relatives):
     mentions = [{"id": "person", "name": primary, "quote": primary}]
     facts = []
@@ -247,14 +256,15 @@ def test_two_births_with_same_child_name_and_multiple_godparents():
     runtime, calls = client(model)
     req = source(first + "\r\n\r\n" + second, page=4)
     result = QwenExtractor(runtime).extract(req)
-    assert [p["segments"] for p in prompts(calls)] == [[first], [second]]
+    assert [p["segments"] for p in initial_prompts(calls)] == [[first], [second]]
     assert [r.record_type for r in result.records] == ["birth", "birth"]
     assert len({m.id for m in result.mentions if m.original_text == "Николай"}) == 2
     assert [path for path, _ in calls] == [
         "/apply-template",
         "/tokenize",
         "/v1/chat/completions",
-    ] * 2
+    ] * 4
+    assert len(prompts(calls)) == 4  # The omitted birth dates select both records.
     for record, expected_father in zip(
         result.records, ("Пётръ Сидоровъ", "Иванъ Кузьминъ"), strict=True
     ):
@@ -268,7 +278,10 @@ def test_two_births_with_same_child_name_and_multiple_godparents():
             for ref in f.source_refs
         )
     rerun = QwenExtractor(runtime).extract(req)
-    assert rerun == result
+    assert rerun.model_dump(exclude={"reviews", "diagnostics"}) == result.model_dump(
+        exclude={"reviews", "diagnostics"}
+    )
+    assert rerun.diagnostics.review_calls == 0 and rerun.diagnostics.cache_hits == 2
     assert ExtractionResult.model_validate_json(result.model_dump_json()) == result
 
 
@@ -291,7 +304,7 @@ def test_two_marriages_same_date_and_similar_surnames_have_separate_guarantors()
 
     runtime, calls = client(model)
     result = QwenExtractor(runtime).extract(source("\n".join(entries)))
-    assert [p["segments"] for p in prompts(calls)] == [[entry] for entry in entries]
+    assert [p["segments"] for p in initial_prompts(calls)] == [[entry] for entry in entries]
     assert [r.record_type for r in result.records] == ["marriage", "marriage"]
     assert [f.value.original for f in result.facts if f.predicate == "spouse"] == [
         "Марія Попова",
@@ -326,7 +339,7 @@ def test_revision_household_preserves_three_generations_in_one_request():
     next_family = "Дворъ №6\n1. Глава двора: Андрей Акимовъ"
     runtime, calls = client({"mentions": [], "facts": []})
     result = QwenExtractor(runtime).extract(source(family + "\n" + next_family, "revision_list"))
-    assert [p["segments"] for p in prompts(calls)] == [[family], [next_family]]
+    assert [p["segments"] for p in initial_prompts(calls)] == [[family], [next_family]]
     assert [(r.label, r.record_type) for r in result.records] == [
         ("5", "household"),
         ("6", "household"),
@@ -351,8 +364,8 @@ def test_continuation_preserves_prior_page_reference_and_local_prompt(page, link
     prior, continued, following = a.records[0], *b.records
     assert "continues_on_next_page" in prior.issues
     assert continued.continued and following.label == "6"
-    assert [p["continued"] for p in prompts(calls)] == [False, True, False]
-    payloads = prompts(calls)
+    assert [p["continued"] for p in initial_prompts(calls)] == [False, True, False]
+    payloads = initial_prompts(calls)
     assert "Николай" not in str(payloads[1]) and "Григорий" not in str(payloads[1])
     assert "Крёстные: Анна и Семён" in str(payloads[1]["segments"])
     if linked:
@@ -403,7 +416,7 @@ def test_unassigned_prefix_and_review_required_start_do_not_expand_other_records
     )
     runtime, calls = client({"mentions": [], "facts": []})
     result = QwenExtractor(runtime).extract(source(text, fragments=[review_fragment]))
-    assert [p["segments"] for p in prompts(calls)] == [[first], [second]]
+    assert [p["segments"] for p in initial_prompts(calls)] == [[first], [second]]
     assert [r.uncertain for r in result.records] == [True, False, True, False]
     assert "unresolved_continuation" in result.records[0].issues
     assert "unassigned_record_text" in result.records[2].issues
@@ -433,7 +446,12 @@ def test_ambiguous_page_or_inline_boundary_is_retained_without_model_inference(t
     result = QwenExtractor(runtime).extract(source(text))
     (record,) = result.records
     assert record.uncertain and issue in record.issues
-    assert not calls and not result.mentions and not result.facts
+    assert not initial_prompts(calls) and not result.mentions and not result.facts
+    if issue == "no_reliable_record_boundary":
+        assert [p["segments"] for p in prompts(calls)] == [[line] for line in text.splitlines()]
+        assert len(result.reviews) == 2
+    else:
+        assert not calls
     assert any(ref.quote == text for ref in record.source_refs)
     assert all(
         ref.quote == text[span.start : span.end]
@@ -447,7 +465,7 @@ def test_standalone_date_after_paragraph_break_does_not_extend_prior_birth():
     last = "1 июля 1879 г. родился Николай"
     runtime, calls = client({"mentions": [], "facts": []})
     result = QwenExtractor(runtime).extract(source("\n\n".join((first, ambiguous, last))))
-    assert [p["segments"] for p in prompts(calls)] == [[first], [last]]
+    assert [p["segments"] for p in initial_prompts(calls)] == [[first], [last]]
     assert "unassigned_record_text" in result.records[1].issues
     assert any(ref.quote == ambiguous for ref in result.records[1].source_refs)
 
@@ -543,7 +561,7 @@ def test_death_entry_from_kozlovka_and_numbered_entry_keep_their_own_text():
     second = "№2 17 января 1911 г. умерла Марія Андреева Болтунова 61 год"
     runtime, calls = client({"mentions": [], "facts": []})
     result = QwenExtractor(runtime).extract(source(first + "\n" + second))
-    assert [p["segments"] for p in prompts(calls)] == [[first], [second]]
+    assert [p["segments"] for p in initial_prompts(calls)] == [[first], [second]]
     assert [r.record_type for r in result.records] == ["death", "death"]
     assert result.records[1].label == "2"
 
@@ -553,7 +571,7 @@ def test_bare_marker_of_another_event_does_not_absorb_dated_birth():
     birth = "27-го 1884 г. родился Василій"
     runtime, calls = client({"mentions": [], "facts": []})
     result = QwenExtractor(runtime).extract(source(marker + "\n" + birth))
-    assert [p["segments"] for p in prompts(calls)] == [[marker], [birth]]
+    assert [p["segments"] for p in initial_prompts(calls)] == [[marker], [birth]]
     assert [record.record_type for record in result.records] == ["marriage", "birth"]
 
 
@@ -681,11 +699,11 @@ def test_newspaper_list_with_inline_heading_and_descriptions_keeps_small_batches
     text = heading + " " + ";\n".join("; ".join(entries[i : i + 2]) for i in range(0, 8, 2))
     runtime, calls = client({"mentions": [], "facts": []})
     QwenExtractor(runtime).extract(source(text, "newspaper"))
-    assert [p["segments"] for p in prompts(calls)] == [
+    assert [p["segments"] for p in initial_prompts(calls)] == [
         [entry + ";" for entry in entries[:4]],
         [*(entry + ";" for entry in entries[4:7]), entries[7]],
     ]
-    assert all(p["headers"] == [heading] for p in prompts(calls))
+    assert all(p["headers"] == [heading] for p in initial_prompts(calls))
 
 
 def test_newspaper_scopes_headings_to_columns_and_withholds_detached_text():
@@ -801,8 +819,8 @@ def test_newspaper_notes_and_independent_http_error():
 
     runtime, calls = client(reply)
     result = QwenExtractor(runtime).extract(source(text, "newspaper"))
-    assert [p["segments"] for p in prompts(calls)] == [[first], [second]]
-    assert [p["headers"] for p in prompts(calls)] == [["ЗАМЕТКА"], ["ПИСЬМО"]]
+    assert [p["segments"] for p in initial_prompts(calls)] == [[first], [second]]
+    assert [p["headers"] for p in initial_prompts(calls)] == [["ЗАМЕТКА"], ["ПИСЬМО"]]
     assert [mention.original_text for mention in result.mentions] == ["Анна Фёдорова"]
     assert "qwen_unresolved_output" in result.records[0].issues
 

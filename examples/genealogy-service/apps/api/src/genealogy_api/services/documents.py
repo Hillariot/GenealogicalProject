@@ -273,7 +273,9 @@ class DocumentService:
 
                     await JobQueueService(
                         self.database, self.storage, self.settings
-                    ).create_in_session(session, document.id, automatic=True)
+                    ).create_in_session(
+                        session, document.id, automatic=True, reuse_user_id=author_id
+                    )
             await run_in_threadpool(self.storage.complete, staged)
             return result
         except BaseException:

@@ -73,6 +73,7 @@ class JobQueueService:
         automatic=False,
         input_version_ids=None,
         ocr_page_id=None,
+        reuse_user_id=None,
     ):
         kind = kind or (
             "integration"
@@ -97,10 +98,28 @@ class JobQueueService:
 
             document.source_id = stable_id("source", document_id)
         repository = QueueRepository(session)
+        from genealogy_api.models import User
+
+        actor = (
+            reuse_user_id if reuse_user_id is not None else getattr(self.database, "user_id", None)
+        )
+        user = await session.get(User, actor) if actor else None
+        actor = (
+            actor
+            if user is not None
+            and user.is_active
+            and user.role == "researcher"
+            and (document.visibility == "shared" or document.owner_id == actor)
+            else None
+        )
         active = await repository.active(document_id)
         if active:
             if not automatic:
                 raise ServiceError(409, "Document already has an active processing job")
+            if active.reuse_user_id != actor:
+                active.reuse_user_id = (
+                    None  # Mixed/unknown automatic principals cannot share reuse.
+                )
             if (
                 active.status == "running"
                 or active.ocr_page_id is not None
@@ -130,6 +149,7 @@ class JobQueueService:
                     await self._outbox(session, attempt, await repository.now())
             return active
         job = await ProcessingJobService(session).create(document_id, kind)
+        job.reuse_user_id = actor
         job.ocr_page_id = ocr_page_id
         if kind == "extraction":
             from genealogy_api.services.results import ResultService
@@ -207,6 +227,23 @@ class JobQueueService:
             )
             job = await repo.job(job.id)
             return self._dto(job)
+
+    async def reuse_principal(self, job_id, token):
+        from genealogy_api.models import User
+
+        async with self.database.transaction() as session:
+            job, _, _ = await self._owned(session, job_id, token)
+            document = await DocumentRepository(session).get(job.document_id)
+            user = await session.get(User, job.reuse_user_id) if job.reuse_user_id else None
+            if (
+                document is not None
+                and user is not None
+                and user.is_active
+                and user.role == "researcher"
+                and (document.visibility == "shared" or document.owner_id == user.id)
+            ):
+                return user.id
+            return None
 
     async def get(self, job_id):
         async with self.database.transaction() as session:
@@ -458,7 +495,13 @@ class JobQueueService:
                     session.flush()
                 )  # Retire the active unique-index entry before follow-up creation.
                 followup = await self._followup_kind(session, job)
-                await self.create_in_session(session, job.document_id, followup, automatic=True)
+                await self.create_in_session(
+                    session,
+                    job.document_id,
+                    followup,
+                    automatic=True,
+                    reuse_user_id=job.reuse_user_id,
+                )
             logger.info("Processing outcome job=%s code=%s", job.id, failure_code or "completed")
             return True
 

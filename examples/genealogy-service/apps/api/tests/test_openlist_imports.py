@@ -44,7 +44,7 @@ def test_migration_upgrades_b052_and_preserves_confirmed_review(empty_store):
         command.upgrade(cfg, "head")
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0014_a052_job_page_integrity"
+            == "0015_nlp_reuse_scope"
         )
         assert connection.scalar(text("SELECT status FROM openlist_reviews")) == "confirmed"
         assert {

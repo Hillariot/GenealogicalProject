@@ -66,6 +66,10 @@ def test_upgrade_retains_shared_documents_jobs_attempts_and_indexes(empty_store)
             connection.scalar(text("SELECT job_id FROM processing_job_attempts WHERE id='attempt'"))
             == "job"
         )
+        assert (
+            connection.scalar(text("SELECT reuse_user_id FROM processing_jobs WHERE id='job'"))
+            is None
+        )
         indexes = {index["name"] for index in inspect(connection).get_indexes("documents")}
         assert {
             "ix_documents_kind",
@@ -75,7 +79,7 @@ def test_upgrade_retains_shared_documents_jobs_attempts_and_indexes(empty_store)
         } <= indexes
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0014_a052_job_page_integrity"
+            == "0015_nlp_reuse_scope"
         )
         if engine.dialect.name == "sqlite":
             assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
@@ -151,4 +155,34 @@ def test_inconsistent_legacy_job_stops_upgrade_without_rewriting_history(empty_s
                 text("SELECT ocr_page_id FROM processing_jobs WHERE id='legacy-invalid'")
             )
             == "page-b"
+        )
+
+
+def test_0015_upgrade_from_0014_retains_legacy_job_without_reuse(empty_store):
+    engine = empty_store[0]
+    with engine.begin() as connection:
+        upgrade(connection, "0014_a052_job_page_integrity")
+        legacy_rows(connection)
+        connection.execute(
+            text(
+                "INSERT INTO processing_jobs(id,document_id,kind,ocr_page_id) "
+                "VALUES ('legacy-0014','a','recognition','page-a')"
+            )
+        )
+    with engine.begin() as connection:
+        upgrade(connection, "0015_nlp_reuse_scope")
+        upgrade(connection, "0015_nlp_reuse_scope")
+        assert connection.execute(
+            text(
+                "SELECT document_id,kind,ocr_page_id,reuse_user_id "
+                "FROM processing_jobs WHERE id='legacy-0014'"
+            )
+        ).one() == ("a", "recognition", "page-a", None)
+        assert connection.scalar(text("SELECT count(*) FROM nlp_response_cache")) == 0
+        assert {"snapshot_id", "payload", "expires_at"} <= {
+            column["name"] for column in inspect(connection).get_columns("nlp_response_cache")
+        }
+        assert (
+            connection.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0015_nlp_reuse_scope"
         )

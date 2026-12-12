@@ -79,6 +79,19 @@ class Settings(BaseSettings):
         default=None, ge=0, le=100, allow_inf_nan=False
     )
     qwen: QwenSettings = Field(default_factory=QwenSettings)
+    nlp_extraction_mode: Literal["standard", "hybrid"] = "standard"
+    nlp_page_timeout_seconds: float = Field(default=180, gt=0, le=86400, allow_inf_nan=False)
+    hybrid_max_reviews: int = Field(default=4, ge=0, le=32)
+    hybrid_min_batch_chars: int = Field(default=1000, ge=1, le=2000000)
+    hybrid_min_batch_units: int = Field(default=8, ge=2, le=10000)
+    nlp_hybrid_cache_enabled: bool = False
+    nlp_hybrid_memory_enabled: bool = False
+    nlp_model_revision: str | None = Field(default=None, max_length=256)
+    hybrid_max_memory_items: int = Field(default=256, ge=1, le=5000)
+    hybrid_max_memory_chars: int = Field(default=900, ge=64, le=4000)
+    nlp_cache_max_entries: int = Field(default=128, ge=1, le=1024)
+    nlp_cache_max_bytes: int = Field(default=1048576, ge=1024, le=16777216)
+    nlp_cache_ttl_seconds: int = Field(default=900, ge=1, le=86400)
     nlp_extraction_enabled: bool = False
     nlp_matching_enabled: bool = False
     auto_relationship_inference: bool = False
@@ -146,6 +159,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def processing_configuration(self):
+        if self.nlp_hybrid_cache_enabled or self.nlp_hybrid_memory_enabled:
+            if self.nlp_extraction_mode != "hybrid" or not (
+                self.nlp_model_revision and self.nlp_model_revision.strip()
+            ):
+                raise ValueError(
+                    "Hybrid reuse requires hybrid mode and an immutable NLP_MODEL_REVISION"
+                )
         if self.ocr_node_compare_engines:
             engines = [self.ocr_node_engine, *self.ocr_node_compare_engines]
             if len(engines) != len(set(engines)):

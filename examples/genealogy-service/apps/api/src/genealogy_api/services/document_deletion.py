@@ -191,6 +191,11 @@ class DocumentDeletionService:
         if entries:
             await session.execute(insert(DocumentPurgeScope), entries)
         # No unbounded cascades. Each predicate is derived from the selected document.
+        await session.execute(
+            delete(t["nlp_response_cache"]).where(
+                t["nlp_response_cache"].c.document_id == document_id
+            )
+        )
         plan = [
             ("search_mentions", "page_id", pages),
             ("search_text_chunks", "page_id", pages),

@@ -688,9 +688,11 @@ class ResultService:
                 reusable = await current_extraction(session, page_id, parent_id)
                 if reusable is not None:
                     _, _, saved = await self._load(session, reusable.id, context.document_id)
-                    if all(
+                    from genealogy_extraction.compatibility import semantic_result
+
+                    if semantic_result(saved["data"]) == semantic_result(payload["data"]) and all(
                         saved.get(key) == payload.get(key)
-                        for key in ("data", "page_snapshot", "source_snapshot")
+                        for key in ("page_snapshot", "source_snapshot")
                     ):
                         await self.queue._owned(session, context.job_id, context.execution_token)
                         return saved
