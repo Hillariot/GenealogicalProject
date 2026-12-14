@@ -3,6 +3,8 @@
 import re
 from calendar import monthrange
 from collections.abc import Iterator
+from functools import lru_cache
+from itertools import product
 from unicodedata import normalize
 
 from genealogy_extraction.core import MONTHS, Uncertain
@@ -47,6 +49,51 @@ def normalized_name(text):
     return " ".join(re.sub(r"\bI(?=[а-яё])", "И", value, flags=re.I).split())
 
 
+@lru_cache(maxsize=1)
+def _russian_morphology():
+    from pymorphy3 import MorphAnalyzer
+
+    return MorphAnalyzer()
+
+
+def display_name(text):
+    """Choose one dictionary-backed reading with matching case, gender and name roles."""
+    fallback = normalized_name(text)
+    words = fallback.split()
+    if len(words) not in {2, 3} or not all(
+        re.fullmatch(r"[А-ЯЁ][а-яё]{1,}", word) for word in words
+    ):
+        return fallback
+    try:
+        analyzer = _russian_morphology()
+    except ImportError as exc:
+        raise ValueError("Inflected-name normalization requires the morphology extra") from exc
+    readings = []
+    for word in words:
+        readings.append(
+            {
+                (role, parsed.tag.case, parsed.tag.gender, nominative.word.capitalize())
+                for parsed in analyzer.parse(word)
+                if parsed.is_known and parsed.tag.number == "sing" and parsed.tag.gender
+                for role in ("Name", "Patr", "Surn")
+                if role in parsed.tag
+                if (nominative := parsed.inflect({"nomn", "sing", parsed.tag.gender}))
+                and nominative.tag.gender == parsed.tag.gender
+            }
+        )
+    # One first name, one surname and, when present, one patronymic. Keep the
+    # source's ordering and never use this display field for occurrence lookup.
+    roles = {"Name", "Surn"} | ({"Patr"} if len(words) == 3 else set())
+    options = {
+        " ".join(form for _, _, _, form in reading)
+        for reading in product(*readings)
+        if {role for role, _, _, _ in reading} == roles
+        and len({case for _, case, _, _ in reading}) == 1
+        and len({gender for _, _, gender, _ in reading}) == 1
+    }
+    return next(iter(options)) if len(options) == 1 else fallback
+
+
 def name_key(text):
     return normalized_name(text).casefold().replace("ё", "е").replace("‐", "-")
 
@@ -74,6 +121,19 @@ def name_spans(quote, name) -> Iterator[tuple[int, int]]:
             continue
         start, end = tokens[i].start(), tokens[i + len(target) - 1].end()
         if joined(quote, tokens[i : i + len(target)]):
+            yield start, end
+
+
+def inflected_spans(quote, name):
+    """Match an entire nominative proposal to one grammatical form in its exact quote."""
+    words = name.split()
+    if len(words) not in {2, 3} or not all(re.fullmatch(r"[А-ЯЁ][а-яё]+", w) for w in words):
+        return
+    tokens = list(NAME_TOKEN.finditer(quote))
+    for index in range(len(tokens) - len(words) + 1):
+        start, end = tokens[index].start(), tokens[index + len(words) - 1].end()
+        raw = quote[start:end]
+        if name_key(display_name(raw)) == name_key(name):
             yield start, end
 
 

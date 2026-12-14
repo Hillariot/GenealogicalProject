@@ -6,7 +6,7 @@ from threading import RLock
 
 from genealogy_extraction.hybrid.hybrid_prompts import DOCUMENT_EXTENSIONS
 from genealogy_extraction.hybrid.hybrid_prompts import NEWSPAPER_EXTENSION as NEWSPAPER_EXTENSION
-from genealogy_extraction.qwen_extraction import QwenExtractor
+from genealogy_extraction.qwen_extraction import QwenExtractor, prose_scope
 
 # Detection only: never rewrite source names automatically.
 INSTITUTION_PREFIX = re.compile(
@@ -112,6 +112,7 @@ class HybridQwenExtractor(QwenExtractor):
         selected = (
             budget
             if first.issues
+            or (getattr(self.client.settings, "staged_prose", False) and prose_scope(request, unit))
             else getattr(
                 self, "_supplementary_budget", ReviewBudget(self.max_reviews, parent=budget)
             )

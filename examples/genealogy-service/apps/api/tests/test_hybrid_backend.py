@@ -605,7 +605,8 @@ def test_document_memory_cannot_supply_a_missing_source_date(hybrid):
     reuse_settings(hybrid)
     hybrid.ocr_texts = [backend.TEXT, backend.NAME + " отмечен в списке."]
     doc = backend.document(hybrid, count=2, replay=False, kind="metric_book")
-    backend.start(hybrid, doc)
+    job = backend.start(hybrid, doc, completed=False)
+    assert job["attempts"][0]["failure_code"] == "EXTRACTION_PARTIAL"
     pages = [
         a["payload"]["data"]
         for a in backend.artifacts(hybrid, doc)["artifacts"]

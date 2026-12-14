@@ -3,9 +3,11 @@
 import copy
 import hashlib
 import json
+import re
 from collections import OrderedDict
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from math import ceil
 from threading import Lock
 from time import monotonic
 
@@ -45,6 +47,11 @@ class ReviewBudget:
             or not 0 <= self.used <= self.limit
         ):
             raise ValueError("Review budget requires nonnegative integer limits and usage")
+
+    @property
+    def remaining(self):
+        own = self.limit - self.used
+        return own if self.parent is None else min(own, self.parent.remaining)
 
     @property
     def exhausted(self):
@@ -144,3 +151,22 @@ def review_key(
         else vars(settings),
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def review_weights(requests):
+    """A prior for allocating the job cap before actual verified findings are known."""
+    cue = re.compile(
+        r"\b(?:родил\w+|отец|мать|сын|дочь|брак\w*|поженились|урожденная|фамили\w+)\b|[?�]",
+        re.I,
+    )
+    return [
+        max(1, ceil(len(request.text) / 1500)) + min(20, len(cue.findall(request.text)))
+        for request in requests
+    ]
+
+
+def page_budget(shared, weight, remaining_weight):
+    """Unused reservations stay available to later pages, including after a cache hit."""
+    if shared.exhausted:
+        return shared
+    return ReviewBudget(ceil(shared.remaining * weight / remaining_weight), parent=shared)

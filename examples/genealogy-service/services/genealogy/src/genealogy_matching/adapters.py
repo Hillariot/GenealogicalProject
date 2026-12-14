@@ -11,24 +11,50 @@ if TYPE_CHECKING:
     from genealogy_extraction import ExtractionResult
 
 
-def _proves_prose_relation(request, fact, span, subject, target, mentions, spans):
+def _prose_units(result):
+    from genealogy_extraction.qwen_extraction import (
+        PROSE_WINDOW_PREFIX,
+        narrative_units,
+        prose_scope,
+    )
+    from genealogy_extraction.segmentation import record_units
+
+    request = result.request
+    if request.document_type == "newspaper" or request.structure is not None:
+        return []
+    markers = [s for s in result.limitations if s.startswith(PROSE_WINDOW_PREFIX)]
+    if not markers:
+        if result.records or request.document_type not in {None, "other"}:
+            return []
+        units = record_units(request)
+        return units if len(units) == 1 and units[0].part is None else []
+    # The stored window size permits reconstruction only. No supplied span
+    # or label is trusted to override a column, header or archival boundary.
+    size = markers[0].removeprefix(PROSE_WINDOW_PREFIX)
+    if len(markers) != 1 or not (
+        size.isascii() and size.isdigit() and len(size) <= 4 and 180 <= int(size) <= 3200
+    ):
+        return []
+    return [u for u in narrative_units(request, int(size)) if prose_scope(request, u)]
+
+
+def _proves_prose_relation(request, fact, span, subject, target, mentions, spans, units):
     """No archival record wrapper is emitted for ordinary continuous text."""
     from genealogy_extraction.core import identifier
     from genealogy_extraction.qwen_evidence import EvidenceError, RecordProof, source_ref
-    from genealogy_extraction.qwen_extraction import ModelFact
-    from genealogy_extraction.segmentation import record_units
+    from genealogy_extraction.qwen_extraction import ModelFact, project_fact
 
-    if request.document_type not in {None, "other"} or request.structure is not None:
-        return False
     quote = request.text[span.start : span.end]
     if fact.source_refs != [source_ref(request, quote)]:
         return False
-    units = record_units(request)
-    if len(units) != 1 or units[0].part is not None:
+    covering = [
+        unit
+        for unit in units
+        if any(low <= span.start < span.end <= high for low, high in unit.ranges)
+    ]
+    if len(covering) != 1:
         return False
-    unit = units[0]
-    if not any(low <= span.start < span.end <= high for low, high in unit.ranges):
-        return False
+    unit = covering[0]
     for mid in (subject, target):
         anchor = spans[mid]
         if (
@@ -48,8 +74,15 @@ def _proves_prose_relation(request, fact, span, subject, target, mentions, spans
     try:
         # Projection can legitimately expand the final evidence; verify the
         # source again instead of inferring an ID from the relative's name.
-        _, low, high = proof.verify(item, mentions[subject], mentions[target], span.start, span.end)
-        return (low, high) == (span.start, span.end)
+        _, (verified, projected_span) = project_fact(
+            request, unit, item, mentions[subject], mentions[target], proof, span.start, span.end
+        )
+        return (
+            projected_span == span
+            and verified.id == fact.id
+            and verified.value == fact.value
+            and set(verified.depends_on_ids) == set(fact.depends_on_ids)
+        )
     except EvidenceError:
         return False
 
@@ -85,6 +118,8 @@ def from_extraction(
     facts = []
     mention_by_id = {m.id: m for m in parsed.mentions}
     spans = {s.entity_id: s for s in parsed.spans}
+    prose_units = None
+    archived = {mid for record in parsed.records for mid in record.mention_ids}
     for fact in parsed.facts:
         data = fact.model_dump()
         # EXT-04 explicitly records the target occurrence as a dependency. Never
@@ -97,6 +132,8 @@ def from_extraction(
             target = targets.pop()
             scope = [r for r in parsed.records if {fact.subject_id, target} <= set(r.mention_ids)]
             span = spans[fact.id]
+            if not scope and prose_units is None:
+                prose_units = _prose_units(parsed)
             if (
                 fact.value.value == mention_by_id[target].name.original
                 and all(
@@ -105,9 +142,10 @@ def from_extraction(
                 )
                 and (
                     len(scope) == 1
-                    or not parsed.records
+                    or not scope
+                    and not {fact.subject_id, target} & archived
                     and _proves_prose_relation(
-                        req, fact, span, fact.subject_id, target, mention_by_id, spans
+                        req, fact, span, fact.subject_id, target, mention_by_id, spans, prose_units
                     )
                 )
             ):

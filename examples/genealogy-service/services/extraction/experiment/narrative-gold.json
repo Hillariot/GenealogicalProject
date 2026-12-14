@@ -1,0 +1,409 @@
+{
+  "source_id": "invented-prose",
+  "review": "manual_source_review",
+  "source": "synthetic Russian prose, occurrence-level annotation",
+  "cases": [
+    {
+      "id": "family-notes",
+      "document_id": "family-notes",
+      "document_type": "metric_book",
+      "text": "У Ивана Орлова и Анны Орловой родилась дочь Дарья Орлова.\n\nДарья Сергеевна и Алексей Берегов поженились.",
+      "coverage": [
+        "mention",
+        "birth_date",
+        "death_date",
+        "marriage_date",
+        "parent",
+        "child",
+        "father",
+        "mother",
+        "spouse",
+        "sibling",
+        "maiden_surname",
+        "married_surname",
+        "birth_place",
+        "residence",
+        "origin_place",
+        "death_place"
+      ],
+      "mentions": [
+        "Ивана Орлова",
+        "Анны Орловой",
+        "Дарья Орлова",
+        "Дарья Сергеевна",
+        "Алексей Берегов"
+      ],
+      "facts": [
+        [
+          "parent",
+          "Дарья Орлова",
+          "Ивана Орлова",
+          "exact"
+        ],
+        [
+          "parent",
+          "Дарья Орлова",
+          "Анны Орловой",
+          "exact"
+        ],
+        [
+          "spouse",
+          "Дарья Сергеевна",
+          "Алексей Берегов",
+          "exact"
+        ]
+      ],
+      "person_groups": [
+        [
+          "Ивана Орлова"
+        ],
+        [
+          "Анны Орловой"
+        ],
+        [
+          "Дарья Орлова"
+        ],
+        [
+          "Дарья Сергеевна"
+        ],
+        [
+          "Алексей Берегов"
+        ]
+      ]
+    },
+    {
+      "id": "biography",
+      "document_id": "biography",
+      "document_type": "other",
+      "text": "Михаил Фёдоров родился 2 мая 1904 года. Елизавета Котова проживала в Самаре.",
+      "coverage": [
+        "mention",
+        "birth_date",
+        "death_date",
+        "marriage_date",
+        "parent",
+        "child",
+        "father",
+        "mother",
+        "spouse",
+        "sibling",
+        "maiden_surname",
+        "married_surname",
+        "birth_place",
+        "residence",
+        "origin_place",
+        "death_place",
+        "surname"
+      ],
+      "mentions": [
+        "Михаил Фёдоров",
+        "Елизавета Котова"
+      ],
+      "facts": [
+        [
+          "birth_date",
+          "Михаил Фёдоров",
+          "1904-05-02",
+          "exact"
+        ],
+        [
+          "residence",
+          "Елизавета Котова",
+          "Самаре",
+          "exact"
+        ],
+        [
+          "surname",
+          "Михаил Фёдоров",
+          "Фёдоров",
+          "exact"
+        ],
+        [
+          "surname",
+          "Елизавета Котова",
+          "Котова",
+          "exact"
+        ]
+      ],
+      "person_groups": [
+        [
+          "Михаил Фёдоров"
+        ],
+        [
+          "Елизавета Котова"
+        ]
+      ]
+    },
+    {
+      "id": "letter",
+      "document_id": "letter",
+      "document_type": "other",
+      "text": "Пишу из деревни. Надежда Соколова в девичестве Климова.\n\nСергей Климов — отец Надежды Климовой.",
+      "coverage": [
+        "mention",
+        "birth_date",
+        "death_date",
+        "marriage_date",
+        "parent",
+        "child",
+        "father",
+        "mother",
+        "spouse",
+        "sibling",
+        "maiden_surname",
+        "married_surname",
+        "birth_place",
+        "residence",
+        "origin_place",
+        "death_place"
+      ],
+      "mentions": [
+        "Надежда Соколова",
+        "Сергей Климов",
+        "Надежды Климовой"
+      ],
+      "facts": [
+        [
+          "maiden_surname",
+          "Надежда Соколова",
+          "Климова",
+          "exact"
+        ],
+        [
+          "father",
+          "Надежды Климовой",
+          "Сергей Климов",
+          "exact"
+        ]
+      ],
+      "person_groups": [
+        [
+          "Надежда Соколова"
+        ],
+        [
+          "Сергей Климов"
+        ],
+        [
+          "Надежды Климовой"
+        ]
+      ]
+    },
+    {
+      "id": "registry",
+      "document_id": "registry",
+      "document_type": "other",
+      "text": "После свадьбы Лидия Волкова носила фамилию Селезнёва. Фёдор Левин женился на Ольге Мироновой.",
+      "coverage": [
+        "mention",
+        "birth_date",
+        "death_date",
+        "marriage_date",
+        "parent",
+        "child",
+        "father",
+        "mother",
+        "spouse",
+        "sibling",
+        "maiden_surname",
+        "married_surname",
+        "birth_place",
+        "residence",
+        "origin_place",
+        "death_place"
+      ],
+      "mentions": [
+        "Лидия Волкова",
+        "Фёдор Левин",
+        "Ольге Мироновой"
+      ],
+      "facts": [
+        [
+          "married_surname",
+          "Лидия Волкова",
+          "Селезнёва",
+          "exact"
+        ],
+        [
+          "spouse",
+          "Фёдор Левин",
+          "Ольге Мироновой",
+          "exact"
+        ]
+      ],
+      "person_groups": [
+        [
+          "Лидия Волкова"
+        ],
+        [
+          "Фёдор Левин"
+        ],
+        [
+          "Ольге Мироновой"
+        ]
+      ]
+    },
+    {
+      "id": "namesakes",
+      "document_id": "namesakes",
+      "document_type": "other",
+      "text": "Алексей Рогов родился 1892 года.\n\nАлексей Рогов родился 1913 года.",
+      "coverage": [
+        "mention",
+        "birth_date",
+        "death_date",
+        "marriage_date",
+        "parent",
+        "child",
+        "father",
+        "mother",
+        "spouse",
+        "sibling",
+        "maiden_surname",
+        "married_surname",
+        "birth_place",
+        "residence",
+        "origin_place",
+        "death_place"
+      ],
+      "mentions": [
+        [
+          "Алексей Рогов",
+          0
+        ],
+        [
+          "Алексей Рогов",
+          34
+        ]
+      ],
+      "facts": [
+        [
+          "birth_date",
+          [
+            "Алексей Рогов",
+            0
+          ],
+          "1892",
+          "exact"
+        ],
+        [
+          "birth_date",
+          [
+            "Алексей Рогов",
+            34
+          ],
+          "1913",
+          "exact"
+        ]
+      ],
+      "person_groups": [
+        [
+          [
+            "Алексей Рогов",
+            0
+          ]
+        ],
+        [
+          [
+            "Алексей Рогов",
+            34
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "negative",
+      "document_id": "negative",
+      "document_type": "other",
+      "text": "Григорий Кузнецов и Варвара Кузнецова жили рядом. Возможно, Николай Власов — отец Бориса Власова.",
+      "coverage": [
+        "mention",
+        "birth_date",
+        "death_date",
+        "marriage_date",
+        "parent",
+        "child",
+        "father",
+        "mother",
+        "spouse",
+        "sibling",
+        "maiden_surname",
+        "married_surname",
+        "birth_place",
+        "residence",
+        "origin_place",
+        "death_place"
+      ],
+      "mentions": [
+        "Григорий Кузнецов",
+        "Варвара Кузнецова",
+        "Николай Власов",
+        "Бориса Власова"
+      ],
+      "facts": [],
+      "person_groups": [
+        [
+          "Григорий Кузнецов"
+        ],
+        [
+          "Варвара Кузнецова"
+        ],
+        [
+          "Николай Власов"
+        ],
+        [
+          "Бориса Власова"
+        ]
+      ]
+    },
+    {
+      "id": "memoir",
+      "document_id": "memoir",
+      "document_type": "other",
+      "text": "Зинаида Ларина родилась в Туле. Иннокентий Зорин умер 1941 года.",
+      "coverage": [
+        "mention",
+        "birth_date",
+        "death_date",
+        "marriage_date",
+        "parent",
+        "child",
+        "father",
+        "mother",
+        "spouse",
+        "sibling",
+        "maiden_surname",
+        "married_surname",
+        "birth_place",
+        "residence",
+        "origin_place",
+        "death_place"
+      ],
+      "mentions": [
+        "Зинаида Ларина",
+        "Иннокентий Зорин"
+      ],
+      "facts": [
+        [
+          "birth_place",
+          "Зинаида Ларина",
+          "Туле",
+          "exact"
+        ],
+        [
+          "death_date",
+          "Иннокентий Зорин",
+          "1941",
+          "exact"
+        ]
+      ],
+      "person_groups": [
+        [
+          "Зинаида Ларина"
+        ],
+        [
+          "Иннокентий Зорин"
+        ]
+      ]
+    }
+  ]
+}

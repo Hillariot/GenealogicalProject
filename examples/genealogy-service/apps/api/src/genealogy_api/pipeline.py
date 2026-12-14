@@ -17,9 +17,9 @@ from genealogy_extraction.qwen import (
     QwenUnavailable,
     qwen_client,
 )
-from genealogy_extraction.qwen_extraction import EXTRACTOR, QwenExtractor
+from genealogy_extraction.qwen_extraction import EXTRACTOR, PARTIAL_NOTICE, QwenExtractor
 from genealogy_extraction.records import link_continuations
-from genealogy_extraction.review_runtime import ReviewBudget
+from genealogy_extraction.review_runtime import ReviewBudget, page_budget, review_weights
 from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.local import LocalStorage
@@ -84,6 +84,12 @@ def hybrid_signature(settings):
         f"reviews={settings.hybrid_max_reviews}; "
         f"batch_chars={settings.hybrid_min_batch_chars}; "
         f"batch_units={settings.hybrid_min_batch_units}"
+    )
+
+
+def incomplete_extraction(result):
+    return any(r.status != "completed" for r in result.reviews) or any(
+        limitation.startswith(PARTIAL_NOTICE) for limitation in result.limitations
     )
 
 
@@ -169,7 +175,9 @@ class CancellableNLPClient:
         return result
 
 
-async def bounded_extract_page(request, previous, settings, review_budget=None, reuse_page=None):
+async def bounded_extract_page(
+    request, previous, settings, review_budget=None, reuse_page=None, resume_from=None
+):
     from genealogy_extraction.compatibility import processing_fingerprint
 
     processing_fingerprint(settings)
@@ -186,6 +194,7 @@ async def bounded_extract_page(request, previous, settings, review_budget=None, 
                 cancelled=cancelled,
                 review_budget=review_budget,
                 reuse_page=reuse_page,
+                resume_from=resume_from,
             ),
             timeout=settings.nlp_page_timeout_seconds,
         )
@@ -202,12 +211,23 @@ async def bounded_extract_page(request, previous, settings, review_budget=None, 
 
 
 def extract_page(
-    request, previous=None, *, settings, cancelled=None, review_budget=None, reuse_page=None
+    request,
+    previous=None,
+    *,
+    settings,
+    cancelled=None,
+    review_budget=None,
+    reuse_page=None,
+    resume_from=None,
 ):
     provider = extraction_provider(settings)
     if cancelled is not None and isinstance(provider, QwenExtractor):
         provider.client = CancellableNLPClient(provider.client, cancelled)
     provider.review_budget = review_budget
+    if resume_from is not None:
+        if not compatible_extraction(resume_from.model_dump(mode="json"), settings):
+            raise QwenInvalidOutput("NLP checkpoint settings differ")
+        provider.resume_from = resume_from
     try:
         if reuse_page is None:
             result = provider.extract(request)
@@ -503,29 +523,44 @@ async def process(context):
         from genealogy_api.reuse_session import DocumentReuse
 
         document_reuse = DocumentReuse(context, settings, requests)
+        weights = review_weights(requests) if settings.qwen.staged_prose else [1] * len(requests)
+        remaining_weight = sum(weights)
         try:
-            for request in requests:
+            for request, weight in zip(requests, weights, strict=True):
+                allocation = (
+                    page_budget(review_budget, weight, remaining_weight)
+                    if settings.qwen.staged_prose
+                    else review_budget
+                )
+                remaining_weight -= weight
                 page_id = request.page_id
                 version = request.input_version_id
                 await context.report_stage("extraction")
                 existing = await results.published(
                     context, page_id, "extraction", parent_id=version
                 )
+                resume_from = None
                 # When an earlier page recovers, a continuation can acquire new evidence.
                 if (
                     existing
                     and compatible_extraction(existing["data"], settings)
                     and compatible_continuation(existing["data"], previous)
                 ):
-                    previous = ExtractionResult.model_validate(existing["data"])
-                    document_reuse.remember(previous)
-                    if previous.extractor != EXTRACTOR:
-                        extracted_ids.append(page_id)
-                    continue
+                    saved = ExtractionResult.model_validate(existing["data"])
+                    if saved.request != request:
+                        raise IncompleteExtraction()
+                    if incomplete_extraction(saved):
+                        resume_from = saved
+                    else:
+                        previous = saved
+                        document_reuse.remember(previous)
+                        if previous.extractor != EXTRACTOR:
+                            extracted_ids.append(page_id)
+                        continue
                 reuse_page = await document_reuse.page()
                 try:
                     extracted = await bounded_extract_page(
-                        request, previous, settings, review_budget, reuse_page
+                        request, previous, settings, allocation, reuse_page, resume_from
                     )
                 except Exception as exc:
                     # Publication/DB/fencing errors remain outside this boundary. A failed
@@ -554,6 +589,8 @@ async def process(context):
                 data = extracted.model_dump(mode="json")
                 if not existing or data != existing["data"]:
                     await results.publish(context, page_id, "extraction", data, parent_id=version)
+                if incomplete_extraction(extracted):
+                    extraction_failed = extraction_failed or IncompleteExtraction()
                 previous = extracted
                 document_reuse.remember(extracted)
                 if extracted.extractor != EXTRACTOR:
