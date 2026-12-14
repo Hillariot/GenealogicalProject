@@ -54,6 +54,17 @@ MESSAGES = {
     "source_uncertainty": "Структура выбранной записи содержит неопределённость.",
 }
 PERSON_AFTER_ROLE = re.compile(r"[\s:—–,\-]*(?:" + CAPITAL_NAME + r"|[А-ЯЁѢІѲѴ]\.)")
+# Only a trigger to spend a bounded review call, never relationship evidence.
+PROSE_RELATION_CUE = re.compile(
+    r"\b(?:отец|отцом|мать|матерью|родитель|родителем|родился|родилась|"
+    r"поженились|вступил[аи]? в брак|женат|замужем)\b"
+)
+
+
+def has_prose_relation_hint(text, view):
+    return bool(PROSE_RELATION_CUE.search(view) and len(re.findall(CAPITAL_NAME, text)) >= 4)
+
+
 DAMAGE = re.compile(r"�|\?{1,}|[А-Яа-яЁёѢѣІіѲѳѴѵ][0-9][А-Яа-яЁёѢѣІіѲѳѴѵ]")
 ISO = re.compile(r"\d{4}(?:-\d{2}){0,2}")
 # Keep both source and response bounded before invoking the client's exact token preflight.
@@ -156,7 +167,10 @@ def select_review(request, unit, projection):
                 for m in candidates
             )
             or uncovered_role_name
-            or ((role_name or event_name) and not members)
+            or (
+                (role_name or event_name or has_prose_relation_hint(field.text, field.shadow))
+                and not members
+            )
         ):
             add("missing_person", field.start, field.end, missing=True)
         relevant = bool(
@@ -190,6 +204,19 @@ def select_review(request, unit, projection):
                 and not proof.roles[mid]
                 and not DATE_CUES.search(field.shadow)
                 and not any(f.subject_id == mid for f in facts)
+                and not (
+                    unit.part is None
+                    and re.fullmatch(
+                        CAPITAL_NAME + r"(?:[ \t]+" + CAPITAL_NAME + r"){1,2}",
+                        mention.original_text,
+                    )
+                    and any(
+                        f.predicate in {"father", "mother", "parent", "child", "spouse"}
+                        and mid in f.depends_on_ids
+                        and f.subject_id != mid
+                        for f in facts
+                    )
+                )
             ):
                 add("suspicious_person", field.start, field.end, [mid])
         # A supported approximate or partial date is complete as written, not a reason by itself.
@@ -331,7 +358,12 @@ def review_fragments(request, unit):
             text = request.text[low:high]
             view = source_view(text)
             role = ROLE_LABEL.match(view)
-            if len(text) <= 1500 and (NAME.search(text) or role or DATE_CUES.search(view)):
+            if len(text) <= 1500 and (
+                NAME.search(text)
+                or role
+                or DATE_CUES.search(view)
+                or has_prose_relation_hint(text, view)
+            ):
                 yield RecordUnit([(low, high)])
 
 

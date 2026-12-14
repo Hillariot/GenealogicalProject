@@ -88,6 +88,15 @@ class CollectionCandidateSource:
         names.extend(
             self.normalizer.normalize(v.original) for v in record.record.mention.alternative_names
         )
+        names.extend(
+            self.normalizer.normalize(f.value.original, component="surname")
+            for f in record.record.facts
+            if f.predicate in {"maiden_surname", "married_surname"}
+            and f.value.precision == "exact"
+            and not f.contradicts_ids
+            and f.value.original
+            and len(f.value.original) <= 120
+        )
         for name in names:
             for variant in name.variants:
                 for token in variant.value.split():

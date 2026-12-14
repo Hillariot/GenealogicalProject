@@ -180,6 +180,15 @@ class NLPDiagnostics(Model):
     completion_tokens: int | None = None
     preflight_tokens: int | None = None
     generation_seconds: float | None = None
+    # Totals include primary, Reviewer and batches; legacy fields remain Reviewer-only.
+    total_generation_calls: int | None = None
+    total_generation_seconds: float | None = None
+    total_preflight_seconds: float | None = None
+    total_prompt_tokens: int | None = None
+    total_completion_tokens: int | None = None
+    requested_model: str | None = None
+    reported_models: list[str] | None = None
+    model_revision: str | None = None
 
 
 class ExtractionResult(Model):
@@ -192,6 +201,7 @@ class ExtractionResult(Model):
         "natasha-facts-1.0",
         "historical-records-1.0",
         "qwen3-8b-1.0",
+        "qwen-1.0",
     ] = "explicit-rules-0.1"
     mentions: list[PersonMention]
     facts: list[FactAssertion]

@@ -44,7 +44,7 @@ CONFUSABLES = str.maketrans(
 )
 CONSONANTS = "бвгджзйклмнпрстфхцчшщ"
 MAX_NAME_LENGTH = 512
-NORMALIZER_VERSION = "ru-search-0.3"
+NORMALIZER_VERSION = "ru-search-0.4"
 MAX_VARIANTS = 32
 
 
@@ -548,9 +548,12 @@ class RussianNameNormalizer:
         left: str | None,
         right: str | None,
         component: Literal["full", "surname", "given_name", "patronymic"],
+        *,
+        left_parts: NameParts | None = None,
+        right_parts: NameParts | None = None,
     ) -> ComponentComparison:
-        a = self.normalize(left, component=component)
-        b = self.normalize(right, component=component)
+        a = self.normalize(left, component=component, parts=left_parts)
+        b = self.normalize(right, component=component, parts=right_parts)
 
         def result(kind, score=None, *reasons):
             return ComponentComparison(
@@ -566,6 +569,18 @@ class RussianNameNormalizer:
                 1.0,
                 "Equality of spelling is not equality of people",
             )
+        if component == "full" and not damage:
+            aa, bb = a.key.split(), b.key.split()
+            if (
+                len(aa) == len(bb) >= 2
+                and any(re.search(r"(?<![А-ЯЁа-яё])[А-ЯЁ]\.", raw or "") for raw in (left, right))
+                and any(x == y and len(x) >= 2 for x, y in zip(aa, bb, strict=True))
+                and all(
+                    x == y or len(x) == 1 and y.startswith(x) or len(y) == 1 and x.startswith(y)
+                    for x, y in zip(aa, bb, strict=True)
+                )
+            ):
+                return result("abbreviation", None, "Aligned initials are not identity evidence")
         if component == "full" and (
             set(a.key.split()) < set(b.key.split()) or set(b.key.split()) < set(a.key.split())
         ):
@@ -642,7 +657,7 @@ class RussianNameNormalizer:
     ) -> NameComparison:
         lp, rp = left_parts or NameParts(), right_parts or NameParts()
         return NameComparison(
-            full=self._compare(left, right, "full"),
+            full=self._compare(left, right, "full", left_parts=lp, right_parts=rp),
             surname=self._compare(lp.surname, rp.surname, "surname"),
             given_name=self._compare(lp.given_name, rp.given_name, "given_name"),
             patronymic=self._compare(lp.patronymic, rp.patronymic, "patronymic"),

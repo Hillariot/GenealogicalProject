@@ -150,6 +150,14 @@ def plan_batches(
     return batches
 
 
+def omitted_all_people(request, unit, projection):
+    from genealogy_extraction.reviewer import select_review
+
+    return not projection.mentions and any(
+        f.code == "missing_person" for f in select_review(request, unit, projection)
+    )
+
+
 def extract_batch(client, request, batch):
 
     if not 1 <= len(batch) <= 4:
@@ -236,6 +244,11 @@ mentions и facts.
     from genealogy_extraction.hybrid.hybrid_reuse import HybridReuseSession
 
     if isinstance(client, HybridReuseSession):
-        client.accept(not any(result.issues for result in results.values()))
+        client.accept(
+            not any(
+                result.issues or omitted_all_people(request, by_id[rid], result)
+                for rid, result in results.items()
+            )
+        )
 
     return results

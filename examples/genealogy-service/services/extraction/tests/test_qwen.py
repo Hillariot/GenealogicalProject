@@ -159,7 +159,9 @@ def test_unavailable_inference_uses_bounded_retries(reply):
     runtime, calls = client(reply, retries=1)
     with pytest.raises(QwenUnavailable):
         QwenExtractor(runtime).extract(source("Запись №1. Рождение\nМарія"))
-    assert [path for path, _ in calls].count("/v1/chat/completions") == 2
+    # A completed transient HTTP rejection may be retried; a silent read timeout
+    # does not prove that the server stopped the first generation.
+    assert [path for path, _ in calls].count("/v1/chat/completions") == (1 if reply is None else 2)
 
 
 def test_large_record_stops_before_inference():

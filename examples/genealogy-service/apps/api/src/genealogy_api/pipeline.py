@@ -100,11 +100,35 @@ def compatible_extraction(data, settings):
     )
 
 
+def continuation_marker(previous):
+    """Reuse a continuation only under the exact same preceding evidence."""
+    import hashlib
+    import json
+
+    from genealogy_extraction.compatibility import semantic_result
+
+    data = semantic_result(previous.model_dump(mode="json")) if previous else None
+    if data:
+        # The previous page's evidence already includes its own resolved links.
+        data["limitations"] = [
+            x for x in data["limitations"] if not x.startswith("NLP continuation parent:")
+        ]
+    raw = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return "NLP continuation parent: " + hashlib.sha256(raw.encode()).hexdigest()
+
+
+def compatible_continuation(data, previous):
+    return not any(record["continued"] for record in data.get("records", [])) or (
+        continuation_marker(previous) in data.get("limitations", [])
+    )
+
+
 class CancellableNLPClient:
     """Stop subsequent model calls when the awaiting page/job has been cancelled.
 
-    An in-flight HTTP operation retains Qwen's bounded transport timeouts. Its
-    late result is discarded and can never publish artifacts from this thread.
+    The client checks cancellation between preflight phases and HTTP body
+    chunks. A silent socket still relies on the transport timeout. Late
+    results are discarded and can never publish artifacts from this thread.
     """
 
     def __init__(self, client, cancelled):
@@ -150,8 +174,10 @@ async def bounded_extract_page(request, previous, settings, review_budget=None, 
 
     processing_fingerprint(settings)
     cancelled = Event()
+    started = monotonic()
+    outcome = "interrupted"
     try:
-        return await asyncio.wait_for(
+        result = await asyncio.wait_for(
             asyncio.to_thread(
                 extract_page,
                 request,
@@ -163,12 +189,16 @@ async def bounded_extract_page(request, previous, settings, review_budget=None, 
             ),
             timeout=settings.nlp_page_timeout_seconds,
         )
-    except BaseException:
+        outcome = "completed"
+        return result
+    except BaseException as exc:
+        outcome = type(exc).__name__
         if reuse_page is not None:
             reuse_page.cancelled.set()
         raise
     finally:
         cancelled.set()
+        logger.info("NLP page elapsed=%.3fs outcome=%s", monotonic() - started, outcome)
 
 
 def extract_page(
@@ -195,6 +225,10 @@ def extract_page(
     from genealogy_extraction.compatibility import processing_fingerprint
 
     result.limitations.append(f"NLP fingerprint: {processing_fingerprint(settings)}")
+    if result.diagnostics is not None:
+        result.diagnostics.model_revision = settings.nlp_model_revision
+    if any(record.continued for record in result.records):
+        result.limitations.append(continuation_marker(previous))
     # Revalidate the entire DTO before continuation linking or persistence.
     result = ExtractionResult.model_validate(result.model_dump(mode="json"))
     if result.request != request:
@@ -481,9 +515,7 @@ async def process(context):
                 if (
                     existing
                     and compatible_extraction(existing["data"], settings)
-                    and not any(
-                        record["continued"] for record in existing["data"].get("records", [])
-                    )
+                    and compatible_continuation(existing["data"], previous)
                 ):
                     previous = ExtractionResult.model_validate(existing["data"])
                     document_reuse.remember(previous)
