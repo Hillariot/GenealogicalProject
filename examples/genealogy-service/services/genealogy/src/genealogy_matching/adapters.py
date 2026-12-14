@@ -11,6 +11,49 @@ if TYPE_CHECKING:
     from genealogy_extraction import ExtractionResult
 
 
+def _proves_prose_relation(request, fact, span, subject, target, mentions, spans):
+    """No archival record wrapper is emitted for ordinary continuous text."""
+    from genealogy_extraction.core import identifier
+    from genealogy_extraction.qwen_evidence import EvidenceError, RecordProof, source_ref
+    from genealogy_extraction.qwen_extraction import ModelFact
+    from genealogy_extraction.segmentation import record_units
+
+    if request.document_type not in {None, "other"} or request.structure is not None:
+        return False
+    quote = request.text[span.start : span.end]
+    if fact.source_refs != [source_ref(request, quote)]:
+        return False
+    units = record_units(request)
+    if len(units) != 1 or units[0].part is not None:
+        return False
+    unit = units[0]
+    if not any(low <= span.start < span.end <= high for low, high in unit.ranges):
+        return False
+    for mid in (subject, target):
+        anchor = spans[mid]
+        if (
+            mid != identifier(request, "person", anchor.start, anchor.end)
+            or mentions[mid].original_text != request.text[anchor.start : anchor.end]
+            or mentions[mid].source_refs != [source_ref(request, mentions[mid].original_text)]
+        ):
+            return False
+    item = ModelFact(
+        subject=subject,
+        related=target,
+        predicate=fact.predicate,
+        value=fact.value.value,
+        quote=quote[:1500],
+    )
+    proof = RecordProof(request, unit, {mid: spans[mid] for mid in mentions})
+    try:
+        # Projection can legitimately expand the final evidence; verify the
+        # source again instead of inferring an ID from the relative's name.
+        _, low, high = proof.verify(item, mentions[subject], mentions[target], span.start, span.end)
+        return (low, high) == (span.start, span.end)
+    except EvidenceError:
+        return False
+
+
 def from_extraction(
     result: "ExtractionResult | Mapping[str, Any]",
     *,
@@ -47,16 +90,25 @@ def from_extraction(
         # EXT-04 explicitly records the target occurrence as a dependency. Never
         # interpret a name value as an ID or search/fuzzy-match a relative by name.
         targets = set(fact.depends_on_ids).intersection(mention_by_id) - {fact.subject_id}
-        if fact.predicate in {"father", "mother", "parent", "spouse"} and len(targets) == 1:
+        if (
+            fact.predicate in {"father", "mother", "parent", "child", "spouse"}
+            and len(targets) == 1
+        ):
             target = targets.pop()
             scope = [r for r in parsed.records if {fact.subject_id, target} <= set(r.mention_ids)]
             span = spans[fact.id]
             if (
-                len(scope) == 1
-                and fact.value.value == mention_by_id[target].name.original
+                fact.value.value == mention_by_id[target].name.original
                 and all(
                     span.start <= spans[mid].start < spans[mid].end <= span.end
                     for mid in (fact.subject_id, target)
+                )
+                and (
+                    len(scope) == 1
+                    or not parsed.records
+                    and _proves_prose_relation(
+                        req, fact, span, fact.subject_id, target, mention_by_id, spans
+                    )
                 )
             ):
                 data["related_mention_id"] = target

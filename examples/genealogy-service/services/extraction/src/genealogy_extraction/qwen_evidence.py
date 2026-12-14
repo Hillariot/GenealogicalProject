@@ -31,6 +31,8 @@ RELATIONS = {
     "adoptive_child",
 }
 NAME_FIELDS = {"given_name", "patronymic", "surname"}
+SURNAME_HISTORY = {"maiden_surname", "married_surname"}
+SURNAME_TOKEN = r"[А-ЯЁѢІѲѴ][а-яёѣіѳѵ]+(?:-[А-ЯЁѢІѲѴ][а-яёѣіѳѵ]+)*"
 EVENT_ROLES = {
     "birth_date": {"child"},
     "baptism_date": {"child"},
@@ -487,7 +489,36 @@ class RecordProof:
         value, low, high = options[0]
         return value, min(start, low), max(end, high)
 
-    def _related(self, predicate, subject, target):
+    def _birth_prose(self, field, child, adult, quote_start, quote_end):
+        # “У А [и Б] родился ребёнок В” names parent(s), not their sex.
+        if not quote_start <= adult.start < adult.end <= child.start < child.end <= quote_end:
+            return False
+        previous = [
+            span
+            for span in self._members(field)
+            if quote_start <= span.start < span.end <= child.start
+        ]
+        if adult not in previous or len(previous) not in {1, 2}:
+            return False
+        first, last = previous[0], previous[-1]
+        if len(previous) == 2 and not (
+            first.end <= last.start
+            and source_view(self.text[first.end : last.start]).strip() == "и"
+        ):
+            return False
+        intro = re.search(r"(?:^|[.!?])\s*у\s+$", source_view(self.text[field.start : first.start]))
+        if not intro or not re.fullmatch(
+            r"\s*у\s+", source_view(self.text[quote_start : first.start])
+        ):
+            return False
+        return bool(
+            re.fullmatch(
+                r"\s+родил(?:ся|ась)\s+(?:(?:сын|дочь|ребенок)\s+)?",
+                source_view(self.text[last.end : child.start]),
+            )
+        )
+
+    def _related(self, predicate, subject, target, quote_start, quote_end):
         s, t = self.spans[subject.id], self.spans[target.id]
         target_field = self._field_for(t.start, t.end)
         if target_field is None or NEGATED.search(target_field.shadow):
@@ -525,9 +556,51 @@ class RecordProof:
         field = self._field_for(left.start, right.end)
         if left.end > right.start or field is None:
             return False
-        between = source_view(self.text[left.end : right.start]).strip(" —-–:,")
+        gap = source_view(self.text[left.end : right.start])
+        between = gap.strip(" —-–:,")
         if NEGATED.search(field.shadow):
             return False
+        if self.kind is None:
+            if re.match(r"[ \t]*\?", self.text[right.end : field.end]):
+                return False
+            if predicate in {"parent", "child"}:
+                child = s if predicate == "parent" else t
+                adult = t if predicate == "parent" else s
+                if self._birth_prose(field, child, adult, quote_start, quote_end):
+                    return True
+            # In prose “А — отец Б” makes А the parent; the historical
+            # “А, отец: Б” convention makes Б the parent. Do not mix directions.
+            parent = re.fullmatch(
+                r"\s*[—–-]\s*(отец|мать|родитель)\s+|"
+                r"\s+(?:является|был|была)\s+(отцом|матерью|родителем)\s+",
+                gap,
+            )
+            if parent and predicate in {"father", "mother", "parent", "child"}:
+                role = parent[1] or parent[2]
+                proved = (
+                    "father"
+                    if role in {"отец", "отцом"}
+                    else "mother"
+                    if role in {"мать", "матерью"}
+                    else "parent"
+                )
+                if not quote_start <= left.start < right.end <= quote_end:
+                    return False
+                if predicate == "child":
+                    return subject.id == left.entity_id
+                return target.id == left.entity_id and predicate in {proved, "parent"}
+            if predicate == "spouse" and quote_start <= left.start < right.end <= quote_end:
+                if re.fullmatch(
+                    r"(?:был женат на|была замужем за|состоял[аи]? в браке с)", between
+                ):
+                    return True
+                if between == "и":
+                    tail = source_view(self.text[right.end : field.end])
+                    wedding = re.match(
+                        r"[ \t]+(?:поженились|вступили в брак)(?=[ \t]*[.!?]|\s*$)", tail
+                    )
+                    if wedding and right.end + wedding.end() <= quote_end:
+                        return True
         if predicate in {"adoptive_parent", "adoptive_child"}:
             parent_first = re.fullmatch(
                 r"усыновил[аи]?|удочерил[аи]?|приемный отец|приемная мать|усыновитель|усыновительница",
@@ -570,6 +643,50 @@ class RecordProof:
                 return bool(DESCENDANT.match(after)) and (predicate == "parent" or bool(male_title))
         return False
 
+    def _surname_history(self, item, span, start, end):
+        # Explicit alias assertion only; a wedding alone does not change a name.
+        field = self._field_for(start, end)
+        if (
+            field is None
+            or NEGATED.search(field.shadow)
+            or not start <= span.start < span.end <= end
+        ):
+            raise EvidenceError("Фамилия должна быть явно отнесена к этому участнику")
+        # A quote must not trim away a negation or question in its own sentence.
+        sentence_prefix = re.split(r"[.!?]", self.text[field.start : span.start])[-1]
+        prefix = source_view(sentence_prefix).strip()
+        head = source_view(self.text[start : span.start]).strip(" ,")
+        gap = self.text[span.end : end].strip()
+        value = re.search(rf"(?<![А-ЯЁа-яё-])({SURNAME_TOKEN})[. \t]*$", gap)
+        if not value or source_view(value[1]) != source_view(item.value):
+            raise EvidenceError("Укажите дословную фамилию из источника")
+        marker = source_view(gap[: value.start()].strip(" ,:—–-"))
+        prior = r"до (?:брака|замужества)"
+        after = r"(?:после брака|в браке|после замужества)"
+        if re.search(r"\bне\b", source_view(sentence_prefix + " " + gap)) or re.match(
+            r"[ \t]*\?", self.text[end : field.end]
+        ):
+            raise EvidenceError("Смена фамилии не утверждается однозначно")
+        if item.predicate == "maiden_surname":
+            valid = (
+                marker in {"урожденная", "девичья фамилия"}
+                or re.fullmatch(prior + r" носила фамилию", marker)
+                or re.fullmatch(prior, head)
+                and head == prefix.strip(" ,")
+                and marker == "носила фамилию"
+            )
+        else:
+            valid = (
+                marker == "приняла фамилию"
+                or re.fullmatch(after + r" носила фамилию", marker)
+                or re.fullmatch(after, head)
+                and head == prefix.strip(" ,")
+                and marker == "носила фамилию"
+            )
+        if not valid or (head and head != prefix.strip(" ,")):
+            raise EvidenceError("В источнике нет явного указания вида фамилии")
+        return Uncertain(value=value[1], original=value[1], precision="exact"), start, end
+
     def verify(self, item, person, related, start, end):
         quote = self.text[start:end]
         span = self.spans[person.id]
@@ -579,7 +696,7 @@ class RecordProof:
                 name_spans(related.original_text, item.value)
             ):
                 raise EvidenceError("Цитата должна содержать имя указанного второго участника")
-            if not self._related(item.predicate, person, related):
+            if not self._related(item.predicate, person, related, start, end):
                 raise EvidenceError("Нет явного подтверждения вида связи для обоих участников")
             field = self._field_for(target.start, target.end)
             label = self.roles[related.id].get(item.predicate)
@@ -599,6 +716,8 @@ class RecordProof:
                 low,
                 high,
             )
+        if item.predicate in SURNAME_HISTORY:
+            return self._surname_history(item, span, start, end)
         if item.predicate in NAME_FIELDS:
             matches = list(name_spans(person.original_text, item.value))
             if len(matches) != 1:

@@ -66,6 +66,23 @@ def prepare_records(dataset: MatchingDataset, *, normalizer=None) -> tuple[Prepa
 def _prepare_record(dataset, record, normalizer):
     mention_id = record.mention.id
     parts = record.mention.parts
+    components = {}
+    for key in ("surname", "given_name", "patronymic"):
+        values = {
+            f.value.original
+            for f in record.assertions(key)
+            if f.value.precision == "exact"
+            and not f.contradicts_ids
+            and f.value.original
+            and f.value.original in record.mention.original_text.split()
+        }
+        if len(values) == 1 and getattr(parts, key) is None:
+            components[key] = values.pop()
+    if components:
+        parts = parts.model_copy(update=components)
+        record = record.model_copy(
+            update={"mention": record.mention.model_copy(update={"parts": parts})}
+        )
     # name.value may be a corrected/alternative value. Its origin is retained in record.
     raw = record.mention.name.original
     if raw is None:

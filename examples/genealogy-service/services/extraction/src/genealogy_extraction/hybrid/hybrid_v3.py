@@ -6,6 +6,7 @@ from genealogy_extraction.hybrid.hybrid_batch import (
     eligible,
     extract_batch,
     header_key,
+    omitted_all_people,
     plan_batches,
 )
 from genealogy_extraction.hybrid.hybrid_extractor import HybridQwenExtractor
@@ -128,7 +129,7 @@ class HybridV3Extractor(HybridQwenExtractor):
                     for index, item in batch:
                         projection = results[f"r{index}"]
 
-                        if projection.issues:
+                        if projection.issues or omitted_all_people(request, item, projection):
                             self.batch_stats["batch_rejected_units"] += 1
 
                             self.batch_notes.append(f"Record r{index}: single-record fallback")

@@ -16,7 +16,7 @@ from .names import (
 )
 from .preparation import PreparedRecord
 
-ALGORITHM_VERSION = "c-01.4-2"
+ALGORITHM_VERSION = "c-01.4-3"
 
 
 class ScoreConfig(Model):
@@ -515,6 +515,37 @@ def compare_records(
         and e.code.startswith(("BIRTH_", "DEATH_", "AGE_", "LOCATION_", "RELATIVE_", "SOCIAL_"))
         for e in explanations
     )
+    # Explicit surname history can rank a candidate; never create identity or infer
+    # a new surname from the spouse. Require separate biographical corroboration.
+    if (
+        supported
+        and not any(e.kind == "serious_conflict" for e in explanations)
+        and comparison.given_name.kind in {"exact", "orthographic", "tentative"}
+        and comparison.patronymic.kind not in {"different", "fuzzy"}
+        and comparison.surname.kind not in {"exact", "orthographic", "tentative"}
+    ):
+        for previous, other, on_left in ((left, right, True), (right, left, False)):
+            variants = [
+                f
+                for f in previous.record.facts
+                if f.predicate in {"maiden_surname", "married_surname"}
+                and f.value.precision == "exact"
+                and not f.contradicts_ids
+                and f.value.original
+                and len(f.value.original) <= 120
+                and norm._compare(f.value.original, other.surname.original, "surname").kind
+                in {"exact", "orthographic", "tentative"}
+            ]
+            if variants:
+                emit(
+                    "NAME_ATTESTED_SURNAME_HISTORY",
+                    "Смена фамилии указана в источнике; это кандидат, не подтверждение личности.",
+                    "positive",
+                    cfg.surname * cfg.tentative_credit,
+                    lf=tuple(variants) if on_left else (),
+                    rf=tuple(variants) if not on_left else (),
+                )
+                break
     docs_l = {r.document_id for r in lm.source_refs}
     docs_r = {r.document_id for r in rm.source_refs}
     texts_l = {v.sha256 for v in left.inputs}

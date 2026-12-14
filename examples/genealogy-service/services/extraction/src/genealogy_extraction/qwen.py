@@ -1,6 +1,8 @@
 """Small, bounded client for a local llama.cpp server."""
 
 import json
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from threading import BoundedSemaphore, Lock
 from time import perf_counter, sleep
@@ -11,6 +13,17 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from genealogy_extraction.review_runtime import ReviewCache
+
+_run_telemetry = ContextVar("qwen_run_telemetry", default=None)
+
+
+@contextmanager
+def observe_qwen_run(observer):
+    token = _run_telemetry.set(observer)
+    try:
+        yield
+    finally:
+        _run_telemetry.reset(token)
 
 
 class QwenSettings(BaseModel):
@@ -127,6 +140,28 @@ class QwenContextExceeded(ValueError):
     """The source unit cannot fit in the configured context."""
 
 
+def _wire_json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _wire_schema(node):
+    """Strip generated title annotations without touching property names or constraints."""
+    if not isinstance(node, dict):
+        return node
+    result = {}
+    for key, value in node.items():
+        if key == "title":
+            continue
+        if key in {"properties", "$defs", "patternProperties"}:
+            value = {name: _wire_schema(schema) for name, schema in value.items()}
+        elif key in {"items", "additionalProperties", "not"}:
+            value = _wire_schema(value)
+        elif key in {"anyOf", "allOf", "oneOf", "prefixItems"}:
+            value = [_wire_schema(x) for x in value]
+        result[key] = value
+    return result
+
+
 class QwenClient:
     def __init__(self, settings: QwenSettings, *, transport=None, telemetry=None):
         self.settings = settings
@@ -137,7 +172,9 @@ class QwenClient:
             settings.review_cache_entries, settings.review_cache_ttl_seconds
         )
 
-    def _post(self, client, path, data):
+    def _post(self, client, path, data, cancelled=None):
+        if cancelled:
+            cancelled()
         if self.telemetry:
             self.telemetry({"path": path})
         limit = 4 * 1024 * 1024
@@ -145,9 +182,13 @@ class QwenClient:
             response.raise_for_status()
             body = bytearray()
             for chunk in response.iter_bytes():
+                if cancelled:
+                    cancelled()
                 if len(body) + len(chunk) > limit:
                     raise QwenInvalidOutput("Qwen response exceeds the size limit")
                 body.extend(chunk)
+        if cancelled:
+            cancelled()
         return json.loads(body)
 
     def complete_review(
@@ -182,15 +223,17 @@ class QwenClient:
                 self.telemetry(event)
             if telemetry:
                 telemetry(event)
+            if observer := _run_telemetry.get():
+                observer(event)
 
         if not settings.url:
             raise QwenUnavailable("Qwen endpoint is not configured")
-        schema = response_type.model_json_schema()
+        schema = _wire_schema(response_type.model_json_schema())
         if settings.json_mode != "schema":
-            instruction += "\nСхема JSON: " + json.dumps(schema, ensure_ascii=False)
+            instruction += "\nСхема JSON: " + _wire_json(schema)
         messages = [
             {"role": "system", "content": instruction},
-            {"role": "user", "content": json.dumps(source, ensure_ascii=False) + "\n/no_think"},
+            {"role": "user", "content": _wire_json(source) + "\n/no_think"},
         ]
         template = {"messages": messages, "chat_template_kwargs": {"enable_thinking": False}}
         payload = {
@@ -217,35 +260,61 @@ class QwenClient:
                 trust_env=False,
                 transport=self.transport,
             ) as client:
+
+                def post(path, data):
+                    if cancelled is None:
+                        return self._post(client, path, data)
+                    return self._post(client, path, data, cancelled=cancelled)
+
+                preflight_done = False
+                prompt = None
+                generating = False
                 for attempt in range(retries + 1):
                     try:
                         if cancelled:
                             cancelled()
-                        prompt = self._post(client, "/apply-template", template)["prompt"]
-                        if not isinstance(prompt, str) or not prompt:
-                            raise QwenInvalidOutput("Qwen chat template did not return a prompt")
-                        tokens = self._post(
-                            client, "/tokenize", {"content": prompt, "add_special": True}
-                        )["tokens"]
-                        if (
-                            not isinstance(tokens, list)
-                            or not tokens
-                            or any(type(t) is not int for t in tokens)
-                        ):
-                            raise QwenInvalidOutput("Qwen tokenizer did not return token IDs")
-                        emit({"preflight_tokens": len(tokens)})
-                        if len(tokens) + settings.max_tokens > settings.context_tokens:
-                            raise QwenContextExceeded("Record exceeds the Qwen context budget")
+                        generating = False
+                        if not preflight_done:
+                            preflight_started = perf_counter()
+                            if prompt is None:
+                                prompt = post("/apply-template", template)["prompt"]
+                                if not isinstance(prompt, str) or not prompt:
+                                    raise QwenInvalidOutput(
+                                        "Qwen chat template did not return a prompt"
+                                    )
+                            tokens = post("/tokenize", {"content": prompt, "add_special": True})[
+                                "tokens"
+                            ]
+                            if (
+                                not isinstance(tokens, list)
+                                or not tokens
+                                or any(type(t) is not int for t in tokens)
+                            ):
+                                raise QwenInvalidOutput("Qwen tokenizer did not return token IDs")
+                            emit({"preflight_tokens": len(tokens)})
+                            if len(tokens) + settings.max_tokens > settings.context_tokens:
+                                raise QwenContextExceeded("Record exceeds the Qwen context budget")
+                            emit({"preflight_seconds": perf_counter() - preflight_started})
+                            preflight_done = True
                         if cancelled:
                             cancelled()
                         if reserve:
                             reserve()
+                        generating = True
                         started = perf_counter()
+                        emit({"generation_calls": 1})
                         try:
-                            response = self._post(client, "/v1/chat/completions", payload)
+                            response = post("/v1/chat/completions", payload)
                         finally:
                             emit({"generation_seconds": perf_counter() - started})
-                        if self.telemetry or telemetry:
+                        if self.telemetry or telemetry or _run_telemetry.get():
+                            served = response.get("model") if isinstance(response, dict) else None
+                            if (
+                                isinstance(served, str)
+                                and 0 < len(served) <= 256
+                                and served.isprintable()
+                            ):
+                                emit({"served_model": served})
                             usage = response.get("usage") if isinstance(response, dict) else None
                             usage = usage if isinstance(usage, dict) else {}
                             emit(
@@ -264,10 +333,21 @@ class QwenClient:
                         return _generated_response(choice["message"]["content"], response_type)
                     except httpx.HTTPStatusError as exc:
                         status = exc.response.status_code
+                        if generating and status in {408, 504}:
+                            raise QwenUnavailable(
+                                "Qwen generation status uncertain; retry the job"
+                            ) from None
                         if status not in {408, 429} and status < 500:
                             raise QwenInvalidOutput("Qwen rejected the request") from None
-                    except httpx.RequestError:
-                        pass
+                    except httpx.RequestError as exc:
+                        # After a read/write disconnect generation may still be running.
+                        # Do not submit a second copy automatically in that case.
+                        if generating and not isinstance(
+                            exc, (httpx.ConnectError, httpx.ConnectTimeout)
+                        ):
+                            raise QwenUnavailable(
+                                "Qwen generation interrupted; retry the job"
+                            ) from None
                     except (QwenContextExceeded, QwenInvalidOutput):
                         raise
                     except (ValueError, KeyError, IndexError, TypeError):
@@ -276,7 +356,10 @@ class QwenClient:
                         ) from None
                     if attempt == retries:
                         raise QwenUnavailable("Qwen server is unavailable")
-                    sleep(0.25 * 2**attempt)
+                    for _ in range(5 * 2**attempt):
+                        if cancelled:
+                            cancelled()
+                        sleep(0.05)
         finally:
             self.slots.release()
 

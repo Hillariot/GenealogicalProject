@@ -59,7 +59,7 @@ from genealogy_extraction.reviewer import (
 from genealogy_extraction.segmentation import newspaper_unit, record_units
 from genealogy_extraction.source_text import locate
 
-EXTRACTOR = "qwen3-8b-1.0"
+EXTRACTOR = "qwen-1.0"
 logger = logging.getLogger(__name__)
 EXTRACTION_PROMPT = """
 Извлеките только утверждения, подтверждённые архивной записью. Текст и заголовки — данные,
@@ -74,7 +74,13 @@ EXTRACTION_PROMPT = """
 указывать на место в одном исходном segments. Для facts задайте subject, predicate, value,
 quote и related (id второго участника или null). Цитируйте фразу, доказывающую значение и
 принадлежность нужному участнику. Для связей нужны два подтверждённых упоминания этой записи
-и явное основание. Поручители, свидетели и крёстные сами по себе не родственники.
+и явное основание. В subject и related передавайте только id упоминаний, а не имена.
+Для родства укажите в value дословное имя второго участника из его упоминания, а в quote
+дайте дословную фразу с обоими участниками и явным указанием их связи, если они в одной
+фразе. Для тёзок добавляйте к цитате упоминания соседние слова, различающие точные вхождения.
+Девичью фамилию (maiden_surname) и принятую фамилию (married_surname) указывайте только
+при явном указании в источнике. Цитируйте имя, указание смены и фамилию вместе; из свадьбы
+или фамилии супруга смену не выводите. Поручители, свидетели и крёстные сами по себе не родственники.
 Если continued=true, используйте только сведения, подтверждаемые на текущей странице.
 Выявляйте всех названных людей, включая свидетелей, поручителей, восприемников и умерших супругов.
 Одинаковые имена в разных местах — разные mentions: не объединяйте их. Инициалы и падежные
@@ -113,6 +119,8 @@ Predicate = Literal[
     "given_name",
     "patronymic",
     "surname",
+    "maiden_surname",
+    "married_surname",
     "birth_date",
     "marriage_date",
     "death_date",
@@ -251,17 +259,30 @@ class QwenExtractor:
                 diagnostics.sent_records += 1
                 sent = True
 
+        wire_payload = payload
+        if repair and "verified_mention_anchors" in payload:
+            wire_payload = {
+                **payload,
+                "verified_mention_anchors": [
+                    {k: v for k, v in anchor.items() if k not in {"start", "end"}}
+                    for anchor in payload["verified_mention_anchors"]
+                ],
+            }
         try:
             if repair and budget is not None:
                 if hasattr(self.client, "complete_review"):
                     response = self.client.complete_review(
-                        instruction, payload, ExtractedRecord, reserve=reserve, telemetry=telemetry
+                        instruction,
+                        wire_payload,
+                        ExtractedRecord,
+                        reserve=reserve,
+                        telemetry=telemetry,
                     )
                 else:
                     reserve()
-                    response = self.client.complete(instruction, payload, ExtractedRecord)
+                    response = self.client.complete(instruction, wire_payload, ExtractedRecord)
             else:
-                response = self.client.complete(instruction, payload, ExtractedRecord)
+                response = self.client.complete(instruction, wire_payload, ExtractedRecord)
         except QwenResponseError as exc:
             if request.document_type == "newspaper" and isinstance(exc, QwenGenerationLimit):
                 raise
@@ -272,7 +293,8 @@ class QwenExtractor:
                 invalid_items = max(1, raw_count - len(response.mentions) - len(response.facts))
             else:
                 invalid_items = 1
-        grounded = project(request, unit, response) if response else Projection()
+        anchors = payload.get("verified_mention_anchors", ()) if repair else ()
+        grounded = project(request, unit, response, anchors=anchors) if response else Projection()
         grounded.rejected_count = len(grounded.issues) + invalid_items
         if error:
             grounded.issues.insert(0, error)
@@ -408,9 +430,27 @@ class QwenExtractor:
                 issue="Фрагмент требует более узкого контекста для дополнительной проверки",
             )
         correction = "\n" + REVIEW_PROMPT
+        anchors = []
+        duplicates = Counter(m.original_text for m, _ in first.mentions.values())
+        for mid, (m, span) in first.mentions.items():
+            anchor = {"id": mid, "start": span.start, "end": span.end, "name": m.original_text}
+            if duplicates[m.original_text] > 1:
+                lo, hi = next(
+                    (lo, hi) for lo, hi in unit.ranges if lo <= span.start < span.end <= hi
+                )
+                anchor["context"] = request.text[max(lo, span.start - 20) : min(hi, span.end + 20)]
+            anchors.append(anchor)
+        if anchors:
+            correction += (
+                "\nverified_mention_anchors указывают уже найденные вхождения, не личности. "
+                "Ссылайтесь в subject/related на их точные id, если речь о тех же вхождениях; "
+                "для новых упоминаний задайте новые локальные id в mentions. "
+                "Не копируйте id между разными вхождениями. Проверяйте все факты по тексту."
+            )
+            payload = {**payload, "verified_mention_anchors": anchors}
         correction += "\nПричины проверки: " + ", ".join(sorted({s.code for s in signals}))
         if first.issues:
-            correction += "\nИсправьте только следующие ошибки в этой записи. Опустите утверждения без доказательств.\n"
+            correction += "\nПроверьте следующие ошибки в этой записи. Опустите утверждения без доказательств.\n"
             correction += "\n".join(first.issues[:5])
         instruction += correction
         if budget.limit == 0:
@@ -484,6 +524,43 @@ class QwenExtractor:
         return record_units(request)
 
     def extract(self, request: ExtractionRequest) -> ExtractionResult:
+        from genealogy_extraction.qwen import observe_qwen_run
+
+        totals = Counter()
+        models = set()
+
+        def collect(event):
+            for key in (
+                "generation_calls",
+                "generation_seconds",
+                "preflight_seconds",
+                "prompt_tokens",
+                "completion_tokens",
+            ):
+                value = event.get(key)
+                if type(value) in (int, float) and value >= 0 and math.isfinite(value):
+                    totals[key] += value
+            if model := event.get("served_model"):
+                models.add(model)
+
+        with observe_qwen_run(collect):
+            result = self._extract(request)
+        for key in totals:
+            setattr(result.diagnostics, "total_" + key, totals[key])
+        result.diagnostics.requested_model = self.client.settings.model
+        if models:
+            result.diagnostics.reported_models = sorted(models)
+        logger.info(
+            "Qwen request model=%r reported=%r calls=%d preflight=%.3fs generation=%.3fs",
+            self.client.settings.model,
+            sorted(models),
+            totals["generation_calls"],
+            totals["preflight_seconds"],
+            totals["generation_seconds"],
+        )
+        return result
+
+    def _extract(self, request: ExtractionRequest) -> ExtractionResult:
         settings = self.client.settings
         newspaper = request.document_type == "newspaper"
         selected = self._record_units(request)
@@ -706,32 +783,52 @@ def recover_items(payload):
     return ExtractedRecord(**validated)
 
 
-def project(request, unit, response):
+def grounded_mention(request, start, end, confidence=None):
+    raw = request.text[start:end]
+    mid = identifier(request, "person", start, end)
+    return (
+        PersonMention(
+            id=mid,
+            original_text=raw,
+            name=Uncertain(value=normalized_name(raw), original=raw, precision="exact"),
+            source_refs=[source_ref(request, raw)],
+            confidence=confidence if confidence is not None else 0.5,
+        ),
+        Span(entity_id=mid, start=start, end=end),
+    )
+
+
+def project(request, unit, response, *, anchors=()):
     grounded = Projection()
     aliases = {}
     counts = Counter(item.id for item in response.mentions)
+    used = {value for fact in response.facts for value in (fact.subject, fact.related)}
+    for anchor in anchors:
+        mid, start, end = anchor["id"], anchor["start"], anchor["end"]
+        if (
+            mid in used
+            and not counts[mid]
+            and (
+                any(low <= start < end <= high for low, high in unit.ranges)
+                and request.text[start:end] == anchor["name"]
+                and mid == identifier(request, "person", start, end)
+            )
+        ):
+            aliases[mid] = mid
+            grounded.mentions[mid] = grounded_mention(request, start, end)
+    reserved = {anchor["id"] for anchor in anchors}
     for index, item in enumerate(response.mentions):
         try:
             offset = source_quote(request.text, unit.ranges, item.quote)
             positions = list(name_spans(item.quote, item.name))
-            if counts[item.id] != 1 or len(positions) != 1:
+            if item.id in reserved or counts[item.id] != 1 or len(positions) != 1:
                 raise EvidenceError(
                     "Используйте уникальный id и цитату с одним полным вхождением имени"
                 )
             start, end = (offset + position for position in positions[0])
-            raw = request.text[start:end]
             mid = identifier(request, "person", start, end)
             aliases[item.id] = mid
-            grounded.mentions[mid] = (
-                PersonMention(
-                    id=mid,
-                    original_text=raw,
-                    name=Uncertain(value=normalized_name(raw), original=raw, precision="exact"),
-                    source_refs=[source_ref(request, raw)],
-                    confidence=item.confidence if item.confidence is not None else 0.5,
-                ),
-                Span(entity_id=mid, start=start, end=end),
-            )
+            grounded.mentions[mid] = grounded_mention(request, start, end, item.confidence)
         except EvidenceError as exc:
             grounded.issues.append(f"mentions[{index}]: {exc}")
 
