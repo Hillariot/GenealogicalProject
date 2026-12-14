@@ -42,7 +42,11 @@ class HybridV3Extractor(HybridQwenExtractor):
 
         # Do not change historical-table processing
         # or bypass the original observer.
-        if request.document_type != "newspaper" or self.observe is not None:
+        if (
+            request.document_type != "newspaper"
+            or self.observe is not None
+            or self.resume_from is not None
+        ):
             return
 
         units = self._record_units(request)

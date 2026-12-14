@@ -57,12 +57,26 @@ PERSON_AFTER_ROLE = re.compile(r"[\s:—–,\-]*(?:" + CAPITAL_NAME + r"|[А-Я�
 # Only a trigger to spend a bounded review call, never relationship evidence.
 PROSE_RELATION_CUE = re.compile(
     r"\b(?:отец|отцом|мать|матерью|родитель|родителем|родился|родилась|"
-    r"поженились|вступил[аи]? в брак|женат|замужем)\b"
+    r"поженились|вступил[аи]? в брак|женат|замужем|урожд(?:енная)?|"
+    r"девичья фамилия|в девичестве|в замужестве|сменил[а]? фамилию)\b"
 )
 
 
 def has_prose_relation_hint(text, view):
     return bool(PROSE_RELATION_CUE.search(view) and len(re.findall(CAPITAL_NAME, text)) >= 4)
+
+
+# Missing events are checked in their own sentence. A spouse in one sentence
+# cannot fill the slot for a different pair in the next one.
+PROSE_EVENTS = (
+    (re.compile(r"\b(?:поженились|вступили в брак|женат на|замужем за)\b"), {"spouse"}),
+    (
+        re.compile(r"\b(?:отец|отцом|мать|матерью|родитель|родил(?:ся|ась) у)\b"),
+        {"parent", "child", "father", "mother"},
+    ),
+    (re.compile(r"\b(?:урожд(?:енная)?|в девичестве|девичья фамилия)\b"), {"maiden_surname"}),
+    (re.compile(r"\b(?:приняла фамилию|в замужестве|сменила фамилию)\b"), {"married_surname"}),
+)
 
 
 DAMAGE = re.compile(r"�|\?{1,}|[А-Яа-яЁёѢѣІіѲѳѴѵ][0-9][А-Яа-яЁёѢѣІіѲѳѴѵ]")
@@ -189,6 +203,16 @@ def select_review(request, unit, projection):
         )
         if not relevant:
             continue
+        if unit.part is None and members:
+            for marker, predicates in PROSE_EVENTS:
+                if marker.search(field.shadow) and not any(
+                    f.predicate in predicates
+                    and f.subject_id in {s.entity_id for s in members}
+                    and fact_spans[f.id].start < field.end
+                    and field.start < fact_spans[f.id].end
+                    for f in facts
+                ):
+                    add("missing_information", field.start, field.end, missing=True)
         if DAMAGE.search(field.text):
             add("ocr_uncertain", field.start, field.end, [s.entity_id for s in members])
         for mid in (s.entity_id for s in members):

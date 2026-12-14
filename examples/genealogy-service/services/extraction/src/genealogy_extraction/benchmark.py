@@ -45,6 +45,11 @@ def relation_key(predicate, subject, targets, precision):
 
 
 def unique_span(text, quote):
+    if isinstance(quote, list) and len(quote) == 2:
+        value, start = quote
+        if not value or type(start) is not int or start < 0 or not text.startswith(value, start):
+            raise ValueError("Invalid source occurrence in reference")
+        return start, start + len(value)
     start = text.index(quote)
     if not quote or text.find(quote, start + 1) != -1:
         raise ValueError(f"Gold quote must identify one occurrence: {quote!r}")
@@ -64,8 +69,8 @@ def load_cases(path, *, source_docx=None, source_issues=None):
         ids.add(case_id)
         request = ExtractionRequest(
             text=case["text"],
-            source_id="kozlovka",
-            document_id="kozlovka-docx",
+            source_id=corpus.get("source_id", "kozlovka"),
+            document_id=case.get("document_id", "kozlovka-docx"),
             page_id=case_id,
             input_version_id="gold-" + hashlib.sha256(case["text"].encode()).hexdigest()[:16],
             document_type=case["document_type"],

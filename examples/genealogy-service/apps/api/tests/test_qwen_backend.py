@@ -224,9 +224,10 @@ def test_newspaper_worker_publishes_verified_evidence_when_another_article_fails
     app.llama.fail_second_completion = True
     doc = document(app, replay=False, kind="newspaper")
 
-    job = start(app, doc)
+    job = start(app, doc, completed=False)
 
-    assert job["status"] == "completed"
+    assert job["status"] == "failed"
+    assert job["attempts"][0]["failure_code"] == "EXTRACTION_PARTIAL"
     assert [prompt["segments"] for prompt in app.llama.chat] == [[TEXT], [failed_article]]
     saved = {row["kind"]: row for row in artifacts(app, doc)["artifacts"]}
     recognition = saved["recognition"]
@@ -464,7 +465,7 @@ def test_review_budget_is_shared_across_job_pages_and_keeps_primary_results(nlp,
     app = nlp
     config = app.settings.qwen.model_copy(update={"review_max_calls": 1})
     app.settings = app.service.settings = app.app.state.settings = app.settings.model_copy(
-        update={"qwen": config}
+        update={"qwen": config, "processing_max_attempts": 2}
     )
     completions = []
 
@@ -497,8 +498,9 @@ def test_review_budget_is_shared_across_job_pages_and_keeps_primary_results(nlp,
     client = QwenClient(config, transport=httpx.MockTransport(model))
     monkeypatch.setattr(pipeline, "qwen_client", lambda settings: client)
     doc = document(app, count=2, replay=False, kind="metric_book")
-    state = start(app, doc)
-    assert state["status"] == "completed"
+    state = start(app, doc, completed=False)
+    assert state["status"] == "failed"
+    assert state["attempts"][0]["failure_code"] == "EXTRACTION_PARTIAL"
     extracted = [
         row["payload"]["data"]
         for row in artifacts(app, doc)["artifacts"]
@@ -513,3 +515,81 @@ def test_review_budget_is_shared_across_job_pages_and_keeps_primary_results(nlp,
         "budget_exhausted",
     }
     assert all(f["status"] == "proposed" for row in extracted for f in row["facts"])
+    before_retry = len(app.ocr_calls)
+    run(app.service.retry(state["id"]))
+    assert run(worker.run_delivery(delivery(app, state["id"]), app.service))
+    assert completions == [False, True, False, True]
+    assert len(app.ocr_calls) == before_retry
+    saved = [r for r in artifacts(app, doc)["artifacts"] if r["kind"] == "extraction"]
+    assert len(saved) == 3
+    assert sum(bool(row["payload"]["data"]["facts"]) for row in saved) == 2
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize("mode", ["standard", "hybrid"])
+def test_corrected_prose_keeps_verified_relationship_dependencies_through_publication(
+    nlp, monkeypatch, mode
+):
+    from genealogy_matching.adapters import from_extraction
+
+    app = nlp
+    doc = document(app, replay=False, kind="metric_book")
+    start(app, doc)
+    original = next(row for row in artifacts(app, doc)["artifacts"] if row["kind"] == "recognition")
+    adult, child = "Сергей Миронов", "Ивана Миронова"
+    text = f"{adult} — отец {child}."
+    corrected = app.client.post(
+        f"/api/v1/documents/{doc['id']}/results/{original['id']}/corrections",
+        json={"correction_id": "family-prose", "based_on_sha256": original["sha256"], "text": text},
+    )
+    assert corrected.status_code == 201
+    config = QwenSettings(
+        url="http://local.invalid", protocol="openai", staged_prose=True, context_tokens=16384
+    )
+    settings = app.settings.model_copy(update={"qwen": config, "nlp_extraction_mode": mode})
+    app.settings = app.service.settings = app.app.state.settings = settings
+    requests = []
+
+    def model(request):
+        assert request.url.path == "/v1/chat/completions"
+        body = json.loads(request.content)
+        payload = json.loads(body["messages"][1]["content"])
+        requests.append(payload)
+        if "verified_mention_anchors" in payload:
+            assert [a["name"] for a in payload["verified_mention_anchors"]] == [adult, child]
+            answer = {
+                "facts": [
+                    {
+                        "subject": "p2",
+                        "related": "p1",
+                        "predicate": "father",
+                        "value": None,
+                        "quote": text,
+                    }
+                ]
+            }
+        else:
+            answer = {"mentions": [{"name": name, "quote": text} for name in (child, adult)]}
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(answer)}}]
+            },
+        )
+
+    client = QwenClient(config, transport=httpx.MockTransport(model))
+    monkeypatch.setattr(pipeline, "qwen_client", lambda settings: client)
+    start(app, doc, kind="extraction")
+    (extraction,) = [
+        row
+        for row in artifacts(app, doc)["artifacts"]
+        if row["parent_version_id"] == corrected.json()["id"] and row["kind"] == "extraction"
+    ]
+    data = extraction["payload"]["data"]
+    assert len(requests) == 2 and len(app.ocr_calls) == 1
+    (fact,) = data["facts"]
+    mentions = {m["original_text"]: m["id"] for m in data["mentions"]}
+    assert fact["subject_id"] == mentions[child] and fact["status"] == "proposed"
+    assert mentions[adult] in fact["depends_on_ids"] and fact["source_refs"][0]["quote"] == text
+    (bound,) = from_extraction(data).facts
+    assert bound.related_mention_id == mentions[adult]

@@ -160,6 +160,16 @@ python -m pytest -q examples/genealogy-service/services/extraction/tests
 python -m pytest -q examples/genealogy-service/apps/api/tests/test_results.py
 ```
 
+## Приёмка Standard и Hybrid на семейных документах
+
+[Разбор реальной приёмки и синтетического эксперимента](NLP-real-world-report.md)
+и [инструкция для тестового сервера](NLP-acceptance.md) описывают двухэтапную
+обработку прозы, профили моделей, диагностику и парный benchmark.
+Новые опции `staged_prose`, `normalize_inflected_names` и
+`review_repair_attempts` по умолчанию выключены. Незавершённая проверка
+теперь помечается `EXTRACTION_PARTIAL` с сохранением проверенной части.
+Следующие разделы описывают исходные режимы и лимиты.
+
 ## Qwen3-8B runtime
 
 See [EXT-09-report.md](EXT-09-report.md) for the two analysis stages, configuration,

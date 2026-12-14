@@ -82,6 +82,12 @@ FIELD_BREAK = re.compile(
     r"|(?<=\.)[ \t]+(?=(?:жених|невеста|родители|кр[еёѣ]стные|свидетели|поручители)\b)",
     re.I,
 )
+# Separate prose sentences without splitting initials or common one-letter abbreviations.
+PROSE_BREAK = re.compile(
+    r"(?i:"
+    + FIELD_BREAK.pattern
+    + r")|(?<=[а-яё]{2}\.)(?<!(?i:урожд)\.)[ \t]+(?=[А-ЯЁ])|(?<=[!?…])[ \t]+"
+)
 NEGATED = re.compile(
     r"\b(?:предположительно|возможно|вероятно|якобы|со слов исследователя|"
     r"не\s+(?:был[аи]?\s+)?(?:отец|отцом|мать|матерью|супруг\w*|брат\w*|"
@@ -183,10 +189,11 @@ def _literal(text, value):
 
 
 def _fields(request, unit):
+    boundaries = PROSE_BREAK if unit.part is None else FIELD_BREAK
     for low, high in unit.ranges:
         # Field boundaries never join non-contiguous OCR columns.
         start = low
-        for separator in [*FIELD_BREAK.finditer(request.text, low, high), None]:
+        for separator in [*boundaries.finditer(request.text, low, high), None]:
             end = separator.start() if separator else high
             if request.text[start:end].strip():
                 text = request.text[start:end]
@@ -506,10 +513,10 @@ class RecordProof:
             and source_view(self.text[first.end : last.start]).strip() == "и"
         ):
             return False
-        intro = re.search(r"(?:^|[.!?])\s*у\s+$", source_view(self.text[field.start : first.start]))
-        if not intro or not re.fullmatch(
-            r"\s*у\s+", source_view(self.text[quote_start : first.start])
-        ):
+        intro = r"\s*(?:в\s+\d{4}\s+году\s+)?у\s+"
+        if not re.fullmatch(
+            intro, source_view(self.text[field.start : first.start])
+        ) or not re.fullmatch(intro, source_view(self.text[quote_start : first.start])):
             return False
         return bool(
             re.fullmatch(
@@ -561,12 +568,21 @@ class RecordProof:
         if NEGATED.search(field.shadow):
             return False
         if self.kind is None:
-            if re.match(r"[ \t]*\?", self.text[right.end : field.end]):
+            if "?" in field.text or re.search(
+                r"\b(?:неизвестно|спорно|сомнительно|вряд ли|не факт|может быть)\b", field.shadow
+            ):
                 return False
             if predicate in {"parent", "child"}:
                 child = s if predicate == "parent" else t
                 adult = t if predicate == "parent" else s
                 if self._birth_prose(field, child, adult, quote_start, quote_end):
+                    return True
+                if (
+                    child == left
+                    and quote_start <= left.start < right.end <= quote_end
+                    and re.fullmatch(r"родил(?:ся|ась) у", between)
+                    and re.fullmatch(r"[ \t]*[.!]?[ \t]*", self.text[right.end : field.end])
+                ):
                     return True
             # In prose “А — отец Б” makes А the parent; the historical
             # “А, отец: Б” convention makes Б the parent. Do not mix directions.
@@ -591,7 +607,7 @@ class RecordProof:
                 return target.id == left.entity_id and predicate in {proved, "parent"}
             if predicate == "spouse" and quote_start <= left.start < right.end <= quote_end:
                 if re.fullmatch(
-                    r"(?:был женат на|была замужем за|состоял[аи]? в браке с)", between
+                    r"(?:(?:был )?женат на|(?:была )?замужем за|состоял[аи]? в браке с)", between
                 ):
                     return True
                 if between == "и":
@@ -599,7 +615,7 @@ class RecordProof:
                     wedding = re.match(
                         r"[ \t]+(?:поженились|вступили в брак)(?=[ \t]*[.!?]|\s*$)", tail
                     )
-                    if wedding and right.end + wedding.end() <= quote_end:
+                    if wedding and right.end + wedding.end() <= quote_end and "?" not in tail:
                         return True
         if predicate in {"adoptive_parent", "adoptive_child"}:
             parent_first = re.fullmatch(
@@ -657,19 +673,20 @@ class RecordProof:
         prefix = source_view(sentence_prefix).strip()
         head = source_view(self.text[start : span.start]).strip(" ,")
         gap = self.text[span.end : end].strip()
-        value = re.search(rf"(?<![А-ЯЁа-яё-])({SURNAME_TOKEN})[. \t]*$", gap)
+        value = re.search(rf"(?<![А-ЯЁа-яё-])({SURNAME_TOKEN})[). \t]*$", gap)
         if not value or source_view(value[1]) != source_view(item.value):
             raise EvidenceError("Укажите дословную фамилию из источника")
         marker = source_view(gap[: value.start()].strip(" ,:—–-"))
-        prior = r"до (?:брака|замужества)"
-        after = r"(?:после брака|в браке|после замужества)"
-        if re.search(r"\bне\b", source_view(sentence_prefix + " " + gap)) or re.match(
-            r"[ \t]*\?", self.text[end : field.end]
+        marker = marker.strip(" ()")
+        prior = r"до (?:брака|замужества|свадьбы)"
+        after = r"(?:после (?:брака|замужества|свадьбы)|в браке)"
+        if "?" in field.text or re.search(
+            r"\b(?:не|неизвестно|спорно|сомнительно|вряд ли|может быть)\b", field.shadow
         ):
             raise EvidenceError("Смена фамилии не утверждается однозначно")
         if item.predicate == "maiden_surname":
             valid = (
-                marker in {"урожденная", "девичья фамилия"}
+                marker in {"урожденная", "урожд.", "девичья фамилия", "в девичестве"}
                 or re.fullmatch(prior + r" носила фамилию", marker)
                 or re.fullmatch(prior, head)
                 and head == prefix.strip(" ,")
@@ -677,11 +694,12 @@ class RecordProof:
             )
         else:
             valid = (
-                marker == "приняла фамилию"
-                or re.fullmatch(after + r" носила фамилию", marker)
+                marker in {"в замужестве", "фамилия в браке"}
+                or re.fullmatch(r"принял[а]? фамилию|сменил[а]? фамилию на", marker)
+                or re.fullmatch(after + r" (?:носил[а]?|стал[а]? носить) фамилию", marker)
                 or re.fullmatch(after, head)
                 and head == prefix.strip(" ,")
-                and marker == "носила фамилию"
+                and re.fullmatch(r"(?:носил[а]?|стал[а]? носить) фамилию", marker)
             )
         if not valid or (head and head != prefix.strip(" ,")):
             raise EvidenceError("В источнике нет явного указания вида фамилии")

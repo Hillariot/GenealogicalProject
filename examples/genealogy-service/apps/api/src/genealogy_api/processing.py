@@ -24,7 +24,7 @@ SAFE_ERRORS = {
     "RESULT_STORAGE_UNAVAILABLE": "Result storage is temporarily unavailable",
     "RESULT_INTEGRITY": "Stored results failed integrity verification",
     "DATABASE_UNAVAILABLE": "Processing database is temporarily unavailable",
-    "EXTRACTION_PARTIAL": "Some pages could not be extracted; successful results were preserved",
+    "EXTRACTION_PARTIAL": "Извлечение или проверка части фрагментов не завершена. Полученные результаты сохранены.",
     "RELATIONSHIPS_PARTIAL": "Some relationship scopes exceeded the analysis limits; available results were preserved",
     "UNSUPPORTED_STAGE": "This processing stage is not implemented",
     "HANDLER_TEMPORARY": "Processing is temporarily unavailable",
