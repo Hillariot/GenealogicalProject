@@ -1,11 +1,13 @@
+import asyncio
 import json
 from threading import Event
 
 import httpx
+import pytest
 from genealogy_api import pipeline
 from genealogy_api.config import Settings
 from genealogy_extraction.core import ExtractionRequest, ExtractionResult
-from genealogy_extraction.qwen import QwenClient, QwenSettings
+from genealogy_extraction.qwen import ModelProfile, QwenClient, QwenSettings
 from genealogy_extraction.qwen_extraction import QwenExtractor
 from genealogy_extraction.semantic import MODE, SemanticExtractor
 
@@ -65,3 +67,89 @@ def test_semantic_runs_through_backend_validation_and_fingerprint(monkeypatch):
     ]
     assert pipeline.compatible_extraction(result.model_dump(), settings)
     assert not pipeline.compatible_extraction(result.model_dump(), default)
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.mark.anyio
+async def test_worker_deadline_returns_grounded_checkpoint_and_restarts_reviewer(monkeypatch):
+    person = "Яков Давыдович Нестеров"
+    text = f"{person} родился 5 января 1890 года."
+    entered = Event()
+    release = Event()
+    exited = Event()
+    calls = []
+
+    def handle(request):
+        if request.url.path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "recorded"})
+        if request.url.path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1]})
+        assert request.url.path == "/v1/chat/completions"
+        payload = json.loads(request.content)
+        model = payload["model"]
+        calls.append(model)
+        if model == "reviewer":
+            if calls.count(model) == 1:
+                entered.set()
+                release.wait(timeout=5)
+                exited.set()
+            content = {"text": "5 января 1890 года", "start": text.index("5 января")}
+        else:
+            content = {
+                "people": [[1, person, "1890-01-06", None]],
+                "parents": [],
+                "marriages": [],
+                "surname_changes": [],
+            }
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps(content)},
+                    }
+                ]
+            },
+        )
+
+    qwen = QwenSettings(url="http://local.invalid", reviewer=ModelProfile(model="reviewer"))
+    client = QwenClient(qwen, transport=httpx.MockTransport(handle))
+    monkeypatch.setattr(pipeline, "qwen_client", lambda settings: client)
+    settings = Settings(
+        postgres_password="test",
+        qwen=qwen,
+        nlp_extraction_mode="semantic",
+        nlp_page_timeout_seconds=1,
+        _env_file=None,
+    )
+    request = ExtractionRequest(
+        text=text,
+        document_type="other",
+        document_id="doc",
+        page_id="page",
+        source_id="source",
+        input_version_id="v1",
+    )
+    initial = asyncio.create_task(pipeline.bounded_extract_page(request, None, settings))
+    try:
+        assert await asyncio.to_thread(entered.wait, 3)
+        checkpoint = await initial
+    finally:
+        release.set()
+    assert await asyncio.to_thread(exited.wait, 3)
+    assert checkpoint.reviews[0].status == "partial"
+    assert checkpoint.reviews[0].termination_reason == "review_cancelled"
+    assert checkpoint.reviews[0].semantic_window.phase == "review_pending"
+    assert len(checkpoint.mentions) == 1
+    assert not checkpoint.facts
+
+    completed = await pipeline.bounded_extract_page(request, None, settings, resume_from=checkpoint)
+    assert calls == ["qwen3-8b", "reviewer", "reviewer"]
+    assert completed.mentions == checkpoint.mentions
+    assert [f.value.value for f in completed.facts] == ["1890-01-05"]
+    assert completed.reviews[0].status == "completed"

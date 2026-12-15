@@ -279,6 +279,99 @@ def replay_transport(case):
     return httpx.MockTransport(handle)
 
 
+def score_graph(result, gold):
+    """Use the production adapter and direct relationship graph, with gold only for scoring."""
+    from genealogy_matching.graph import GraphInput, build_graph
+    from genealogy_matching.graph.adapters import from_proposal
+    from genealogy_matching.relationships import context_from_extraction, infer_relationships
+
+    graph_rows = Rows()
+    adapter_rows = Rows()
+    evidence_count = proposed_count = bound = unlinked = 0
+    truncated = False
+    graph_nodes = unresolved_nodes = 0
+    if result is not None:
+        context = context_from_extraction(result)
+        dataset = context.dataset
+        inference = infer_relationships(context)
+        truncated = inference.truncated
+        graph = build_graph(
+            GraphInput(
+                datasets=(dataset,),
+                relations=tuple(
+                    from_proposal(proposal, revision_id=f"{proposal.id}:replay")
+                    for proposal in inference.proposals
+                ),
+                source_revision=dataset.inputs[0].sha256,
+            )
+        )
+        graph_nodes = len(graph.nodes)
+        unresolved_nodes = sum(
+            node.identity_kind == "unresolved_mention" and len(node.mention_ids) == 1
+            for node in graph.nodes
+        )
+        endpoints = {
+            node.key: node.mention_ids[0] for node in graph.nodes if len(node.mention_ids) == 1
+        }
+        for rows in (graph_rows, adapter_rows):
+            rows.people.update({m.id: m.name.value or m.original_text for m in dataset.mentions})
+            rows.facts.extend(
+                (f.predicate, f.subject_id, None, f.value.value)
+                for f in dataset.facts
+                if f.predicate in {"birth_date", "birth_place"}
+            )
+        relations = {"parent", "father", "mother", "child", "spouse"}
+        for fact in dataset.facts:
+            if fact.predicate not in relations:
+                continue
+            bound += int(fact.related_mention_id is not None)
+            unlinked += int(fact.related_mention_id is None)
+            adapter_rows.facts.append(
+                (fact.predicate, fact.subject_id, fact.related_mention_id, None)
+            )
+        texts = {v.id: v.text for v in dataset.inputs}
+        for item in graph.projection():
+            a, b = endpoints.get(item.source), endpoints.get(item.target)
+            kind = item.relationship.kind
+            if kind == "parent":
+                graph_rows.facts.append(("parent", b, a, None))
+            elif kind == "spouse":
+                graph_rows.facts.append(("spouse", a, b, None))
+                if date := item.relationship.date.value:
+                    graph_rows.facts.append(("marriage_date", a, b, date))
+            else:
+                continue
+            proposed_count += int(
+                all(assertion.status == "proposed" for assertion in item.assertions)
+            )
+            evidence_count += int(
+                any(
+                    ref.start is not None
+                    and ref.end is not None
+                    and ref.quote == texts[ref.input_version_id][ref.start : ref.end]
+                    and {a, b} <= set(ref.mention_ids)
+                    and bool(ref.fact_ids)
+                    for assertion in item.assertions
+                    for ref in assertion.source_refs
+                )
+            )
+    predicates = ("parents", "marriages", "marriage_dates")
+    graph = score(graph_rows, gold)
+    adapter = score(adapter_rows, gold)
+    return {
+        "graph": {p: graph["categories"][p] for p in predicates},
+        "adapter": {p: adapter["categories"][p] for p in predicates[:2]},
+        "identities": graph["identity"],
+        "adapter_linked": bound,
+        "adapter_unlinked": unlinked,
+        "proposed": proposed_count,
+        "graph_nodes": graph_nodes,
+        "distinct_unresolved_nodes": unresolved_nodes,
+        "truncated": truncated,
+        "exact_relationship_evidence": evidence_count,
+    }
+
+
 def run_case(
     key, case, mode, settings, *, transport=None, max_calls=32, token_cap=50000, timeout=3600
 ):
@@ -332,6 +425,7 @@ def run_case(
             status = "partial"
     except (CallCapReached, QwenUnavailable, QwenInvalidOutput, QwenContextExceeded) as error:
         status = type(error).__name__
+    graph = score_graph(result, case["gold"])
     elapsed = perf_counter() - started
     projected = Rows()
     if result:
@@ -352,6 +446,7 @@ def run_case(
         "unscorable_raw_replies": counts["unscorable_raw_replies"],
         "raw": score(raw, case["gold"]),
         "final": score(projected, case["gold"]),
+        "genealogy": graph,
         "evidence": evidence(result),
         "review": {
             "calls": diagnostics.review_calls,
@@ -364,11 +459,28 @@ def run_case(
 
 
 def accepted(run, *, performance=False):
-    categories = run["final"]["categories"].values()
+    genealogy = run["genealogy"]
+    categories = (
+        *run["final"]["categories"].values(),
+        *genealogy["adapter"].values(),
+        *genealogy["graph"].values(),
+    )
+    graph_edges = sum(genealogy["graph"][kind]["tp"] for kind in ("parents", "marriages"))
     functional = (
         run["status"] == "complete"
         and all(row["fp"] == row["fn"] == 0 for row in categories)
         and run["final"]["identity"]["repeated_mentions"] == 0
+        and genealogy["identities"]["ambiguous_mentions"] == 0
+        and genealogy["identities"]["repeated_mentions"] == 0
+        and genealogy["graph_nodes"]
+        == genealogy["distinct_unresolved_nodes"]
+        == genealogy["identities"]["distinct_people"]
+        and not genealogy["truncated"]
+        and genealogy["adapter_unlinked"] == 0
+        and genealogy["adapter_linked"]
+        == genealogy["proposed"]
+        == genealogy["exact_relationship_evidence"]
+        == graph_edges
         and run["evidence"]["exact_fact_spans"] == run["evidence"]["proposed_facts"]
     )
     if not performance:

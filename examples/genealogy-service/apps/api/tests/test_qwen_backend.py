@@ -593,3 +593,89 @@ def test_corrected_prose_keeps_verified_relationship_dependencies_through_public
     assert mentions[adult] in fact["depends_on_ids"] and fact["source_refs"][0]["quote"] == text
     (bound,) = from_extraction(data).facts
     assert bound.related_mention_id == mentions[adult]
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize(
+    ("case_id", "parents", "marriages"), [("chronicle", 18, 5), ("control", 3, 1)]
+)
+def test_semantic_chronicles_reach_published_proposed_graph(
+    nlp, monkeypatch, case_id, parents, marriages
+):
+    from collections import Counter
+
+    from genealogy_extraction.semantic_benchmark import replay_transport
+    from genealogy_matching import from_artifact
+    from genealogy_matching.graph import GraphInput, build_graph
+    from genealogy_matching.graph.adapters import from_relation_read
+    from test_uploads import upload
+
+    path = (
+        ROOT
+        / "examples/genealogy-service/services/extraction/tests/fixtures/semantic-research.json"
+    )
+    case = json.loads(path.read_text(encoding="utf-8"))[case_id]
+    source = case["gold"]["text"]
+    doc = upload(
+        nlp,
+        filename="chronicle.txt",
+        content=source.encode(),
+        fields={"kind": "other", "title": "Synthetic Semantic control"},
+    )
+    assert doc.status_code == 201, doc.text
+    doc = doc.json()
+    qwen = QwenSettings(url="http://local.invalid", review_max_calls=0)
+    settings = nlp.settings.model_copy(
+        update={
+            "qwen": qwen,
+            "nlp_extraction_mode": "semantic",
+            "auto_relationship_inference": True,
+        }
+    )
+    nlp.settings = nlp.service.settings = nlp.results.settings = nlp.app.state.settings = settings
+    requests = []
+    replay = replay_transport(case)
+
+    def send(request):
+        requests.append(request.url.path)
+        return replay.handle_request(request)
+
+    client = QwenClient(qwen, transport=httpx.MockTransport(send))
+    monkeypatch.setattr(pipeline, "qwen_client", lambda settings: client)
+    job = start(nlp, doc, kind="extraction")
+    assert job["status"] == "completed" and job["stage"] == "relationships"
+    assert requests.count("/v1/chat/completions") == 1 and not nlp.ocr_calls
+    (saved,) = [row for row in artifacts(nlp, doc)["artifacts"] if row["kind"] == "extraction"]
+    dataset = from_artifact(saved)
+    response = nlp.client.get(
+        "/api/v1/relationships", params={"document_id": doc["id"], "limit": 100}
+    )
+    assert response.status_code == 200, response.text
+    listing = response.json()
+    assert listing["total"] == len(listing["items"]) == parents + marriages
+    graph = build_graph(
+        GraphInput(
+            datasets=(dataset,),
+            relations=tuple(from_relation_read(item) for item in listing["items"]),
+            source_revision=dataset.inputs[0].sha256,
+        )
+    )
+    edges = graph.projection()
+    assert Counter(edge.relationship.kind for edge in edges) == {
+        "parent": parents,
+        "spouse": marriages,
+    }
+    assert sorted(
+        edge.relationship.date.value for edge in edges if edge.relationship.kind == "spouse"
+    ) == sorted(row[2] for row in case["gold"]["marriages"])
+    assert len(graph.nodes) == len(case["gold"]["people"])
+    assert all(len(node.mention_ids) == 1 and node.person_id is None for node in graph.nodes)
+    for edge in edges:
+        assert all(assertion.status == "proposed" for assertion in edge.assertions)
+        assert any(
+            ref.start is not None
+            and ref.quote == source[ref.start : ref.end]
+            and len(ref.mention_ids) == 2
+            for assertion in edge.assertions
+            for ref in assertion.source_refs
+        )

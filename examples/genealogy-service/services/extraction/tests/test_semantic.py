@@ -12,6 +12,12 @@ from genealogy_extraction.qwen_extraction import QwenExtractor
 from genealogy_extraction.semantic import MODE, SemanticExtractor
 from genealogy_extraction.semantic_benchmark import accepted, replay_transport, run_case
 from genealogy_extraction.semantic_contract import PROMPT
+from genealogy_matching.models import MatchingDataset
+from genealogy_matching.relationships import (
+    build_context,
+    context_from_extraction,
+    extract_direct_evidence,
+)
 
 PEOPLE = ["Сергей Львович Жуков", "Ирина Сергеевна Миронова", "Роман Егорович Щукин"]
 SOURCE = (
@@ -136,7 +142,10 @@ def test_fabricated_participation_and_wrong_event_dates_are_rejected():
         "contradiction": 2,
         "identity_absent": 1,
     }
-    assert {finding.code for finding in result.reviews[0].findings} == {"semantic_contradiction"}
+    assert {finding.code for finding in result.reviews[0].findings} == {
+        "semantic_contradiction",
+        "semantic_absent",
+    }
     assert calls[0]["response_format"] == {"type": "json_object"}
     assert calls[0]["chat_template_kwargs"] == {"enable_thinking": False}
 
@@ -183,7 +192,7 @@ def test_implication_negative_and_directional_relations():
     assert result.facts[0].subject_id == next(
         m.id for m in result.mentions if m.name.value == "Дарья Матвеевна Миронова"
     )
-    assert result.diagnostics.reason_counts == {"absent": 1, "contradiction": 1}
+    assert result.diagnostics.reason_counts == {"contradiction": 2}
 
 
 def test_wrong_pronoun_and_unobserved_full_name_are_ambiguous():
@@ -387,3 +396,211 @@ def test_reviewer_is_local_and_cannot_approve_fabricated_quote(verbatim):
     assert [fact.value.value for fact in result.facts] == (["1860-05-06"] if verbatim else [])
     assert result.diagnostics.accepted_changes == int(verbatim)
     assert result.diagnostics.rejected_changes == int(not verbatim)
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("Неверно утверждение, что Сергей Львович Жуков родился 6 мая 1860 года.", "contradiction"),
+        (
+            "Сергей Львович Жуков родился 6 мая 1860 года. "
+            "Опровергнута запись, что Сергей Львович Жуков родился 6 мая 1860 года.",
+            "contradiction",
+        ),
+        ("По-видимому, Сергей Львович Жуков родился 6 мая 1860 года.", "ambiguous"),
+        ("Якобы Сергей Львович Жуков родился 6 мая 1860 года.", "ambiguous"),
+    ],
+)
+def test_nonasserted_birth_never_leaves_grounding(text, reason):
+    runtime, calls = extractor(lambda _: completion(reply((1, PEOPLE[0], "1860-05-06", None))))
+    result = runtime.extract(sample(text))
+    assert not result.facts
+    assert len(calls) == 1
+    assert result.diagnostics.reason_counts[reason] == 1
+    assert any(f.code == f"semantic_{reason}" for f in result.reviews[0].findings)
+
+
+def test_explicit_denial_in_another_window_vetoes_birth():
+    affirmed = f"{PEOPLE[0]} родился 6 мая 1860 года."
+    denied = f"Опровергнута запись, что {PEOPLE[0]} родился 6 мая 1860 года."
+    lookup = reply((1, PEOPLE[0], "1860-05-06", None))
+    runtime, calls = extractor(
+        lambda _: completion(lookup),
+        context_tokens=900,
+        max_tokens=650,
+        tokenize=lambda prompt: 800 if prompt.count("6 мая 1860 года") == 2 else 30,
+    )
+    result = runtime.extract(sample(affirmed + "\n\n" + denied))
+    assert len(calls) == 2
+    assert not result.facts
+    assert result.diagnostics.reason_counts["contradiction"] == 2
+
+
+def test_lone_son_clause_does_not_absorb_neighbour():
+    text = (
+        "У Виктора Львовича Жукова был сын: Роман Викторович Жуков; "
+        "Ольга Егоровна Щукина была их соседкой."
+    )
+    people = [
+        (1, "Виктор Львович Жуков", None, None),
+        (2, "Роман Викторович Жуков", None, None),
+        (3, "Ольга Егоровна Щукина", None, None),
+    ]
+    runtime, _ = extractor(lambda _: completion(reply(*people, parents=[(2, 1), (3, 1)])))
+    dataset = context_from_extraction(runtime.extract(sample(text)))
+    (link,) = extract_direct_evidence(dataset).proposals
+    assert link.subject.mention_id == dataset.dataset.facts[0].related_mention_id
+    assert link.object.mention_id == dataset.dataset.facts[0].subject_id
+    assert link.relationship.kind == "parent" and link.status == "proposed"
+
+
+@pytest.mark.parametrize(
+    ("known", "omitted", "short"),
+    [
+        ("Мария Алексеевна Корнеева", "Мария Антоновна Савина", "Мария"),
+        ("Фёдор Григорьевич Литвинов", "Филипп Григорьевич Литвинов", "Ф. Г. Литвинов"),
+    ],
+)
+def test_short_name_does_not_resolve_on_an_incomplete_model_person_list(known, omitted, short):
+    child = "Дарья Матвеевна Савина"
+    text = f"{known} работал в конторе. {omitted} приехал. {short} — родитель {child}."
+    runtime, _ = extractor(
+        lambda _: completion(
+            reply((1, known, None, None), (2, child, None, None), parents=[(2, 1)])
+        )
+    )
+    result = runtime.extract(sample(text))
+    assert not result.facts
+    assert result.diagnostics.reason_counts["ambiguous"] == 1
+    assert not extract_direct_evidence(context_from_extraction(result)).proposals
+
+
+@pytest.mark.parametrize("case_id", ["notary-chronicle", "neighbor-ledger"])
+def test_independent_p0_documents(case_id):
+    cases = json.loads(
+        (Path(__file__).parent / "fixtures/semantic-p0-independent.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    case = cases[case_id]
+    run = run_case(
+        case_id,
+        case,
+        "semantic",
+        QwenSettings(url="http://local.invalid", review_max_calls=0),
+        transport=replay_transport(case),
+    )
+    assert run["generated"] == 1
+    for stage in (
+        run["final"]["categories"],
+        run["genealogy"]["graph"],
+        run["genealogy"]["adapter"],
+    ):
+        assert all(m["fp"] == m["fn"] == 0 for m in stage.values())
+    assert run["genealogy"]["exact_relationship_evidence"] == run["genealogy"]["proposed"]
+    if case_id == "neighbor-ledger":
+        assert run["status"] == "partial"
+        assert run["raw"]["categories"]["parents"]["fp"] == 1
+        assert run["raw"]["categories"]["birth_dates"]["fp"] == 1
+
+
+def test_semantic_graph_replays_proof_and_rejects_reassigned_target():
+    child, father, witness = PEOPLE
+    text = f"{father} — мать {child}. Свидетель — {witness}."
+    provider, _ = extractor(
+        lambda _: completion(
+            reply(
+                (1, child, None, None),
+                (2, father, None, None),
+                (3, witness, None, None),
+                parents=[(1, 2)],
+            )
+        )
+    )
+    original = provider.extract(sample(text))
+    ids = {m.name.value: m.id for m in original.mentions}
+    (relation,) = original.facts
+    data = original.model_dump(mode="json")
+    data["facts"][0]["depends_on_ids"] = [
+        original.request.input_version_id,
+        relation.subject_id,
+        ids[witness],
+    ]
+    context = context_from_extraction(data)
+    assert context.dataset.facts[0].related_mention_id is None
+    assert not extract_direct_evidence(context).proposals
+
+    # A directly fabricated MatchingDataset also has to pass source replay.
+    dataset = context.dataset.model_dump(mode="json")
+    dataset["facts"][0]["related_mention_id"] = ids[witness]
+    assert not extract_direct_evidence(
+        build_context(MatchingDataset.model_validate(dataset))
+    ).proposals
+
+
+def test_cancellation_during_grounding_reuses_the_extractor_reply(monkeypatch):
+    from genealogy_extraction import semantic
+
+    body = reply((1, PEOPLE[0], "1860-05-06", None))
+    runtime, calls = extractor(lambda _: completion(body))
+    frozen = sample(f"{PEOPLE[0]} родился 6 мая 1860 года.")
+    real = semantic.window_grounding
+
+    def interrupt(*args):
+        raise TimeoutError("grounding cancelled")
+
+    with monkeypatch.context() as session:
+        session.setattr(semantic, "window_grounding", interrupt)
+        saved = runtime.extract(frozen)
+    assert saved.reviews[0].semantic_window.phase == "extracted"
+    assert saved.reviews[0].termination_reason == "grounding_cancelled"
+    assert not saved.facts and not saved.mentions
+    runtime.resume_from = ExtractionResult.model_validate_json(saved.model_dump_json())
+    assert semantic.window_grounding is real
+    finished = runtime.extract(frozen)
+    assert len(calls) == 1
+    assert [fact.value.value for fact in finished.facts] == ["1860-05-06"]
+    assert finished.reviews[0].status == "completed"
+
+
+@pytest.mark.parametrize("failure", ["503", "read_error"])
+def test_reviewer_resume_keeps_completed_checks_and_facts(failure):
+    first = f"{PEOPLE[0]} родился 6 мая 1860 года."
+    second = f"{PEOPLE[1]} родилась 10 июня 1864 года."
+    frozen = sample(first + " " + second)
+    seen = []
+
+    def generate(body):
+        if body["model"] != "local-reviewer":
+            seen.append("primary")
+            return completion(
+                reply((1, PEOPLE[0], "1860-05-07", None), (2, PEOPLE[1], "1864-06-11", None))
+            )
+        data = json.loads(body["messages"][-1]["content"].removesuffix("/no_think").strip())
+        text = data["text"]
+        name = data["person"]
+        seen.append(name)
+        if name == PEOPLE[1] and seen.count(name) == 1:
+            if failure == "503":
+                return httpx.Response(503)
+            raise httpx.ReadError("synthetic read interruption")
+        quote = "6 мая 1860 года" if name == PEOPLE[0] else "10 июня 1864 года"
+        return completion({"text": quote, "start": text.index(quote)})
+
+    provider, _ = extractor(
+        generate, review_max_calls=2, reviewer=ModelProfile(model="local-reviewer")
+    )
+    saved = provider.extract(frozen)
+    assert saved.reviews[0].status == "partial"
+    assert saved.reviews[0].semantic_window.phase == "review_pending"
+    assert [f.value.value for f in saved.facts] == ["1860-05-06"]
+    provider.resume_from = ExtractionResult.model_validate_json(saved.model_dump_json())
+    resumed = provider.extract(frozen)
+    assert seen == ["primary", PEOPLE[0], PEOPLE[1], PEOPLE[1]]
+    assert resumed.reviews[0].status == "completed"
+    assert resumed.facts[0] == saved.facts[0]
+    assert {f.value.value for f in resumed.facts} == {"1860-05-06", "1864-06-10"}
+    provider.resume_from = resumed
+    replayed = provider.extract(frozen)
+    assert seen == ["primary", PEOPLE[0], PEOPLE[1], PEOPLE[1]]
+    assert replayed.facts == resumed.facts and replayed.spans == resumed.spans
