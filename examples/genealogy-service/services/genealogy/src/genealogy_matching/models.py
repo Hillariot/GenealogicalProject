@@ -7,7 +7,7 @@ from collections import deque
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_serializer, model_validator
 
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$")]
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -238,10 +238,22 @@ class MatchingDataset(Model):
     source_snapshot: dict | None = None
     input_status: Literal["available", "stale"] = "available"
     limitations: tuple[str, ...] = ()
+    semantic_windows: dict[Identifier, tuple[dict[str, JsonValue], ...]] = Field(
+        default_factory=dict
+    )
+
+    @model_serializer(mode="wrap")
+    def omit_empty_semantic_windows(self, handler):
+        data = handler(self)
+        if not data.get("semantic_windows"):
+            data.pop("semantic_windows", None)
+        return data
 
     @model_validator(mode="after")
     def references(self):
         inputs = {v.id: v for v in self.inputs}
+        if not self.semantic_windows.keys() <= inputs.keys():
+            raise ValueError("Semantic evidence belongs to a missing input")
         mentions = {m.id: m for m in self.mentions}
         facts = {f.id: f for f in self.facts}
         all_ids = [

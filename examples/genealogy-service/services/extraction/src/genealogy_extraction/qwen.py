@@ -9,6 +9,7 @@ from threading import BoundedSemaphore, Lock
 from time import perf_counter, sleep
 from typing import Literal
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -151,7 +152,8 @@ def _reject_constant(_value):
     raise QwenResponseError("JSON содержит недопустимое числовое значение")
 
 
-def _generated_response(content, response_type):
+def _generated_response(content, response_type, emit):
+    started = perf_counter()
     try:
         data = json.loads(
             content, object_pairs_hook=_unique_object, parse_constant=_reject_constant
@@ -160,6 +162,9 @@ def _generated_response(content, response_type):
         if isinstance(exc, QwenResponseError):
             raise
         raise QwenResponseError("Ответ не является полным корректным JSON") from None
+    finally:
+        emit({"parse_seconds": perf_counter() - started})
+    started = perf_counter()
     try:
         return response_type.model_validate(data, strict=True)
     except ValidationError as exc:
@@ -182,6 +187,8 @@ def _generated_response(content, response_type):
             )
             items.append(f"{path or 'корень'} ({error['type']})")
         raise QwenResponseError("Нарушение схемы: " + ", ".join(items), data) from None
+    finally:
+        emit({"validation_seconds": perf_counter() - started})
 
 
 class QwenContextExceeded(ValueError):
@@ -260,8 +267,9 @@ class QwenClient:
                 if len(body) + len(chunk) > limit:
                     raise QwenInvalidOutput("Qwen response exceeds the size limit")
                 body.extend(chunk)
-        if path == "/v1/chat/completions" and self.capture and (stage := _capture_stage.get()):
-            self.capture.save(body, stage)
+        if path == "/v1/chat/completions" and self.capture and (capture := _capture_stage.get()):
+            stage, capture_id = capture
+            self.capture.save(body, stage, capture_id=capture_id)
         if cancelled:
             cancelled()
         try:
@@ -352,13 +360,23 @@ class QwenClient:
         return len(ids), False, limit
 
     def complete_review(
-        self, instruction, source, response_type, *, reserve, telemetry, cancelled=None
+        self,
+        instruction,
+        source,
+        response_type,
+        *,
+        reserve,
+        telemetry,
+        cancelled=None,
+        max_output_tokens=None,
     ):
         return self.reviewer.complete(
             instruction,
             source,
             response_type,
-            retries=self.settings.review_retries,
+            retries=self.settings.review_retries if max_output_tokens is None else 0,
+            max_output_tokens=max_output_tokens,
+            capture_request=max_output_tokens is not None,
             reserve=reserve,
             telemetry=telemetry,
             cancelled=cancelled,
@@ -374,8 +392,17 @@ class QwenClient:
         reserve=None,
         telemetry=None,
         cancelled=None,
+        wire_messages=None,
+        max_output_tokens=None,
+        capture_request=False,
     ):
         settings = self.settings
+        output_tokens = min(settings.max_tokens, max_output_tokens or settings.max_tokens)
+        json_mode = (
+            "object"
+            if wire_messages is not None and settings.json_mode != "off"
+            else settings.json_mode
+        )
         retries = settings.retries if retries is None else retries
 
         def emit(event):
@@ -389,37 +416,50 @@ class QwenClient:
         if not settings.url:
             raise QwenUnavailable("Qwen endpoint is not configured")
         openai = settings.protocol == "openai"
-        schema = _wire_schema(
-            response_type.model_json_schema(), strict=openai and settings.json_mode == "schema"
-        )
-        if settings.prompt_suffix:
-            instruction += "\n" + settings.prompt_suffix
-        if settings.json_mode != "schema":
-            instruction += "\nСхема JSON: " + _wire_json(schema)
         no_think = settings.disable_qwen_thinking
         if no_think is None:
-            no_think = not openai and "qwen" in settings.model.casefold()
-        template = {
-            "messages": [
+            no_think = not openai and (
+                wire_messages is not None or "qwen" in settings.model.casefold()
+            )
+        schema = None
+        if wire_messages is None:
+            schema = _wire_schema(
+                response_type.model_json_schema(), strict=openai and json_mode == "schema"
+            )
+            if settings.prompt_suffix:
+                instruction += "\n" + settings.prompt_suffix
+            if json_mode != "schema":
+                instruction += "\nСхема JSON: " + _wire_json(schema)
+            messages = [
                 {"role": "system", "content": instruction},
                 {
                     "role": "user",
                     "content": _wire_json(source) + ("\n/no_think" if no_think else ""),
                 },
             ]
-        }
+        else:
+            messages = wire_messages
+            if settings.prompt_suffix:
+                messages = [
+                    *messages[:-1],
+                    {
+                        **messages[-1],
+                        "content": messages[-1]["content"] + "\n" + settings.prompt_suffix,
+                    },
+                ]
+        template = {"messages": messages}
         if no_think:
             template["chat_template_kwargs"] = {"enable_thinking": False}
         payload = {
             **template,
             "model": settings.model,
-            settings.output_token_parameter: settings.max_tokens,
+            settings.output_token_parameter: output_tokens,
             "temperature": settings.temperature,
             "stream": False,
         }
         if not openai:
             payload["cache_prompt"] = False
-        if settings.json_mode == "schema":
+        if json_mode == "schema":
             payload["response_format"] = (
                 {
                     "type": "json_schema",
@@ -432,7 +472,7 @@ class QwenClient:
                 if openai
                 else {"type": "json_schema", "schema": schema}
             )
-        elif settings.json_mode == "object":
+        elif json_mode == "object":
             payload["response_format"] = {"type": "json_object"}
         if not self.slots.acquire(timeout=settings.connect_timeout_seconds):
             raise QwenUnavailable("Qwen request capacity exhausted")
@@ -471,7 +511,7 @@ class QwenClient:
                                     "context_limit": context_limit,
                                 }
                             )
-                            if count + settings.max_tokens > context_limit:
+                            if count + output_tokens > context_limit:
                                 raise QwenContextExceeded(
                                     "Record exceeds the configured context budget"
                                 )
@@ -486,7 +526,7 @@ class QwenClient:
                         emit(
                             {
                                 "generation_calls": 1,
-                                "token_reservation": count + settings.max_tokens,
+                                "token_reservation": count + output_tokens,
                             }
                         )
                         stage = (
@@ -498,10 +538,19 @@ class QwenClient:
                                 "AnchoredFacts": "facts",
                                 "ExtractedRecord": "extract",
                                 "BatchResult": "batch",
+                                "SemanticResponse": "semantic",
                             }.get(response_type.__name__)
                         )
-                        token = _capture_stage.set(stage)
+                        capture = (stage, uuid4().hex) if self.capture and stage else None
+                        token = _capture_stage.set(capture)
                         try:
+                            if capture and (stage == "semantic" or capture_request):
+                                self.capture.save(
+                                    _wire_json(payload).encode(),
+                                    stage,
+                                    kind="request",
+                                    capture_id=capture[1],
+                                )
                             response = post("/v1/chat/completions", payload)
                         finally:
                             _capture_stage.reset(token)
@@ -527,7 +576,7 @@ class QwenClient:
                             reason = choice["finish_reason"]
                             if reason == "length":
                                 raise QwenGenerationLimit(
-                                    f"Ответ оборван лимитом генерации ({settings.max_tokens} токенов)"
+                                    f"Ответ оборван лимитом генерации ({output_tokens} токенов)"
                                 )
                             if reason != "stop":
                                 raise QwenInvalidOutput("Model response did not finish normally")
@@ -537,7 +586,7 @@ class QwenClient:
                             content = message["content"]
                         except (KeyError, IndexError, TypeError, AttributeError):
                             raise QwenResponseError("Некорректный формат ответа API") from None
-                        return _generated_response(content, response_type)
+                        return _generated_response(content, response_type, emit)
                     except httpx.HTTPStatusError as exc:
                         status = exc.response.status_code
                         if generating and status in {408, 504}:

@@ -79,7 +79,7 @@ class Settings(BaseSettings):
         default=None, ge=0, le=100, allow_inf_nan=False
     )
     qwen: QwenSettings = Field(default_factory=QwenSettings)
-    nlp_extraction_mode: Literal["standard", "hybrid"] = "standard"
+    nlp_extraction_mode: Literal["standard", "hybrid", "semantic"] = "standard"
     nlp_page_timeout_seconds: float = Field(default=180, gt=0, le=86400, allow_inf_nan=False)
     hybrid_max_reviews: int = Field(default=4, ge=0, le=32)
     hybrid_min_batch_chars: int = Field(default=1000, ge=1, le=2000000)

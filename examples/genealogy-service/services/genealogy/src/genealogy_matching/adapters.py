@@ -118,6 +118,21 @@ def from_extraction(
     facts = []
     mention_by_id = {m.id: m for m in parsed.mentions}
     spans = {s.entity_id: s for s in parsed.spans}
+    from genealogy_extraction.semantic import MODE, verified_semantic_relations
+
+    semantic_windows = {}
+    bound = {}
+    if MODE in parsed.limitations:
+        windows = tuple(
+            review.semantic_window.model_dump(mode="json")
+            for review in parsed.reviews
+            if review.semantic_window is not None
+        )
+        semantic_windows[req.input_version_id] = windows
+        bound = verified_semantic_relations(
+            req, windows, mention_by_id, {fact.id: fact for fact in parsed.facts}, spans
+        )
+
     prose_units = None
     archived = {mid for record in parsed.records for mid in record.mention_ids}
     for fact in parsed.facts:
@@ -125,7 +140,9 @@ def from_extraction(
         # EXT-04 explicitly records the target occurrence as a dependency. Never
         # interpret a name value as an ID or search/fuzzy-match a relative by name.
         targets = set(fact.depends_on_ids).intersection(mention_by_id) - {fact.subject_id}
-        if (
+        if semantic_windows:
+            data["related_mention_id"] = bound.get(fact.id)
+        elif (
             fact.predicate in {"father", "mother", "parent", "child", "spouse"}
             and len(targets) == 1
         ):
@@ -160,6 +177,7 @@ def from_extraction(
         ),
         extraction_version_id=extraction_version_id,
         input_status=status,
+        semantic_windows=semantic_windows,
         limitations=(f"B-03 extractor: {parsed.extractor}", *parsed.limitations),
     )
 
