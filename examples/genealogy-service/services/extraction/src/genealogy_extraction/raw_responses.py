@@ -11,7 +11,8 @@ from uuid import uuid4
 
 logger = logging.getLogger(__name__)
 CAPTURE_NAME = re.compile(
-    r"(?:review|batch|entities|facts|extract)-[0-9a-f]{32}\.response(?:\.tmp)?"
+    r"(?:review|batch|entities|facts|extract|semantic)-[0-9a-f]{32}\.response(?:\.tmp)?"
+    r"|(?:semantic|review)-[0-9a-f]{32}\.request(?:\.tmp)?"
 )
 MAX_FILES = 128
 MAX_BYTES = 4 * 1024 * 1024
@@ -56,17 +57,19 @@ class ResponseCapture:
         for _, path in sorted(remaining, reverse=True)[keep:]:
             path.unlink(missing_ok=True)
 
-    def save(self, body, stage="extract"):
+    def save(self, body, stage="extract", *, kind="response", capture_id=None):
         if (
-            stage not in {"review", "batch", "entities", "facts", "extract"}
+            stage not in {"review", "batch", "entities", "facts", "extract", "semantic"}
+            or not (kind == "response" or (stage in {"semantic", "review"} and kind == "request"))
+            or (capture_id is not None and not re.fullmatch(r"[0-9a-f]{32}", capture_id))
             or len(body) > MAX_BYTES
         ):
             return
         temporary = None
         try:
             self.prune(keep=MAX_FILES - 1)
-            target = self.path / f"{stage}-{uuid4().hex}.response"
-            temporary = target.with_suffix(".response.tmp")
+            target = self.path / f"{stage}-{capture_id or uuid4().hex}.{kind}"
+            temporary = target.with_suffix(f".{kind}.tmp")
             fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             with os.fdopen(fd, "wb") as handle:
                 handle.write(body)
