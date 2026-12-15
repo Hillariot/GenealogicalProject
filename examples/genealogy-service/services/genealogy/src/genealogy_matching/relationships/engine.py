@@ -2,6 +2,7 @@
 
 import re
 from collections import defaultdict
+from itertools import chain
 
 from .context import RelationshipContext
 from .models import (
@@ -187,7 +188,7 @@ def _make_evidence(
         ),
     )
     # Event identity is a documented occurrence, never an undated pair-wide marriage.
-    if spec.kind == "spouse":
+    if spec.kind == "spouse" and spec.event_id is None:
         event_start, event_end, parsed_spec = _event_span(
             dataset, version, start, end, subject_id, object_id
         )
@@ -351,6 +352,8 @@ def _event_span(dataset, version, start, end, a, b):
 def _text_evidence(context, fingerprint):
     dataset = context.dataset
     for version in sorted(dataset.inputs, key=lambda v: v.id):
+        if version.id in dataset.semantic_windows:
+            continue  # The source-bound Semantic proposals are the only automatic input for this page.
         locations, missing = _locations(dataset, version)
         covered = []
         for fact in dataset.facts:
@@ -519,6 +522,8 @@ def _fact_evidence(context, fingerprint):
             a, b = b, a
         for source in fact.source_refs:
             for version_id in sorted(set(fact.depends_on_ids).intersection(inputs)):
+                if version_id in dataset.semantic_windows:
+                    continue
                 version = inputs[version_id]
                 if (source.source_id, source.document_id) != (
                     version.source_id,
@@ -576,6 +581,80 @@ def _fact_evidence(context, fingerprint):
                     sex_a=sex if inverse else "unknown",
                     sex_b=sex if not inverse else "unknown",
                 )
+
+
+def _semantic_fact_evidence(context, fingerprint):
+    """Emit only Semantic edges whose positions and roles replay from frozen source."""
+    dataset = context.dataset
+    if not dataset.semantic_windows:
+        return
+
+    from genealogy_extraction.core import ExtractionRequest
+    from genealogy_extraction.semantic import verified_semantic_relations
+
+    from ..models import HistoricalDate
+
+    for version in dataset.inputs:
+        if version.id not in dataset.semantic_windows:
+            continue
+        windows = dataset.semantic_windows[version.id]
+        request = ExtractionRequest(
+            input_version_id=version.id,
+            source_id=version.source_id,
+            document_id=version.document_id,
+            page_id=version.page_id,
+            text=version.text,
+        )
+        mentions = {m.id: m for m in dataset.mentions if version.id in m.input_version_ids}
+        facts = {f.id: f for f in dataset.facts if version.id in f.depends_on_ids}
+        spans = {s.entity_id: s for s in dataset.spans if s.input_version_id == version.id}
+        verified = verified_semantic_relations(request, windows, mentions, facts, spans)
+        dated_events = defaultdict(list)
+        for fid, other in verified.items():
+            fact = facts[fid]
+            if fact.related_mention_id == other and fact.predicate == "marriage_date":
+                span = spans[fid]
+                dated_events[fact.subject_id, other, span.start, span.end].append(fact)
+
+        for fid, other in sorted(verified.items()):
+            fact = facts[fid]
+            if fact.related_mention_id != other or fact.predicate not in {"parent", "spouse"}:
+                continue
+            span = spans[fid]
+            a, b = fact.subject_id, other
+            dates = ()
+            if fact.predicate == "parent":
+                spec = RelationshipSpec(kind="parent")
+                a, b = b, a  # Semantic's child-to-parent claim becomes a parent-to-child edge.
+            else:
+                dates = dated_events.get((a, b, span.start, span.end), ())
+                values = {date.value.value for date in dates}
+                supported = dates[0] if len(values) == 1 else None
+                spec = RelationshipSpec(
+                    kind="spouse",
+                    marital_status="historical",
+                    event_id="marriage_"
+                    + digest([version.id, version.sha256, span.start, span.end])[:32],
+                    date=HistoricalDate(**supported.value.model_dump())
+                    if supported
+                    else HistoricalDate(),
+                )
+            yield _make_evidence(
+                dataset,
+                version,
+                a,
+                b,
+                spec,
+                quote=version.text[span.start : span.end],
+                start=span.start,
+                end=span.end,
+                rule="semantic:" + fact.predicate,
+                context_sha256=fingerprint,
+                context_fact_ids=tuple(date.id for date in dates),
+                reasons=("unknown_structure",) if context.text_structure == "unknown" else (),
+                term=fact.value.original,
+                fact=fact,
+            )
 
 
 def _record_evidence(context, fingerprint):
@@ -861,18 +940,20 @@ def _proposals(evidence, context, fingerprint):
     return tuple(results)
 
 
+def _direct_evidence(context, fingerprint):
+    return chain(
+        _text_evidence(context, fingerprint),
+        _fact_evidence(context, fingerprint),
+        _semantic_fact_evidence(context, fingerprint),
+        _record_evidence(context, fingerprint),
+    )
+
+
 def extract_direct_evidence(context: RelationshipContext) -> RelationshipResult:
     """Pure offline API. Scores are documented heuristics, never probabilities."""
     context = _validated(context)
     fingerprint = context.sha256
-    evidence = {
-        e.id: e
-        for e in (
-            *_text_evidence(context, fingerprint),
-            *_fact_evidence(context, fingerprint),
-            *_record_evidence(context, fingerprint),
-        )
-    }
+    evidence = {e.id: e for e in _direct_evidence(context, fingerprint)}
     ordered = tuple(evidence[k] for k in sorted(evidence))
     return RelationshipResult(
         context_sha256=fingerprint,

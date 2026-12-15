@@ -10,9 +10,24 @@ from genealogy_extraction.evidence_values import NAME_TOKEN, name_key, temporal_
 
 PARAGRAPHS = re.compile(r"\r?\n[ \t]*\r?\n")
 SENTENCE_END = re.compile(r"(?<!\b[А-ЯЁA-Z])[.!?](?=\s|$)")
-QUESTION = re.compile(
-    r"\?|(?iu:\b(?:не|возможно|вероятно|предположительно|якобы|сомнительно|будто|если|ли|по слухам|"
-    r"при[её]мн\w*|неродн\w*|усынов\w*|удочер\w*)\b)"
+DENIAL = re.compile(
+    r"\b(?:не|нет|никогда|неверн\w*|неправд\w*|ложн\w*|ложь|ошибочн\w*|ошибочен|"
+    r"опроверг\w*|отрицал\w*|отрицает|исключено|неподтвержден\w*)\b",
+    re.I,
+)
+UNCERTAINTY = re.compile(
+    r"""[?«»"“”„]|\b(?:возможно|вероятно|предполож\w*|якобы|сомн\w*|будто|если|ли|"""
+    r"по слухам|по-видимому|по словам|со слов|по версии|считается|считалось|считался|считалась|"
+    r"может быть|мог[л]?[аи]? быть|неясно|сведения расходятся|"
+    r"утверждал[аи]?|говорил[аи]?|при[её]мн\w*|неродн\w*|усынов\w*|удочер\w*)\b",
+    re.I,
+)
+PATRONYMIC = re.compile(
+    r"(?:[ое]вич(?:[аеиуя]|ем|ом)?|ичн(?:а|ы|е|у|ой)|[ое]вн(?:а|ы|е|у|ой)|"
+    r"иничн(?:а|ы|е|у|ой))$"
+)
+SURNAME_END = re.compile(
+    r"(?:ов|ев|ин|ын)(?:а|у|е|ым|ой|ом|ы)?$|(?:ск|цк)(?:ий|ая|ого|ой|ому|ую|им|их)$"
 )
 PLACE = re.compile(
     r"\b(?i:въ?|во)\s+(?:(?:соседнем|соседней)\s+)?"
@@ -33,9 +48,23 @@ MARRY = (
 )
 FAMILY_LIST = re.compile(
     rf"(?:^|[;]\s*)у {NAME}(?: и {NAME})? "
-    r"(?:был[оиа]?\s+)?(?:\w+ )?(?:детей|дети|сын|дочь)\s*:\s*(.+)"
+    r"(?:был[оиа]?\s+)?(?:(?P<count>один|одна|двое|два|две|трое|три|четверо|четыре)\s+)?"
+    r"(?P<role>детей|дети|сын|дочь)\s*:\s*(?P<children>.+)"
 )
 CHILDREN = re.compile(r"^(?:их дети|их дети были|у них были дети)\s*:\s*(.+)")
+LIST_LIMITS = {
+    "один": 1,
+    "одна": 1,
+    "двое": 2,
+    "два": 2,
+    "две": 2,
+    "трое": 3,
+    "три": 3,
+    "четверо": 4,
+    "четыре": 4,
+}
+LIST_ITEM = re.compile(rf"\s*(?:и\s+)?{NAME}(?:[\s,(]+{BORN}\s+(?:в\s+)?{DATE}\)?)?\s*[.!]?\s*")
+LIST_BOUNDARY = re.compile(r";|,\s+(?=(?:и\s+)?@\d+@)")
 CHILD_OF = re.compile(rf"{NAME}\s*,?\s+{CHILD}\s+{NAME}(?:\s+и\s+{NAME})?(?=,|[.;]|$)")
 DIRECT_PARENT = re.compile(
     rf"{NAME}\s+(?:[—–-]\s+|(?:является|был[а]?)\s+)"
@@ -60,7 +89,7 @@ SURNAME_PREFIX = re.compile(
 )
 BECAME = re.compile(r"\b(?:и )?стал[а]?\s+([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+){1,2})")
 SHORT_ALIAS = re.compile(
-    r"\s*(?:\((?:в семье |дома )?([А-ЯЁ][а-яё-]+)\)|"
+    r"\s*(?:\((?:в семье |дома )([А-ЯЁ][а-яё-]+)\)|"
     r",\s*(?:в семье звали|по прозвищу)\s+([А-ЯЁ][а-яё-]+))"
 )
 NAMESAKE = re.compile(r"\b(?:друг(?:ой|ая)|т[её]зка|однофамилец|однофамилица)\s+$", re.I)
@@ -226,6 +255,52 @@ def occurrences(text, start, end, lookup):
             )
 
 
+def source_name_inventory(text, start, end):
+    """Recognize competing source names even if the Extractor omitted them."""
+    names = set()
+    tokens = list(NAME_TOKEN.finditer(text, start, end))
+    for index, first in enumerate(tokens[:-1]):
+        if not first[0][0].isupper() or first[0].endswith("."):
+            continue
+        parts = [name_key(first[0])]
+        last = first
+        for word in tokens[index + 1 : index + 3]:
+            if not word[0][0].isupper() or not text[last.end() : word.start()].isspace():
+                break
+            parts.append(name_key(word[0]))
+            last = word
+        if len(parts) == 3 and PATRONYMIC.search(parts[1]):
+            names.add(tuple(parts))
+        elif len(parts) == 2 and SURNAME_END.search(parts[1]) and not PATRONYMIC.search(parts[1]):
+            names.add(tuple(parts))
+    return names
+
+
+@dataclass(frozen=True)
+class SourceLexicon:
+    names: set[tuple[str, ...]]
+    denials: tuple[tuple[int, int], ...]
+
+    @classmethod
+    def read(cls, text):
+        names = source_name_inventory(text, 0, len(text))
+        denials = ()
+        if DENIAL.search(text):
+            denials = tuple(
+                (a, b)
+                for low, high in paragraphs(text, 0, len(text))
+                for a, b in sentences(text, low, high)
+                if DENIAL.search(text, a, b)
+            )
+        return cls(names, denials)
+
+
+def same_name_form(actual, parts):
+    return len(actual) == len(parts) and all(
+        a in forms(b) for a, b in zip(actual, parts, strict=True)
+    )
+
+
 def place_key(value):
     return PLACE_TYPE.sub("", name_key(value))
 
@@ -249,6 +324,7 @@ class Sentence:
     text: str
     names: list[Occurrence]
     dates: list[tuple]
+    certainty: str
 
     @classmethod
     def read(cls, raw, start, end, names, dates):
@@ -256,12 +332,22 @@ class Sentence:
             (item.start - start, item.end - start, tag(index, "@"))
             for index, item in enumerate(names)
         ] + [(low, high, tag(index, "%")) for index, (low, high, _) in enumerate(dates)]
-        marked = raw
+        certainty = (
+            "denied"
+            if DENIAL.search(raw)
+            else "uncertain"
+            if UNCERTAINTY.search(raw)
+            else "asserted"
+        )
+        # Literal source syntax must not be interpreted as a generated position token.
+        marked = raw.translate(str.maketrans("@%", "＠％"))
         for low, high, replacement in sorted(replacements, reverse=True):
             marked = marked[:low] + replacement + marked[high:]
-        return cls(
-            start, end, raw, " ".join(marked.casefold().replace("ё", "е").split()), names, dates
-        )
+        marked = " ".join(marked.casefold().replace("ё", "е").split())
+        if certainty == "denied":
+            # Use this view only to detect statements under explicit negation.
+            marked = re.sub(r"\bне\s+(?=(?:был|родил|женил|вступил|мать|отец)\w*\b)", "", marked)
+        return cls(start, end, raw, marked, names, dates, certainty)
 
     def births(self):
         emitted = set()
@@ -294,11 +380,16 @@ def unique(options):
 
 
 class Grounding:
-    def __init__(self, request, response, start, end, check_cancelled):
+    def __init__(self, request, response, start, end, check_cancelled, lexicon=None):
         self.text = request.text
         self.people = {row[0]: Candidate(*row) for row in response.people}
         self.surname_candidates = response.surname_changes
         self.proofs = defaultdict(list)
+        self.nonaffirmed = defaultdict(set)
+        self.ambiguous_roles = set()
+        lexicon = lexicon if lexicon is not None else SourceLexicon.read(self.text)
+        self.source_names = lexicon.names
+        self.explicit_aliases = defaultdict(set)
         self.anchors = {}
         self.repeated = defaultdict(list)
         self.observations = defaultdict(set)
@@ -321,6 +412,17 @@ class Grounding:
                 couples, born = self.read(sentence, couple, recent, lookup)
                 recent = born
                 couple = couples
+        # A denial in another window can veto a claim with explicit full names.
+        # It cannot provide an anchor, a new relation or cross-window coreference.
+        for a, b in lexicon.denials:
+            if b <= start or end <= a:
+                check_cancelled()
+                sentence = self.sentence(a, b, lookup)
+                sentence.names = [
+                    replace(occurrence, candidates=occurrence.complete)
+                    for occurrence in sentence.names
+                ]
+                self.read(sentence, None, None, lookup, observe=False)
         for code, options in self.repeated.items():
             if len(self.birth_occurrences[code]) > 1 or (
                 code in self.namesakes and len({anchor.start for anchor in options}) > 1
@@ -358,7 +460,10 @@ class Grounding:
         start = s.start if start is None else start
         start = min(start, *(self.aliases.get(item, start) for item in (code, related)))
         proof = Proof(code, predicate, value, start, s.end, raw, related)
-        self.proofs[proof.key].append(proof)
+        if s.certainty == "asserted":
+            self.proofs[proof.key].append(proof)
+        else:
+            self.nonaffirmed[proof.key].add(s.certainty)
 
     def remember(self, code, occurrence, *, birth=False):
         if code in occurrence.complete:
@@ -370,15 +475,49 @@ class Grounding:
         if name_key(name) == name_key(self.people[code].name):
             return
         self.aliases.setdefault(code, start)
+        self.explicit_aliases[code].add(tuple(name_key(w[0]) for w in NAME_TOKEN.finditer(name)))
         person = replace(self.people[code], name=name)
         for word, options in name_patterns([person], alias=True).items():
             lookup[word].extend(options)
 
-    def read(self, s, couple, recent, lookup):
-        uncertain = bool(QUESTION.search(s.raw))
+    def competes_with_source(self, occurrence, code):
+        raw = self.text[occurrence.start : occurrence.end]
+        short = tuple(name_key(w[0]) for w in NAME_TOKEN.finditer(raw))
+        candidate = tuple(name_key(w[0]) for w in NAME_TOKEN.finditer(self.people[code].name))
+
+        def agrees(parts):
+            if same_name_form(short, parts[: len(short)]):
+                return True
+            if len(parts) < 2:
+                return False
+            initials = tuple(word[:1] + "." for word in parts[:-1])
+            return same_name_form(short, initials + parts[-1:]) or same_name_form(
+                short, parts[-1:] + initials
+            )
+
+        if len(short) > 1 and not any(word.endswith(".") for word in short):
+            if same_name_form(short, candidate) and not any(
+                len(parts) > len(short) and agrees(parts) for parts in self.source_names
+            ):
+                return False
+        return any(
+            agrees(parts)
+            and not same_name_form(parts, candidate)
+            and not any(same_name_form(parts, alias) for alias in self.explicit_aliases[code])
+            for parts in self.source_names
+        )
+
+    def resolve_options(self, occurrence, pool=None):
+        options = occurrence.candidates if pool is None else occurrence.candidates & pool
+        allowed = {code for code in options if not self.competes_with_source(occurrence, code)}
+        self.ambiguous_roles.update(options - allowed)
+        return allowed
+
+    def read(self, s, couple, recent, lookup, *, observe=True):
+        asserted = s.certainty == "asserted"
         bindings = {}
         births = []
-        for occurrence in s.names:
+        for occurrence in s.names if observe else ():
             self.observed.update(occurrence.candidates)
             for code in occurrence.candidates:
                 self.observations[code].add((occurrence.start, occurrence.end))
@@ -388,8 +527,8 @@ class Grounding:
                 self.namesakes.add(code)
         for name, value, place, gender in s.births():
             occurrence = s.names[name]
-            options = occurrence.candidates
-            if len(options) > 1 and not uncertain:
+            options = self.resolve_options(occurrence)
+            if len(options) > 1:
                 options = {
                     code
                     for code in options
@@ -403,12 +542,14 @@ class Grounding:
                         )
                     )
                 }
-            if (code := unique(options)) is None or uncertain:
+            if (code := unique(options)) is None:
                 continue
             bindings[name] = code
-            self.remember(code, occurrence, birth=True)
+            if asserted:
+                self.remember(code, occurrence, birth=True)
             if value.precision == "exact":
-                self.birth_occurrences[code][value.value] = occurrence
+                if asserted:
+                    self.birth_occurrences[code][value.value] = occurrence
                 self.add(code, "birth_date", value.value, s, raw=value.original)
             if place:
                 proposed = self.people[code].place
@@ -418,7 +559,7 @@ class Grounding:
                     else place_key(place)
                 )
                 self.add(code, "birth_place", normalized, s, raw=place)
-            if gender:
+            if asserted and gender:
                 births.append((code, s.start, gender))
 
         def resolve(ref, pool=None):
@@ -427,21 +568,18 @@ class Grounding:
                 code = bindings[index]
                 return code if pool is None or code in pool else None
             occurrence = s.names[index]
-            options = occurrence.candidates if pool is None else occurrence.candidates & pool
-            return unique(options)
+            return unique(self.resolve_options(occurrence, pool))
 
         for index, occurrence in enumerate(s.names):
-            if (code := resolve(str(index))) is not None:
+            if observe and (code := resolve(str(index))) is not None:
                 self.remember(code, occurrence)
                 if (
-                    not uncertain
+                    asserted
                     and code in occurrence.complete
                     and (match := SHORT_ALIAS.match(s.raw, occurrence.end - s.start))
                 ):
                     self.add_alias(code, match[1] or match[2], s.start, lookup)
 
-        if uncertain:
-            return None, None
         if match := CHILD_OF.search(s.text):
             child, *parents = match.groups()
             adults = [resolve(ref) for ref in parents if ref]
@@ -450,7 +588,7 @@ class Grounding:
             if child_id is None and None not in parent_set:
                 options = {
                     code
-                    for code in s.names[int(child)].candidates
+                    for code in self.resolve_options(s.names[int(child)])
                     if parent_set <= self.cores[code]
                 }
                 child_id = unique(options)
@@ -475,7 +613,14 @@ class Grounding:
             )
 
         if match := FAMILY_LIST.search(s.text):
-            self.children(match[3], [resolve(ref) for ref in match.groups()[:2] if ref], s, resolve)
+            limit = 1 if match["role"] in {"сын", "дочь"} else LIST_LIMITS.get(match["count"])
+            self.children(
+                match["children"],
+                [resolve(ref) for ref in match.groups()[:2] if ref],
+                s,
+                resolve,
+                limit=limit,
+            )
         if couple and (match := CHILDREN.match(s.text)):
             self.children(match[1], couple[0], s, resolve, start=couple[1])
         if couple and (match := COUPLE_CHILD.match(s.text)):
@@ -513,7 +658,8 @@ class Grounding:
             if code is not None and (raw := self.source_surname(s, match[2], int(match[1]))):
                 self.add(code, "married_surname", raw, s, raw=raw)
                 prior = self.people[code].name.rsplit(" ", 1)[0]
-                self.add_alias(code, f"{prior} {raw}", s.start, lookup)
+                if asserted:
+                    self.add_alias(code, f"{prior} {raw}", s.start, lookup)
         # A full changed name must agree with the given name and patronymic of exactly one spouse.
         if wedding and couple and (match := BECAME.search(s.raw)):
             parts = match[1].split()
@@ -531,10 +677,11 @@ class Grounding:
             if (code := unique(options)) is not None and (proof := self.surname(code, parts[-1])):
                 self.add(code, "married_surname", proof, s, raw=parts[-1])
                 prior = self.people[code].name.rsplit(" ", 1)[0]
-                self.add_alias(code, f"{prior} {proof}", s.start, lookup)
+                if asserted:
+                    self.add_alias(code, f"{prior} {proof}", s.start, lookup)
         elif not wedding and not (surname or CHILDREN.match(s.text) or COUPLE_CHILD.match(s.text)):
             couple = None
-        return couple, unique(set(births))
+        return (couple, unique(set(births))) if asserted else (None, None)
 
     def surname(self, code, actual):
         return unique(
@@ -553,14 +700,17 @@ class Grounding:
         )
         return matches[0] if len(matches) == 1 else None
 
-    def children(self, tail, adults, s, resolve, *, start=None):
-        for clause in re.split(r";|,\s*и\s+", tail):
-            if match := re.match(rf"\s*(?:и\s+)?{NAME}", clause):
-                self.parents(resolve(match[1]), adults, s, start=start)
+    def children(self, tail, adults, s, resolve, *, start=None, limit=None):
+        for clause in LIST_BOUNDARY.split(tail)[:limit]:
+            match = LIST_ITEM.fullmatch(clause)
+            if match is None:
+                break  # An independent clause ends the explicitly introduced list.
+            self.parents(resolve(match[1]), adults, s, start=start)
 
     def parents(self, code, adults, sentence, *, start=None):
         if code is None or None in adults or not adults or code in adults:
             return
         for adult in adults:
             self.add(code, "parent", None, sentence, start=start, related=adult)
-            self.cores[code].add(adult)
+            if sentence.certainty == "asserted":
+                self.cores[code].add(adult)

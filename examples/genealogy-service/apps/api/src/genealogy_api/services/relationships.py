@@ -348,6 +348,9 @@ class RelationshipService:
             mentions=tuple(m for d in data for m in d.mentions),
             facts=tuple(f for d in data for f in d.facts),
             spans=tuple(s for d in data for s in d.spans),
+            semantic_windows={
+                version: windows for d in data for version, windows in d.semantic_windows.items()
+            },
         )
         if len(merged.model_dump_json().encode()) > CONFIG.max_context_bytes:
             raise ServiceError(422, "Scope exceeds input byte budget")

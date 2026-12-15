@@ -144,6 +144,32 @@ class ReviewFinding(Model):
     citations: list[ReviewCitation] = Field(min_length=1)
 
 
+class SemanticWindowState(Model):
+    """Validated candidate data and decisions for deterministic verification and resume."""
+
+    version: Literal["1"] = "1"
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    source_start: int = Field(ge=0)
+    phase: Literal["extracted", "grounded", "review_pending", "completed"]
+    candidates: dict[str, JsonValue]
+    checked: list[int] = Field(default_factory=list)
+    corrected: list[int] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_progress(self):
+        if not self.source_start <= self.start < self.end:
+            raise ValueError("Invalid Semantic window bounds")
+        if (
+            self.checked != sorted(set(self.checked))
+            or self.corrected != sorted(set(self.corrected))
+            or not set(self.corrected) <= set(self.checked)
+            or any(index < 0 for index in self.checked)
+        ):
+            raise ValueError("Invalid Semantic review progress")
+        return self
+
+
 class RecordReview(Model):
     """Source review and additive resolver decisions; researcher data is separate."""
 
@@ -162,6 +188,14 @@ class RecordReview(Model):
     accepted_ids: list[str] = Field(default_factory=list)
     rejected_ids: list[str] = Field(default_factory=list)
     resolution_reasons: dict[str, int] = Field(default_factory=dict)
+    semantic_window: SemanticWindowState | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_missing_semantic_window(self, handler):
+        data = handler(self)
+        if data.get("semantic_window") is None:
+            data.pop("semantic_window", None)
+        return data
 
 
 class NLPDiagnostics(Model):
@@ -350,6 +384,15 @@ class ExtractionResult(Model):
                     or evidence.fragment.text != self.request.text[evidence.start : evidence.end]
                 ):
                     raise ValueError("Review context fragment differs from input")
+            if review.semantic_window is not None:
+                window = review.semantic_window
+                if (
+                    len(review.context) != 1
+                    or (window.start, window.end)
+                    != (review.context[0].start, review.context[0].end)
+                    or (review.status == "completed") != (window.phase == "completed")
+                ):
+                    raise ValueError("Semantic checkpoint differs from its review context")
             # Reuse the artifact validator, including dependencies and exact source spans.
             ExtractionResult(
                 request=self.request,

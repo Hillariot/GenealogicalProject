@@ -15,6 +15,7 @@ from genealogy_extraction.core import (
     RecordReview,
     ReviewCitation,
     ReviewFinding,
+    SemanticWindowState,
     Span,
     Uncertain,
     identifier,
@@ -39,6 +40,7 @@ from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse, Sem
 from genealogy_extraction.semantic_grounding import (
     Grounding,
     Proof,
+    SourceLexicon,
     paragraphs,
     place_key,
     sentences,
@@ -47,6 +49,8 @@ from genealogy_extraction.source_text import locate
 
 MODE = "Semantic NLP v1"
 WINDOW = "semantic_window_v1"
+PENDING_REVIEW = {"review_unavailable", "review_cancelled"}
+RELATION_PREDICATES = {"parent", "spouse", "marriage_date"}
 MAX_WINDOWS = 32
 MAX_SOURCE_CHARS = 24000
 MAX_WINDOW_FINDINGS = 24
@@ -88,12 +92,6 @@ class Window:
         positions = [start for start, _ in groups[1:]]
         if not positions:
             positions = [end for _, end in sentences(text, self.start, self.end) if end < self.end]
-        if not positions and self.end - self.start >= 512:
-            positions = [
-                self.start + item.end()
-                for item in re.finditer(r"\s+", text[self.start : self.end])
-                if self.start + item.end() < self.end
-            ]
         if not positions:
             return []
         at = min(positions, key=lambda offset: abs(offset - midpoint))
@@ -171,11 +169,17 @@ def cyclic(grounding, child, parent):
 def grounded_claims(response, grounding, start):
     indexed = {}
     alternatives = {}
+    nonaffirmed = {
+        (code, predicate, related, normalized_key(predicate, value)): states
+        for (code, predicate, related, value), states in grounding.nonaffirmed.items()
+    }
     for key, proofs in grounding.proofs.items():
         code, predicate, related, value = key
         eligible = [proof for proof in proofs if proof.end > start]
         if (
             eligible
+            and "denied"
+            not in nonaffirmed.get((code, predicate, related, normalized_key(predicate, value)), ())
             and code in grounding.anchors
             and (related is None or related in grounding.anchors)
         ):
@@ -192,7 +196,9 @@ def grounded_claims(response, grounding, start):
             continue
         seen.add(key)
         options = alternatives.get((code, predicate, related), [])
-        if code not in grounding.anchors or (related and related not in grounding.anchors):
+        if "denied" in nonaffirmed.get(key, ()):
+            state = "contradiction"
+        elif code not in grounding.anchors or (related and related not in grounding.anchors):
             unresolved = {code, related} - grounding.anchors.keys() - {None}
             state = "ambiguous" if unresolved <= grounding.observed else "absent"
         elif predicate == "parent" and cyclic(grounding, code, related):
@@ -204,9 +210,15 @@ def grounded_claims(response, grounding, start):
             continue
         elif options or (predicate == "parent" and (related, predicate, code, None) in indexed):
             state = "contradiction"
+        elif key in nonaffirmed or {code, related} & grounding.ambiguous_roles:
+            state = "ambiguous"
         else:
             state = "absent"
-        alternative = options[0] if len(options) == 1 and norm is not None else None
+        alternative = (
+            options[0]
+            if len(options) == 1 and norm is not None and key not in nonaffirmed
+            else None
+        )
         issues.append(Issue(code, predicate, related, state, alternative))
     return accepted, issues, len(seen)
 
@@ -238,6 +250,104 @@ def project_fact(request, proof, identities):
     )
 
 
+def reviewable(issue):
+    proof = issue.alternative
+    return (
+        proof is not None
+        and proof.raw is not None
+        and proof.end - proof.start <= 512
+        and len(proof.raw) <= 200
+    )
+
+
+def window_grounding(request, state, check_cancelled, lexicon=None):
+    if state.end > len(request.text) or state.end - state.source_start > MAX_SOURCE_CHARS:
+        raise QwenInvalidOutput("Invalid Semantic verification window")
+    response = SemanticResponse.model_validate(state.candidates, strict=True)
+    ground = Grounding(request, response, state.source_start, state.end, check_cancelled, lexicon)
+    grounded, unresolved, count = grounded_claims(response, ground, state.start)
+    if any(
+        index >= len(unresolved) or not reviewable(unresolved[index]) for index in state.checked
+    ):
+        raise QwenInvalidOutput("Semantic review does not refer to a grounded alternative")
+    return ground, grounded, unresolved, count
+
+
+def project_window(request, state, ground, proofs, unresolved):
+    by_key = {proof.key: proof for proof in proofs}
+    for index in state.corrected:
+        proof = unresolved[index].alternative
+        by_key.setdefault(proof.key, proof)
+    identities = {}
+    used = {code for proof in by_key.values() for code in (proof.subject, proof.related)}
+    for code, anchor in ground.anchors.items():
+        if anchor.end <= state.start and code not in used:
+            continue
+        mention, span = grounded_mention(request, anchor.start, anchor.end)
+        mention.name.value = ground.people[code].name
+        identities[code] = (mention, span)
+    people = {code: mention for code, (mention, _) in identities.items()}
+    dated_pairs = {}
+    for proof in by_key.values():
+        spouse = (proof.subject, "spouse", proof.related, None)
+        if proof.predicate == "marriage_date" and spouse in by_key:
+            matches = [
+                item
+                for item in ground.proofs[spouse]
+                if (item.start, item.end) == (proof.start, proof.end)
+            ]
+            if matches:
+                dated_pairs.setdefault(spouse, []).append(matches[0])
+    events = [item for key, proof in by_key.items() for item in dated_pairs.get(key, (proof,))]
+    return identities, [project_fact(request, proof, people) for proof in events]
+
+
+def verified_semantic_relations(request, windows, mentions, facts, spans):
+    """Rebuild the proof and both original mention anchors before binding an edge."""
+    verified = {}
+    if not windows:
+        return verified
+    lexicon = SourceLexicon.read(request.text)
+    for value in windows:
+        state = SemanticWindowState.model_validate(value)
+        if state.phase == "extracted":
+            continue
+        ground, proofs, unresolved, _ = window_grounding(request, state, lambda: None, lexicon)
+        people, projected = project_window(request, state, ground, proofs, unresolved)
+        anchors = {}
+        for expected, anchor in people.values():
+            if (actual := mentions.get(expected.id)) is None or expected.id not in spans:
+                continue
+            actual_span = spans[expected.id]
+            if (
+                actual.original_text == expected.original_text
+                and actual.name.model_dump() == expected.name.model_dump()
+                and [ref.model_dump() for ref in actual.source_refs]
+                == [ref.model_dump() for ref in expected.source_refs]
+                and (actual_span.start, actual_span.end) == (anchor.start, anchor.end)
+            ):
+                anchors[expected.id] = actual
+        for expected, span in projected:
+            if expected.predicate not in RELATION_PREDICATES or expected.id not in spans:
+                continue
+            actual = facts.get(expected.id)
+            if actual is None or not set(expected.depends_on_ids[1:]) <= anchors.keys():
+                continue
+            actual_data = actual.model_dump(exclude={"related_mention_id", "calendar"})
+            expected_data = expected.model_dump()
+            actual_data["depends_on_ids"] = sorted(actual_data["depends_on_ids"])
+            expected_data["depends_on_ids"] = sorted(expected_data["depends_on_ids"])
+            for field in ("source_refs", "contradicts_ids"):
+                actual_data[field] = list(actual_data[field])
+            actual_span = spans[expected.id]
+            if actual_data == expected_data and (actual_span.start, actual_span.end) == (
+                span.start,
+                span.end,
+            ):
+                verified[expected.id] = expected.depends_on_ids[-1]
+    return verified
+
+
 def stage(diagnostics, name, *, elapsed=0, inputs=0, accepted=0, rejected=0, ambiguous=0, lost=0):
     entry = diagnostics.semantic_stages.setdefault(
         name, dict(seconds=0.0, inputs=0, accepted=0, rejected=0, ambiguous=0, lost=0)
@@ -255,6 +365,8 @@ def stage(diagnostics, name, *, elapsed=0, inputs=0, accepted=0, rejected=0, amb
 
 class SemanticExtractor(QwenExtractor):
     """Reuse the normal model client, specialized Standard handlers and saved DTOs."""
+
+    checkpoint_observer = None
 
     def extract(self, request):
         if reason := specialized_route(request):
@@ -292,9 +404,11 @@ class SemanticExtractor(QwenExtractor):
             bounds = (evidence.start, evidence.end)
             if bounds in reviews or bounds in pending:
                 raise QwenInvalidOutput("Duplicate Semantic checkpoint window")
-            if review.status == "completed":
+            if review.semantic_window is not None:
                 reviews[bounds] = review
-            else:
+            elif review.status == "completed":
+                raise QwenInvalidOutput("Legacy Semantic checkpoint requires re-extraction")
+            if review.status != "completed":
                 pending[bounds] = Window(*bounds)
         holes = missing_windows(request.text, reviews.keys() | pending.keys())
         remaining = deque(sorted([*pending.values(), *holes], key=lambda window: window.start))
@@ -321,6 +435,30 @@ class SemanticExtractor(QwenExtractor):
         counters = Counter()
         served = set()
         tried_reviews = set()
+        lexicon = SourceLexicon.read(request.text) if windows else None
+
+        def snapshot():
+            return self.result(
+                request, mentions, facts, reviews, diagnostics, budget, counters, served, started
+            )
+
+        def checkpoint(review, anchors, assertions):
+            context = review.context[0]
+            available_mentions = {mention.id: (mention, span) for mention, span in anchors.values()}
+            available_facts = {fact.id: (fact, span) for fact, span in assertions}
+            self.checkpoint_observer(
+                self.result(
+                    request,
+                    available_mentions | mentions,
+                    available_facts | facts,
+                    reviews | {(context.start, context.end): review},
+                    diagnostics,
+                    budget,
+                    counters,
+                    served,
+                    started,
+                )
+            )
 
         def collect(event):
             for key, value in event.items():
@@ -333,6 +471,8 @@ class SemanticExtractor(QwenExtractor):
         while windows:
             self.check_cancelled()
             w = windows.popleft()
+            current = reviews.get((w.start, w.end))
+            state = current.semantic_window if current else None
             low = w.context_start(request.text)
             result = None
             reason = None
@@ -346,7 +486,9 @@ class SemanticExtractor(QwenExtractor):
                         events[key] += event[key]
 
             try:
-                if primary_calls >= MAX_WINDOWS:
+                if state is not None:
+                    pass  # The accepted candidate set is already frozen in this checkpoint.
+                elif primary_calls >= MAX_WINDOWS:
                     reason = "window_limit"
                 elif w.end - low > MAX_SOURCE_CHARS:
                     reason = "source_size"
@@ -374,7 +516,7 @@ class SemanticExtractor(QwenExtractor):
                 diagnostics,
                 "primary",
                 elapsed=perf_counter() - elapsed,
-                inputs=1,
+                inputs=int(state is None),
                 accepted=int(result is not None),
                 rejected=int(reason is not None),
             )
@@ -406,7 +548,7 @@ class SemanticExtractor(QwenExtractor):
                 )
                 continue
             bounds = (w.start, w.end)
-            if result is None:
+            if state is None and result is None:
                 if reason == "source_size":
                     reason = "window_limit"
                 reviews[bounds] = self.window_review(request, w, reason=reason)
@@ -419,20 +561,52 @@ class SemanticExtractor(QwenExtractor):
                         )
                     break
                 continue
-            issues, findings = self.process_window(
-                request,
-                w,
-                low,
-                result,
-                mentions,
-                facts,
-                diagnostics,
-                budget,
-                tried_reviews,
-                collect,
-            )
-            reviews[bounds] = self.window_review(request, w, issues=issues, findings=findings)
+            if state is None:
+                state = SemanticWindowState(
+                    start=w.start,
+                    end=w.end,
+                    source_start=low,
+                    phase="extracted",
+                    candidates=result.model_dump(mode="json"),
+                )
+                if self.checkpoint_observer:
+                    checkpoint(
+                        self.window_review(request, w, reason="grounding_cancelled", state=state),
+                        {},
+                        (),
+                    )
+            try:
+                review = self.process_window(
+                    request,
+                    w,
+                    state,
+                    mentions,
+                    facts,
+                    diagnostics,
+                    budget,
+                    tried_reviews,
+                    collect,
+                    lexicon,
+                    checkpoint if self.checkpoint_observer else None,
+                )
+            except TimeoutError:
+                review = self.window_review(request, w, reason="grounding_cancelled", state=state)
+            reviews[bounds] = review
+            if windows and self.checkpoint_observer and review.status == "completed":
+                self.checkpoint_observer(snapshot())
+            if review.termination_reason in PENDING_REVIEW | {"grounding_cancelled"}:
+                for waiting in windows:
+                    reviews.setdefault(
+                        (waiting.start, waiting.end),
+                        self.window_review(request, waiting, reason="unavailable"),
+                    )
+                break
 
+        return snapshot()
+
+    def result(
+        self, request, mentions, facts, reviews, diagnostics, budget, counters, served, started
+    ):
         diagnostics.review_calls = budget.used
         for key in (
             "generation_calls",
@@ -461,7 +635,9 @@ class SemanticExtractor(QwenExtractor):
                 key, value = issue.split("=", 1)
                 reason_counts[key] += int(value)
         diagnostics.reason_counts = dict(reason_counts)
-        if any(review.status != "completed" or review.issues for review in reviews.values()):
+        if any(review.status != "completed" or review.issues for review in reviews.values()) or any(
+            missing_windows(request.text, reviews)
+        ):
             limitations.append(
                 f"{PARTIAL_NOTICE}: окно или отдельное утверждение Semantic не подтверждено"
             )
@@ -479,11 +655,13 @@ class SemanticExtractor(QwenExtractor):
         )
 
     @staticmethod
-    def window_review(request, window, *, issues=None, reason=None, findings=()):
+    def window_review(request, window, *, issues=None, reason=None, findings=(), state=None):
         return RecordReview(
             input_version_id=request.input_version_id,
             status="completed"
             if reason is None
+            else "partial"
+            if state is not None
             else "unavailable"
             if reason == "unavailable"
             else "deferred",
@@ -492,13 +670,30 @@ class SemanticExtractor(QwenExtractor):
             issues=[f"{key}={value}" for key, value in sorted((issues or {}).items()) if value],
             termination_reason=reason,
             findings=list(findings),
+            semantic_window=state,
         )
 
     def process_window(
-        self, request, window, low, response, mentions, facts, diagnostics, budget, tried, collect
+        self,
+        request,
+        window,
+        state,
+        mentions,
+        facts,
+        diagnostics,
+        budget,
+        tried,
+        collect,
+        lexicon,
+        checkpoint=None,
     ):
         started = perf_counter()
-        ground = Grounding(request, response, low, window.end, self.check_cancelled)
+        ground, proofs, unresolved, count = window_grounding(
+            request, state, self.check_cancelled, lexicon
+        )
+        ground_seconds = perf_counter() - started
+        if state.phase == "extracted":
+            state = state.model_copy(update={"phase": "grounded"})
         stage(
             diagnostics,
             "identity",
@@ -508,9 +703,6 @@ class SemanticExtractor(QwenExtractor):
             ambiguous=len(ground.observed - ground.anchors.keys()),
             lost=len(ground.people.keys() - ground.observed),
         )
-        ground_seconds = perf_counter() - started
-        started = perf_counter()
-        proofs, unresolved, count = grounded_claims(response, ground, window.start)
         ambiguous = sum(issue.state == "ambiguous" for issue in unresolved)
         stage(
             diagnostics,
@@ -523,10 +715,7 @@ class SemanticExtractor(QwenExtractor):
         stage(
             diagnostics,
             "grounding",
-            elapsed=ground_seconds
-            - ground.identity_seconds
-            - ground.normalization_seconds
-            + (perf_counter() - started),
+            elapsed=ground_seconds - ground.identity_seconds - ground.normalization_seconds,
             inputs=count,
             accepted=len(proofs),
             rejected=len(unresolved) - ambiguous,
@@ -535,54 +724,91 @@ class SemanticExtractor(QwenExtractor):
         issues = Counter(issue.state for issue in unresolved)
         issues["identity_ambiguous"] = len(ground.observed - ground.anchors.keys())
         issues["identity_absent"] = len(ground.people.keys() - ground.observed)
+        checked, corrected = set(state.checked), set(state.corrected)
+        approved = {unresolved[index].alternative.key for index in corrected}
+        pending = None
+
+        def progress(phase, checked, corrected):
+            return state.model_copy(
+                update={
+                    "phase": phase,
+                    "checked": sorted(checked),
+                    "corrected": sorted(corrected),
+                }
+            )
+
+        for index, issue in enumerate(unresolved):
+            if index in checked or not reviewable(issue) or budget.exhausted:
+                continue
+            proof = issue.alternative
+            if proof.key in approved:
+                checked.add(index)
+                corrected.add(index)
+                continue
+            if budget.circuit_open:
+                pending = "review_unavailable"
+                break
+            if checkpoint:
+                # The worker may keep this immutable snapshot if it times out inside the call.
+                # A cancelled worker thread cannot publish a later result.
+                staged = progress("review_pending", checked, corrected)
+                anchors, assertions = project_window(request, staged, ground, proofs, unresolved)
+                review = self.window_review(
+                    request, window, reason="review_cancelled", issues=issues, state=staged
+                )
+                checkpoint(review, anchors, assertions)
+            outcome = self.review(request, proof, ground, budget, tried, collect, diagnostics)
+            if outcome in PENDING_REVIEW:
+                pending = outcome
+                break
+            checked.add(index)
+            if outcome == "review_corrected":
+                corrected.add(index)
+                approved.add(proof.key)
+
+        state = progress("review_pending" if pending else "completed", checked, corrected)
         remaining = []
-        for issue in unresolved:
-            if proof := self.review(request, issue, ground, budget, tried, collect, diagnostics):
-                existing = {p.key for p in proofs}
-                if proof.key not in existing:
-                    proofs.append(proof)
-                    issues[issue.state] -= 1
-                    continue
-            remaining.append(issue)
+        for index, issue in enumerate(unresolved):
+            if index in corrected:
+                issues[issue.state] -= 1
+            else:
+                remaining.append(issue)
 
         started = perf_counter()
-        identities = {}
-        used = {code for proof in proofs for code in (proof.subject, proof.related)}
-        for code, anchor in ground.anchors.items():
-            if anchor.end <= window.start and code not in used:
-                continue
-            mention, span = grounded_mention(request, anchor.start, anchor.end)
-            mention.name.value = ground.people[code].name
-            mention, span = mentions.setdefault(mention.id, (mention, span))
-            identities[code] = mention
-        accepted = 0
-        for proof in proofs:
-            fact, span = project_fact(request, proof, identities)
-            if fact.id not in facts:
-                facts[fact.id] = (fact, span)
-                accepted += 1
+        identities, projected = project_window(request, state, ground, proofs, unresolved)
+        for mention, span in identities.values():
+            mentions.setdefault(mention.id, (mention, span))
+        accepted = sum(fact.id not in facts for fact, _ in projected)
+        for fact, span in projected:
+            facts.setdefault(fact.id, (fact, span))
         stage(
             diagnostics,
             "projection",
             elapsed=perf_counter() - started,
-            inputs=len(proofs),
+            inputs=len(projected),
             accepted=accepted,
-            rejected=len(proofs) - accepted,
+            rejected=len(projected) - accepted,
         )
         identity_issues = [
             Issue(code, "person", None, "ambiguous")
             for code in sorted(ground.observed - ground.anchors.keys())
         ]
         findings = self.review_findings(
-            request, window, ground, identities, identity_issues + remaining
+            request,
+            window,
+            ground,
+            {code: m for code, (m, _) in identities.items()},
+            identity_issues + remaining,
         )
-        return issues, findings
+        return self.window_review(
+            request, window, issues=issues, reason=pending, findings=findings, state=state
+        )
 
     @staticmethod
     def review_findings(request, window, ground, identities, issues):
         findings = []
         for issue in issues:
-            if issue.state not in {"ambiguous", "contradiction"}:
+            if issue.state not in {"ambiguous", "contradiction", "absent"}:
                 continue
             participants = [code for code in (issue.subject, issue.related) if code is not None]
             positions = sorted(
@@ -615,15 +841,10 @@ class SemanticExtractor(QwenExtractor):
                 break
         return findings
 
-    def review(self, request, issue, ground, budget, tried, collect, diagnostics):
-        proof = issue.alternative
-        if proof is None or proof.raw is None or budget.exhausted or budget.circuit_open:
-            return None
-        if proof.end - proof.start > 512 or len(proof.raw) > 200:
-            return None
-        key = (proof.predicate, proof.start, proof.end, proof.raw)
+    def review(self, request, proof, ground, budget, tried, collect, diagnostics):
+        key = (*proof.key, proof.start, proof.end, proof.raw)
         if key in tried:
-            return None
+            return "review_already_attempted"
         tried.add(key)
         context = request.text[proof.start : proof.end]
         instruction = (
@@ -654,30 +875,33 @@ class SemanticExtractor(QwenExtractor):
                     max_output_tokens=192,
                 )
             if decision.text is None or decision.start is None:
-                return None
+                return termination
             value_end = decision.start + len(decision.text)
             if (
                 decision.text != proof.raw
                 or context[decision.start : value_end] != decision.text
                 or context.count(decision.text) != 1
             ):
-                return None
+                return termination
             accepted = True
             termination = "review_corrected"
-            return proof
+            return termination
         except QwenUnavailable:
             termination = "review_unavailable"
             budget.stop()
-            return None
+            return termination
+        except TimeoutError:
+            termination = "review_cancelled"
+            return termination
         except QwenContextExceeded:
             termination = "review_context_limit"
-            return None
+            return termination
         except QwenInvalidOutput:
             termination = "review_invalid_output"
-            return None
+            return termination
         except ReviewLimitReached:
             termination = "review_budget_limit"
-            return None
+            return termination
         finally:
             diagnostics.termination_counts[termination] = (
                 diagnostics.termination_counts.get(termination, 0) + 1

@@ -92,6 +92,12 @@ def hybrid_signature(settings):
     )
 
 
+def automatic_relationship_input(result):
+    from genealogy_extraction.semantic import MODE
+
+    return result.extractor != EXTRACTOR or MODE in result.limitations
+
+
 def incomplete_extraction(result):
     return any(r.status != "completed" for r in result.reviews) or any(
         limitation.startswith(PARTIAL_NOTICE) for limitation in result.limitations
@@ -189,6 +195,18 @@ async def bounded_extract_page(
     cancelled = Event()
     started = monotonic()
     outcome = "interrupted"
+    checkpoint = None
+
+    def save_checkpoint(result):
+        nonlocal checkpoint
+        if not cancelled.is_set():
+            checkpoint = result
+
+    options = (
+        {"checkpoint_observer": save_checkpoint}
+        if settings.nlp_extraction_mode == "semantic"
+        else {}
+    )
     try:
         result = await asyncio.wait_for(
             asyncio.to_thread(
@@ -200,11 +218,22 @@ async def bounded_extract_page(
                 review_budget=review_budget,
                 reuse_page=reuse_page,
                 resume_from=resume_from,
+                **options,
             ),
             timeout=settings.nlp_page_timeout_seconds,
         )
         outcome = "completed"
         return result
+    except TimeoutError:
+        cancelled.set()
+        if reuse_page is not None:
+            reuse_page.cancelled.set()
+        if checkpoint is None:
+            outcome = "TimeoutError"
+            raise
+        outcome = "checkpoint"
+        checkpoint.limitations.append("Semantic page checkpoint: timeout")
+        return checkpoint
     except BaseException as exc:
         outcome = type(exc).__name__
         if reuse_page is not None:
@@ -224,8 +253,13 @@ def extract_page(
     review_budget=None,
     reuse_page=None,
     resume_from=None,
+    checkpoint_observer=None,
 ):
     provider = extraction_provider(settings)
+    if checkpoint_observer:
+        provider.checkpoint_observer = lambda result: checkpoint_observer(
+            finalize_extraction(request, previous, settings, result)
+        )
     if cancelled is not None and isinstance(provider, QwenExtractor):
         provider.client = CancellableNLPClient(provider.client, cancelled)
     provider.review_budget = review_budget
@@ -245,6 +279,10 @@ def extract_page(
 
         if isinstance(getattr(provider, "review_cache", None), ReviewCache):
             provider.review_cache.clear()
+    return finalize_extraction(request, previous, settings, result)
+
+
+def finalize_extraction(request, previous, settings, result):
     if settings.nlp_extraction_mode == "hybrid":
         result.limitations.append(hybrid_signature(settings))
     from genealogy_extraction.compatibility import processing_fingerprint
@@ -559,7 +597,7 @@ async def process(context):
                     else:
                         previous = saved
                         document_reuse.remember(previous)
-                        if previous.extractor != EXTRACTOR:
+                        if automatic_relationship_input(previous):
                             extracted_ids.append(page_id)
                         continue
                 reuse_page = await document_reuse.page()
@@ -594,18 +632,26 @@ async def process(context):
                 data = extracted.model_dump(mode="json")
                 if not existing or data != existing["data"]:
                     await results.publish(context, page_id, "extraction", data, parent_id=version)
-                if settings.nlp_extraction_mode == "semantic" and any(
-                    review.termination_reason == "unavailable"
-                    and "semantic_window_v1" in review.reasons
-                    for review in extracted.reviews
-                ):
-                    extraction_temporary = QwenExtractionUnavailable()
-                    break
+                if settings.nlp_extraction_mode == "semantic":
+                    semantic_reasons = {
+                        review.termination_reason
+                        for review in extracted.reviews
+                        if "semantic_window_v1" in review.reasons
+                    }
+                    if (
+                        semantic_reasons & {"review_cancelled", "grounding_cancelled"}
+                        or "Semantic page checkpoint: timeout" in extracted.limitations
+                    ):
+                        extraction_temporary = TemporaryExtraction()
+                        break
+                    if semantic_reasons & {"unavailable", "review_unavailable"}:
+                        extraction_temporary = QwenExtractionUnavailable()
+                        break
                 if incomplete_extraction(extracted):
                     extraction_failed = extraction_failed or IncompleteExtraction()
                 previous = extracted
                 document_reuse.remember(extracted)
-                if extracted.extractor != EXTRACTOR:
+                if automatic_relationship_input(extracted):
                     extracted_ids.append(page_id)
         finally:
             document_reuse.clear()

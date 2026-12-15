@@ -3,20 +3,18 @@
 import json
 import re
 from collections import defaultdict
-from itertools import chain, combinations
+from itertools import combinations
 from time import monotonic
 
 from ..names import normalize_text
 from .context import RelationshipContext
 from .engine import (
-    _fact_evidence,
+    _direct_evidence,
     _fact_span,
     _inside_quote,
     _participant,
     _proposals,
-    _record_evidence,
     _ref,
-    _text_evidence,
 )
 from .family import participant_key, validate_family
 from .inference_models import (
@@ -542,11 +540,7 @@ def infer_relationships(
         run.reasons.add("max_context_bytes")
     evidence, candidates, indirect_info, seen = [], [], {}, set()
     if not run.reasons:
-        for item in chain(
-            _text_evidence(context, run.fingerprint),
-            _fact_evidence(context, run.fingerprint),
-            _record_evidence(context, run.fingerprint),
-        ):
+        for item in _direct_evidence(context, run.fingerprint):
             if run.expired():
                 break
             if len(evidence) >= config.max_evidence:
