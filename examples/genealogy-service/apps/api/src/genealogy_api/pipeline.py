@@ -73,7 +73,12 @@ def extraction_provider(settings):
         )
         provider.review_cache = ReviewCache(0)
         return provider
-    provider = QwenExtractor(client)
+    if settings.nlp_extraction_mode == "semantic":
+        from genealogy_extraction.semantic import SemanticExtractor
+
+        provider = SemanticExtractor(client)
+    else:
+        provider = QwenExtractor(client)
     provider.review_cache = ReviewCache(0)
     return provider
 
@@ -143,24 +148,24 @@ class CancellableNLPClient:
         self.cancelled = cancelled
 
     def complete_review(self, *args, **kwargs):
-        self._check()
+        self.check_cancelled()
         original = kwargs["reserve"]
 
         def reserve():
-            self._check()
+            self.check_cancelled()
             original()
 
         if hasattr(self.client, "complete_review"):
             result = self.client.complete_review(
-                *args, **{**kwargs, "reserve": reserve, "cancelled": self._check}
+                *args, **{**kwargs, "reserve": reserve, "cancelled": self.check_cancelled}
             )
         else:
             reserve()
             result = self.complete(*args)
-        self._check()
+        self.check_cancelled()
         return result
 
-    def _check(self):
+    def check_cancelled(self):
         if self.cancelled.is_set():
             raise TimeoutError("NLP page cancelled")
 
@@ -168,7 +173,7 @@ class CancellableNLPClient:
         if self.cancelled.is_set():
             raise TimeoutError("NLP page cancelled")
         if isinstance(self.client, QwenClient):
-            kwargs["cancelled"] = self._check
+            kwargs["cancelled"] = self.check_cancelled
         result = self.client.complete(*args, **kwargs)
         if self.cancelled.is_set():
             raise TimeoutError("NLP page cancelled")
@@ -589,6 +594,13 @@ async def process(context):
                 data = extracted.model_dump(mode="json")
                 if not existing or data != existing["data"]:
                     await results.publish(context, page_id, "extraction", data, parent_id=version)
+                if settings.nlp_extraction_mode == "semantic" and any(
+                    review.termination_reason == "unavailable"
+                    and "semantic_window_v1" in review.reasons
+                    for review in extracted.reviews
+                ):
+                    extraction_temporary = QwenExtractionUnavailable()
+                    break
                 if incomplete_extraction(extracted):
                     extraction_failed = extraction_failed or IncompleteExtraction()
                 previous = extracted
