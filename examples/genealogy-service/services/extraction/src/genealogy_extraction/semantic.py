@@ -426,13 +426,27 @@ class SemanticExtractor(QwenExtractor):
 
     def extract(self, request):
         if reason := specialized_route(request):
-            result = super().extract(request)
+            if getattr(self.client.settings, "semantic_pool", None):
+                from genealogy_extraction.semantic_pool import PoolClient
+
+                fallback = QwenExtractor(PoolClient(self), review_budget=self.review_budget)
+                fallback.resume_from = self.resume_from
+                try:
+                    result = fallback.extract(request)
+                finally:
+                    self.resume_from = None
+            else:
+                result = super().extract(request)
             if getattr(result, "diagnostics", None) is not None:
                 result.diagnostics.effective_mode = "standard"
                 result.diagnostics.fallback_reason = reason
             result.limitations.append(f"{MODE} fallback: standard ({reason})")
             return result
         try:
+            if getattr(self.client.settings, "semantic_pool", None):
+                from genealogy_extraction.semantic_scheduler import schedule
+
+                return schedule(self, request, self.resume_from)
             return self._semantic(request, self.resume_from)
         finally:
             self.resume_from = None
@@ -789,9 +803,10 @@ class SemanticExtractor(QwenExtractor):
         collect,
         lexicon,
         checkpoint=None,
+        prepared=None,
     ):
         started = perf_counter()
-        ground, proofs, unresolved, count = window_grounding(
+        ground, proofs, unresolved, count = prepared or window_grounding(
             request, state, self.check_cancelled, lexicon
         )
         ground_seconds = perf_counter() - started

@@ -82,7 +82,35 @@ class ModelProfile(BaseModel):
         return self
 
 
+class SemanticPool(BaseModel):
+    """Explicit opt-in. Workers must share the same coordination store."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+    endpoints: tuple[ModelProfile, ...] = Field(min_length=1)
+    database: Path | None = None
+    redis_env: str | None = Field(default=None, pattern="^[A-Za-z_][A-Za-z_0-9]*$")
+    max_calls: int = Field(default=34, ge=1, le=4096)
+    max_tokens: int = Field(default=500000, ge=1)
+    deadline_seconds: float = Field(default=170, gt=0, le=86400)
+    retries: int = Field(default=1, ge=0, le=3)
+    cooldown_seconds: float = Field(default=2, gt=0, le=300)
+    checkpoint_ttl: int = Field(default=3600, ge=0, le=86400)
+
+    @model_validator(mode="after")
+    def validate_pool(self):
+        if (self.database is None) == (self.redis_env is None):
+            raise ValueError("Choose one shared SQLite file or Redis environment variable")
+        if self.database and not self.database.is_absolute():
+            raise ValueError("Use an absolute coordination database path")
+        urls = {str(httpx.URL(e.url)).rstrip("/") for e in self.endpoints if e.url}
+        if len(urls) != len(self.endpoints):
+            raise ValueError("Each endpoint needs a distinct HTTP origin")
+        return self
+
+
 class QwenSettings(ModelProfile):
+    semantic_pool: SemanticPool | None = None
+
     retries: int = Field(default=1, ge=0, le=3)
     review_max_calls: int = Field(default=8, ge=0, le=100)
     review_retries: int = Field(default=0, ge=0, le=1)
@@ -96,14 +124,14 @@ class QwenSettings(ModelProfile):
     raw_response_directory: Path | None = None
     raw_response_ttl_seconds: int = Field(default=3600, ge=1, le=86400)
 
-    @field_validator("raw_response_directory", "reviewer", mode="before")
+    @field_validator("raw_response_directory", "reviewer", "semantic_pool", mode="before")
     @classmethod
     def optional_setting(cls, value):
         if value == "":
             return None
         return value
 
-    @field_validator("reviewer", mode="before")
+    @field_validator("reviewer", "semantic_pool", mode="before")
     @classmethod
     def reviewer_json(cls, value):
         return json.loads(value) if isinstance(value, str) and value else value
@@ -121,6 +149,10 @@ class QwenSettings(ModelProfile):
 
 class QwenUnavailable(ConnectionError):
     """Temporary network, capacity or server failure."""
+
+
+class GenerationUncertain(QwenUnavailable):
+    """The server may still own a running generation."""
 
 
 class QwenInvalidOutput(ValueError):
@@ -589,8 +621,10 @@ class QwenClient:
                         return _generated_response(content, response_type, emit)
                     except httpx.HTTPStatusError as exc:
                         status = exc.response.status_code
-                        if generating and status in {408, 504}:
-                            raise QwenUnavailable(
+                        if generating and (
+                            status in {408, 504} or (status == 502 and retries == 0)
+                        ):
+                            raise GenerationUncertain(
                                 "Qwen generation status uncertain; retry the job"
                             ) from None
                         if status not in {408, 429} and status < 500:
@@ -601,7 +635,7 @@ class QwenClient:
                         if generating and not isinstance(
                             exc, (httpx.ConnectError, httpx.ConnectTimeout)
                         ):
-                            raise QwenUnavailable(
+                            raise GenerationUncertain(
                                 "Qwen generation interrupted; retry the job"
                             ) from None
                     except (QwenContextExceeded, QwenInvalidOutput):

@@ -5,6 +5,7 @@ import hashlib
 import json
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -18,7 +19,7 @@ from genealogy_extraction.semantic_benchmark import Rows, score, score_graph, wr
 from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
 
 
-def replay(text, windows):
+def replay(text, windows, *, pool=None):
     pending = {}
     for window in windows:
         (bounds,) = window["context"]
@@ -57,7 +58,9 @@ def replay(text, windows):
         document_type="other",
         text=text,
     )
-    qwen = QwenSettings(url="http://local.invalid", context_tokens=4096, max_tokens=2048)
+    qwen = QwenSettings(
+        url="http://local.invalid", context_tokens=4096, max_tokens=2048, semantic_pool=pool
+    )
     settings = Settings(
         postgres_password="test", qwen=qwen, nlp_extraction_mode="semantic", _env_file=None
     )
@@ -79,11 +82,11 @@ def reference(data):
     }
 
 
-def evaluate(archive):
+def evaluate(archive, *, pool=None):
     with ZipFile(archive) as source:
         text = source.read("genealogy_large_test.txt").decode("utf-8-sig")
         windows = json.loads(source.read("semantic-large-candidates.json"))
-        result = replay(text, windows)
+        result = replay(text, windows, pool=pool)
         data = json.loads(source.read("genealogy_large_gold.json"))
     if data["text_sha256"] != hashlib.sha256(text.encode()).hexdigest():
         raise ValueError("Gold belongs to another text")
@@ -162,10 +165,26 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("report", type=Path)
+    parser.add_argument(
+        "--instances",
+        type=int,
+        choices=[1, 2, 4],
+        help="Exercise Semantic v3 on saved windows (default v2)",
+    )
     args = parser.parse_args()
     if args.archive.resolve() == args.report.resolve():
         parser.error("Choose a separate output file")
-    report = evaluate(args.archive)
+    with TemporaryDirectory() as work:
+        pool = None
+        if args.instances:
+            pool = dict(
+                database=Path(work) / "scheduler.db",
+                endpoints=[
+                    dict(url=f"http://mock-{i}.invalid", context_tokens=4096, max_tokens=2048)
+                    for i in range(args.instances)
+                ],
+            )
+        report = evaluate(args.archive, pool=pool)
     report["passed"] = passed(report)
     write_report(args.report, report)
     for key in ("partial", "counts", "final", "genealogy"):
