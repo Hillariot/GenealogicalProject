@@ -1,3 +1,4 @@
+import type { CataloguePerson } from '../api/persons';
 import type { MentionCard } from '../api/types';
 import { object, uncertain, valueText, precisionLabels } from '../structured/evidence';
 
@@ -22,7 +23,7 @@ export function catalogueParams(params: URLSearchParams) {
   }
   const confirmed = params.get('confirmed');
   if (confirmed === 'true' || confirmed === 'false') query.set('confirmed', confirmed);
-  const group = params.get('group_by') || 'none';
+  const group = params.get('group_by') || 'surname';
   query.set('group_by', Object.hasOwn(groups, group) ? group : 'none');
   const raw = Number(params.get('offset'));
   const offset =
@@ -71,4 +72,25 @@ export function explanationText(value: unknown) {
   return String(
     explanation.description || explanation.message || explanation.code || 'Основание не описано',
   );
+}
+
+export function catalogueGroups(rows: CataloguePerson[], by: string) {
+  const result = new Map<string, { key: string; label: string; items: CataloguePerson[] }>();
+  for (const row of rows) {
+    const value = row.catalogue?.group;
+    const key = value == null || value === '' ? 'unknown' : 'value:' + value;
+    let group = result.get(key);
+    if (!group) {
+      const label =
+        value == null || value === ''
+          ? 'Сведения для группировки не указаны'
+          : by === 'period' && /^\d+$/.test(value)
+            ? `${value}–${Number(value) + 99}`
+            : value;
+      group = { key, label, items: [] };
+      result.set(key, group);
+    }
+    group.items.push(row);
+  }
+  return [...result.values()];
 }

@@ -201,7 +201,7 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route path="/search" element={<ArchiveSearch />} />
         <Route path="/documents/:id/source" element={<ArchiveSource />} />
-        <Route path="/persons" element={<Persons />} />
+        <Route path="/persons" element={<Persons canUpload={user?.role === 'researcher'} />} />
         <Route path="/persons/search" element={<PersonSearch openList={openList} />} />
         <Route
           path="/persons/openlist"

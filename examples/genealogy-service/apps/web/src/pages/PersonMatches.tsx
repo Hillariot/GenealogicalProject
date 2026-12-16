@@ -77,7 +77,7 @@ export function PersonMatches() {
           {!data.items.length && (
             <section className="panel relation-card">
               <h2>Совпадений пока нет</h2>
-              <p>Backend не предоставил сохранённых соответствий для этого упоминания.</p>
+              <p>Для этого упоминания пока нет сохранённых результатов сопоставления.</p>
               {offset > 0 && <button onClick={() => setParams({})}>На первую страницу</button>}
             </section>
           )}

@@ -38,6 +38,7 @@ export type RelationSpec = Schemas['RelationshipSpec'];
 // Existing C-01 endpoint returns an untyped card; keep occurrence identity explicit.
 export type MentionCard = {
   record_id?: string;
+  person_id?: string | null;
   mention_id: string;
   document_id: string;
   page_id: string;
