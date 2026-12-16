@@ -1,0 +1,33 @@
+{
+  "id": "NLP-V3-CONFIG",
+  "title": "Подключение пула Semantic v3",
+  "description": "Передать настройки пула API, worker и dispatcher. Проверить отмену и совместимость.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "infra",
+    "apps/api"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Проверить настройки Compose и возобновление работы API"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-12-16T13:42:08.738752+00:00"
+    }
+  ],
+  "updated_at": "2026-12-16T13:42:19.001898+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

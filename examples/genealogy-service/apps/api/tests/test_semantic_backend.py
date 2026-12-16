@@ -75,7 +75,10 @@ def anyio_backend():
 
 
 @pytest.mark.anyio
-async def test_worker_deadline_returns_grounded_checkpoint_and_restarts_reviewer(monkeypatch):
+@pytest.mark.parametrize("pooled", [False, True])
+async def test_worker_deadline_returns_grounded_checkpoint_and_restarts_reviewer(
+    monkeypatch, tmp_path, pooled
+):
     person = "Яков Давыдович Нестеров"
     text = f"{person} родился 5 января 1890 года."
     entered = Event()
@@ -91,6 +94,9 @@ async def test_worker_deadline_returns_grounded_checkpoint_and_restarts_reviewer
         assert request.url.path == "/v1/chat/completions"
         payload = json.loads(request.content)
         model = payload["model"]
+        if pooled:
+            assert model == "nemotron"
+            model = "reviewer" if len(payload["messages"]) == 2 else "extractor"
         calls.append(model)
         if model == "reviewer":
             if calls.count(model) == 1:
@@ -117,7 +123,27 @@ async def test_worker_deadline_returns_grounded_checkpoint_and_restarts_reviewer
             },
         )
 
-    qwen = QwenSettings(url="http://local.invalid", reviewer=ModelProfile(model="reviewer"))
+    if pooled:
+        monkeypatch.setenv(
+            "QWEN__SEMANTIC_POOL",
+            json.dumps(
+                dict(
+                    database=str(tmp_path / "shared.db"),
+                    endpoints=[
+                        dict(
+                            url=f"http://server-{i}.invalid",
+                            model="nemotron",
+                            disable_qwen_thinking=True,
+                        )
+                        for i in range(2)
+                    ],
+                )
+            ),
+        )
+        qwen = Settings(postgres_password="test", _env_file=None).qwen
+        assert len(qwen.semantic_pool.endpoints) == 2
+    else:
+        qwen = QwenSettings(url="http://local.invalid", reviewer=ModelProfile(model="reviewer"))
     client = QwenClient(qwen, transport=httpx.MockTransport(handle))
     monkeypatch.setattr(pipeline, "qwen_client", lambda settings: client)
     settings = Settings(
@@ -149,7 +175,15 @@ async def test_worker_deadline_returns_grounded_checkpoint_and_restarts_reviewer
     assert not checkpoint.facts
 
     completed = await pipeline.bounded_extract_page(request, None, settings, resume_from=checkpoint)
-    assert calls == ["qwen3-8b", "reviewer", "reviewer"]
+    assert calls == ["extractor" if pooled else "qwen3-8b", "reviewer", "reviewer"]
     assert completed.mentions == checkpoint.mentions
     assert [f.value.value for f in completed.facts] == ["1890-01-05"]
     assert completed.reviews[0].status == "completed"
+
+
+def test_empty_pool_environment_retains_single_endpoint(monkeypatch):
+    monkeypatch.setenv("QWEN__SEMANTIC_POOL", "")
+    monkeypatch.setenv("QWEN__URL", "http://original.invalid")
+    settings = Settings(postgres_password="test", nlp_extraction_mode="semantic", _env_file=None)
+    assert settings.qwen.semantic_pool is None
+    assert settings.qwen.url == "http://original.invalid"
