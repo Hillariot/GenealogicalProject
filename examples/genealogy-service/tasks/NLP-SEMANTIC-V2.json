@@ -40,10 +40,10 @@
       "name": "stub-demo",
       "passed": true,
       "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
-      "checked_at": "2026-12-16T06:49:40.720817+00:00"
+      "checked_at": "2026-12-16T07:25:37.165241+00:00"
     }
   ],
-  "updated_at": "2026-12-16T06:49:50.704663+00:00",
+  "updated_at": "2026-12-16T07:25:47.382995+00:00",
   "cycle_id": null,
   "origin_task_id": null
 }

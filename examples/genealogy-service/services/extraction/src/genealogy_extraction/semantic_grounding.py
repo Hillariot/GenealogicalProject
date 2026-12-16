@@ -689,7 +689,13 @@ class Grounding:
         names = list(occurrences(self.text, start, end, lookup))
         self.identity_seconds += perf_counter() - began
         began = perf_counter()
-        dates = list(temporal_evidence(raw))
+        # A month word inside an anchored name (e.g. Марта) must not
+        # overwrite the name token and orphan its actual birth date.
+        dates = [
+            (lo, hi, value)
+            for lo, hi, value in temporal_evidence(raw)
+            if not any(n.start <= start + lo and start + hi <= n.end for n in names)
+        ]
         self.normalized_dates += len(dates)
         self.exact_dates += sum(value.precision == "exact" for _, _, value in dates)
         self.normalization_seconds += perf_counter() - began

@@ -8,6 +8,9 @@ from math import isfinite
 from time import perf_counter
 
 from genealogy_extraction.core import (
+    SEMANTIC_ROUTE,
+    SEMANTIC_V1,
+    SEMANTIC_V2,
     ExtractionResult,
     FactAssertion,
     NLPDiagnostics,
@@ -53,7 +56,7 @@ from genealogy_extraction.semantic_grounding import (
 from genealogy_extraction.semantic_identity import canonical, preserve_repeats, reconcile
 from genealogy_extraction.source_text import locate
 
-MODE = "Semantic NLP v2"
+MODE = SEMANTIC_ROUTE
 WINDOW = "semantic_window_v1"
 PENDING_REVIEW = {"review_unavailable", "review_cancelled"}
 RELATION_PREDICATES = {"parent", "spouse", "marriage_date"}
@@ -255,7 +258,7 @@ def grounded_claims(response, grounding, start):
     return accepted, issues, len(seen)
 
 
-def project_fact(request, proof, identities):
+def project_fact(request, proof, identities, version=SEMANTIC_V2):
     subject = identities[proof.subject]
     target = identities[proof.related] if proof.related else None
     if target is not None and proof.predicate in {"spouse", "marriage_date"}:
@@ -266,7 +269,7 @@ def project_fact(request, proof, identities):
         value, raw = target.name.value, target.original_text
     dependency = [request.input_version_id, subject.id] + ([target.id] if target else [])
     fid = identifier(
-        request, repr((MODE, proof.predicate, value, dependency)), proof.start, proof.end
+        request, repr((version, proof.predicate, value, dependency)), proof.start, proof.end
     )
     return (
         FactAssertion(
@@ -331,17 +334,25 @@ def project_window(request, state, ground, proofs, unresolved):
             if matches:
                 dated_pairs.setdefault(spouse, []).append(matches[0])
     events = [item for key, proof in by_key.items() for item in dated_pairs.get(key, (proof,))]
-    return identities, [project_fact(request, proof, people) for proof in events]
+    version = SEMANTIC_V1 if state.legacy_projection else SEMANTIC_V2
+    return identities, [project_fact(request, proof, people, version) for proof in events]
 
 
 def rebuild(request, windows):
     lexicon = SourceLexicon.read(request.text)
     people, assertions = {}, {}
     bounds = []
-    for value in windows:
-        state = SemanticWindowState.model_validate(value)
+    states = [SemanticWindowState.model_validate(value) for value in windows]
+    legacy = any(state.legacy_projection for state in states)
+    if legacy and not all(state.legacy_projection for state in states):
+        raise QwenInvalidOutput("Mixed Semantic projection versions")
+    for state in states:
         if state.phase == "extracted":
             continue
+        if legacy:
+            # v1 review indices refer to the old grammar. Never transfer an
+            # approval to another claim, or merge the original local anchors.
+            state = state.model_copy(update={"checked": [], "corrected": []})
         bounds.append((state.start, state.end))
         ground, proofs, unresolved, _ = window_grounding(request, state, lambda: None, lexicon)
         local, projected = project_window(request, state, ground, proofs, unresolved)
@@ -349,7 +360,7 @@ def rebuild(request, windows):
             people.setdefault(person.id, (person, span))
         for fact, span in projected:
             assertions.setdefault(fact.id, (fact, span))
-    return people, assertions, reconcile(request, bounds, people, assertions)
+    return people, assertions, {} if legacy else reconcile(request, bounds, people, assertions)
 
 
 def verified_semantic_relations(request, windows, mentions, facts, spans):
@@ -436,7 +447,7 @@ class SemanticExtractor(QwenExtractor):
         saved = ExtractionResult.model_validate(saved.model_dump())
         if (
             saved.request != request
-            or MODE not in saved.limitations
+            or SEMANTIC_V2 not in saved.limitations
             or saved.extractor != EXTRACTOR
         ):
             raise QwenInvalidOutput("Semantic checkpoint differs from the frozen source")
@@ -685,7 +696,7 @@ class SemanticExtractor(QwenExtractor):
         diagnostics.semantic_covered_chars = sum(
             end - start for (start, end), review in reviews.items() if review.status == "completed"
         )
-        limitations = [MODE, "Source-bound facts and mentions require researcher review."]
+        limitations = [SEMANTIC_V2, "Source-bound facts and mentions require researcher review."]
         if COLLATERAL.search(request.text):
             limitations.append(
                 "Semantic v2 excludes collateral kinship; use Standard for those predicates."
@@ -743,7 +754,7 @@ class SemanticExtractor(QwenExtractor):
             locations=locate(request, [span for _, span in mentions.values()]),
             limitations=limitations,
             reviews=[reviews[key] for key in sorted(reviews)],
-            diagnostics=diagnostics,
+            diagnostics=diagnostics.model_copy(deep=True),
         )
 
     @staticmethod

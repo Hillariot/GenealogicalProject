@@ -1,0 +1,266 @@
+{
+  "schema_version": "1.1",
+  "request": {
+    "document_id": "document",
+    "page_id": "page",
+    "source_id": "source",
+    "input_version_id": "v1",
+    "text": "Павел Юрьевич Климов и Алёна Петровна Минаева поженились. Их дочь Ия Павловна Климова родилась 2 мая 1900 года.",
+    "document_type": "other"
+  },
+  "text_sha256": "cd8036adc88e17b7a6cab5cfebdfb4f33354d3df0a67c44529179a3b4031c00b",
+  "extractor": "qwen-1.0",
+  "mentions": [
+    {
+      "id": "id_5525bd1a5dcafac9cad48f4ce9ab4c70",
+      "name": {
+        "value": "Ия Павловна Климова",
+        "precision": "exact",
+        "original": "Ия Павловна Климова"
+      },
+      "original_text": "Ия Павловна Климова",
+      "source_refs": [
+        {
+          "source_id": "source",
+          "document_id": "document",
+          "page_id": "page",
+          "quote": "Ия Павловна Климова"
+        }
+      ]
+    },
+    {
+      "id": "id_c5006bd6dd02c77daa9d97c308a03f4f",
+      "name": {
+        "value": "Павел Юрьевич Климов",
+        "precision": "exact",
+        "original": "Павел Юрьевич Климов"
+      },
+      "original_text": "Павел Юрьевич Климов",
+      "source_refs": [
+        {
+          "source_id": "source",
+          "document_id": "document",
+          "page_id": "page",
+          "quote": "Павел Юрьевич Климов"
+        }
+      ]
+    },
+    {
+      "id": "id_a487c445cfc03778f71f745f2c50bcc5",
+      "name": {
+        "value": "Алёна Петровна Минаева",
+        "precision": "exact",
+        "original": "Алёна Петровна Минаева"
+      },
+      "original_text": "Алёна Петровна Минаева",
+      "source_refs": [
+        {
+          "source_id": "source",
+          "document_id": "document",
+          "page_id": "page",
+          "quote": "Алёна Петровна Минаева"
+        }
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "id_63f189429ea0192eec8a5b2b9ffff3ee",
+      "subject_id": "id_5525bd1a5dcafac9cad48f4ce9ab4c70",
+      "predicate": "birth_date",
+      "value": {
+        "value": "1900-05-02",
+        "precision": "exact",
+        "original": "2 мая 1900 года"
+      },
+      "source_refs": [
+        {
+          "source_id": "source",
+          "document_id": "document",
+          "page_id": "page",
+          "quote": " Их дочь Ия Павловна Климова родилась 2 мая 1900 года."
+        }
+      ],
+      "basis": "Semantic NLP proposal verified against source",
+      "depends_on_ids": [
+        "v1",
+        "id_5525bd1a5dcafac9cad48f4ce9ab4c70"
+      ]
+    },
+    {
+      "id": "id_6ea0f129769f7c8019dabfb84b225f85",
+      "subject_id": "id_5525bd1a5dcafac9cad48f4ce9ab4c70",
+      "predicate": "parent",
+      "value": {
+        "value": "Павел Юрьевич Климов",
+        "precision": "exact",
+        "original": "Павел Юрьевич Климов"
+      },
+      "source_refs": [
+        {
+          "source_id": "source",
+          "document_id": "document",
+          "page_id": "page",
+          "quote": "Павел Юрьевич Климов и Алёна Петровна Минаева поженились. Их дочь Ия Павловна Климова родилась 2 мая 1900 года."
+        }
+      ],
+      "basis": "Semantic NLP proposal verified against source",
+      "depends_on_ids": [
+        "v1",
+        "id_5525bd1a5dcafac9cad48f4ce9ab4c70",
+        "id_c5006bd6dd02c77daa9d97c308a03f4f"
+      ]
+    },
+    {
+      "id": "id_c9ad63e6a0828a2f348c3fe2f478640d",
+      "subject_id": "id_5525bd1a5dcafac9cad48f4ce9ab4c70",
+      "predicate": "parent",
+      "value": {
+        "value": "Алёна Петровна Минаева",
+        "precision": "exact",
+        "original": "Алёна Петровна Минаева"
+      },
+      "source_refs": [
+        {
+          "source_id": "source",
+          "document_id": "document",
+          "page_id": "page",
+          "quote": "Павел Юрьевич Климов и Алёна Петровна Минаева поженились. Их дочь Ия Павловна Климова родилась 2 мая 1900 года."
+        }
+      ],
+      "basis": "Semantic NLP proposal verified against source",
+      "depends_on_ids": [
+        "v1",
+        "id_5525bd1a5dcafac9cad48f4ce9ab4c70",
+        "id_a487c445cfc03778f71f745f2c50bcc5"
+      ]
+    },
+    {
+      "id": "id_996e0a19af9dbf19bfb11407d8edc1c1",
+      "subject_id": "id_a487c445cfc03778f71f745f2c50bcc5",
+      "predicate": "spouse",
+      "value": {
+        "value": "Павел Юрьевич Климов",
+        "precision": "exact",
+        "original": "Павел Юрьевич Климов"
+      },
+      "source_refs": [
+        {
+          "source_id": "source",
+          "document_id": "document",
+          "page_id": "page",
+          "quote": "Павел Юрьевич Климов и Алёна Петровна Минаева поженились."
+        }
+      ],
+      "basis": "Semantic NLP proposal verified against source",
+      "depends_on_ids": [
+        "v1",
+        "id_a487c445cfc03778f71f745f2c50bcc5",
+        "id_c5006bd6dd02c77daa9d97c308a03f4f"
+      ]
+    }
+  ],
+  "spans": [
+    {
+      "entity_id": "id_5525bd1a5dcafac9cad48f4ce9ab4c70",
+      "start": 66,
+      "end": 85
+    },
+    {
+      "entity_id": "id_c5006bd6dd02c77daa9d97c308a03f4f",
+      "start": 0,
+      "end": 20
+    },
+    {
+      "entity_id": "id_a487c445cfc03778f71f745f2c50bcc5",
+      "start": 23,
+      "end": 45
+    },
+    {
+      "entity_id": "id_63f189429ea0192eec8a5b2b9ffff3ee",
+      "start": 57,
+      "end": 111
+    },
+    {
+      "entity_id": "id_6ea0f129769f7c8019dabfb84b225f85",
+      "start": 0,
+      "end": 111
+    },
+    {
+      "entity_id": "id_c9ad63e6a0828a2f348c3fe2f478640d",
+      "start": 0,
+      "end": 111
+    },
+    {
+      "entity_id": "id_996e0a19af9dbf19bfb11407d8edc1c1",
+      "start": 0,
+      "end": 57
+    }
+  ],
+  "limitations": [
+    "Semantic NLP v1",
+    "Source-bound facts and mentions require researcher review."
+  ],
+  "reviews": [
+    {
+      "input_version_id": "v1",
+      "status": "completed",
+      "reasons": [
+        "semantic_window_v1"
+      ],
+      "context": [
+        {
+          "start": 0,
+          "end": 111
+        }
+      ],
+      "semantic_window": {
+        "start": 0,
+        "end": 111,
+        "source_start": 0,
+        "phase": "completed",
+        "candidates": {
+          "schema_version": "1",
+          "people": [
+            [
+              1,
+              "Павел Юрьевич Климов",
+              null,
+              null
+            ],
+            [
+              2,
+              "Алёна Петровна Минаева",
+              null,
+              null
+            ],
+            [
+              3,
+              "Ия Павловна Климова",
+              "1900-05-02",
+              null
+            ]
+          ],
+          "parents": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ],
+          "marriages": [
+            [
+              1,
+              2,
+              null
+            ]
+          ],
+          "surname_changes": []
+        }
+      }
+    }
+  ]
+}

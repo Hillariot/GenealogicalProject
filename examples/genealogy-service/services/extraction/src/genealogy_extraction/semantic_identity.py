@@ -6,7 +6,76 @@ from dataclasses import dataclass, field
 
 from genealogy_extraction.core import identifier
 from genealogy_extraction.evidence_values import name_key
-from genealogy_extraction.semantic_grounding import DENIAL, NAMESAKE, UNCERTAINTY, place_key
+from genealogy_extraction.semantic_grounding import (
+    DENIAL,
+    NAMESAKE,
+    UNCERTAINTY,
+    paragraphs,
+    place_key,
+    sentences,
+)
+
+# Scope a distinction to the record it describes. A bare "другой" can
+# describe a date, village or occupation, so require a person or identity cue.
+DISTINCTION = re.compile(
+    r"\b(?:друг(?:ой|ая|ое|ого|ому|ом|им|ую) (?:человек\w*|лиц[оау]|мужчин\w*|женщин\w*)|"
+    r"разн\w* (?:люд\w*|лица|лицам)|(?:полн\w* )?т[её]зк[аиу]|однофамил(?:ец|ица)|"
+    r"не (?:один и |одна и )?(?:тот|та|то)(?: же)?(?=[,.!]| (?:человек|лицо|что|кто|женщина)|$))\b",
+    re.I,
+)
+NOTE = re.compile(
+    r"^(?:(?:уточнение|примечание)\s*[:—-]\s*)?"
+    r"(?:это|он[аи]?|речь|здесь|в (?:этой|данной|первой|второй|следующей) записи|"
+    r"(?:обе|эти|данные) записи|(?:(?:первая|вторая|следующая|эта) )?запис[ьи]|"
+    r"другой человек|другая женщина|полный т[её]зка|не (?:тот|та))\b",
+    re.I,
+)
+
+
+def distinctions(text, mentions):
+    """Look on either side of the anchor, independently of model window cuts."""
+    if not DISTINCTION.search(text):
+        return set()
+    anchors = iter(sorted((span.start, mid) for mid, (_, span) in mentions.items()))
+    current = next(anchors, None)
+    distinct = set()
+    previous = []
+    leading_note = False
+    for low, high in paragraphs(text, 0, len(text)):
+        records = []
+        for a, b in sentences(text, low, high):
+            ids = []
+            while current and current[0] < b:
+                ids.append(current[1])
+                current = next(anchors, None)
+            records.append((text[a:b].strip(), ids))
+        if leading_note and records:
+            distinct.update(records[0][1])
+        leading_note = False
+        for i, (clause, ids) in enumerate(records):
+            if not DISTINCTION.search(clause):
+                continue
+            if not ids and NOTE.search(clause):
+                if len(records) == 1:
+                    # An editorial note may occupy a paragraph of its own.
+                    if previous and "следующ" not in clause.casefold():
+                        distinct.update(previous)
+                    else:
+                        leading_note = True
+                    continue
+                # Match a leading note forward, a trailing note backward.
+                j = i - 1 if i else i + 1
+                if j < len(records):
+                    clause, ids = records[j]
+            distinct.update(ids)
+            # Projection keeps a single anchor per person. A later sentence
+            # can repeat that full name alongside a new relative.
+            for _, local in records:
+                for mid in local:
+                    if mentions[mid][0].original_text in clause:
+                        distinct.add(mid)
+        previous = records[-1][1] if records else []
+    return distinct
 
 
 @dataclass
@@ -23,6 +92,7 @@ def reconcile(request, bounds, mentions, facts):
     """Use only the affirmed local projections. Never cluster rows by model IDs."""
     if len(bounds) < 2:
         return {}
+    distinct = distinctions(request.text, mentions)
     profiles = defaultdict(Profile)
     groups = defaultdict(list)
     for mid, (mention, span) in sorted(mentions.items(), key=lambda item: item[1][1].start):
@@ -32,10 +102,7 @@ def reconcile(request, bounds, mentions, facts):
         p = profiles[mid]
         p.windows = {a for a, b in bounds if a <= span.start < span.end <= b}
         prefix = request.text[max(0, span.start - 90) : span.start]
-        p.distinct = bool(
-            NAMESAKE.search(prefix)
-            or re.search(r"\b(?:другой человек|полный т[её]зка)[^.!?]*$", prefix, re.I)
-        )
+        p.distinct = bool(mid in distinct or NAMESAKE.search(prefix))
         clause = re.split(r"[.!?\n]", prefix)[-1]
         p.same = bool(
             re.search(r"\b(?:тот же|та же|ранее упомянут(?:ый|ая))\s+$", clause, re.I)
@@ -56,10 +123,15 @@ def reconcile(request, bounds, mentions, facts):
     for group in groups.values():
         if len(group) < 2:
             continue
+        # Decide conflicts before the first union. A third, unqualified
+        # occurrence cannot disambiguate two people with the same birth key.
+        blocked_dates = {
+            date for mid in group if profiles[mid].distinct for date in profiles[mid].born
+        }
         clusters = []
         for mid in group:
             p = profiles[mid]
-            if p.distinct or not p.windows:
+            if p.distinct or p.born & blocked_dates or not p.windows:
                 continue
             candidates = []
             for root, q in clusters:

@@ -883,3 +883,147 @@ def test_repeated_birth_does_not_override_disjoint_parent_pairs():
     result = runtime.extract(sample("\n\n".join(map(paragraph, adults))))
     assert len(result.mentions) == 6
     assert len(extract_direct_evidence(context_from_extraction(result)).proposals) == 4
+
+
+def separate_records(answer):
+    return extractor(
+        lambda body: completion(answer(body["messages"][0]["content"].removeprefix(PROMPT))),
+        context_tokens=900,
+        max_tokens=650,
+        tokenize=lambda prompt: 800 if "\n\n" in prompt.removeprefix(PROMPT).strip() else 32,
+    )
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        "{birth} Это другой человек, не тот, что указан в первой записи.",
+        "В этой записи речь идёт о другом человеке. {birth}",
+        "{birth} Это полный тёзка первого.",
+        "{birth} Это не один и тот же человек.",
+        "{birth} Эти записи относятся к разным людям.",
+        "Тот же {birth} Это другой человек.",
+    ],
+)
+def test_distinction_overrides_identical_birth_and_name(record):
+    name = "Тимур Данилович Лапин"
+    birth = f"{name} родился 2 мая 1900 года."
+    runtime, calls = separate_records(lambda _: reply((1, name, "1900-05-02", None)))
+    result = runtime.extract(sample(birth + "\n\n" + record.format(birth=birth)))
+    assert len(calls) == len(result.mentions) == len(result.facts) == 2
+    assert {f.subject_id for f in result.facts} == {m.id for m in result.mentions}
+    assert result.diagnostics.duplicates == 0
+
+
+@pytest.mark.parametrize("marker", [0, 1, 2, None])
+def test_three_windows_cannot_bridge_distinct_namesakes(marker):
+    name = "Наталья Игнатьевна Скворцова"
+    birth = f"{name} родилась 2 марта 1895 года."
+    records = [birth + (" Это другая женщина." if i == marker else "") for i in range(3)]
+    runtime, calls = separate_records(lambda _: reply((3, name, "1895-03-02", None)))
+    frozen = sample("\n\n".join(records))
+    checkpoints = []
+    runtime.checkpoint_observer = checkpoints.append
+    result = runtime.extract(frozen)
+    assert len(result.mentions) == (1 if marker is None else 3)
+    assert len(result.mentions) + sum(len(r.mentions) for r in result.reviews) == 3
+    if marker == 2:
+        # The first two records had been reconciled when the third reply was pending.
+        interim = next(
+            r for r in checkpoints if len(r.reviews) == 2 and r.diagnostics.duplicates == 1
+        )
+        runtime.resume_from = ExtractionResult.model_validate_json(interim.model_dump_json())
+        resumed = runtime.extract(frozen)
+        assert resumed.mentions == result.mentions and resumed.facts == result.facts
+        assert len(calls) == 4
+
+
+def test_distinction_does_not_discard_repeats_with_a_different_birth_date():
+    name = "Марта Степановна Березина"
+    early = f"{name} родилась 7 января 1871 года."
+    late = f"{name} родилась 7 января 1901 года."
+    records = [early, late, early, late + " Это другая женщина."]
+    runtime, calls = separate_records(
+        lambda text: reply((1, name, "1871-01-07" if "1871" in text else "1901-01-07", None))
+    )
+    result = runtime.extract(sample("\n\n".join(records)))
+    assert len(calls) == 4 and len(result.mentions) == 3 and result.diagnostics.duplicates == 1
+    assert sorted(f.value.value for f in result.facts) == ["1871-01-07", "1901-01-07", "1901-01-07"]
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        "Речь идёт о другом человеке. {birth} {father} — отец {child}.",
+        "{birth} Это другой человек. {father} — отец {child}.",
+        "{birth} {father} — отец {child}. Уточнение: это другой человек.",
+    ],
+)
+def test_namesake_families_keep_their_own_children_and_evidence(second):
+    name = "Денис Матвеевич Зимин"
+    children = ["Артём Денисович Зимин", "Варвара Денисовна Зимина"]
+    birth = f"{name} родился 12 апреля 1870 года."
+    text = f"{birth} {name} — отец {children[0]}.\n\n" + second.format(
+        birth=birth, father=name, child=children[1]
+    )
+
+    def answer(record):
+        child = next(c for c in children if c in record)
+        return reply((1, name, "1870-04-12", None), (2, child, None, None), parents=[(2, 1)])
+
+    runtime, _ = separate_records(answer)
+    result = runtime.extract(sample(text))
+    assert len(result.mentions) == 4
+    context = context_from_extraction(result)
+    proposals = extract_direct_evidence(context).proposals
+    assert len(proposals) == 2
+    spans = {s.entity_id: s for s in result.spans}
+    for proposal in proposals:
+        assert proposal.relationship.kind == "parent" and proposal.status == "proposed"
+        father = spans[proposal.subject.mention_id]
+        child = spans[proposal.object.mention_id]
+        assert text[father.start : father.end] == name
+        assert text[child.start : child.end] in children
+        assert (father.start < text.index("\n\n")) == (child.start < text.index("\n\n"))
+        assert all(ref.quote == text[ref.start : ref.end] for ref in proposal.source_refs)
+
+
+def test_v1_projection_preserves_ids_and_rechecks_original_evidence():
+    # Saved by the v1 extractor at c6b2b35, without diagnostics or default fields.
+    data = json.loads(
+        (Path(__file__).parent / "fixtures/semantic-v1-artifact.json").read_text(encoding="utf-8")
+    )
+    parsed = ExtractionResult.model_validate(data)
+    assert parsed.model_dump(mode="json", exclude_defaults=True, exclude_none=True) == data
+    context = context_from_extraction(data)
+    proposals = extract_direct_evidence(context).proposals
+    assert sorted(p.relationship.kind for p in proposals) == ["parent", "parent", "spouse"]
+    assert all(p.status == "proposed" for p in proposals)
+    ids = [m.id for m in parsed.mentions]
+    assert {p.subject.mention_id for p in proposals if p.relationship.kind == "parent"} == set(
+        ids[1:]
+    )
+    assert {p.object.mention_id for p in proposals if p.relationship.kind == "parent"} == {ids[0]}
+    tampered = next(f for f in data["facts"] if f["predicate"] == "parent")
+    tampered["depends_on_ids"][-1] = ids[2] if tampered["depends_on_ids"][-1] == ids[1] else ids[1]
+    changed = context_from_extraction(data)
+    assert len(extract_direct_evidence(changed).proposals) == 2
+    data["reviews"] = []
+    assert not extract_direct_evidence(context_from_extraction(data)).proposals
+
+
+@pytest.mark.parametrize(
+    "note, index",
+    [("В следующей записи другой человек.", 1), ("Вторая запись о другом человеке.", 2)],
+)
+def test_distinction_in_a_separate_editorial_paragraph(note, index):
+    name = "Ирина Макаровна Шубина"
+    birth = f"{name} родилась 3 мая 1881 года."
+    records = [birth, birth]
+    records.insert(index, note)
+    runtime, _ = separate_records(
+        lambda text: reply((1, name, "1881-05-03", None)) if name in text else reply()
+    )
+    result = runtime.extract(sample("\n\n".join(records)))
+    assert len(result.mentions) == len(result.facts) == 2
+    assert result.diagnostics.duplicates == 0
