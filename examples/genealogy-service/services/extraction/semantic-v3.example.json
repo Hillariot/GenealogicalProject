@@ -1,0 +1,35 @@
+{
+  "database": "/var/lib/genealogy/semantic-v3.sqlite",
+  "endpoints": [
+    {
+      "url": "http://127.0.0.1:8081",
+      "model": "nemotron-bolt-e4b",
+      "protocol": "llama_cpp",
+      "context_tokens": 65536,
+      "max_tokens": 8192,
+      "timeout_seconds": 250,
+      "connect_timeout_seconds": 3,
+      "temperature": 0,
+      "discover_context": true,
+      "disable_qwen_thinking": true
+    },
+    {
+      "url": "http://127.0.0.1:8082",
+      "model": "nemotron-bolt-e4b",
+      "protocol": "llama_cpp",
+      "context_tokens": 65536,
+      "max_tokens": 8192,
+      "timeout_seconds": 250,
+      "connect_timeout_seconds": 3,
+      "temperature": 0,
+      "discover_context": true,
+      "disable_qwen_thinking": true
+    }
+  ],
+  "max_calls": 34,
+  "max_tokens": 500000,
+  "deadline_seconds": 580,
+  "retries": 1,
+  "cooldown_seconds": 3,
+  "checkpoint_ttl": 3600
+}

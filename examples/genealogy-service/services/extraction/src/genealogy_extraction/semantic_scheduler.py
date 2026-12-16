@@ -1,0 +1,341 @@
+"""Parallel I/O, source-ordered allocation of scarce review calls, single-writer snapshots."""
+
+from collections import Counter, deque
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from copy import copy
+from hashlib import sha256
+from queue import SimpleQueue
+from time import perf_counter
+from uuid import uuid4
+
+from genealogy_extraction.core import NLPDiagnostics, SemanticWindowState
+from genealogy_extraction.qwen import (
+    QwenContextExceeded,
+    QwenGenerationLimit,
+    QwenInvalidOutput,
+    QwenUnavailable,
+)
+from genealogy_extraction.review_runtime import ReviewBudget
+from genealogy_extraction.semantic import (
+    MAX_SOURCE_CHARS,
+    Window,
+    missing_windows,
+    reviewable,
+    stage,
+    window_grounding,
+)
+from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
+from genealogy_extraction.semantic_grounding import SourceLexicon
+from genealogy_extraction.semantic_pool import BudgetExceeded, PoolClient
+
+
+def diagnostics():
+    return NLPDiagnostics(semantic_stages={}, effective_mode="semantic", semantic_decisions=[])
+
+
+def plan(text, windows, profiles):
+    # v2's verification cap still applies. Estimate output before exact tokenizer preflight.
+    target = min(MAX_SOURCE_CHARS, min(max(1024, 4 * (p.max_tokens - 512)) for p in profiles))
+    pending = deque(windows)
+    while pending:
+        w = pending.popleft()
+        if w.end - w.context_start(text) > target and (parts := w.split(text)):
+            pending.extendleft(reversed(parts))
+        else:
+            yield w
+
+
+class Journal:
+    """Short-lived private candidate checkpoint, separate from the public job artifact."""
+
+    def __init__(self, pool, request):
+        from genealogy_extraction.compatibility import runtime_implementation_digest
+
+        self.store = pool.store
+        self.ttl = pool.config.checkpoint_ttl
+        self.owner = uuid4().hex
+        digest = sha256(request.model_dump_json().encode())
+        digest.update(pool.settings.model_dump_json().encode())
+        digest.update(runtime_implementation_digest().encode())
+        self.key = "progress:" + digest.hexdigest()
+
+    def load(self):
+        def begin(record):
+            record["owner"] = self.owner
+            return [SemanticWindowState.model_validate(s) for s in record.get("windows", [])]
+
+        return self.store.update(self.key, begin, self.ttl) if self.ttl else []
+
+    def save(self, states):
+        if not self.ttl:
+            return
+
+        def persist(record):
+            if record.get("owner") != self.owner:
+                raise QwenUnavailable("Superseded Semantic attempt")
+            if states is None:
+                record.clear()
+            else:
+                record["windows"] = [s.model_dump(mode="json") for s in states.values()]
+
+        self.store.update(self.key, persist, self.ttl)
+
+
+class Page:
+    def __init__(self, provider, request, saved):
+        self.pool = PoolClient(provider)
+        self.worker = copy(provider)
+        self.worker.client = self.pool
+        self.request = request
+        self.text = request.text
+        self.stats = diagnostics()
+        self.lexicon = SourceLexicon.read(self.text)
+        self.budget = ReviewBudget(
+            min(2, self.pool.settings.review_max_calls), parent=provider.review_budget
+        )
+        self.remaining = self.budget.remaining
+        self.tried = set()
+        self.progress = SimpleQueue()
+        self.journal = Journal(self.pool, request)
+        restored = []
+        if saved is not None:
+            _, _, reviews, _ = provider.checkpoint(request, saved)
+            restored = [r.semantic_window for r in reviews.values()]
+        self.states = {Window(s.start, s.end): s for s in restored}
+        for state in self.journal.load():
+            w = Window(state.start, state.end)
+            old = self.states.get(w)
+            if not old or (old.phase != "completed" and len(state.checked) >= len(old.checked)):
+                self.states[w] = state
+        holes = missing_windows(self.text, [(w.start, w.end) for w in self.states])
+        self.todo = deque(plan(self.text, holes, self.pool.config.endpoints))
+        self.ordered = deque(sorted([*self.todo, *self.states], key=lambda w: w.start))
+        self.pending = {}
+        self.done = {}
+        self.splits = 0
+
+    def extract(self, w):
+        low = w.context_start(self.text)
+        source = self.text[low : w.end]
+        if len(source) > MAX_SOURCE_CHARS:
+            return "source_size"
+        try:
+            answer = self.pool.complete(
+                "",
+                None,
+                SemanticResponse,
+                retries=0,
+                wire_messages=[{"role": "user", "content": PROMPT + source}],
+                max_output_tokens=512 + len(source) // 4,
+            )
+        except QwenContextExceeded:
+            return "context_limit"
+        except QwenGenerationLimit:
+            return "generation_limit"
+        except QwenInvalidOutput:
+            return "invalid_output"
+        except BudgetExceeded:
+            return "window_limit"
+        except QwenUnavailable:
+            return "unavailable"
+        return SemanticWindowState(
+            start=w.start,
+            end=w.end,
+            source_start=low,
+            phase="extracted",
+            candidates=answer.model_dump(mode="json"),
+        )
+
+    def extracted(self, w, value):
+        ok = isinstance(value, SemanticWindowState)
+        stage(self.stats, "primary", inputs=1, accepted=int(ok), rejected=int(not ok))
+        if ok:
+            self.states[w] = value
+            return
+        if (
+            value in ("context_limit", "generation_limit", "source_size")
+            and self.splits < self.pool.config.max_calls
+            and (parts := w.split(self.text))
+        ):
+            self.splits += 1
+            self.stats.termination_counts[value] = self.stats.termination_counts.get(value, 0) + 1
+            i = self.ordered.index(w)
+            self.ordered[i] = parts[0]
+            self.ordered.insert(i + 1, parts[1])
+            self.todo.extendleft(reversed(parts))
+            return
+        self.done[w] = (
+            self.worker.window_review(self.request, w, reason=value),
+            {},
+            {},
+            diagnostics(),
+        )
+
+    def project(self, w, state, prepared, limit):
+        people, facts, local = {}, {}, diagnostics()
+
+        def checkpoint(review, anchors, assertions):
+            # A soft worker timeout during verification must retain all facts
+            # already supported by the source, including this pending window.
+            local_people = {m.id: (m, span) for m, span in anchors.values()}
+            local_facts = {f.id: (f, span) for f, span in assertions}
+            self.progress.put((w, (review, local_people, local_facts, diagnostics())))
+
+        review = self.worker.process_window(
+            self.request,
+            w,
+            state,
+            people,
+            facts,
+            local,
+            ReviewBudget(limit, parent=self.budget),
+            self.tried,
+            lambda event: None,
+            self.lexicon,
+            checkpoint,
+            prepared,
+        )
+        return review, people, facts, local
+
+    def ready(self, executor):
+        # Wait for the earlier prefix only to allocate Reviewer quota, never for extraction.
+        while self.ordered:
+            w = self.ordered[0]
+            if w in self.done:
+                self.ordered.popleft()
+                continue
+            if w not in self.states:
+                return
+            state = self.states[w]
+            started = perf_counter()
+            prepared = window_grounding(
+                self.request, state, self.pool.check_cancelled, self.lexicon
+            )
+            stage(self.stats, "grounding", elapsed=perf_counter() - started)
+            demand = sum(
+                reviewable(issue) and i not in state.checked for i, issue in enumerate(prepared[2])
+            )
+            limit = 0 if state.phase == "completed" else min(self.remaining, demand)
+            if limit and len(self.ordered) == 1:
+                limit = self.remaining
+            self.remaining -= limit
+            self.ordered.popleft()
+            if limit:
+                self.pending[executor.submit(self.project, w, state, prepared, limit)] = (
+                    w,
+                    "review",
+                )
+            else:
+                self.finish(w, self.project(w, state, prepared, 0))
+
+    def finish(self, w, output):
+        self.done[w] = output
+        self.states[w] = output[0].semantic_window
+
+    def snapshot(self):
+        people, facts, reviews = {}, {}, {}
+        stats = self.stats.model_copy(deep=True)
+        for w in sorted(set(self.done) | set(self.states), key=lambda w: w.start):
+            if w not in self.done:
+                state = self.states[w]
+                if state.phase == "completed":
+                    # An earlier hole can temporarily block re-projection on resume.
+                    state = state.model_copy(update={"phase": "grounded"})
+                reviews[w.start, w.end] = self.worker.window_review(
+                    self.request,
+                    w,
+                    state=state,
+                    reason="review_cancelled"
+                    if state.phase == "review_pending"
+                    else "grounding_cancelled",
+                )
+                continue
+            review, anchors, claims, local = self.done[w]
+            reviews[w.start, w.end] = review
+            for key, entry in anchors.items():
+                people.setdefault(key, entry)
+            for key, entry in claims.items():
+                facts.setdefault(key, entry)
+            for name, entry in local.semantic_stages.items():
+                stage(
+                    stats,
+                    name,
+                    elapsed=entry["seconds"],
+                    **{k: v for k, v in entry.items() if k != "seconds"},
+                )
+            stats.semantic_decisions.extend(local.semantic_decisions)
+            stats.accepted_changes += local.accepted_changes
+            stats.rejected_changes += local.rejected_changes
+            stats.termination_counts = dict(
+                Counter(stats.termination_counts) + Counter(local.termination_counts)
+            )
+        counters, served = self.pool.report(stats)
+        result = self.worker.result(
+            self.request,
+            people,
+            facts,
+            reviews,
+            stats,
+            self.budget,
+            counters,
+            served,
+            self.pool.start,
+        )
+
+        models = sorted({p.model for p in self.pool.config.endpoints})
+        result.diagnostics.requested_model = models[0] if len(models) == 1 else "semantic-pool"
+        return result
+
+    def publish(self):
+        self.journal.save(self.states)
+        if self.worker.checkpoint_observer:
+            self.worker.checkpoint_observer(self.snapshot())
+
+    def run(self):
+        width = len(self.pool.config.endpoints)
+        executor = ThreadPoolExecutor(max_workers=width + 2, thread_name_prefix="semantic")
+        try:
+            while self.todo or self.pending or self.ordered:
+                self.pool.check_cancelled()
+                room = width - sum(role == "extract" for _, role in self.pending.values())
+                while room and self.todo:
+                    w = self.todo.popleft()
+                    self.pending[executor.submit(self.extract, w)] = (w, "extract")
+                    room -= 1
+                self.ready(executor)
+                if not self.pending:
+                    continue
+                completed, _ = wait(self.pending, timeout=0.05, return_when=FIRST_COMPLETED)
+                changed = False
+                while not self.progress.empty():
+                    w, partial = self.progress.get()
+                    if (w, "review") in self.pending.values():
+                        self.finish(w, partial)
+                        changed = True
+                for future in completed:
+                    w, role = self.pending.pop(future)
+                    if role == "extract":
+                        self.extracted(w, future.result())
+                    else:
+                        self.finish(w, future.result())
+                    changed = True
+                if changed and (self.states or self.done):
+                    self.publish()
+            self.pool.check_cancelled()
+            result = self.snapshot()
+            self.journal.save(
+                None if all(r.status == "completed" for r in result.reviews) else self.states
+            )
+            return result
+        except TimeoutError:
+            self.pool.cancel()
+            result = self.snapshot()
+            result.limitations.append("Semantic page checkpoint: timeout")
+            return result
+        finally:
+            self.pool.stopped.set()
+            executor.shutdown(wait=False, cancel_futures=True)
+
+
+def schedule(provider, request, saved):
+    return Page(provider, request, saved).run()
