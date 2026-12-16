@@ -105,3 +105,11 @@ class SemanticReviewResponse(Model):
 
     text: WireText | None
     start: int | None = Field(ge=0)
+
+
+class ReviewItem(SemanticReviewResponse):
+    index: StrictInt = Field(ge=0, lt=4)
+
+
+class SemanticReviewBatch(Model):
+    decisions: list[ReviewItem] = Field(min_length=1, max_length=4)

@@ -604,3 +604,282 @@ def test_reviewer_resume_keeps_completed_checks_and_facts(failure):
     replayed = provider.extract(frozen)
     assert seen == ["primary", PEOPLE[0], PEOPLE[1], PEOPLE[1]]
     assert replayed.facts == resumed.facts and replayed.spans == resumed.spans
+
+
+# Independent prose, no shared vocabulary or identifiers with the saved large document.
+FAMILY = (
+    "Тимур Данилович Лапин",
+    "Юлия Игоревна Маслова",
+    "Злата Тимуровна Лапина",
+    "Вадим Тимурович Лапин",
+)
+
+
+def family_reply():
+    return reply(
+        *[(i, n, None, None) for i, n in enumerate(FAMILY, 1)],
+        marriages=[(1, 2, "1922-03-17")],
+        parents=[(3, 1), (3, 2), (4, 1), (4, 2)],
+    )
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        "Супруги — {1} и {0}. {1} родилась 2 мая 1900 года. Дата их брака — 17 марта 1922 года. Их дети: {2} и {3}.",
+        "Муж — {0}. Жена — {1}. Свадьба состоялась 17.03.1922. Их дети: {2} и {3}.",
+        "Дети — {2}, {3}. Мать — {1}. Отец — {0}. Дата свадьбы — 17 марта 1922 года. Супруги: {1} и {0}.",
+        "17 марта 1922 года {0} и {1} обвенчались. Их дети: {2} и {3}.",
+        "{0} и {1} 17 марта 1922 года заключили брак. У них было два ребенка: {2}, {3}.",
+        "{0}, родившийся 1 мая 1897 года, и {1}, родившаяся 5 мая 1900 года, поженились 17 марта 1922 года. Их дети: {3}; {2}.",
+        "Родители: {1} и {0}. Дети: {2} и {3}. {1} и {0} зарегистрировали брак 17 марта 1922 года.",
+    ],
+)
+def test_family_event_order_and_date_positions(record):
+    provider, calls = extractor(lambda _: completion(family_reply()))
+    result = provider.extract(sample(record.format(*FAMILY)))
+    assert not result.diagnostics.reason_counts
+    assert len(result.facts) == 6
+    context = context_from_extraction(result)
+    proposals = extract_direct_evidence(context).proposals
+    assert len(proposals) == 5 and len(calls) == 1
+    assert [p.relationship.date.value for p in proposals if p.relationship.kind == "spouse"] == [
+        "1922-03-17"
+    ]
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        "{0} и {1} не вступили в брак 17 марта 1922 года. Их дети: {2} и {3}.",
+        "Возможно, супруги — {0} и {1}. Их дети: {2} и {3}.",
+        "{0} и {1} вступили в брак с другими людьми. Их дети: {2} и {3}.",
+        "Супруги — {0} и {1}. Свидетели уехали. Их дети: {2} и {3}.",
+        "Супруги — {0} и {1}.\n\nИх дети: {2} и {3}.",
+        "Родители: {0} и {1}. У них было трое детей: {2} и {3}.",
+        "Родители: {0} и {1}. Дети: {2} и {3}. Родители: {0} и Майя Петровна Орлова.",
+        "Супруги — {0} и {1}. Предположительно, их дети: {2} и {3}.",
+    ],
+)
+def test_no_context_leaks_or_implicit_parents(record):
+    answer = family_reply()
+    answer["people"].append((5, "Майя Петровна Орлова", None, None))
+    provider, calls = extractor(lambda _: completion(answer), review_max_calls=2)
+    result = provider.extract(sample(record.format(*FAMILY)))
+    assert not [f for f in result.facts if f.predicate in {"parent", "marriage_date"}]
+    if "вступили" in record or "Возможно" in record:
+        assert not result.facts
+    assert len(calls) == 1
+    assert result.diagnostics.semantic_decisions
+
+
+def test_conflicting_marriage_dates_never_go_to_reviewer():
+    text = f"{FAMILY[0]} и {FAMILY[1]} поженились 17 марта 1922 года. Дата их брака — 16 марта 1922 года."
+    provider, calls = extractor(lambda _: completion(family_reply()), review_max_calls=2)
+    result = provider.extract(sample(text))
+    assert [f.predicate for f in result.facts] == ["spouse"]
+    assert len(calls) == 1
+    assert "conflicting_source_values" in {
+        d["reason"] for d in result.diagnostics.semantic_decisions
+    }
+
+
+def test_birth_repair_requires_unambiguous_source():
+    text = f"4 июня 1905 года {FAMILY[1]} родилась. {FAMILY[0]} родился 6 июля 1900 года. {FAMILY[0]} родился 7 июня 1900 года."
+    answer = reply((1, FAMILY[1], "1905-04-06", None), (2, FAMILY[0], "1900-06-07", None))
+    provider, calls = extractor(lambda _: completion(answer), review_max_calls=2)
+    result = provider.extract(sample(text))
+    assert [(f.value.value, f.value.original) for f in result.facts] == [
+        ("1905-06-04", "4 июня 1905 года")
+    ]
+    assert len(calls) == 1
+    assert result.diagnostics.semantic_stages["model_claims"]["corrected"] == 1
+    assert result.diagnostics.semantic_decisions[0]["proposed"] == "1905-04-06"
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "merged"),
+    [
+        ("{0} родился 02.01.1900.", "{0} родился 2 января 1900 года.", True),
+        ("{0} упомянут.", "{0} упомянут вновь.", False),
+        ("{0} упомянут.", "Тот же {0} упомянут вновь.", True),
+        ("{0} упомянут.", "Возможно, тот же {0} упомянут вновь.", False),
+        ("{0} родился 02.01.1900 в селе Сосны.", "{0} родился 02.01.1900 в селе Липки.", False),
+        ("{0} родился 02.01.1900.", "{0} родился 03.01.1900.", False),
+    ],
+)
+def test_document_identity_evidence_and_resume(first, second, merged):
+    frozen = sample((first + "\n\n" + second + " {0} — отец {2}.").format(*FAMILY))
+
+    def generate(body):
+        text = body["messages"][0]["content"].removeprefix(PROMPT)
+        date = ("1900-01-03" if "03.01" in text else "1900-01-02") if "родился" in text else None
+        place = next((v for v in ("Сосны", "Липки") if v in text), None)
+        if FAMILY[2] in text:
+            return completion(
+                reply((8, FAMILY[0], date, place), (1, FAMILY[2], None, None), parents=[(1, 8)])
+            )
+        return completion(reply((1, FAMILY[0], date, place)))
+
+    provider, calls = extractor(
+        generate,
+        context_tokens=900,
+        max_tokens=650,
+        tokenize=lambda prompt: 800 if "\n\n" in prompt.removeprefix(PROMPT) else 32,
+    )
+    result = provider.extract(frozen)
+    assert len(result.mentions) == 3 - int(merged)
+    assert result.diagnostics.duplicates == int(merged)
+    assert sum(len(r.mentions) for r in result.reviews) == int(merged)
+    context = context_from_extraction(result)
+    (link,) = extract_direct_evidence(context).proposals
+    assert (link.subject.mention_id == result.mentions[0].id) == merged
+    provider.resume_from = ExtractionResult.model_validate_json(result.model_dump_json())
+    resumed = provider.extract(frozen)
+    assert resumed.reviews == result.reviews and resumed.facts == result.facts and len(calls) == 2
+
+
+@pytest.mark.parametrize("duplicate_index", [False, True])
+def test_review_batch_validates_each_local_citation_and_id(duplicate_index):
+    record = "Служебное примечание. " + " ".join(
+        f"{n} родился {i} июля 1900 года." for i, n in enumerate(FAMILY[:3], 1)
+    )
+
+    def generate(body):
+        if body["model"] != "review":
+            return completion(
+                reply(*[(i, n, "1900-07-18", None) for i, n in enumerate(FAMILY[:3], 1)])
+            )
+        items = json.loads(body["messages"][-1]["content"].removesuffix("/no_think").strip())[
+            "items"
+        ]
+        assert len(items) == 3 and body["max_tokens"] <= 384
+        decisions = []
+        for i, item in enumerate(items):
+            assert "примечание" not in item["text"] and item["text"].count("родился") == 1
+            quote = f"{i + 1} июля 1900 года"
+            decisions.append(
+                dict(
+                    index=0 if duplicate_index else i,
+                    text=quote if i != 1 else "выдумка",
+                    start=item["text"].index(quote),
+                )
+            )
+        return completion({"decisions": decisions[::-1]})
+
+    runtime, calls = extractor(generate, review_max_calls=1, reviewer=ModelProfile(model="review"))
+    result = runtime.extract(sample(record))
+    assert len(calls) == 2 and result.diagnostics.review_calls == 1
+    assert [f.value.value for f in result.facts] == (
+        [] if duplicate_index else ["1900-07-01", "1900-07-03"]
+    )
+    assert result.reviews[0].semantic_window.checked == [0, 1, 2]
+
+
+def test_explicit_namesake_with_the_same_birthday_is_separate():
+    text = f"{FAMILY[0]} родился 2 мая 1900 года.\n\nДругой {FAMILY[0]} родился 2 мая 1900 года."
+    provider, _ = extractor(
+        lambda _: completion(reply((1, FAMILY[0], "1900-05-02", None))),
+        context_tokens=900,
+        max_tokens=650,
+        tokenize=lambda prompt: 800 if prompt.count(FAMILY[0]) > 1 else 32,
+    )
+    result = provider.extract(sample(text))
+    assert len(result.mentions) == len(result.facts) == 2 and not result.diagnostics.duplicates
+
+
+def test_standard_route_diagnostics(monkeypatch):
+    from types import SimpleNamespace
+
+    from genealogy_extraction.core import NLPDiagnostics
+
+    monkeypatch.setattr(
+        QwenExtractor,
+        "extract",
+        lambda *_: SimpleNamespace(limitations=[], diagnostics=NLPDiagnostics()),
+    )
+    runtime, _ = extractor(lambda _: pytest.fail("Unexpected Semantic call"))
+    result = runtime.extract(sample("В 1912 году умер Иван."))
+    assert result.diagnostics.effective_mode == "standard"
+    assert result.diagnostics.fallback_reason == "unsupported_predicate"
+
+
+def test_marriage_denial_blocks_previously_asserted_date():
+    first, second = FAMILY[:2]
+    text = f"{first} и {second} поженились 17 марта 1922 года. Опровергнута запись, что {first} и {second} поженились."
+    provider, calls = extractor(lambda _: completion(family_reply()), review_max_calls=2)
+    result = provider.extract(sample(text))
+    assert not result.facts and len(calls) == 1
+    assert sum(d["reason"] == "explicit_denial" for d in result.diagnostics.semantic_decisions) == 2
+
+
+def test_batch_resume_keeps_related_sentences_and_skips_primary():
+    a, b, c, _ = FAMILY
+    text = f"Супруги — {a} и {b}. Дата брака — 17 марта 1922 года. Запись закрыта. {c} родилась 7 июля 1923 года."
+    answer = reply(
+        (1, a, None, None),
+        (2, b, None, None),
+        (3, c, "1923-07-08", None),
+        marriages=[(1, 2, "1922-03-16")],
+    )
+    attempts = []
+
+    def generate(body):
+        if body["model"] != "review":
+            return completion(answer)
+        items = json.loads(body["messages"][-1]["content"].removesuffix("/no_think").strip())[
+            "items"
+        ]
+        attempts.append(items)
+        if len(attempts) == 1:
+            return httpx.Response(503)
+        assert all("закрыта" not in item["text"] for item in items)
+        assert items[1]["text"] == text[: text.index(" Запись")]
+        return completion(
+            {
+                "decisions": [
+                    dict(index=i, text=value, start=items[i]["text"].index(value))
+                    for i, value in enumerate(("7 июля 1923 года", "17 марта 1922 года"))
+                ]
+            }
+        )
+
+    runtime, calls = extractor(generate, review_max_calls=1, reviewer=ModelProfile(model="review"))
+    saved = runtime.extract(sample(text))
+    assert saved.reviews[0].semantic_window.phase == "review_pending"
+    runtime.resume_from = ExtractionResult.model_validate_json(saved.model_dump_json())
+    result = runtime.extract(sample(text))
+    assert len(calls) == 3 and attempts[0] == attempts[1]
+    assert result.reviews[0].semantic_window.corrected == [0, 1]
+    assert not result.diagnostics.reason_counts
+    (proposal,) = extract_direct_evidence(context_from_extraction(result)).proposals
+    assert proposal.relationship.date.value == "1922-03-17"
+
+
+def test_repeated_birth_does_not_override_disjoint_parent_pairs():
+    child = FAMILY[2]
+    adults = [FAMILY[:2], ("Максим Петрович Грачев", "Вера Львовна Грачева")]
+
+    def paragraph(pair):
+        return f"Родители: {pair[0]} и {pair[1]}. Их дочь {child} родилась 1 мая 1900 года."
+
+    def generate(body):
+        a, b = next(pair for pair in adults if pair[0] in body["messages"][0]["content"])
+        return completion(
+            reply(
+                (1, child, "1900-05-01", None),
+                (2, a, None, None),
+                (3, b, None, None),
+                parents=[(1, 2), (1, 3)],
+            )
+        )
+
+    runtime, _ = extractor(
+        generate,
+        context_tokens=900,
+        max_tokens=650,
+        tokenize=lambda prompt: 800 if prompt.count(child) > 1 else 32,
+    )
+    result = runtime.extract(sample("\n\n".join(map(paragraph, adults))))
+    assert len(result.mentions) == 6
+    assert len(extract_direct_evidence(context_from_extraction(result)).proposals) == 4

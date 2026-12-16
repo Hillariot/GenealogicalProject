@@ -223,6 +223,9 @@ class NLPDiagnostics(Model):
     requested_model: str | None = None
     reported_models: list[str] | None = None
     model_revision: str | None = None
+    effective_mode: Literal["semantic", "standard", "hybrid"] | None = None
+    fallback_reason: str | None = None
+    semantic_decisions: list[dict[str, JsonValue]] | None = None
     semantic_stages: dict[str, dict[str, int | float]] | None = None
     semantic_seconds: float | None = None
     semantic_covered_chars: int | None = None
@@ -230,7 +233,14 @@ class NLPDiagnostics(Model):
     @model_serializer(mode="wrap")
     def omit_missing_semantic_diagnostics(self, handler):
         data = handler(self)
-        for key in ("semantic_stages", "semantic_seconds", "semantic_covered_chars"):
+        for key in (
+            "effective_mode",
+            "fallback_reason",
+            "semantic_decisions",
+            "semantic_stages",
+            "semantic_seconds",
+            "semantic_covered_chars",
+        ):
             if key in data and data[key] is None:
                 data.pop(key)
         return data

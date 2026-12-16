@@ -12,11 +12,11 @@ PARAGRAPHS = re.compile(r"\r?\n[ \t]*\r?\n")
 SENTENCE_END = re.compile(r"(?<!\b[А-ЯЁA-Z])[.!?](?=\s|$)")
 DENIAL = re.compile(
     r"\b(?:не|нет|никогда|неверн\w*|неправд\w*|ложн\w*|ложь|ошибочн\w*|ошибочен|"
-    r"опроверг\w*|отрицал\w*|отрицает|исключено|неподтвержден\w*)\b",
+    r"опроверг\w*|отрицал\w*|отрицает|исключено|неподтвержд[её]н\w*|отсутству\w*)\b",
     re.I,
 )
 UNCERTAINTY = re.compile(
-    r"""[?«»"“”„]|\b(?:возможно|вероятно|предполож\w*|якобы|сомн\w*|будто|если|ли|"""
+    r"""[?«»"“”„]|\b(?:возможно|вероятно|предполож\w*|якобы|сомн\w*|будто|вроде|версия|возможн\w*|по преданию|кажется|если|ли|"""
     r"по слухам|по-видимому|по словам|со слов|по версии|считается|считалось|считался|считалась|"
     r"может быть|мог[л]?[аи]? быть|неясно|сведения расходятся|"
     r"утверждал[аи]?|говорил[аи]?|при[её]мн\w*|неродн\w*|усынов\w*|удочер\w*)\b",
@@ -51,7 +51,7 @@ FAMILY_LIST = re.compile(
     r"(?:был[оиа]?\s+)?(?:(?P<count>один|одна|двое|два|две|трое|три|четверо|четыре)\s+)?"
     r"(?P<role>детей|дети|сын|дочь)\s*:\s*(?P<children>.+)"
 )
-CHILDREN = re.compile(r"^(?:их дети|их дети были|у них были дети)\s*:\s*(.+)")
+
 LIST_LIMITS = {
     "один": 1,
     "одна": 1,
@@ -75,10 +75,6 @@ PRONOUN_PARENT = re.compile(
     rf"(?:был[а]?|[—–-])\s+{NAME}"
 )
 SECOND_PARENT = re.compile(rf",\s+а\s+(?:отцом|матерью|родителем)\s+[—–-]\s+{NAME}")
-COUPLE_CHILD = re.compile(
-    rf"^(?:их\s+{CHILD}\s+{NAME}\s+{BORN}|"
-    rf"у (?:супругов|них)\s+{BORN}\s+{CHILD}\s+{NAME})"
-)
 SURNAME = re.compile(
     rf"{NAME}\s+(?:принял[а]? фамилию|сменил[а]? фамилию на|"
     r"после (?:брака|замужества|свадьбы)\s+носил[а]? фамилию)\s+([а-яё-]+)"
@@ -99,17 +95,20 @@ BIRTH_FORMS = tuple(
         rf"(?P<date>{DATE})\s+(?P<event>{BORN})\s+(?:(?:другой|другая|{CHILD})\s+)?(?P<name>{NAME})",
         rf"(?P<name>{NAME})\s+(?:в\s+)?(?P<date>{DATE})\s+(?P<event>{BORN})",
         rf"(?P<name>{NAME})[\s,(]+(?P<event>{BORN})\s+(?:в\s+)?(?P<date>{DATE})",
+        rf"(?P<event>{BORN})\s+(?P<name>{NAME})\s+(?P<date>{DATE})",
+        rf"(?P<date>{DATE})\s+(?P<name>{NAME})\s+(?P<event>{BORN})",
         rf"(?P<event>{BORN})\s+{CHILD}\s+(?P<name>{NAME}),\s*(?P<date>{DATE})",
     )
 )
 WEDDING = re.compile(
-    rf"^(?:(?:в\s+)?(?P<first_date>{DATE})\s+)?(?P<subject>{NAME}|он|она)"
+    rf"^(?:в [^@%.,;]+ записи )?(?:(?:в\s+)?(?P<first_date>{DATE})\s+)?(?P<subject>{NAME}|он|она)"
     rf"(?:,\s*{CHILD}\s+{NAME}(?:\s+и\s+{NAME})?\s*,)?"
-    rf"\s+(?:(?:в\s+)?(?P<date>{DATE})\s+)?{MARRY}\s+(?P<other>{NAME})"
+    rf"\s+(?:(?:в\s+)?(?P<date>{DATE})\s+)?{MARRY}\s+(?:(?:женщиной|мужчиной) по имени )?(?P<other>{NAME})(?:\s+(?P<after>{DATE})(?=[.!]?$))?"
 )
+JOINT = r"(?:поженились|обвенчались|вступили в брак|заключили брак|зарегистрировали брак)"
 JOINT_WEDDING = re.compile(
     rf"^(?:(?P<first_date>{DATE})\s+)?(?P<subject>{NAME})\s+и\s+(?P<other>{NAME})"
-    rf"\s+(?:(?P<date>{DATE})\s+)?(?:поженились|вступили в брак)\b"
+    rf"\s+(?:(?P<date>{DATE})\s+)?{JOINT}\b(?:\s+(?P<after>{DATE}))?[.!]?$"
 )
 
 
@@ -278,12 +277,17 @@ def source_name_inventory(text, start, end):
 
 @dataclass(frozen=True)
 class SourceLexicon:
-    names: set[tuple[str, ...]]
+    names: dict[str, set[tuple[str, ...]]]
     denials: tuple[tuple[int, int], ...]
 
     @classmethod
     def read(cls, text):
-        names = source_name_inventory(text, 0, len(text))
+        # Index the first token of all forms tested by competes_with_source,
+        # including initials in either order. The index is shared across windows.
+        names = defaultdict(set)
+        for parts in source_name_inventory(text, 0, len(text)):
+            for key in forms(parts[0]) | forms(parts[-1]) | {parts[0][:1] + "."}:
+                names[key].add(parts)
         denials = ()
         if DENIAL.search(text):
             denials = tuple(
@@ -346,11 +350,23 @@ class Sentence:
         marked = " ".join(marked.casefold().replace("ё", "е").split())
         if certainty == "denied":
             # Use this view only to detect statements under explicit negation.
-            marked = re.sub(r"\bне\s+(?=(?:был|родил|женил|вступил|мать|отец)\w*\b)", "", marked)
+            marked = re.sub(
+                r"\bне\s+(?=(?:был|родил|женил|вступил|поженил|обвенчал|заключил|зарегистрировал|супруги|мать|отец)\w*\b)",
+                "",
+                marked,
+            )
+            marked = re.sub(
+                r"^(?:неверно|опровергнута запись|ошибочно указано)(?: утверждение)?, что ",
+                "",
+                marked,
+            )
         return cls(start, end, raw, marked, names, dates, certainty)
 
     def births(self):
         emitted = set()
+        if self.text.startswith(("у них родил", "у супругов родил", "у этой пары родил")):
+            for match in re.finditer(rf"\b{CHILD} {NAME}\s*[—–-]\s*{DATE}", self.text):
+                yield int(match[1]), self.dates[int(match[2])][2], None, None
         for pattern in BIRTH_FORMS:
             for match in pattern.finditer(self.text):
                 date = int(match["date"][1:-1])
@@ -379,10 +395,229 @@ def unique(options):
     return next(iter(options)) if len(options) == 1 else None
 
 
+# Keep event arguments as local name/date indices until the occurrence resolver
+# has distinguished namesakes. A birth modifier is never a wedding date.
+APPOSITION = re.compile(rf"(@\d+@),\s*родивш\w+\s+{DATE},?")
+PAIR = rf"(?P<a>{NAME})\s+(?:и|с)\s+(?P<b>{NAME})"
+INTRO = r"(?:(?:в [^@%.,;]+? (?:указано|записано|отмечено):? |в [^@%.,;]+? записи ))?"
+SPOUSES = re.compile(rf"{INTRO}(?:супруги|муж и жена)\s*[:—–-]?\s*{PAIR}")
+PARENTS = re.compile(
+    rf"(?:(?:в [^@%.,;]+? )?(?:указаны|названы|записаны) |их )?(?:родители|оба родителя|родителями)"
+    rf"(?: (?:обоих|этих|их|всех))?(?: детей)?(?: (?:названы|указаны|были|являются))?\s*[:—–-]?\s*{PAIR}"
+)
+ROLES = re.compile(
+    rf"(?P<role>отец|мать)(?: детей| ребенка)?\s*[:—–-]\s*(?P<a>{NAME}),\s*(?:а )?"
+    rf"(?!\1)(?:отец|мать)\s*[:—–-]\s*(?P<b>{NAME})"
+)
+DATE_LABEL = re.compile(
+    rf"(?:дата (?:их )?(?:брака|свадьбы)(?: (?:этой пары|супругов))?|"
+    rf"(?:их )?(?:брак (?:заключен|зарегистрирован)|свадьба состоялась))\s*[:—–-]?\s*(?P<when>{DATE})"
+)
+
+THEY = re.compile(
+    rf"(?:(?P<before>{DATE}) )?они (?:(?P<middle>{DATE}) )?{JOINT}(?: (?P<after>{DATE}))?"
+)
+CHILD_LIST = re.compile(
+    rf"^(?:(?:у (?:них|супругов|этой пары) )?(?:(?:было|были) )?"
+    rf"(?:(?P<count>{'|'.join(LIST_LIMITS)}|\d{{1,3}}) )?(?:их )?(?:дети|детей|ребенка|сыновья|дочери)\s*[:—–-]\s*"
+    rf"|у (?:них|супругов|этой пары) родил(?:ись|ся|ась) (?:дети[: ]+)?|их (?={CHILD} ))(?P<tail>.+)"
+)
+ITEM = re.compile(
+    rf"(?:и )?(?:{CHILD} )?{NAME}(?:[\s,(]+{BORN}\s+(?:в )?{DATE}\)?|"
+    rf"\s*[,—–-]\s*{DATE})?(?: в (?:селе|городе|деревне) [а-я-]+)?"
+)
+SEPARATOR = re.compile(r";\s*|(?:,\s*| (?=и ))(?=(?:и )?(?:сын |дочь |ребенок )?@\d+@)")
+ROLE = re.compile(rf"(муж|жена|отец|мать)(?: детей)?\s*[:—–-]\s*{NAME}")
+PRONOUN_SURNAME = re.compile(
+    rf"^{NAME} (?:родилась(?=.* она (?:приняла|носила) )|родился(?=.* он (?:принял|носил) )) "
+    r"%\d+%[;,] (?:после (?:брака|замужества|свадьбы) )?"
+    r"(?:она|он) (?:приняла?|носила?) фамилию ([а-я-]+)[.!]?$"
+)
+
+
+@dataclass
+class Statement:
+    sentence: Sentence
+    pair: tuple | None = None
+    parent_options: tuple = ()
+    role: str | None = None
+    wedding: tuple | None = None
+    when: str | None = None
+    children: tuple = ()
+    single: int | None = None
+    about: int | None = None
+    collective: bool = False
+    start: int = 0
+
+    @classmethod
+    def parse(cls, s, resolve, births, surname):
+        frame = cls(s, start=s.start)
+        body = s.text.rstrip(".!")
+        if match := ROLE.fullmatch(body):
+            frame.role = match[1]
+            frame.about = resolve(match[2])
+        elif match := SPOUSES.fullmatch(body):
+            frame.wedding = (resolve(match["a"]), resolve(match["b"]))
+        elif match := PARENTS.fullmatch(body) or ROLES.fullmatch(body):
+            refs = (match["a"], match["b"])
+            frame.pair = tuple(resolve(ref) for ref in refs)
+            frame.parent_options = tuple(s.names[int(ref.strip("@"))].complete for ref in refs)
+        elif match := DATE_LABEL.fullmatch(body):
+            frame.when = match["when"]
+        elif match := THEY.fullmatch(body):
+            frame.collective = True
+            frame.when = unique([match[k] for k in ("before", "middle", "after") if match[k]])
+        elif match := CHILD_LIST.fullmatch(body):
+            count = match["count"] or ""
+            limit = int(count) if count.isdigit() else LIST_LIMITS.get(count)
+            if body.startswith(("их сын ", "их дочь ", "их ребенок ")) or re.search(
+                r"\bродил(?:ся|ась) ", body
+            ):
+                limit = 1
+            items = SEPARATOR.split(match["tail"])
+            parsed = [ITEM.fullmatch(item.strip()) for item in items]
+            if all(parsed) and (limit is None or limit == len(parsed)):
+                frame.children = tuple(resolve(item[1]) for item in parsed)
+        elif len(s.names) == 1:
+            if len(births) == 1:
+                frame.single = births[0][0]
+            if surname or frame.single:
+                frame.about = resolve("0")
+        return frame
+
+
+def valid_pair(pair):
+    return pair and None not in pair and len(set(pair)) == 2
+
+
+def combine_roles(frames):
+    """Two consecutive complementary labels form a single named pair."""
+    result = []
+    for frame in frames:
+        if result and frame.role and result[-1].role:
+            previous = result[-1]
+            roles = {previous.role, frame.role}
+            spouses = roles == {"муж", "жена"}
+            if (
+                spouses or roles == {"отец", "мать"}
+            ) and previous.sentence.certainty == frame.sentence.certainty == "asserted":
+                pair = (previous.about, frame.about)
+                result[-1] = Statement(
+                    frame.sentence,
+                    start=previous.start,
+                    wedding=pair if spouses else None,
+                    pair=None if spouses else pair,
+                )
+                continue
+        result.append(frame)
+    return result
+
+
+def link_statements(ground, frames):
+    """Join explicitly related clauses within one paragraph, in either order."""
+    frames = combine_roles(frames)
+    for i, frame in enumerate(frames):
+        s = frame.sentence
+        if s.certainty != "asserted":
+            if valid_pair(frame.wedding):
+                ground.wedding(frame.wedding, s, frame.start, frame.when)
+            continue
+        if frame.collective and i >= 2:
+            previous = frames[i - 2 : i]
+            if all(f.single and f.sentence.certainty == "asserted" for f in previous) and not (
+                i > 2 and frames[i - 3].single
+            ):
+                frame.wedding = tuple(f.single for f in previous)
+                frame.start = previous[0].sentence.start
+        if valid_pair(frame.wedding):
+            start = frame.start
+            ground.wedding(frame.wedding, s, start, frame.when)
+        if frame.when and not frame.collective and not frame.wedding:
+            adjacent = list(nearby_couples(frames, i))
+            if len(adjacent) == 1:
+                other = adjacent[0]
+                ground.wedding(
+                    other.wedding,
+                    replace(s, end=max(s.end, other.sentence.end)),
+                    min(s.start, other.start),
+                    frame.when,
+                )
+        if frame.children and None not in frame.children:
+            link_children(ground, frames, i)
+
+
+def nearby_couples(frames, i, *, backwards_only=False):
+    """Stop at a topic change, doubtful clause, or the first pair on each side."""
+    for step in [-1] if backwards_only else [-1, 1]:
+        subjects = set()
+        for distance in range(1, 5):
+            j = i + distance * step
+            if not 0 <= j < len(frames):
+                break
+            other = frames[j]
+            if other.sentence.certainty != "asserted" or other.role:
+                break
+            if other.wedding:
+                if valid_pair(other.wedding) and subjects.issubset(other.wedding):
+                    yield other
+                break
+            if other.about:
+                subjects.add(other.about)
+            elif not (backwards_only and other.when and not other.collective):
+                break
+
+
+def link_children(ground, frames, i):
+    frame = frames[i]
+    s = frame.sentence
+    candidates = []
+    for j in (i - 1, i + 1):
+        if 0 <= j < len(frames) and frames[j].pair:
+            candidates.append(frames[j])
+    # A possessive list can refer back across facts about the same couple,
+    # never across an unrelated subject, speculation or a paragraph break.
+    if s.text.startswith(("у них ", "у супругов ", "у этой пары ", "их ")):
+        candidates.extend(nearby_couples(frames, i, backwards_only=True))
+    # A following parental declaration may repeat a namesake without
+    # the modifier. Require both full names to match the dated couple.
+    pairs = [f.wedding for f in candidates if valid_pair(f.wedding)]
+    if len(pairs) == 1:
+        for candidate in candidates:
+            if candidate.pair and not valid_pair(candidate.pair):
+                resolved = tuple(
+                    unique(opts.intersection(pairs[0])) for opts in candidate.parent_options
+                )
+                if valid_pair(resolved) and candidate.parent_options:
+                    candidate.pair = resolved
+                    candidate.start = min(
+                        candidate.start, next(f.start for f in candidates if f.wedding)
+                    )
+    if not candidates or any(
+        f.sentence.certainty != "asserted" or not valid_pair(f.pair or f.wedding)
+        for f in candidates
+    ):
+        return
+    pairs = {frozenset(f.pair or f.wedding) for f in candidates}
+    if len(pairs) != 1:
+        return
+    parent = candidates[0]
+    adults = parent.pair or parent.wedding
+    if set(adults).intersection(frame.children):
+        return
+    for child in frame.children:
+        ground.parents(
+            child,
+            adults,
+            max((s, parent.sentence), key=lambda x: x.end),
+            start=min(s.start, parent.start),
+        )
+
+
 class Grounding:
     def __init__(self, request, response, start, end, check_cancelled, lexicon=None):
         self.text = request.text
         self.people = {row[0]: Candidate(*row) for row in response.people}
+        self.repairs = {}
         self.surname_candidates = response.surname_changes
         self.proofs = defaultdict(list)
         self.nonaffirmed = defaultdict(set)
@@ -406,12 +641,15 @@ class Grounding:
         self.identity_seconds = perf_counter() - started
         for low, high in paragraphs(self.text, start, end):
             couple = recent = None
+            frames = []
             for a, b in sentences(self.text, low, high):
                 check_cancelled()
                 sentence = self.sentence(a, b, lookup)
-                couples, born = self.read(sentence, couple, recent, lookup)
+                couples, born, frame = self.read(sentence, couple, recent, lookup)
+                frames.append(frame)
                 recent = born
                 couple = couples
+            link_statements(self, frames)
         # A denial in another window can veto a claim with explicit full names.
         # It cannot provide an anchor, a new relation or cross-window coreference.
         for a, b in lexicon.denials:
@@ -422,7 +660,8 @@ class Grounding:
                     replace(occurrence, candidates=occurrence.complete)
                     for occurrence in sentence.names
                 ]
-                self.read(sentence, None, None, lookup, observe=False)
+                _, _, frame = self.read(sentence, None, None, lookup, observe=False)
+                link_statements(self, [frame])
         for code, options in self.repeated.items():
             if len(self.birth_occurrences[code]) > 1 or (
                 code in self.namesakes and len({anchor.start for anchor in options}) > 1
@@ -485,6 +724,8 @@ class Grounding:
         short = tuple(name_key(w[0]) for w in NAME_TOKEN.finditer(raw))
         candidate = tuple(name_key(w[0]) for w in NAME_TOKEN.finditer(self.people[code].name))
 
+        possible = self.source_names.get(short[0], ())
+
         def agrees(parts):
             if same_name_form(short, parts[: len(short)]):
                 return True
@@ -497,14 +738,14 @@ class Grounding:
 
         if len(short) > 1 and not any(word.endswith(".") for word in short):
             if same_name_form(short, candidate) and not any(
-                len(parts) > len(short) and agrees(parts) for parts in self.source_names
+                len(parts) > len(short) and agrees(parts) for parts in possible
             ):
                 return False
         return any(
             agrees(parts)
             and not same_name_form(parts, candidate)
             and not any(same_name_form(parts, alias) for alias in self.explicit_aliases[code])
-            for parts in self.source_names
+            for parts in possible
         )
 
     def resolve_options(self, occurrence, pool=None):
@@ -621,12 +862,8 @@ class Grounding:
                 resolve,
                 limit=limit,
             )
-        if couple and (match := CHILDREN.match(s.text)):
-            self.children(match[1], couple[0], s, resolve, start=couple[1])
-        if couple and (match := COUPLE_CHILD.match(s.text)):
-            self.parents(resolve(match[1] or match[2]), couple[0], s, start=couple[1])
-
-        wedding = WEDDING.match(s.text) or JOINT_WEDDING.match(s.text)
+        main_clause = APPOSITION.sub(r"\1", s.text)
+        wedding = WEDDING.match(main_clause) or JOINT_WEDDING.match(main_clause)
         if wedding:
             subject = wedding["subject"]
             left = resolve(subject) if subject.startswith("@") else None
@@ -635,24 +872,15 @@ class Grounding:
             right = resolve(wedding["other"])
             if left is not None and right is not None and left != right:
                 start = s.start if subject.startswith("@") else recent[1]
-                first, second = sorted((left, right))
-                self.add(first, "spouse", None, s, start=start, related=second)
-                if date := wedding["first_date"] or wedding["date"]:
-                    value = s.dates[int(date[1:-1])][2]
-                    if value.precision == "exact":
-                        self.add(
-                            first,
-                            "marriage_date",
-                            value.value,
-                            s,
-                            start=start,
-                            raw=value.original,
-                            related=second,
-                        )
+                date = unique([wedding[k] for k in ("first_date", "date", "after") if wedding[k]])
                 couple = ((left, right), start)
             else:
                 couple = None
-        surname = SURNAME.search(s.text) or SURNAME_PREFIX.match(s.text)
+        surname = (
+            SURNAME.search(s.text)
+            or SURNAME_PREFIX.match(s.text)
+            or PRONOUN_SURNAME.fullmatch(s.text)
+        )
         if match := surname:
             code = resolve(match[1], set(couple[0]) if couple else None)
             if code is not None and (raw := self.source_surname(s, match[2], int(match[1]))):
@@ -679,9 +907,29 @@ class Grounding:
                 prior = self.people[code].name.rsplit(" ", 1)[0]
                 if asserted:
                     self.add_alias(code, f"{prior} {proof}", s.start, lookup)
-        elif not wedding and not (surname or CHILDREN.match(s.text) or COUPLE_CHILD.match(s.text)):
+        frame = Statement.parse(s, resolve, births, surname)
+        if wedding and couple:
+            frame.wedding, frame.start = couple
+            frame.when = date
+        elif not surname:
             couple = None
-        return (couple, unique(set(births))) if asserted else (None, None)
+        return (couple, unique(set(births)), frame) if asserted else (None, None, frame)
+
+    def wedding(self, pair, s, start, date):
+        first, second = sorted(pair)
+        self.add(first, "spouse", None, s, start=start, related=second)
+        if date:
+            value = s.dates[int(date[1:-1])][2]
+            if value.precision == "exact":
+                self.add(
+                    first,
+                    "marriage_date",
+                    value.value,
+                    s,
+                    start=start,
+                    raw=value.original,
+                    related=second,
+                )
 
     def surname(self, code, actual):
         return unique(
