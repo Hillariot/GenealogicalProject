@@ -7,6 +7,12 @@ from typing import Literal, Protocol
 from genealogy_ocr.result import OCRFragment
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_serializer, model_validator
 
+# The production consumers route on a common marker. Versioned labels remain
+# the persisted source of truth for both the original and the current artifacts.
+SEMANTIC_ROUTE = "Semantic NLP"
+SEMANTIC_V1 = "Semantic NLP v1"
+SEMANTIC_V2 = "Semantic NLP v2"
+
 ID = r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
 
 
@@ -155,6 +161,14 @@ class SemanticWindowState(Model):
     candidates: dict[str, JsonValue]
     checked: list[int] = Field(default_factory=list)
     corrected: list[int] = Field(default_factory=list)
+    legacy_projection: bool = False
+
+    @model_serializer(mode="wrap")
+    def omit_default_projection(self, handler):
+        data = handler(self)
+        if not self.legacy_projection:
+            data.pop("legacy_projection", None)
+        return data
 
     @model_validator(mode="after")
     def check_progress(self):
@@ -223,6 +237,9 @@ class NLPDiagnostics(Model):
     requested_model: str | None = None
     reported_models: list[str] | None = None
     model_revision: str | None = None
+    effective_mode: Literal["semantic", "standard", "hybrid"] | None = None
+    fallback_reason: str | None = None
+    semantic_decisions: list[dict[str, JsonValue]] | None = None
     semantic_stages: dict[str, dict[str, int | float]] | None = None
     semantic_seconds: float | None = None
     semantic_covered_chars: int | None = None
@@ -230,7 +247,14 @@ class NLPDiagnostics(Model):
     @model_serializer(mode="wrap")
     def omit_missing_semantic_diagnostics(self, handler):
         data = handler(self)
-        for key in ("semantic_stages", "semantic_seconds", "semantic_covered_chars"):
+        for key in (
+            "effective_mode",
+            "fallback_reason",
+            "semantic_decisions",
+            "semantic_stages",
+            "semantic_seconds",
+            "semantic_covered_chars",
+        ):
             if key in data and data[key] is None:
                 data.pop(key)
         return data
@@ -263,6 +287,12 @@ class ExtractionResult(Model):
         data = handler(self)
         if self.reviews or self.diagnostics is not None:
             data["schema_version"] = "1.1"
+        # Do not rewrite the on-disk label or shape of an archived v1 result.
+        if SEMANTIC_ROUTE in data.get("limitations", ()):
+            data["limitations"].remove(SEMANTIC_ROUTE)
+        for review in data.get("reviews", ()):
+            if window := review.get("semantic_window"):
+                window.pop("legacy_projection", None)
         if not self.reviews:
             data.pop("reviews", None)
         if self.diagnostics is None:
@@ -437,6 +467,19 @@ class ExtractionResult(Model):
                     )
                     if citation.source_ref != expected:
                         raise ValueError("Review citation differs from source")
+        versions = {SEMANTIC_V1, SEMANTIC_V2}.intersection(self.limitations)
+        if len(versions) > 1:
+            raise ValueError("Ambiguous Semantic projection version")
+        if versions:
+            # MatchingDataset passes the individual windows on to the graph
+            # verifier without the surrounding ExtractionResult.
+            if SEMANTIC_ROUTE not in self.limitations:
+                self.limitations.append(SEMANTIC_ROUTE)
+            for review in self.reviews:
+                if review.semantic_window is not None:
+                    review.semantic_window = review.semantic_window.model_copy(
+                        update={"legacy_projection": SEMANTIC_V1 in versions}
+                    )
         return self
 
 
