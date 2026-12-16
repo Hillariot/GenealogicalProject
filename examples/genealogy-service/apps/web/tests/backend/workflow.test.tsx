@@ -267,7 +267,7 @@ it('reviews persistent relationships, follows a source and retains a reviewed re
   await userEvent.click(await screen.findByRole('button', { name: 'Повторить анализ документа' }));
   await userEvent.click(await screen.findByRole('link', { name: 'Родитель → ребёнок' }));
   await screen.findByText('Предположение — требует проверки');
-  await userEvent.click(screen.getByRole('button', { name: 'Открыть скан и точный OCR' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Открыть скан и исходный текст' }));
   await screen.findByRole('img', { hidden: true });
   expect(
     await screen.findByText('Петров Иван Петрович — сын Петров Петр Иванович.', {
@@ -360,3 +360,102 @@ it('restores a cookie session, follows the OCR arrow, cancels and confirms delet
   mount();
   await screen.findByRole('heading', { name: 'Вход в архив' });
 });
+
+it('UX-02 chooses real indexed people, preserves both modes and saves server-verified provenance with viewer protection', async () => {
+  cleanup();
+  await api.login('web-test-researcher', password);
+  const bytes = Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+    ),
+    (c) => c.charCodeAt(0),
+  );
+  const upload = new FormData();
+  upload.set('file', new File([bytes], 'ux02.png', { type: 'image/png' }));
+  upload.set('kind', 'metric_book');
+  upload.set('title', 'UX-02 источник ручной связи');
+  upload.set('repository', 'Тестовый архив');
+  upload.set('fond', '57');
+  const doc = await api.upload(upload);
+  await fixture('--seed-relationships', doc.id);
+  let cursor = '';
+  do {
+    const result = await api.indexMentions(cursor);
+    cursor = result.next_after_page_id || '';
+  } while (cursor);
+  const people = await api.personCatalogue(
+    new URLSearchParams({ document_id: doc.id, limit: '20' }),
+  );
+  const parent = people.items.find((person) =>
+    person.record.record.mention.name.value?.includes('Петр Иванович'),
+  )!;
+  const child = people.items.find((person) =>
+    person.record.record.mention.name.value?.includes('Иван Петрович'),
+  )!;
+  expect(parent).toBeDefined();
+  expect(child).toBeDefined();
+  mount('/relationships?document_id=' + encodeURIComponent(doc.id));
+  await userEvent.click(await screen.findByRole('button', { name: 'Добавить связь' }));
+  await waitFor(() => expect(screen.getByLabelText('Родитель')).toBeEnabled());
+  await userEvent.selectOptions(screen.getByLabelText('Родитель'), parent.mention_id);
+  await userEvent.selectOptions(screen.getByLabelText('Ребёнок'), child.mention_id);
+  await userEvent.type(
+    screen.getByLabelText('Основание связи / известный источник *'),
+    'Иван назван сыном Петра на странице документа',
+  );
+  await userEvent.selectOptions(
+    screen.getByLabelText('Страница документа-источника'),
+    parent.page_id,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Расширенный режим' }));
+  await userEvent.type(screen.getByLabelText('Комментарий'), 'Проверены архивные реквизиты');
+  await userEvent.click(screen.getByRole('button', { name: 'Простой режим' }));
+  expect(screen.getByLabelText('Страница документа-источника')).toHaveValue(parent.page_id);
+  expect(screen.getByLabelText('Родитель')).toHaveValue(parent.mention_id);
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить связь' }));
+  await screen.findByText('Связь сохранена. Открыть');
+  const result = await api.relationships(new URLSearchParams({ document_id: doc.id }));
+  const manual = result.items.find((relation) => relation.origin === 'manual')!;
+  expect(manual).toBeDefined();
+  expect(manual).toMatchObject({
+    source_endpoint: parent.mention_id,
+    target_endpoint: child.mention_id,
+    direction: 'parent_to_child',
+    status: 'confirmed',
+    confidence_percent: null,
+  });
+  expect(manual.result.comment).toBe('Проверены архивные реквизиты');
+  expect(manual.source_refs[0]).toMatchObject({
+    document_id: doc.id,
+    page_id: parent.page_id,
+    input_version_id: parent.text_version_id,
+    extraction_version_id: parent.extraction_version_id,
+  });
+  expect(manual.source_refs[0].quote).toBeTruthy();
+  const invalid = {
+    request_id: crypto.randomUUID(),
+    subject_mention_id: parent.mention_id,
+    object_mention_id: parent.mention_id,
+    relationship: {
+      kind: 'parent' as const,
+      adoption_basis: 'unspecified' as const,
+      marital_status: 'unspecified' as const,
+      parentage: 'unknown' as const,
+    },
+    assertion: 'Недопустимая связь',
+  };
+  await expect(api.manualRelation(invalid)).rejects.toMatchObject({ status: 422 });
+  cleanup();
+  await api.login('web-test-viewer', password);
+  mount('/relationships/' + encodeURIComponent(manual.id));
+  await screen.findByText('Добавлено исследователем · Оценка алгоритма отсутствует');
+  expect(screen.queryByRole('button', { name: 'Подтвердить связь' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Добавить связь вручную')).not.toBeInTheDocument();
+  await expect(
+    api.manualRelation({
+      ...invalid,
+      request_id: crypto.randomUUID(),
+      object_mention_id: child.mention_id,
+    }),
+  ).rejects.toMatchObject({ status: 403 });
+}, 120000);

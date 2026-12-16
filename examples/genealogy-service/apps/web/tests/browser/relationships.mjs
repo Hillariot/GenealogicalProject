@@ -148,7 +148,7 @@ try {
     .waitFor();
   checks.push('persistent inference and detail');
   const relationUrl = page.url();
-  await page.getByRole('button', { name: 'Открыть скан и точный OCR' }).click();
+  await page.getByRole('button', { name: 'Открыть скан и исходный текст' }).click();
   const scan = page.getByRole('img', { name: 'Оригинальный скан страницы 1' });
   await scan.waitFor();
   assert((await scan.getAttribute('src')).startsWith('blob:'));
@@ -192,17 +192,17 @@ try {
   await page.waitForURL((url) => !url.searchParams.has('include_low_confidence'));
   assert(!(await page.getByLabel('Показать предположения', { exact: true }).isChecked()));
   checks.push('suggestion switch URL state');
-  await page.getByText('Добавить отношение вручную', { exact: true }).click();
-  await page.getByLabel('Первый участник', { exact: true }).selectOption({ index: 1 });
-  await page.getByLabel('Второй участник', { exact: true }).selectOption({ index: 2 });
+  await page.getByText('Добавить связь вручную', { exact: true }).click();
+  await page.getByLabel('Родитель', { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel('Ребёнок', { exact: true }).selectOption({ index: 2 });
   await page.getByLabel('Тип ручного отношения').selectOption('spouse');
   await page
-    .getByLabel('Утверждение / известный источник')
+    .getByLabel('Основание связи / известный источник *')
     .fill('Ручная запись без предложения о браке');
-  await page.getByRole('button', { name: 'Сохранить ручное отношение' }).click();
-  await page.getByRole('link', { name: 'Ручное отношение сохранено. Открыть' }).click();
+  await page.getByRole('button', { name: 'Сохранить связь' }).click();
+  await page.getByRole('link', { name: 'Связь сохранена. Открыть' }).click();
   await page
-    .getByText('Ручное отношение · Оценка алгоритма отсутствует', { exact: true })
+    .getByText('Добавлено исследователем · Оценка алгоритма отсутствует', { exact: true })
     .waitFor();
   checks.push('independent manual relation with null confidence');
   await page.screenshot({ path: resolve(out, 'relationship-manual.png'), fullPage: true });

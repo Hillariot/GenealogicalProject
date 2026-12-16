@@ -1,0 +1,35 @@
+{
+  "id": "UX-02",
+  "title": "Improve relationship browsing and manual entry UX",
+  "description": "User-authorized continuation of UX-01 in the same branch. Improve filters, state presentation, accessible occurrence selection and simple/advanced manual entry without changing inference, provenance validation or access rules.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Readable relationship filters and distinct review/conflict states",
+    "Name-based occurrence selection, required assertion and retained optional provenance",
+    "Simple/advanced form preserves values and existing server validation",
+    "UX-01 regressions, local validation and UX-02 report"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-12-16T19:51:08.173694+00:00"
+    }
+  ],
+  "updated_at": "2026-12-16T19:51:14.857083+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

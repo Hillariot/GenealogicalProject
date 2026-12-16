@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../src/api/client';
-import type { Relation, MentionCard, User } from '../src/api/types';
+import type { User } from '../src/api/types';
 import { AppRoutes } from '../src/App';
 import { DraftGuardProvider } from '../src/navigation/DraftGuard';
 import { researcher, viewer } from './fixtures';
@@ -16,74 +16,7 @@ let user: User | null = researcher;
 vi.mock('../src/auth/AuthProvider', () => ({
   useAuth: () => ({ user, notice: '', login: vi.fn(), logout: vi.fn() }),
 }));
-const spec: Relation['relationship'] = {
-  kind: 'parent',
-  parentage: 'unknown',
-  adoption_basis: 'unspecified',
-  marital_status: 'unspecified',
-};
-const row: Relation = {
-  id: 'r1',
-  endpoint_kind: 'mention',
-  source_endpoint: 'm1',
-  target_endpoint: 'm2',
-  type: 'parent',
-  direction: 'parent_to_child',
-  origin: 'automatic',
-  author_id: null,
-  status: 'proposed',
-  decision_version: 0,
-  revision_id: 'rev-1',
-  revision: 1,
-  reviewed_revision_id: null,
-  relationship: spec,
-  reviewed_relationship: null,
-  reviewed_evidence_current: null,
-  reviewed_source_refs: [],
-  adoption_basis: 'unspecified',
-  confidence_percent: 65,
-  current: true,
-  evidence_current: true,
-  freshness: 'current',
-  source_refs: [
-    {
-      document_id: 'doc-1',
-      page_id: 'page-1',
-      source_id: 'archive',
-      quote: 'Иван — сын Петра',
-      input_version_id: 'ocr-1',
-      extraction_version_id: 'extract-1',
-      image_url: 'https://untrusted.example/image',
-    },
-  ],
-  evidence: [],
-  result: { subject: { label: 'Пётр' }, object: { label: 'Иван' }, relationship: spec },
-  input_versions: {},
-  input_fingerprint: 'a'.repeat(64),
-  context_sha256: 'b'.repeat(64),
-  config_version: 'c026',
-  marriage_event: null,
-  parentage: 'unknown',
-  history_url: '/api/v1/relationships/r1/history',
-};
-const card = (id: string): MentionCard => ({
-  mention_id: id,
-  document_id: 'doc-1',
-  page_id: 'page-1',
-  current: true,
-  text_version_id: 'ocr-1',
-  extraction_version_id: 'extract-1',
-  record: {
-    record: {
-      mention: {
-        name: { value: id === 'm1' ? 'Пётр' : 'Иван', precision: 'exact' },
-        original_text: 'Синтетический источник',
-        source_refs: [],
-      },
-      facts: [],
-    },
-  },
-});
+import { row, card } from './relationship-fixtures';
 function mount(path = '/relationships') {
   const router = createMemoryRouter(
     [
@@ -103,6 +36,8 @@ function mount(path = '/relationships') {
 }
 beforeEach(() => {
   user = researcher;
+  vi.spyOn(api, 'document').mockResolvedValue(multipage);
+  vi.spyOn(api, 'mention').mockImplementation(async (id) => card(id));
   vi.spyOn(api, 'relationships').mockImplementation(async (params) => ({
     items:
       params.get('include_low_confidence') === 'true'
@@ -178,11 +113,13 @@ it('hides weak proposals, toggles server filtering and restores it from the URL 
 it('sends person/type/status/search/sort filters to the existing API and resets pagination', async () => {
   mount('/relationships?offset=20');
   await screen.findByText('Автоматическое предложение · Оценка алгоритма: 65%');
-  fireEvent.change(screen.getByLabelText('ID участника (упоминание)'), { target: { value: 'm1' } });
+  fireEvent.click(screen.getByText('Дополнительные параметры'));
+  await waitFor(() => expect(screen.getByLabelText('Связи выбранного человека')).toBeEnabled());
+  await userEvent.selectOptions(screen.getByLabelText('Связи выбранного человека'), 'm1');
   fireEvent.change(screen.getByLabelText('Тип отношения'), { target: { value: 'parent' } });
   fireEvent.change(screen.getByLabelText('Статус'), { target: { value: 'rejected' } });
   fireEvent.change(screen.getByLabelText('Сортировка'), { target: { value: 'confidence_desc' } });
-  fireEvent.change(screen.getByLabelText('Поиск по имени, цитате или ID'), {
+  fireEvent.change(screen.getByLabelText('Имя участника или слова из источника'), {
     target: { value: 'Пётр' },
   });
   await waitFor(() => {
@@ -225,7 +162,7 @@ it('does not invent 100 percent for a manual relation and labels rejected edges'
   });
   mount('/relationships/r1');
   await screen.findByText('Отклонено — не действующее родство');
-  expect(screen.getByText('Ручное отношение · Оценка алгоритма отсутствует')).toBeVisible();
+  expect(screen.getByText('Добавлено исследователем · Оценка алгоритма отсутствует')).toBeVisible();
   expect(screen.queryByText(/100%/)).not.toBeInTheDocument();
 });
 it('makes explicit versioned decisions and reads authoritative state after success', async () => {
@@ -310,15 +247,16 @@ it('anonymous direct links are redirected before protected requests', async () =
 });
 it('adds a manual relation without an automatic suggestion and keeps null confidence', async () => {
   mount();
-  await userEvent.click(screen.getByText('Добавить отношение вручную'));
-  await userEvent.selectOptions(await screen.findByLabelText('Первый участник'), 'm1');
-  await userEvent.selectOptions(screen.getByLabelText('Второй участник'), 'm2');
+  await userEvent.click(screen.getByText('Добавить связь вручную'));
+  await waitFor(() => expect(screen.getByLabelText('Родитель')).toBeEnabled());
+  await userEvent.selectOptions(screen.getByLabelText('Родитель'), 'm1');
+  await userEvent.selectOptions(screen.getByLabelText('Ребёнок'), 'm2');
   await userEvent.type(
-    screen.getByLabelText('Утверждение / известный источник'),
+    screen.getByLabelText('Основание связи / известный источник *'),
     'Архивное исследование',
   );
-  await userEvent.click(screen.getByRole('button', { name: 'Сохранить ручное отношение' }));
-  await screen.findByText('Ручное отношение сохранено. Открыть');
+  await userEvent.click(screen.getByRole('button', { name: 'Сохранить связь' }));
+  await screen.findByText('Связь сохранена. Открыть');
   expect(api.manualRelation).toHaveBeenCalledWith(
     expect.objectContaining({
       subject_mention_id: 'm1',
@@ -344,7 +282,9 @@ it('opens the exact source through authenticated methods and revokes the scan Bl
   vi.spyOn(api, 'result').mockResolvedValue(ocr1);
   vi.spyOn(api, 'image').mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
   const view = mount('/relationships/r1');
-  await userEvent.click(await screen.findByRole('button', { name: 'Открыть скан и точный OCR' }));
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Открыть скан и исходный текст' }),
+  );
   const image = await screen.findByRole('img', { hidden: true });
   expect(image).toHaveAttribute('src', 'blob:protected-scan');
   expect(api.image).toHaveBeenCalledWith('doc-1', 'page-1', expect.any(AbortSignal));

@@ -2258,3 +2258,153 @@ mark {
   outline: 3px solid #b69a62;
   outline-offset: 3px;
 }
+
+/* UX-02: relationships keep the archive's existing controls and palette. */
+.relationship-filters.relation-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.relationship-basic-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px 18px;
+}
+.relationship-advanced,
+.relationship-technical,
+.relationship-card-sources {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.relationship-advanced {
+  border-block: 1px solid #d9dfd6;
+  padding-block: 10px;
+}
+.relationship-advanced > summary,
+.relationship-technical > summary,
+.relationship-card-sources > summary,
+.manual-relationship > summary {
+  cursor: pointer;
+  padding-block: 12px;
+}
+.relationship-advanced > summary:focus-visible,
+.relationship-technical > summary:focus-visible,
+.relationship-card-sources > summary:focus-visible,
+.manual-relationship > summary:focus-visible {
+  outline: 3px solid #b69a62;
+  outline-offset: 3px;
+}
+.manual-relationship > summary {
+  font-size: 21px;
+  font-family: Georgia, serif;
+}
+.relationship-participants,
+.manual-participants {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-block: 18px;
+}
+.relationship-participants > div,
+.person-picker,
+.person-selection {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.relationship-participants strong,
+.relationship-participants .muted {
+  display: block;
+}
+.relationship-participants strong {
+  font-family: Georgia, serif;
+  font-size: 21px;
+  margin-block: 6px;
+}
+.relationship-participants a,
+.relationship-card > h2 a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.relation-state .badge {
+  align-self: start;
+  white-space: normal;
+}
+.relationship-card h2 {
+  font-size: 23px;
+}
+.manual-relationship .manual-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.manual-relationship .person-picker,
+.relationship-filters .person-picker {
+  border: 1px solid #d9dfd6;
+  padding: 16px;
+  margin: 0;
+}
+.person-picker legend {
+  font-weight: 600;
+  padding-inline: 5px;
+}
+.person-picker > label,
+.manual-fields > label,
+#manual-advanced > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-block: 12px;
+}
+.person-picker input,
+.person-picker select,
+.manual-fields select,
+.manual-fields textarea {
+  width: 100%;
+  min-width: 0;
+}
+.person-selection {
+  border-top: 1px solid #d9dfd6;
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.person-selection blockquote {
+  margin-inline: 0;
+  border-left: 3px solid #cfd6c4;
+  padding-left: 10px;
+}
+.picker-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 900px) {
+  .manual-participants {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .relationship-participants {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .manual-relationship,
+  .relationship-card {
+    padding: 18px;
+  }
+  .picker-pages button,
+  .manual-relationship button {
+    min-height: 44px;
+  }
+}
