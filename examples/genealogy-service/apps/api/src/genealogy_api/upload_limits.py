@@ -12,7 +12,7 @@ class UploadSizeLimitMiddleware:
         self.app, self.max_bytes = app, max_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send):
-        is_search = scope.get("path") == "/api/v1/archive-search"
+        is_search = scope.get("path") in {"/api/v1/archive-search", "/api/v1/archive-search/words"}
         if (
             scope["type"] != "http"
             or scope["method"] != "POST"

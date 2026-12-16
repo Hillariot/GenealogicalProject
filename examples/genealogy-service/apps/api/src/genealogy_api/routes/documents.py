@@ -21,7 +21,7 @@ from genealogy_api.document_text import (
     TXT,
     read_bounded,
 )
-from genealogy_api.file_storage import filename_mime
+from genealogy_api.file_storage import PDF, filename_mime
 from genealogy_api.gedcom import parse_gedcom
 from genealogy_api.schemas.documents import (
     DocumentKind,
@@ -98,7 +98,13 @@ async def create_document(
     form: FormData = Depends(upload_form, scope="function"),
     user: Principal = Depends(researcher),
 ):
-    """Загрузить оригинал и архивные реквизиты (researcher); нужен title или description."""
+    """Загрузить изображение, PDF или текст (researcher); нужен title или description.
+
+    PDF преобразуется в последовательные PNG-страницы для существующего OCR.
+    Исходный PDF сохраняется. Лимиты по умолчанию: 32 МиБ, 50 страниц,
+    25 млн пикселей на страницу, 100 млн суммарно, 200 dpi, 45 секунд.
+    Защищённые и повреждённые PDF отклоняются без частичного сохранения.
+    """
     return await service(request).create(
         form["file"].file,
         metadata(form, DocumentUpload),
@@ -119,6 +125,11 @@ async def add_page(
     form: FormData = Depends(upload_form, scope="function"),
     user: Principal = Depends(researcher),
 ):
+    """Добавить изображение или все страницы PDF; ответ содержит первую добавленную страницу.
+
+    Нумерация PDF начинается с page_number. Любое пересечение номеров отменяет весь импорт.
+    Получить полный список после добавления: GET /documents/{document_id}/pages.
+    """
     return await service(request).add_page(
         document_id,
         form["file"].file,
@@ -308,6 +319,7 @@ class OriginalResponse(StreamingResponse):
             GEDCOM: "ged",
             OPENLIST: "txt",
             DOCX: "docx",
+            PDF: "pdf",
         }[opened.metadata.mime_type]
         super().__init__(
             iter(lambda: opened.stream.read(65536), b""),
@@ -362,3 +374,18 @@ async def download_original(document_id: str, page_id: str, request: Request):
         verify=request.app.state.settings.verify_file_integrity_on_read,
     )
     return OriginalResponse(await originals.open(document_id, page_id), download=True)
+
+
+@router.get(
+    "/{document_id}/pages/{page_id}/pdf",
+    response_class=StreamingResponse,
+    responses={200: {"content": {PDF: {"schema": {"type": "string", "format": "binary"}}}}},
+)
+async def download_pdf(document_id: str, page_id: str, request: Request):
+    """Скачать неизменённый PDF-источник страницы с теми же правами доступа."""
+    originals = OriginalImageService(
+        request.state.database,
+        request.app.state.file_storage,
+        verify=request.app.state.settings.verify_file_integrity_on_read,
+    )
+    return OriginalResponse(await originals.open(document_id, page_id, pdf=True), download=True)

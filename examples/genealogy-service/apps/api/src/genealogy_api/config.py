@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     max_upload_bytes: int = Field(default=33554432, ge=1, le=536870912)
     max_image_pixels: int = Field(default=25000000, ge=1, le=80000000)
     max_image_dimension: int = Field(default=20000, ge=1, le=100000)
+    max_pdf_pages: int = Field(default=50, ge=1, le=200)
+    max_pdf_total_pixels: int = Field(default=100000000, ge=1, le=500000000)
+    pdf_render_dpi: int = Field(default=200, ge=72, le=300)
+    pdf_render_timeout_seconds: float = Field(default=45, gt=0, le=120)
     verify_file_integrity_on_read: bool = True
     max_concurrent_uploads: int = Field(default=2, ge=1, le=16)
     upload_timeout_seconds: float = Field(default=60, gt=0, le=3600)

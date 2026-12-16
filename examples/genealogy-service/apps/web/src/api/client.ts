@@ -1,4 +1,5 @@
 import type { ArchiveSearchRequest, ArchiveSearchResponse } from './archiveSearch';
+import type { WordSearchRequest, WordSearchResponse } from './archiveSearch';
 import type { MatchList, MatchDetail, MatchDecision } from './matches';
 import type {
   OpenListCard,
@@ -142,6 +143,11 @@ export class ApiClient {
       if ([409, 413, 415, 422].includes(response.status) && path.startsWith('/documents')) {
         const allowed = [
           'Неподдерживаемый формат файла',
+          'Файл повреждён или не является корректным PDF',
+          'PDF защищён паролем. Сохраните копию без защиты и загрузите её',
+          'PDF превышает лимит страниц или разрешения. Разделите его на несколько файлов',
+          'Подготовка PDF заняла слишком много времени. Разделите его на несколько файлов',
+          'Недопустимый номер последней страницы',
           'Документ используется общими генеалогическими свидетельствами. Сначала разрешите связанные записи.',
           'Связанные данные изменились или используются другими записями. Обновите список и повторите удаление.',
           'История документа содержит неоднозначные зависимости; удаление отменено.',
@@ -378,6 +384,14 @@ export class ApiClient {
         new URLSearchParams({ limit: '20', offset: String(offset) }),
       { signal },
     );
+  }
+  wordSearch(body: WordSearchRequest, signal?: AbortSignal) {
+    return this.request<WordSearchResponse>('/archive-search/words', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json' },
+      signal,
+    });
   }
   archiveSearch(body: ArchiveSearchRequest, signal?: AbortSignal) {
     return this.request<ArchiveSearchResponse>('/archive-search', {

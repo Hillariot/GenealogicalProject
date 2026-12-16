@@ -1,5 +1,11 @@
 # Истоки — Frontend A-02.1 / A-02.2 / A-02.3
 
+Изменения PDF, загрузки, архива и поиска описаны в [DOC-UX-01](../api/docs/DOC-UX-01-report.md).
+Дополнительная браузерная проверка: `node tests/browser/document-usability.mjs` после установки
+зависимостей; `PLAYWRIGHT_MODULE` задаёт абсолютный путь к установленному Playwright.
+Проверка запускает локальный Vite, headless Edge и синтетический API; результаты и снимки
+сохраняются в корневой `.verification/doc-ux-browser`. Реальные OCR/NLP не запускаются.
+
 React + TypeScript + Vite. Единственный Backend — существующий FastAPI в `../api`.
 Приложение работает с реальными REST DTO из OpenAPI, а не с доменными JSON-контрактами
 DevBridge. Публичной регистрации нет.

@@ -68,6 +68,11 @@ export function ScanViewer({ page }: { page: Page }) {
     <section className="scan-panel panel" aria-label="Оригинальный скан">
       <div className="scan-toolbar">
         <h2>Оригинал</h2>
+        {page.pdf_original_url && (
+          <a className="text-button" href={page.pdf_original_url} download>
+            Скачать исходный PDF
+          </a>
+        )}
         <div role="group" aria-label="Масштаб скана">
           <button aria-label="Уменьшить" disabled={!url} onClick={() => zoom(1 / 1.25)}>
             −

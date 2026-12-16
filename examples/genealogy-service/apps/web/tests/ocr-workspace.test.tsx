@@ -97,29 +97,29 @@ it('retries a failed job, keeps its error until submission and refreshes the doc
     return queued;
   });
   show();
-  expect(await screen.findByText(failedJob.error)).toBeVisible();
-  const button = screen.getByRole('button', { name: 'Повторить задание' });
+  expect(await screen.findByText(/Не удалось завершить обработку/)).toBeVisible();
+  const button = screen.getByRole('button', { name: 'Повторить обработку' });
   await waitFor(() => expect(button).toBeEnabled());
   await userEvent.click(button);
   expect(await screen.findByText('Новая попытка задания поставлена в очередь.')).toBeVisible();
   expect(await screen.findByText('Попытки: 2 / 3')).toBeVisible();
-  expect(screen.getByText('Доставка задания: Queue is temporarily unavailable')).toBeVisible();
-  expect(screen.getByText('Сбой предыдущей попытки: ' + failedJob.error)).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Повторить задание' })).not.toBeInTheDocument();
+  expect(screen.getByText(/Очередь обработки временно недоступна/)).toBeVisible();
+  expect(screen.getByText(/Предыдущая попытка не завершена/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Повторить обработку' })).not.toBeInTheDocument();
   expect(retry).toHaveBeenCalledExactlyOnceWith(failedJob.id, expect.any(AbortSignal));
 });
 it('shows errors to a viewer but offers no retry action', async () => {
   user = viewer;
   vi.mocked(api.jobs).mockResolvedValue([failedJob]);
   show();
-  expect(await screen.findByText(failedJob.error)).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Повторить задание' })).not.toBeInTheDocument();
+  expect(await screen.findByText(/Не удалось завершить обработку/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Повторить обработку' })).not.toBeInTheDocument();
 });
 it('shows when a failed job has exhausted its attempts', async () => {
   vi.mocked(api.jobs).mockResolvedValue([{ ...failedJob, attempt_count: failedJob.max_attempts }]);
   show();
-  expect(await screen.findByText('Лимит попыток исчерпан.')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Повторить задание' })).not.toBeInTheDocument();
+  expect(await screen.findByText(/Лимит попыток исчерпан/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Повторить обработку' })).not.toBeInTheDocument();
 });
 it('pairs the correct scan/text on multiple pages, retains Unicode and shows partial OCR', async () => {
   show();
@@ -299,7 +299,7 @@ it('does not enqueue an incomplete document and shows absence/error states', asy
   await ready();
   expect(screen.getByRole('button', { name: 'Повторно извлечь сведения' })).toBeDisabled();
   await userEvent.click(screen.getByRole('button', { name: 'Следующая →' }));
-  expect(await screen.findByText('Для этой страницы пока нет OCR')).toBeVisible();
+  expect(await screen.findByText('Для этой страницы пока нет распознанного текста')).toBeVisible();
   expect(process).not.toHaveBeenCalled();
 });
 it('refuses a reprocess preflight when a page was added elsewhere', async () => {

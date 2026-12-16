@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
 import {
   archiveLink,
+  emptyFilters,
+  relevanceLevel,
   filterParams,
   restoreFilters,
   searchRequest,
@@ -11,31 +13,55 @@ import {
   type ArchiveSearchRequest,
   type ArchiveSearchResponse,
   type ArchiveSearchHit,
+  type WordSearchResponse,
+  type WordSearchHit,
+  type WordSearchRequest,
 } from '../api/archiveSearch';
 import type { Document } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { ArchiveLine, ErrorBox, kinds } from '../components/common';
 
+const archiveLabels: Record<string, string> = {
+  repository: 'Архив',
+  fond: 'Фонд',
+  inventory: 'Опись',
+  file: 'Дело',
+  sheets: 'Листы',
+  description: 'Описание',
+};
+
 type Snapshot = {
   filters: SearchFilters;
   owner: string;
   query: ArchiveSearchRequest;
-  response: ArchiveSearchResponse;
+  response: ArchiveSearchResponse | WordSearchResponse;
   documents: Record<string, Document>;
   cursors: (string | null)[];
   page: number;
 };
-function Hit({ hit, document }: { hit: ArchiveSearchHit; document?: Document }) {
-  const e = hit.evidence;
+function Hit({
+  hit,
+  wordHit,
+  document,
+}: {
+  hit?: ArchiveSearchHit;
+  wordHit?: WordSearchHit;
+  document?: Document;
+}) {
+  const e = hit?.evidence || wordHit!;
   const archiveUrl = archiveLink(e.source_url);
   const page = document?.pages.find((p) => p.id === e.page_id);
   return (
     <article className="panel relation-card search-hit">
       <p className="eyebrow">
-        {e.kind === 'ocr_text' ? 'СОВПАДЕНИЕ В OCR' : 'ИЗВЛЕЧЁННОЕ УПОМИНАНИЕ'}
+        {e.kind === 'ocr_text' ? 'СОВПАДЕНИЕ В ТЕКСТЕ' : 'СВЕДЕНИЯ О ЧЕЛОВЕКЕ'}
       </p>
       <h2>{e.original_name || 'Личность ещё не установлена'}</h2>
-      <p>Релевантность: {hit.relevance.score.toFixed(1)} из 100. Это не вероятность тождества.</p>
+      <p className="search-relevance">
+        Соответствие запросу:{' '}
+        <strong>{relevanceLevel(hit?.relevance.score ?? e.analysis.score)}</strong>. Это не
+        вероятность установления личности.
+      </p>
       <blockquote className="preserve">{e.quote}</blockquote>
       <h3>{document?.title || 'Документ ' + e.document_id}</h3>
       {document?.description && <p>{document.description}</p>}
@@ -52,7 +78,7 @@ function Hit({ hit, document }: { hit: ArchiveSearchHit; document?: Document }) 
         {e.archive_description && Object.values(e.archive_description).some(Boolean) ? (
           Object.entries(e.archive_description)
             .filter(([, v]) => v != null)
-            .map(([k, v]) => k + ': ' + v)
+            .map(([k, v]) => (archiveLabels[k] || 'Реквизит') + ': ' + v)
             .join(' · ')
         ) : (
           <ArchiveLine archive={document?.archive_reference ?? null} />
@@ -63,31 +89,33 @@ function Hit({ hit, document }: { hit: ArchiveSearchHit; document?: Document }) 
       </p>
       {!e.current && (
         <p className="warning">
-          Результат устарел. Откроется соответствующая историческая версия OCR.
+          Результат устарел. Откроется сохранённая версия распознанного текста.
         </p>
       )}
-      <details>
-        <summary>Обоснование релевантности</summary>
-        {(['positives', 'negatives', 'missing', 'uncertain'] as const).map((key) => (
-          <div key={key}>
-            <h4>
-              {
+      {hit && (
+        <details>
+          <summary>Почему найден этот результат</summary>
+          {(['positives', 'negatives', 'missing', 'uncertain'] as const).map((key) => (
+            <div key={key}>
+              <h4>
                 {
-                  positives: 'Совпадения',
-                  negatives: 'Противоречия',
-                  missing: 'Недостаточно сведений',
-                  uncertain: 'Неопределённость',
-                }[key]
-              }
-            </h4>
-            <ul>
-              {hit.relevance[key]?.map((factor, i) => (
-                <li key={i}>{factor.description}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </details>
+                  {
+                    positives: 'Совпадения',
+                    negatives: 'Противоречия',
+                    missing: 'Недостаточно сведений',
+                    uncertain: 'Неопределённость',
+                  }[key]
+                }
+              </h4>
+              <ul>
+                {hit.relevance[key]?.map((factor, i) => (
+                  <li key={i}>{factor.description}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </details>
+      )}
       <div className="relation-actions">
         {archiveUrl && (
           <a href={archiveUrl} target="_blank" rel="noreferrer noopener">
@@ -95,18 +123,18 @@ function Hit({ hit, document }: { hit: ArchiveSearchHit; document?: Document }) 
           </a>
         )}
         <Link to={sourcePath(e)} state={{ searchEvidence: e }}>
-          Открыть документ и цитируемый OCR
+          Открыть документ и распознанный текст
         </Link>
         {e.mention_id && (
           <Link to={'/mentions/' + encodeURIComponent(e.mention_id)}>Детали упоминания</Link>
         )}
-        {e.current && e.mention_id && hit.match_review.state === 'mention_pair_review' && (
+        {e.current && e.mention_id && hit?.match_review.state === 'mention_pair_review' && (
           <Link to={'/persons/' + encodeURIComponent(e.mention_id) + '/matches'}>
             Проверить сохранённые соответствия
           </Link>
         )}
       </div>
-      {hit.match_review.state === 'ocr_only' ? (
+      {!e.mention_id ? (
         <p>
           Личность ещё не установлена: сначала требуется выделение или проверка упоминания в
           документе. Подтверждение доступно только для реальной пары упоминаний.
@@ -196,11 +224,32 @@ export function ArchiveSearch() {
     setConflict(false);
     setSnapshot(null);
     try {
-      const response = await api.archiveSearch(
-        { ...query, cursor: cursors[page] ?? undefined },
-        controller.signal,
-      );
-      const ids = [...new Set(response.items.map((hit) => hit.evidence.document_id))];
+      const response =
+        submittedFilters.mode === 'prefix'
+          ? await api.wordSearch(
+              {
+                text: submittedFilters.text.trim(),
+                cursor: cursors[page] ?? undefined,
+                limit: Number(submittedFilters.limit),
+                include_stale: submittedFilters.stale === 'true',
+                document_id: submittedFilters.document.trim() || undefined,
+                source_id: submittedFilters.source.trim() || undefined,
+                document_type: (submittedFilters.kind ||
+                  undefined) as WordSearchRequest['document_type'],
+              },
+              controller.signal,
+            )
+          : await api.archiveSearch(
+              { ...query, cursor: cursors[page] ?? undefined },
+              controller.signal,
+            );
+      const ids = [
+        ...new Set(
+          response.items.map((hit) =>
+            'evidence' in hit ? hit.evidence.document_id : hit.document_id,
+          ),
+        ),
+      ];
       const docs = await Promise.allSettled(ids.map((id) => api.document(id, controller.signal)));
       if (controller.signal.aborted) return;
       const documents: Record<string, Document> = {};
@@ -251,6 +300,7 @@ export function ArchiveSearch() {
         </div>
       </header>
       <form
+        aria-label="Поиск по историческим документам"
         className="panel form-panel archive-search-form centered-form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -272,6 +322,7 @@ export function ArchiveSearch() {
               name="text"
               rows={2}
               maxLength={10000}
+              placeholder="Например: родился в Туле или Иван Петров"
               value={filters.text}
               onChange={(e) => setFilters((f) => ({ ...f, text: e.target.value }))}
             />
@@ -281,26 +332,34 @@ export function ArchiveSearch() {
             {field('given_name', 'Имя', 64)}
             {field('patronymic', 'Отчество', 64)}
           </div>
-          <label>
-            Варианты написания — каждый с новой строки
-            <textarea
-              name="spellings"
-              rows={2}
-              maxLength={2056}
-              value={filters.spellings}
-              onChange={(e) => setFilters((f) => ({ ...f, spellings: e.target.value }))}
-            />
-          </label>
           {select('mode', 'Режим поиска', {
-            normal: 'С учётом исторического написания',
-            exact: 'Точный',
-            fuzzy: 'Нечёткий — только ФИО',
+            normal: 'Обычный',
+            exact: 'Точное написание',
+            fuzzy: 'Похожие имена и фамилии',
+            prefix: 'Начало слова в тексте',
           })}
           <p className="footnote">
-            Нечёткий режим применяется к имени. Для текста используется обычный поиск.
+            Обычный: «Петров» найдёт «Петровъ». Похожие имена: учитывает варианты и небольшие
+            опечатки в ФИО. Начало слова: в поле текста «Петр» найдёт «Петров» и «Петрович».
+            Последнее слово — от 3 букв. Точное написание: ищет введённые слова без изменений.
           </p>
           <details>
             <summary>Дополнительные фильтры</summary>
+            <label>
+              Варианты написания — каждый с новой строки
+              <textarea
+                name="spellings"
+                aria-label="Варианты написания — каждый с новой строки"
+                rows={2}
+                maxLength={2056}
+                value={filters.spellings}
+                onChange={(e) => setFilters((f) => ({ ...f, spellings: e.target.value }))}
+              />
+              <small>
+                Повторите все заполненные части ФИО в порядке: фамилия, имя, отчество. Например:
+                Петровъ Иванъ Петровичъ.
+              </small>
+            </label>
             <div className="search-fields">
               {select('precision', 'Точность даты', {
                 exact: 'Точная дата',
@@ -354,6 +413,23 @@ export function ArchiveSearch() {
           <button className="primary" type="submit">
             Найти в архиве
           </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              pending.current?.abort();
+              lock.current = false;
+              last.current = null;
+              setFilters({ ...emptyFilters });
+              setSnapshot(null);
+              setError('');
+              setConflict(false);
+              setBusy(false);
+              navigate('/search', { replace: true, state: null });
+            }}
+          >
+            Сбросить фильтры
+          </button>
         </fieldset>
       </form>
       {busy && <p role="status">Ищем в исторических документах…</p>}
@@ -383,12 +459,14 @@ export function ArchiveSearch() {
       {snapshot && (
         <section aria-label="Результаты поиска" aria-busy={busy}>
           <p role="status">
-            Совпадений в выборке: {snapshot.response.matched_in_pool}. Страница {snapshot.page + 1}.
+            Показано результатов: {snapshot.response.items.length}. Страница {snapshot.page + 1}.
           </p>
-          <p className={snapshot.response.truncated ? 'warning' : 'muted'}>
-            {snapshot.response.truncated
-              ? 'Выборка ограничена. Уточните критерии: за пределами пула могут быть другие результаты.'
-              : 'Поиск в ограниченной выборке; общее число совпадений во всём архиве не вычисляется.'}
+          <p className="muted">
+            {'truncated' in snapshot.response &&
+              snapshot.response.truncated &&
+              'Выборка ограничена. Показана часть возможных совпадений. '}
+            Поиск выполнен в ограниченной выборке доступных документов. Уточните критерии, если
+            нужного результата нет.
           </p>
           {!snapshot.response.items.length && (
             <div className="panel relation-card">
@@ -396,13 +474,21 @@ export function ArchiveSearch() {
               <p>Измените критерии или попробуйте другой вариант написания.</p>
             </div>
           )}
-          {snapshot.response.items.map((hit) => (
-            <Hit
-              key={hit.hit_id}
-              hit={hit}
-              document={snapshot.documents[hit.evidence.document_id]}
-            />
-          ))}
+          {snapshot.response.items.map((hit) =>
+            'evidence' in hit ? (
+              <Hit
+                key={hit.hit_id}
+                hit={hit}
+                document={snapshot.documents[hit.evidence.document_id]}
+              />
+            ) : (
+              <Hit
+                key={hit.page_id + ':' + hit.input_version_id}
+                wordHit={hit}
+                document={snapshot.documents[hit.document_id]}
+              />
+            ),
+          )}
           <nav className="pagination" aria-label="Страницы результатов поиска">
             <button
               disabled={busy || snapshot.page === 0}
@@ -414,7 +500,7 @@ export function ArchiveSearch() {
             </button>
             <span>Страница {snapshot.page + 1}</span>
             <button
-              disabled={busy || !snapshot.response.has_more || !snapshot.response.next_cursor}
+              disabled={busy || !snapshot.response.next_cursor}
               onClick={() =>
                 void execute(
                   snapshot.query,

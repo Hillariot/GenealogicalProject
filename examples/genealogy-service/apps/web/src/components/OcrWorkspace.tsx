@@ -14,7 +14,7 @@ import {
 } from '../ocr/versions';
 import { useJobs } from '../hooks/useJobs';
 import { ErrorBox } from './common';
-import { JobBadge, JobFeedback } from './Jobs';
+import { JobBadge, JobFeedback, jobNames, jobStage } from './Jobs';
 import { ScanViewer } from './ScanViewer';
 import { OcrEditor } from './OcrEditor';
 import { StructuredReviewPanel } from './StructuredReviewPanel';
@@ -333,7 +333,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
             !loading &&
             !historyError && (
               <div className="no-ocr">
-                <h3>Для этой страницы пока нет OCR</h3>
+                <h3>Для этой страницы пока нет распознанного текста</h3>
                 <p>
                   Оригинал доступен слева. Результат появится после распознавания; успешное
                   завершение других страниц не означает завершения этой.
@@ -429,7 +429,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
               <div key={job.id}>
                 <JobBadge job={job} />
                 <span>
-                  {job.kind} · {job.stage}
+                  {jobNames[job.kind]} · {jobStage(job)}
                 </span>
                 <JobFeedback job={job} />
                 {canEdit &&
@@ -439,10 +439,12 @@ export function OcrWorkspace({ document }: { document: Document }) {
                       disabled={!canStart}
                       onClick={() => void startProcessing({ retryJobId: job.id })}
                     >
-                      Повторить задание
+                      Повторить обработку
                     </button>
                   ) : (
-                    <small>Лимит попыток исчерпан.</small>
+                    <small>
+                      Лимит попыток исчерпан. Можно запустить обработку заново кнопкой ниже.
+                    </small>
                   ))}
               </div>
             ))}

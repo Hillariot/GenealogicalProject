@@ -124,6 +124,9 @@ async def run_delivery(delivery_id, service, handler=None):
         return False
     except PermanentProcessingError as exc:
         code = getattr(exc, "code", "HANDLER_PERMANENT")
+        logger.warning(
+            "Processing permanent failure job=%s code=%s type=%s", job_id, code, type(exc).__name__
+        )
         if code not in {
             "OCR_PARTIAL",
             "OCR_FAILED",
@@ -139,6 +142,12 @@ async def run_delivery(delivery_id, service, handler=None):
     except TimeoutError:
         await service.finish(job_id, token, failure_code="HANDLER_TIMEOUT", transient=True)
     except TransientProcessingError as exc:
+        logger.warning(
+            "Processing temporary failure job=%s code=%s type=%s",
+            job_id,
+            exc.code,
+            type(exc).__name__,
+        )
         code = (
             exc.code
             if exc.code

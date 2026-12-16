@@ -1,7 +1,10 @@
 # A-01.3: original image storage and document API
 
-This extends the existing backend and A-01.2 tables. There are no schema changes or new migrations;
-0001_a012 is unchanged. The storage stage creates no recognition result. Optional processing now uses the A-01.4/A-01.5 outbox and configured real handler. All document/image reads require an authenticated viewer or researcher; uploads require researcher. See [A-01.6 operations](auth-operations.md) for sign-in and acceptance limitations. Set $token to the token returned by sign-in for the examples below.
+This extends the existing backend and A-01.2 tables; 0001_a012 is unchanged.
+PDF sources additionally require migration `0016_pdf_sources` described below.
+The storage stage creates no recognition result. Optional processing uses the existing
+outbox and configured handler. All document/image reads require an authenticated viewer
+or researcher; uploads require researcher. See [operations](auth-operations.md) for sign-in.
 
 ## Start and examples
 
@@ -60,7 +63,7 @@ Unexpected DB errors are sanitized 500 responses. A successful 201 means persist
 | UPLOAD_TIMEOUT_SECONDS | 60 | Request upload deadline; does not forcibly kill a native image decoder thread |
 
 Actual ASGI request bytes are limited to MAX_UPLOAD_BYTES + 65536 for multipart metadata, even
-without or with false Content-Length. Multipart allows one file, at most 12 fields, and 16 KiB per
+without or with false Content-Length. Multipart allows one file, at most 14 fields, and 16 KiB per
 field. File copying uses 64 KiB chunks; the parser spools large uploads to temporary disk. File
 validation runs off the event loop with bounded dimensions/pixels and strict decode checks.
 CORS permits GET and POST for the existing configured origins. Images use generated download names,
@@ -136,3 +139,52 @@ https://pillow.readthedocs.io/en/stable/reference/Image.html.
 Researcher-only DELETE /api/v1/documents/{id} removes an explicitly confirmed document and its
 scoped data, fences background work, and durably retries eligible file cleanup. Cookie clients
 require X-CSRF-Token. See [deletion semantics and migration](document-deletion.md).
+
+
+## PDF (DOC-UX-01)
+
+Both document creation and page addition also accept `.pdf` (case insensitive).
+The original PDF is retained byte for byte with a digest; each rendered PNG becomes
+an ordinary document page consumed by the existing OCR queue. `page_number` is the
+first number; all following pages are numbered consecutively in PDF order. Archive
+sheet/scan metadata applies only to the first imported page, with no invented foliation.
+Creation returns all pages. Addition preserves the existing `PageRead` response (first
+added page); refresh `GET /documents/{id}/pages` for the whole imported sequence.
+`PageRead.pdf_original_url` is an additive optional field. Its protected download is
+`GET /documents/{id}/pages/{page_id}/pdf`; ordinary image/original URLs return the PNG.
+The original PDF downloads as an attachment, with digest verification, nosniff and
+private/no-store caching. Source and images use the same document access policy.
+
+Install the updated API requirements and apply `alembic upgrade head` before use.
+Migration `0016_pdf_sources` adds a nullable indexed reference from pages to the shared
+PDF source in `stored_files`. Existing pages retain NULL; destructive downgrade is disabled.
+Document deletion includes the PDF, retaining any file still referenced by another page.
+No production environment, deployment settings or OCR/NLP models are changed.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| MAX_UPLOAD_BYTES | 33554432 | Original PDF/file byte bound |
+| MAX_PDF_PAGES | 50 | Pages per PDF upload |
+| MAX_IMAGE_PIXELS | 25000000 | Pixels per rendered page, checked before rendering |
+| MAX_IMAGE_DIMENSION | 20000 | Maximum rendered width or height |
+| MAX_PDF_TOTAL_PIXELS | 100000000 | Total rendered pixels per PDF |
+| PDF_RENDER_DPI | 200 | Raster resolution (72..300); no silent downsampling |
+| PDF_RENDER_TIMEOUT_SECONDS | 45 | Native renderer subprocess deadline |
+| MAX_CONCURRENT_UPLOADS | 2 | Concurrent uploads per API process, including rasterization |
+
+Password-protected/encrypted PDFs are rejected with Russian guidance to export an
+unprotected copy. Empty, damaged, non-PDF content and unsupported page geometry are
+rejected before publishing. Limits return 413; invalid/protected documents and renderer
+timeouts return 422 with an action suggestion. A renderer process failure returns 503.
+PDFium may repair some readable malformed PDFs; unparseable PDFs are rejected.
+All pages, the retained source and the automatic queue entry publish in one database
+transaction using existing file intents, locks and compensation. No partially imported
+PDF becomes visible on an ordinary validation/publication/commit failure. The existing
+uncertain-commit retention policy still applies; inspect the catalogue before a blind retry.
+Temporary input and PNGs are removed after the renderer finishes or is killed on timeout.
+Pixels, page count, bytes and time are bounded; this is not an OS memory/security sandbox.
+
+Dependency: [pypdfium2 5.15.2](https://pypi.org/project/pypdfium2/5.15.2/), PDFium rendering
+bindings. [PDFium is not thread-safe](https://pypdfium2.readthedocs.io/en/stable/python_api.html);
+therefore each PDF renders in its own bounded subprocess, never concurrently on API threads.
+No new OCR/NLP pipeline is introduced. Existing images retain exact bytes and existing behavior.

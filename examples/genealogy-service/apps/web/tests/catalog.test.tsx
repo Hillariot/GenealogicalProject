@@ -56,6 +56,19 @@ it('reports catalogue errors', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Нет связи');
 });
 
+it('resets the kind, page and page size and refreshes the archive', async () => {
+  const list = vi
+    .spyOn(api, 'documents')
+    .mockResolvedValue({ items: [], total: 0, offset: 20, limit: 20 });
+  setup('/documents?kind=revision_list&offset=20&limit=20');
+  await screen.findByText('На этой странице документов нет');
+  fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
+  await waitFor(() => expect(list).toHaveBeenLastCalledWith('', 0, expect.any(AbortSignal), 10));
+  expect(screen.getByLabelText('Тип документа')).toHaveValue('');
+  expect(screen.getByLabelText('Источников на странице')).toHaveValue('10');
+  expect(await screen.findByText('Начните с первого документа')).toBeVisible();
+});
+
 it('requires confirmation and updates the list after deleting the selected document', async () => {
   const list = vi
     .spyOn(api, 'documents')

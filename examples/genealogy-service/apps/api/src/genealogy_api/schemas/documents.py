@@ -69,6 +69,7 @@ class PageRead(BaseModel):
     scan_number: str | None
     original_file: FileRead
     image_url: str | None
+    pdf_original_url: str | None = None
 
 
 class DocumentRead(BaseModel):

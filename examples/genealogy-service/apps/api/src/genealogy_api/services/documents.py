@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from genealogy_api.database import Database
 from genealogy_api.deletion_models import DocumentDeletion
 from genealogy_api.document_text import CSV, GEDCOM, IMPORT_MIMES, SOURCE_EXTENSIONS, SQLITE
-from genealogy_api.file_storage import FileMetadata, FileStorage, StagedFile, filename_mime
+from genealogy_api.file_storage import PDF, FileMetadata, FileStorage, StagedFile, filename_mime
 from genealogy_api.gedcom import Gedcom
 from genealogy_api.models import ArchiveReference, Document, DocumentPage, StoredFile
 from genealogy_api.repositories.documents import DocumentRepository
@@ -41,6 +41,9 @@ def page_read(page: DocumentPage, original: StoredFile) -> PageRead:
         original_file=FileRead.model_validate(original),
         image_url=f"/api/v1/documents/{page.document_id}/pages/{page.id}/image"
         if original.mime_type.startswith("image/")
+        else None,
+        pdf_original_url=f"/api/v1/documents/{page.document_id}/pages/{page.id}/pdf"
+        if page.pdf_file_id
         else None,
     )
 
@@ -74,12 +77,18 @@ class OriginalImageService:
     def __init__(self, database: Database, storage: FileStorage, *, verify: bool = True):
         self.database, self.storage, self.verify = database, storage, verify
 
-    async def open(self, document_id: str, page_id: str) -> OpenedOriginal:
+    async def open(self, document_id: str, page_id: str, *, pdf=False) -> OpenedOriginal:
         async with self.database.transaction() as session:
             page = await DocumentRepository(session).page(document_id, page_id)
             if page is None:
                 raise ServiceError(404, "Document page not found")
             original = page.original_file
+            if pdf:
+                original = (
+                    await session.get(StoredFile, page.pdf_file_id) if page.pdf_file_id else None
+                )
+                if original is None:
+                    raise ServiceError(404, "PDF source not found")
             metadata = FileMetadata(
                 original.storage_key, original.size_bytes, original.mime_type, original.sha256
             )
@@ -193,13 +202,28 @@ class DocumentService:
         if import_id and metadata.visibility == "private":
             # A private import must never replay a previously shared import.
             import_id = stable_id("private-import", import_id)
-        staged = (
-            await run_in_threadpool(self.storage.stage, source, text_mime=expected_mime)
-            if source_upload
-            else await run_in_threadpool(self.storage.stage, source)
-        )
+        pdf_source = None
+        if expected_mime == PDF:
+            from genealogy_api.pdf_upload import stage_pdf
+
+            pdf_source, page_files = await run_in_threadpool(
+                stage_pdf, source, self.storage, self.settings
+            )
+            staged = page_files[0]
+        else:
+            staged = (
+                await run_in_threadpool(self.storage.stage, source, text_mime=expected_mime)
+                if source_upload
+                else await run_in_threadpool(self.storage.stage, source)
+            )
+            page_files = [staged]
+        all_files = ([pdf_source] if pdf_source else []) + page_files
         try:
-            if expected_mime is not None and staged.metadata.mime_type != expected_mime:
+            if (
+                expected_mime is not None
+                and not pdf_source
+                and staged.metadata.mime_type != expected_mime
+            ):
                 raise ServiceError(415, "Формат содержимого файла не соответствует расширению")
             if confirmed and staged.metadata.sha256 != confirmed.digest:
                 raise ServiceError(409, "Контрольная сумма исходного файла изменилась")
@@ -212,7 +236,8 @@ class DocumentService:
                         return document_read(await repository.get(import_id))
                     if await session.get(DocumentDeletion, import_id) is not None:
                         raise ServiceError(409, "Этот импорт был удалён")
-                await repository.lock_upload(staged.metadata.key)
+                for item in sorted(all_files, key=lambda item: item.metadata.key):
+                    await repository.lock_upload(item.metadata.key)
                 if document_id is None:
                     assert isinstance(metadata, DocumentUpload)
                     document = await self.new_document(
@@ -225,10 +250,41 @@ class DocumentService:
                     first = await repository.get(document_id)
                     if any(p.original_file.mime_type in IMPORT_MIMES for p in first.pages):
                         raise ServiceError(409, "Импорт хранится отдельным документом")
-                    if await repository.has_page_number(document_id, metadata.page_number):
-                        raise ServiceError(409, "Page number already exists for this document")
+                    for number in range(
+                        metadata.page_number, metadata.page_number + len(page_files)
+                    ):
+                        if await repository.has_page_number(document_id, number):
+                            raise ServiceError(409, "Page number already exists for this document")
                     document.updated_at = func.current_timestamp()
-                page, original = await self.add_original(session, document, metadata, staged)
+                if metadata.page_number + len(page_files) - 1 > 2147483647:
+                    raise ServiceError(422, "Недопустимый номер последней страницы")
+                pdf_id = None
+                if pdf_source:
+                    pdf_id = "id_" + pdf_source.metadata.key
+                    session.add(
+                        StoredFile(
+                            id=pdf_id,
+                            storage_key=pdf_source.metadata.key,
+                            mime_type=PDF,
+                            size_bytes=pdf_source.metadata.size,
+                            sha256=pdf_source.metadata.sha256,
+                        )
+                    )
+                    await session.flush()
+                first_page = None
+                for index, item in enumerate(page_files):
+                    page_metadata = metadata.model_copy(
+                        update={
+                            "page_number": metadata.page_number + index,
+                            **({"archive_sheet": None, "scan_number": None} if index else {}),
+                        }
+                    )
+                    page, original = await self.add_original(session, document, page_metadata, item)
+                    page.pdf_file_id = pdf_id
+                    if first_page is None:
+                        first_page = (page, original)
+                await session.flush()
+                page, original = first_page
                 if source_upload:
                     results = ResultService(self.database, self.settings)
                     if document.source_id is None:
@@ -263,7 +319,8 @@ class DocumentService:
                     result = document_read(document)
                 else:
                     result = page_read(page, original)
-                await run_in_threadpool(self.storage.publish, staged)
+                for item in all_files:
+                    await run_in_threadpool(self.storage.publish, item)
                 if (
                     confirmed is None
                     and self.settings is not None
@@ -276,11 +333,13 @@ class DocumentService:
                     ).create_in_session(
                         session, document.id, automatic=True, reuse_user_id=author_id
                     )
-            await run_in_threadpool(self.storage.complete, staged)
+            for item in all_files:
+                await run_in_threadpool(self.storage.complete, item)
             return result
         except BaseException:
             with anyio.CancelScope(shield=True):
-                await self._compensate(staged)
+                for item in all_files:
+                    await self._compensate(item)
             raise
 
     async def create(

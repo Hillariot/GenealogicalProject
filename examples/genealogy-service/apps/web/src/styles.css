@@ -2103,3 +2103,102 @@ mark {
   vertical-align: top;
   white-space: pre-wrap;
 }
+
+/* Document forms and catalogue retain the Istoki palette on narrow screens. */
+summary:focus-visible {
+  outline: 3px solid #b69a62;
+  outline-offset: 3px;
+}
+.upload-additional {
+  border-top: 1px solid var(--line, #dce1d7);
+  padding-block: 1rem;
+}
+.upload-additional summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 0.5rem;
+}
+.upload-form small,
+.archive-search-form .footnote {
+  line-height: 1.6;
+}
+.catalog-toolbar {
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.catalog-table {
+  min-width: 760px;
+}
+.search-hit {
+  overflow-wrap: anywhere;
+}
+.search-hit blockquote {
+  border-left: 3px solid #7d917a;
+  padding: 1rem;
+  margin-inline: 0;
+  background: #f3f5ef;
+}
+.search-relevance {
+  color: #355342;
+}
+@media (max-width: 700px) {
+  .catalog-table {
+    min-width: 0;
+  }
+  .catalog-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .catalog-table,
+  .catalog-table tbody,
+  .catalog-table tr,
+  .catalog-table td {
+    display: block;
+    width: 100%;
+  }
+  .catalog-table tr {
+    padding: 1rem;
+    border-bottom: 1px solid #dce1d7;
+  }
+  .catalog-table td {
+    padding: 0.5rem 0;
+    border: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .catalog-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.8rem;
+    color: #526457;
+    margin-bottom: 0.3rem;
+  }
+  .catalog-table .date-cell {
+    white-space: normal;
+  }
+  .catalog-toolbar select,
+  .catalog-toolbar .filter {
+    width: 100%;
+  }
+  .upload-form fieldset,
+  .archive-search-form fieldset {
+    min-width: 0;
+  }
+  .upload-form input,
+  .upload-form textarea,
+  .upload-form select,
+  .archive-search-form input,
+  .archive-search-form textarea,
+  .archive-search-form select {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .archive-search-form button,
+  .upload-form .form-footer button {
+    min-height: 44px;
+  }
+}

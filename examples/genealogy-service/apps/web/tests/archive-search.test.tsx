@@ -47,6 +47,38 @@ function change(label: string, value: string) {
 function submit() {
   fireEvent.click(screen.getByRole('button', { name: 'Найти в архиве' }));
 }
+
+it('searches incomplete words through the existing prefix API and resets saved results', async () => {
+  const { evidence } = archiveHit;
+  const words = vi.spyOn(api, 'wordSearch').mockResolvedValue({
+    schema_version: 'c-03.3',
+    items: [{ ...evidence, schema_version: 'c-03.3', highlights: [] }],
+    next_cursor: null,
+    examined_pages: 1,
+    candidate_budget: 100,
+  });
+  mount();
+  change('Текст документа', 'Петр');
+  change('Режим поиска', 'prefix');
+  submit();
+  expect(await screen.findByText('Петровъ Иванъ')).toBeVisible();
+  expect(words).toHaveBeenCalledWith(
+    expect.objectContaining({ text: 'Петр', limit: 20 }),
+    expect.any(AbortSignal),
+  );
+  expect(api.archiveSearch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
+  expect(screen.getByLabelText('Текст документа')).toHaveValue('');
+  expect(screen.getByLabelText('Режим поиска')).toHaveValue('normal');
+  expect(screen.queryByText('Петровъ Иванъ')).not.toBeInTheDocument();
+});
+
+it('explains invalid spelling patterns and incomplete word limits before a request', () => {
+  expect(() => searchRequest({ ...emptyFilters, mode: 'prefix', text: 'Пе' })).toThrow('три буквы');
+  expect(() =>
+    searchRequest({ ...emptyFilters, surname: 'Петров', given_name: 'Иван', spellings: 'Петрофф' }),
+  ).toThrow('все заполненные части');
+});
 it('requires an explicit informative query, runs once in StrictMode and preserves the original OCR', async () => {
   mount();
   expect(api.archiveSearch).not.toHaveBeenCalled();
@@ -65,11 +97,10 @@ it('requires an explicit informative query, runs once in StrictMode and preserve
   );
   expect(screen.getByText('Петровъ Иванъ')).toBeVisible();
   expect(document.querySelector('mark')).toBeNull();
-  expect(screen.getByText(/Релевантность:/)).toHaveTextContent('не вероятность');
-  expect(screen.getByRole('link', { name: 'Открыть документ и цитируемый OCR' })).toHaveAttribute(
-    'href',
-    '/documents/doc-1/source?page=page-2&version=ocr-2',
-  );
+  expect(screen.getByText(/Соответствие запросу:/)).toHaveTextContent('не вероятность');
+  expect(
+    screen.getByRole('link', { name: 'Открыть документ и распознанный текст' }),
+  ).toHaveAttribute('href', '/documents/doc-1/source?page=page-2&version=ocr-2');
   expect(screen.getByText(/Страница 2/)).toBeVisible();
   expect(screen.queryByRole('button', { name: /Подтвердить/ })).not.toBeInTheDocument();
 });
@@ -78,7 +109,10 @@ it('submits full names, all advanced criteria, fuzzy and approximate dates witho
   change('Фамилия', 'Петров');
   change('Имя', 'Иван');
   change('Отчество', 'Петрович');
-  change('Варианты написания — каждый с новой строки', 'Петровъ Иванъ\nПетрофф Иван');
+  change(
+    'Варианты написания — каждый с новой строки',
+    'Петровъ Иванъ Петровичъ\nПетрофф Иван Петрович',
+  );
   change('Режим поиска', 'fuzzy');
   fireEvent.click(screen.getByText('Дополнительные фильтры'));
   for (const [label, value] of Object.entries({
@@ -110,7 +144,7 @@ it('submits full names, all advanced criteria, fuzzy and approximate dates witho
       given_name: 'Иван',
       patronymic: 'Петрович',
       matching_mode: 'fuzzy',
-      alternative_spellings: ['Петровъ Иванъ', 'Петрофф Иван'],
+      alternative_spellings: ['Петровъ Иванъ Петровичъ', 'Петрофф Иван Петрович'],
     },
     dates: [
       {
@@ -183,7 +217,7 @@ it('paginates with identical committed criteria and returns to cached filters an
     text: { text: 'родился' },
   });
   expect(vi.mocked(api.archiveSearch).mock.calls[1][0].name).toBeUndefined();
-  fireEvent.click(screen.getByRole('link', { name: 'Открыть документ и цитируемый OCR' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Открыть документ и распознанный текст' }));
   fireEvent.click(screen.getByRole('button', { name: 'Назад к поиску' }));
   await screen.findByText('Петровъ Иванъ');
   expect(screen.getByLabelText('Текст документа')).toHaveValue('родился');
@@ -282,7 +316,9 @@ it('lets a viewer search and return from the cited source to the same results', 
   expect(screen.getByLabelText('Текст документа')).toHaveValue('Петров');
   expect(api.archiveSearch).not.toHaveBeenCalled();
   submit();
-  fireEvent.click(await screen.findByRole('link', { name: 'Открыть документ и цитируемый OCR' }));
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Открыть документ и распознанный текст' }),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Назад к поиску' }));
   expect(await screen.findByText('Петровъ Иванъ')).toBeVisible();
   expect(api.archiveSearch).toHaveBeenCalledOnce();

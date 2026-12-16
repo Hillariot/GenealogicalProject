@@ -28,12 +28,28 @@ it('validates allowed formats and configured size', () => {
   expect(validateFile(new File(['bytes'], 'scan.tif', { type: 'application/octet-stream' }))).toBe(
     '',
   );
-  expect(validateFile(new File(['bytes'], 'scan.pdf', { type: 'application/pdf' }))).toMatch(
-    /Неподдерживаемый формат/,
-  );
+  expect(validateFile(new File(['bytes'], 'scan.pdf', { type: 'application/pdf' }))).toBe('');
   const big = new File(['x'], 'scan.png', { type: 'image/png' });
   Object.defineProperty(big, 'size', { value: MAX_UPLOAD_BYTES + 1 });
   expect(validateFile(big)).toMatch(/лимит/);
+});
+
+it('uploads a private photograph without archive fields or opening additional details', async () => {
+  const upload = vi.spyOn(api, 'upload').mockResolvedValue(document);
+  renderForm();
+  const details = screen.getByText(/Дополнительно —/).closest('details')!;
+  expect(details).not.toHaveAttribute('open');
+  await userEvent.upload(screen.getByLabelText(/Скан документа/), new File(['image'], 'photo.jpg'));
+  await userEvent.type(screen.getByLabelText('Название документа'), 'Семейная фотография');
+  await userEvent.selectOptions(screen.getByLabelText('Тип документа'), 'other');
+  await userEvent.selectOptions(screen.getByLabelText('Доступ к документу'), 'private');
+  fireEvent.submit(screen.getByRole('form'));
+  await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+  const data = upload.mock.calls[0][0];
+  expect(data.get('kind')).toBe('other');
+  expect(data.get('visibility')).toBe('private');
+  for (const key of ['repository', 'fond', 'inventory', 'archive_file'])
+    expect(data.has(key)).toBe(false);
 });
 it('submits complete archive metadata once while pending and remains locked after success', async () => {
   const onSuccess = vi.fn();

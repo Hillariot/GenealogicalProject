@@ -65,7 +65,7 @@ it('opens the document card with its existing not-yet-recognized state', async (
   const click = start(false);
   await click();
   expect(await screen.findByRole('heading', { name: document.title })).toBeVisible();
-  expect(await screen.findByText(/Для этой страницы пока нет OCR/)).toBeVisible();
+  expect(await screen.findByText(/Для этой страницы пока нет распознанного текста/)).toBeVisible();
 });
 it('lets a viewer search within a document and hides upload and processing', async () => {
   user = viewer;
@@ -75,7 +75,7 @@ it('lets a viewer search within a document and hides upload and processing', asy
     'href',
     '/search?document=doc-1',
   );
-  await screen.findByText(/Для этой страницы пока нет OCR/);
+  await screen.findByText(/Для этой страницы пока нет распознанного текста/);
   expect(screen.queryByText('Добавить страницу', { selector: 'summary' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Обработать документ' })).not.toBeInTheDocument();
 });

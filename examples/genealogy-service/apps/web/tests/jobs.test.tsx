@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '../src/api/client';
 import { Jobs } from '../src/components/Jobs';
+import { JobFeedback } from '../src/components/Jobs';
 import { POLL_MS } from '../src/hooks/useJobs';
 import { job } from './fixtures';
 afterEach(() => {
@@ -13,6 +14,21 @@ const flush = async () => {
     await Promise.resolve();
   });
 };
+
+it('translates unavailable extraction service errors and preserves useful next actions', () => {
+  render(
+    <JobFeedback
+      job={{
+        ...job,
+        status: 'failed',
+        error: 'Qwen server is not configured or temporarily unavailable',
+      }}
+    />,
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent('Распознанный текст сохранён');
+  expect(screen.getByRole('alert')).toHaveTextContent('Повторите обработку позже');
+  expect(screen.queryByText(/Qwen|extraction/)).not.toBeInTheDocument();
+});
 it('polls queued/running jobs serially, stops on completion and labels only the stage complete', async () => {
   vi.useFakeTimers();
   const fetch = vi
@@ -27,12 +43,12 @@ it('polls queued/running jobs serially, stops on completion and labels only the 
     await vi.advanceTimersByTimeAsync(POLL_MS);
   });
   expect(screen.getByText('Выполняется')).toBeVisible();
-  expect(screen.getByText('recognizing')).toBeVisible();
+  expect(screen.getByText(/Текущий этап: Распознавание/)).toBeVisible();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(POLL_MS);
   });
   expect(screen.getByText('Этап завершён')).toBeVisible();
-  expect(screen.getByText(/Полный цикл.*ещё не завершён/)).toBeVisible();
+  expect(screen.getByText(/Распознавание текста и извлечение сведений/)).toBeVisible();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(POLL_MS * 5);
   });
@@ -59,7 +75,7 @@ it('does not poll failed, completed, or absent jobs', async () => {
   render(<Jobs documentId="doc-1" />);
   await flush();
   expect(screen.getByText('Ошибка')).toBeVisible();
-  expect(screen.getByRole('alert')).toHaveTextContent('PROCESSING_FAILED');
+  expect(screen.getByRole('alert')).toHaveTextContent('Не удалось завершить обработку');
   await act(async () => {
     await vi.advanceTimersByTimeAsync(POLL_MS * 3);
   });

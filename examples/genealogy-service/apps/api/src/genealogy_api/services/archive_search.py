@@ -6,6 +6,7 @@ from genealogy_search import (
     SearchBudgetExceeded,
     StaleSearchCursor,
     backend_combined_search,
+    backend_fulltext_search,
 )
 from genealogy_search.models import VerifiedRegion
 from pydantic import ValidationError
@@ -27,6 +28,19 @@ class ArchiveSearchService:
         self.database = database
         self.results = ResultService(database, settings)
         self.engine = backend_combined_search(self.results)
+
+    async def words(self, body):
+        """Expose the existing verified prefix engine without a new ranking algorithm."""
+        try:
+            return await backend_fulltext_search(self.results).search(
+                body.search_query(), prefix=True, cursor=body.cursor
+            )
+        except (StaleSearchCursor, IndexEvidenceError) as exc:
+            raise ServiceError(409, "Search snapshot changed; restart without cursor") from exc
+        except ValueError as exc:
+            raise ServiceError(422, "Invalid prefix search criteria or cursor") from exc
+        except (NotImplementedError, DBAPIError) as exc:
+            raise ServiceError(503, "Archive search temporarily unavailable") from exc
 
     async def references(self, query):
         # The request database scopes both these IDs and search candidates.
