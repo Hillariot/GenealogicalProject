@@ -10,6 +10,29 @@ import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { App } from '../../src/App';
 import { api } from '../../src/api/client';
+vi.mock('../../src/tree/renderer', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../src/tree/renderer')>();
+  const { default: cytoscape } = await import('cytoscape');
+  return {
+    ...original,
+    createTreeRenderer: (
+      _: HTMLElement,
+      select: (id: string) => void,
+      edge: (id: string) => void,
+    ) => {
+      const cy = cytoscape({
+        headless: true,
+        styleEnabled: true,
+        style: original.treeStyle,
+        minZoom: 0.002,
+        maxZoom: 3,
+      });
+      cy.on('tap', 'node', (event) => select(event.target.id()));
+      cy.on('tap', 'edge', (event) => edge(event.target.data('relationId')));
+      return cy;
+    },
+  };
+});
 const web = resolve(import.meta.dirname, '../..');
 const python = process.env.WEB_TEST_PYTHON || resolve(web, '../../../../.venv/Scripts/python.exe');
 const password = randomBytes(20).toString('base64url');
@@ -432,6 +455,39 @@ it('UX-02 chooses real indexed people, preserves both modes and saves server-ver
     extraction_version_id: parent.extraction_version_id,
   });
   expect(manual.source_refs[0].quote).toBeTruthy();
+  // UX-03: the actual form save must be visible in the tree without any inference call.
+  cleanup();
+  mount('/tree?participant_id=' + encodeURIComponent(parent.mention_id));
+  await screen.findByRole('img', { name: /2 участников, 1 связей/ });
+  expect(screen.getByLabelText('Относительно кого построить дерево')).toHaveValue(
+    parent.mention_id,
+  );
+  await userEvent.selectOptions(
+    screen.getByLabelText('Относительно кого построить дерево'),
+    child.mention_id,
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText('Относительно кого построить дерево')).toHaveValue(
+      child.mention_id,
+    ),
+  );
+  await screen.findByRole('img', { name: /2 участников, 1 связей/ });
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить дерево' }));
+  await screen.findByRole('img', { name: /2 участников, 1 связей/ });
+  expect(screen.getByLabelText('Относительно кого построить дерево')).toHaveValue(child.mention_id);
+  await userEvent.click(screen.getByRole('link', { name: 'Открыть карточку' }));
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { level: 2, name: /Петров Иван Петрович/ })).toBeVisible(),
+  );
+  expect(
+    screen
+      .getAllByRole('link')
+      .some(
+        (link) =>
+          link.getAttribute('href') === '/documents/' + doc.id + '?page_id=' + child.page_id,
+      ),
+  ).toBe(true);
+
   const invalid = {
     request_id: crypto.randomUUID(),
     subject_mention_id: parent.mention_id,
@@ -459,3 +515,130 @@ it('UX-02 chooses real indexed people, preserves both modes and saves server-ver
     }),
   ).rejects.toMatchObject({ status: 403 });
 }, 120000);
+
+it('UX-03 automatically selects a person and retains all marriages and children of different spouses on the real API', async () => {
+  cleanup();
+  await api.login('web-test-researcher', password);
+  const people = [];
+  for (let i = 0; i < 3; i++) {
+    const data = new FormData();
+    const bytes = Uint8Array.from(
+      atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+      ),
+      (c) => c.charCodeAt(0),
+    );
+    data.set('file', new File([bytes], 'ux03-family.png', { type: 'image/png' }));
+    data.set('kind', 'metric_book');
+    data.set('title', 'UX-03 семья, документ ' + i);
+    const doc = await api.upload(data);
+    await fixture('--seed-relationships', doc.id);
+    await api.indexMentions();
+    const result = await api.personCatalogue(
+      new URLSearchParams({ document_id: doc.id, limit: '20' }),
+    );
+    people.push(...result.items);
+  }
+  expect(new Set(people.map((person) => person.mention_id)).size).toBe(6);
+  const center = people[0],
+    spouseA = people[1],
+    spouseB = people[2],
+    childA = people[3],
+    childB = people[4];
+  const edges = [
+    [center, spouseA, 'spouse'],
+    [center, spouseB, 'spouse'],
+    [center, childA, 'parent'],
+    [spouseA, childA, 'parent'],
+    [center, childB, 'parent'],
+    [spouseB, childB, 'parent'],
+  ] as const;
+  const ids = [];
+  for (const [a, b, kind] of edges) {
+    const saved = await api.manualRelation({
+      request_id: crypto.randomUUID(),
+      subject_mention_id: a.mention_id,
+      object_mention_id: b.mention_id,
+      relationship: {
+        kind,
+        parentage: 'unknown',
+        adoption_basis: 'unspecified',
+        marital_status: 'unspecified',
+      },
+      assertion: 'Синтетическое локальное исследовательское утверждение UX-03',
+      source_page_id: a.page_id,
+    });
+    ids.push(saved.id);
+  }
+  mount('/tree');
+  await screen.findByRole('img');
+  expect(
+    (screen.getByLabelText('Относительно кого построить дерево') as HTMLSelectElement).value,
+  ).toBeTruthy();
+  cleanup();
+  mount('/tree?participant_id=' + encodeURIComponent(center.mention_id));
+  await screen.findByRole('img', { name: /5 участников, 6 связей/ });
+  const real = await api.relationships(
+    new URLSearchParams({
+      include_low_confidence: 'true',
+      include_rejected: 'true',
+      include_stale: 'true',
+      limit: '100',
+    }),
+  );
+  expect(ids.every((id) => real.items.some((row) => row.id === id))).toBe(true);
+  expect(screen.queryByText(/Замечания к структуре:/)).not.toBeInTheDocument();
+  cleanup();
+  await api.login('web-test-viewer', password);
+  mount('/tree?participant_id=' + encodeURIComponent(center.mention_id));
+  await screen.findByRole('img', { name: /5 участников, 6 связей/ });
+  expect(screen.queryByRole('link', { name: 'Добавить связь вручную' })).not.toBeInTheDocument();
+}, 120000);
+
+it('UX-03 retains exactly 1000 connected people and all 999 links through real paginated API reads and the rendered graph', async () => {
+  cleanup();
+  await api.login('web-test-researcher', password);
+  const data = new FormData();
+  const bytes = Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+    ),
+    (c) => c.charCodeAt(0),
+  );
+  data.set('file', new File([bytes], 'ux03-scale.png', { type: 'image/png' }));
+  data.set('kind', 'metric_book');
+  data.set('title', 'UX-03 синтетические 1000 человек');
+  const doc = await api.upload(data);
+  await fixture('--seed-tree', doc.id);
+  const people = await api.personCatalogue(
+    new URLSearchParams({ document_id: doc.id, limit: '20' }),
+  );
+  expect(people.total).toBe(1000);
+  const { loadTreeSnapshot } = await import('../../src/tree/load');
+  const snapshot = await loadTreeSnapshot(
+    doc.id,
+    new AbortController().signal,
+    people.items[0].mention_id,
+  );
+  expect(snapshot.rows).toHaveLength(999);
+  expect(new Set(snapshot.rows.map((row) => row.id)).size).toBe(999);
+  expect(
+    new Set(snapshot.rows.flatMap((row) => [row.source_endpoint, row.target_endpoint])).size,
+  ).toBe(1000);
+  const { buildGraph } = await import('../../src/tree/graph');
+  const graph = buildGraph(snapshot.rows, { proposed: true, rejected: true, lowConfidence: true });
+  expect(graph.nodes).toHaveLength(1000);
+  expect(graph.edges).toHaveLength(999);
+  mount(
+    '/tree?' +
+      new URLSearchParams({ document_id: doc.id, participant_id: people.items[0].mention_id }),
+  );
+  await screen.findByRole(
+    'img',
+    { name: 'Генеалогический граф: 1000 участников, 999 связей' },
+    { timeout: 90000 },
+  );
+  expect((screen.getByLabelText('Выбрать участника') as HTMLSelectElement).options).toHaveLength(
+    1001,
+  );
+}, 180000);

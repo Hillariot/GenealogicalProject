@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
 import type { Relation, RelationHistory } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
@@ -196,7 +196,11 @@ export function RelationState({ row }: { row: Relation }) {
 export function Relationships() {
   const [params, setParams] = useSearchParams();
   const [reload, setReload] = useState(0);
-  const [openManual, setOpenManual] = useState(0);
+  const { hash } = useLocation();
+  const [openManual, setOpenManual] = useState(hash === '#manual-relationship' ? 1 : 0);
+  useEffect(() => {
+    if (hash === '#manual-relationship') setOpenManual((value) => value + 1);
+  }, [hash]);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState('');
   const analysisLock = useRef(false);

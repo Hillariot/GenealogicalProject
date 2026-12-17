@@ -2408,3 +2408,65 @@ mark {
     min-height: 44px;
   }
 }
+
+/* UX-03: common picker, readable tree controls and keyboard navigation. */
+.tree-controls {
+  display: grid;
+  align-items: start;
+}
+.tree-controls .person-picker {
+  min-width: 0;
+  max-width: 100%;
+}
+.tree-options {
+  width: 100%;
+}
+.tree-options summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.tree-options label {
+  margin-top: 12px;
+}
+.tree-title {
+  overflow-wrap: anywhere;
+}
+.tree-selection {
+  max-height: 1000px;
+}
+.tree-selection select {
+  width: 100%;
+}
+.tree-canvas:focus-visible {
+  outline: 3px solid #264f3e;
+  outline-offset: 3px;
+}
+.tree-edge-detail {
+  border-top: 1px solid #c3cbbd;
+  margin-top: 18px;
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.tree-edge-detail details {
+  margin-top: 14px;
+}
+.tree-toolbar button {
+  min-width: 42px;
+  min-height: 42px;
+}
+@media (max-width: 600px) {
+  .tree-canvas {
+    height: 55vh;
+    min-height: 320px;
+  }
+  .tree-selection {
+    max-height: none;
+    overflow: visible;
+  }
+  .tree-toolbar {
+    gap: 6px;
+  }
+  .tree-stage {
+    scroll-margin-top: 12px;
+  }
+}

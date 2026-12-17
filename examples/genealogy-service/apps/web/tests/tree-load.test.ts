@@ -94,3 +94,29 @@ it('loads 2000 edges among 1000 connected people through the existing participan
     1000,
   );
 });
+
+it('scopes a small global catalogue to the selected connected component without merging equal labels', async () => {
+  const rows = [
+    relation('a', 'm1', 'm2'),
+    relation('b', 'm2', 'm3'),
+    relation('other', 'same-name', 'other'),
+  ];
+  vi.spyOn(api, 'relationships').mockResolvedValue({
+    items: rows,
+    total: 3,
+    limit: 100,
+    offset: 0,
+    publication_threshold: 35,
+  });
+  expect((await loadTree('', signal(), 'm1')).map((row) => row.id)).toEqual(['a', 'b']);
+  expect(await loadTree('', signal(), 'isolated')).toEqual([]);
+});
+it('fails rather than silently mixing revisions during connected fallback', async () => {
+  vi.spyOn(api, 'relationships').mockImplementation(async (query) => {
+    if (!query.has('participant_id')) throw new ApiError(422);
+    const row = relation();
+    if (query.get('participant_id') === 'm2') row.revision_id = 'changed';
+    return { items: [row], total: 1, limit: 100, offset: 0, publication_threshold: 35 };
+  });
+  await expect(loadTree('', signal(), 'm1')).rejects.toMatchObject({ status: 409 });
+});

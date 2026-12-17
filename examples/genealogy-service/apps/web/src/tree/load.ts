@@ -1,15 +1,16 @@
 import { api, ApiError } from '../api/client';
 import type { Relation } from '../api/types';
 
-// The existing API caps each filtered catalogue at 1000 edges, 100 per page.
-// Only existing read APIs; no automatic analysis/indexing or mutations.
+export type TreeSnapshot = { rows: Relation[]; publicationThreshold: number };
+// Existing read APIs only: retain weak, rejected and stale edges for optional display.
 async function loadCatalogue(
   documentId: string,
   signal: AbortSignal,
   participantId = '',
-): Promise<Relation[]> {
+): Promise<TreeSnapshot> {
   const rows = new Map<string, Relation>();
-  let expectedTotal: number | undefined;
+  let total: number | undefined;
+  let threshold: number | undefined;
   for (let offset = 0; offset <= 10000;) {
     signal.throwIfAborted();
     const query = new URLSearchParams({
@@ -26,14 +27,18 @@ async function loadCatalogue(
       if (error instanceof ApiError && error.status === 422)
         throw new ApiError(
           422,
-          'API ограничивает один каталог 1000 связями. Укажите ID участника для связанного графа или сузьте область документом.',
+          'Слишком много связей для одной выборки. Выберите человека или ограничьте дерево документом.',
         );
       throw error;
     });
     signal.throwIfAborted();
-    if (expectedTotal !== undefined && expectedTotal !== page.total)
+    if (
+      (total !== undefined && total !== page.total) ||
+      (threshold !== undefined && threshold !== page.publication_threshold)
+    )
       throw new ApiError(409, 'Список связей изменился во время загрузки. Обновите дерево.');
-    expectedTotal = page.total;
+    total = page.total;
+    threshold = page.publication_threshold;
     if (
       page.offset !== offset ||
       page.total < 0 ||
@@ -47,9 +52,93 @@ async function loadCatalogue(
       rows.set(row.id, row);
     }
     offset += page.items.length;
-    if (offset >= page.total) return [...rows.values()];
+    if (offset >= page.total) return { rows: [...rows.values()], publicationThreshold: threshold };
   }
   throw new ApiError(422);
+}
+
+// Display scope only; never resolves identities or infers new relationships.
+export function connectedRows(rows: Relation[], participant: string): Relation[] {
+  if (!participant) return rows;
+  const adjacency = new Map<string, Relation[]>();
+  for (const row of rows)
+    for (const id of new Set([row.source_endpoint, row.target_endpoint])) {
+      const links = adjacency.get(id) || [];
+      links.push(row);
+      adjacency.set(id, links);
+    }
+  const pending = [participant],
+    seen = new Set(pending),
+    included = new Set<string>();
+  for (let cursor = 0; cursor < pending.length; cursor++)
+    for (const row of adjacency.get(pending[cursor]) || []) {
+      included.add(row.id);
+      for (const id of [row.source_endpoint, row.target_endpoint])
+        if (id?.trim() && !seen.has(id)) {
+          seen.add(id);
+          pending.push(id);
+        }
+    }
+  return rows.filter((row) => included.has(row.id));
+}
+
+export async function loadTreeSnapshot(
+  documentId: string,
+  signal: AbortSignal,
+  participantId = '',
+): Promise<TreeSnapshot> {
+  try {
+    const result = await loadCatalogue(documentId, signal);
+    return { ...result, rows: connectedRows(result.rows, participantId) };
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 422 || !participantId) throw error;
+  }
+  // Existing participant filter bypasses the global read cap. Bound concurrent reads;
+  // retain all parallel hypotheses and marriages, with explicit errors instead of truncation.
+  const pending = [participantId],
+    seen = new Set(pending),
+    rows = new Map<string, Relation>();
+  let threshold: number | undefined;
+  for (let cursor = 0; cursor < pending.length;) {
+    signal.throwIfAborted();
+    const batch = pending.slice(cursor, cursor + 4);
+    cursor += batch.length;
+    const pages = await Promise.all(batch.map((id) => loadCatalogue(documentId, signal, id)));
+    signal.throwIfAborted();
+    for (const page of pages) {
+      if (threshold !== undefined && threshold !== page.publicationThreshold)
+        throw new ApiError(409, 'Настройки просмотра изменились. Обновите дерево.');
+      threshold = page.publicationThreshold;
+      for (const row of page.rows) {
+        const previous = rows.get(row.id);
+        if (
+          previous &&
+          (previous.revision_id !== row.revision_id ||
+            previous.decision_version !== row.decision_version ||
+            previous.status !== row.status ||
+            previous.freshness !== row.freshness)
+        )
+          throw new ApiError(409, 'Связи изменились во время загрузки. Обновите дерево.');
+        rows.set(row.id, row);
+        if (rows.size > 10000)
+          throw new ApiError(
+            422,
+            'В связанном дереве более 10000 связей. Ограничьте его документом.',
+          );
+        for (const id of [row.source_endpoint, row.target_endpoint])
+          if (id?.trim() && !seen.has(id)) {
+            seen.add(id);
+            if (seen.size > 1000)
+              throw new ApiError(
+                422,
+                'В связанном дереве более 1000 человек. Ограничьте его документом.',
+              );
+            pending.push(id);
+          }
+      }
+    }
+  }
+  return { rows: [...rows.values()], publicationThreshold: threshold! };
 }
 
 export async function loadTree(
@@ -57,38 +146,5 @@ export async function loadTree(
   signal: AbortSignal,
   participantId = '',
 ): Promise<Relation[]> {
-  try {
-    return await loadCatalogue(documentId, signal);
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 422 || !participantId) throw error;
-  }
-  // Existing participant filter bypasses the global catalogue cap. Read only; no inference.
-  // Bounded batches, iterative traversal, all edges retained, including parallel hypotheses.
-  const pending = [participantId];
-  const seen = new Set(pending);
-  const rows = new Map<string, Relation>();
-  for (let cursor = 0; cursor < pending.length;) {
-    signal.throwIfAborted();
-    const batch = pending.slice(cursor, cursor + 4);
-    cursor += batch.length;
-    const pages = await Promise.all(batch.map((id) => loadCatalogue(documentId, signal, id)));
-    signal.throwIfAborted();
-    for (const page of pages)
-      for (const row of page) {
-        rows.set(row.id, row);
-        if (rows.size > 10000)
-          throw new ApiError(422, 'В связанном графе более 10000 связей. Уточните документ.');
-        for (const id of [row.source_endpoint, row.target_endpoint])
-          if (id?.trim() && !seen.has(id)) {
-            seen.add(id);
-            if (seen.size > 1000)
-              throw new ApiError(
-                422,
-                'Связанный граф содержит более 1000 участников. Уточните документ.',
-              );
-            pending.push(id);
-          }
-      }
-  }
-  return [...rows.values()];
+  return (await loadTreeSnapshot(documentId, signal, participantId)).rows;
 }

@@ -8,7 +8,7 @@ export const treeStyle: StylesheetJson = [
     style: {
       shape: 'round-rectangle',
       width: 184,
-      height: 62,
+      height: 84,
       label: 'data(label)',
       'background-color': '#fffef9',
       'border-color': '#637c68',
@@ -17,10 +17,14 @@ export const treeStyle: StylesheetJson = [
       'font-size': 13,
       'text-valign': 'center',
       'text-halign': 'center',
-      'text-wrap': 'ellipsis',
+      'text-wrap': 'wrap',
       'text-max-width': '166px',
       'min-zoomed-font-size': 8,
     },
+  },
+  {
+    selector: 'node[central]',
+    style: { 'border-width': 3, 'background-color': '#e1eddf', 'font-weight': 'bold' },
   },
   { selector: 'node[missing]', style: { 'border-style': 'dashed', 'background-color': '#f6eadc' } },
   {
@@ -37,6 +41,9 @@ export const treeStyle: StylesheetJson = [
       'target-arrow-shape': 'none',
       label: 'data(label)',
       'font-size': 10,
+      'text-rotation': 'autorotate',
+      'text-wrap': 'wrap',
+      'text-max-width': '124px',
       'text-background-color': '#f6f5ef',
       'text-background-opacity': 0.9,
       'text-background-padding': '2px',
@@ -56,7 +63,7 @@ export const treeStyle: StylesheetJson = [
   },
   { selector: 'edge[stale]', style: { opacity: 0.55 } },
   {
-    selector: 'edge[conflict]',
+    selector: 'edge[conflict], edge[contradictory]',
     style: { width: 3, 'line-color': '#bc5338', 'target-arrow-color': '#bc5338' },
   },
   { selector: 'node.tree-muted', style: { opacity: 0.3 } },
@@ -68,7 +75,16 @@ export function graphElements(graph: TreeGraph) {
     ...graph.nodes.map((node) => ({
       data: {
         id: node.id,
-        label: node.label,
+        label: [
+          node.central ? 'В центре дерева' : '',
+          node.label.length > 60 ? node.label.slice(0, 59) + '…' : node.label,
+          node.summary && node.summary.length > 40
+            ? node.summary.slice(0, 39) + '…'
+            : node.summary || '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        central: node.central ? true : undefined,
         endpoint: node.endpoint,
         ...(node.missing ? { missing: true } : {}),
       },
@@ -81,7 +97,15 @@ export function graphElements(graph: TreeGraph) {
         directed: edge.directed ? true : undefined,
         stale: edge.stale ? true : undefined,
         conflict: edge.conflict ? true : undefined,
-        label: typeLabels[edge.type] || edge.type,
+        label: [
+          edge.contradictory ? '! Противоречия' : '',
+          edge.conflict ? '! Структура' : '',
+          typeLabels[edge.type] || edge.type,
+          edge.stale ? 'Устаревшие сведения' : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        contradictory: edge.contradictory ? true : undefined,
       },
     })),
   ];
