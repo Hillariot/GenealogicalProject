@@ -105,7 +105,7 @@ class Admission:
         self.config = config
         self.check = check
 
-    def _claim(self, state, ticket, role, avoid):
+    def _claim(self, state, ticket, role, avoid, operation=None):
         now = time.time()
         queue = state.setdefault("queue", {})
         slots = state.setdefault("slots", {})
@@ -118,8 +118,24 @@ class Admission:
         )
         if item.get("alive", 0) < now + 4:
             item["alive"] = now + 5
+        # A previous attempt (possibly a crashed worker) may still be generating.
+        # Serialize the same operation across hosts until its slot is proven idle.
+        pinned = next(
+            (h for h, s in slots.items() if operation and s.get("operation") == operation), None
+        )
+        if pinned and pinned not in self.profiles:
+            raise QwenUnavailable("Unconfirmed previous endpoint")
+        # Don't spend the last retry on a known bad host just because the
+        # healthy sibling is finishing another window.
+        fresh = [
+            h for h in self.profiles if h not in avoid and not slots.get(h, {}).get("dirty", False)
+        ]
+        busy = [h for h in self.profiles if h not in avoid and slots.get(h, {}).get("owner")]
+        item["hosts"] = (
+            [pinned] if pinned else ((fresh + busy if avoid else []) or list(self.profiles))
+        )
         choices = []
-        for host in self.profiles:
+        for host in item["hosts"]:
             slot = slots.setdefault(host, {})
             if slot.get("until", 0) > now:
                 continue
@@ -141,6 +157,8 @@ class Admission:
             dirty=True,
             last=now,
         )
+        if operation and not probe:
+            slot["operation"] = operation
         del queue[ticket]
         return host, probe
 
@@ -164,7 +182,7 @@ class Admission:
         except (httpx.HTTPError, ValueError):
             return False
 
-    def acquire(self, role, avoid):
+    def acquire(self, role, avoid, operation=None):
         ticket = uuid4().hex
         obtained = False
         unavailable = set()
@@ -172,16 +190,29 @@ class Admission:
             while True:
                 self.check()
                 claim = self.store.update(
-                    "pool", lambda state: self._claim(state, ticket, role, avoid)
+                    "pool", lambda state: self._claim(state, ticket, role, avoid, operation)
                 )
                 if claim:
                     host, probe = claim
-                    if not probe or self.idle(host):
+                    if not probe:
                         obtained = True
                         return host, ticket
+                    if self.idle(host):
+                        # Re-enter arbitration after clearing the old operation.
+                        # Another eligible endpoint can now take a retry.
+                        self.release(host, ticket)
+                        continue
                     self.release(host, ticket, True, True)
                     unavailable.add(host)
-                    if len(unavailable) == len(self.profiles):
+                    if len(unavailable) == len(self.profiles) or (
+                        operation
+                        and self.store.update(
+                            "pool",
+                            lambda state, host=host: (
+                                state["slots"][host].get("operation") == operation
+                            ),
+                        )
+                    ):
                         raise QwenUnavailable("No confirmed idle endpoint")
                 time.sleep(0.015)
         finally:
@@ -203,7 +234,9 @@ class Admission:
     def release(self, host, ticket, failed=False, uncertain=False):
         def finish(state):
             slot = state.get("slots", {}).get(host, {})
-            if slot.get("owner") == ticket:
+            if slot.get("owner") == ticket and slot["until"] > time.time():
+                if not uncertain:
+                    slot.pop("operation", None)
                 slot.update(
                     owner=None,
                     dirty=uncertain,

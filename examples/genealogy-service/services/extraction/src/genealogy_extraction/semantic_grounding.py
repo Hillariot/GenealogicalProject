@@ -280,21 +280,31 @@ DATED_CHILD = re.compile(
 )
 
 
-def missing_children(text, start, end, reserved):
-    """Only seed full, dated names in explicit lists. Require parent proofs later."""
+DATED_ROLE = re.compile(
+    r"\b(?:сын|дочь)\s+([А-ЯЁ][а-яё-]+ [А-ЯЁ][а-яё-]+ [А-ЯЁ][а-яё-]+)\s+[—–-]\s+"
+)
+DATED_PERSON = re.compile(r"\b([А-ЯЁ][а-яё-]+ [А-ЯЁ][а-яё-]+ [А-ЯЁ][а-яё-]+)\s+родил(?:ся|ась)\s+")
+
+
+def missing_people(text, start, end, reserved):
+    """Propose dated full names only. Require independent family proofs later."""
     known = {name_key(row[1]) for row in reserved.people}
     ids = {row[0] for row in reserved.people}
     rows = []
     for lo, hi in sentences(text, start, end):
-        if not re.search(r"\b(?:дети|детей|ребенка|сыновья|дочери)\s*:", text[lo:hi], re.I):
-            continue
         if DENIAL.search(text, lo, hi) or UNCERTAINTY.search(text, lo, hi):
             continue
-        for match in DATED_CHILD.finditer(text, lo, hi):
+        patterns = [DATED_PERSON]
+        if re.search(r"\b(?:дети|детей|ребенка|сыновья|дочери)\s*:", text[lo:hi], re.I):
+            patterns.append(DATED_CHILD)
+        if re.search(r"\bродились\b", text[lo:hi], re.I):
+            patterns.append(DATED_ROLE)
+        for match in (m for pattern in patterns for m in pattern.finditer(text, lo, hi)):
             name = match[1]
             if (
                 len(name) > 200
                 or name_key(name) in known
+                or (match.re is DATED_PERSON and text.count(name, start, end) < 2)
                 or not PATRONYMIC.search(name_key(name.split()[1]))
             ):
                 continue

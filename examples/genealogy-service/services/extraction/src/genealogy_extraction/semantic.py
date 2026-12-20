@@ -51,7 +51,7 @@ from genealogy_extraction.semantic_grounding import (
     Grounding,
     Proof,
     SourceLexicon,
-    missing_children,
+    missing_people,
     paragraphs,
     place_key,
     sentences,
@@ -239,7 +239,19 @@ def grounded_claims(response, grounding, start, *, recover=True):
     claimed = {key[:3] for key in claims}
     for key in indexed if recover else ():
         code, predicate, related, _ = key
-        if key[:3] in claimed or predicate not in {"parent", "married_surname"}:
+        if key[:3] in claimed or predicate not in {
+            "parent",
+            "married_surname",
+            "spouse",
+            "marriage_date",
+        }:
+            continue
+        if predicate in {"spouse", "marriage_date"} and (
+            {code, related} & (grounding.namesakes | grounding.ambiguous_roles)
+            or len(grounding.people[related].name.split()) < 2
+            or (code, "spouse", related, None) not in indexed
+            or (code, "spouse", related, None) in nonaffirmed
+        ):
             continue
         if predicate == "parent" and (
             (related, "parent", code) in claimed
@@ -378,18 +390,43 @@ def window_grounding(request, state, check_cancelled, lexicon=None):
                 response, ground = resolved, checked
             else:
                 ground.merges = []
-        extra = missing_children(request.text, state.source_start, state.end, original)
+        extra = missing_people(request.text, state.source_start, state.end, original)
         if extra:
             expanded = response.model_copy(update={"people": response.people + extra})
             candidate = bind(expanded)
+
+            def family_evidence(candidate, code):
+                if len(candidate.complete_spans[code]) == 1:
+                    return (
+                        len(candidate.cores[code]) == 2
+                        and candidate.cores[code] <= candidate.anchors.keys()
+                        and all(
+                            not cyclic(candidate, code, parent) for parent in candidate.cores[code]
+                        )
+                    )
+                # An independently dated marriage must identify both parties.
+                for (left, predicate, right, _), proofs in candidate.proofs.items():
+                    if predicate != "marriage_date" or code not in (left, right):
+                        continue
+                    if not {left, right} <= candidate.anchors.keys() or {left, right} & (
+                        candidate.namesakes | candidate.ambiguous_roles
+                    ):
+                        continue
+                    if any(
+                        all(
+                            any(p.start <= a < b <= p.end for a, b in candidate.complete_spans[k])
+                            for k in (left, right)
+                        )
+                        for p in proofs
+                    ):
+                        return True
+                return False
+
             if all(
                 code in candidate.anchors
-                and len(candidate.complete_spans[code]) == 1
-                and len(candidate.cores[code]) == 2
-                and candidate.cores[code] <= candidate.anchors.keys()
+                and family_evidence(candidate, code)
                 and (code, "birth_date", None, born) in candidate.proofs
-                and all(not cyclic(candidate, code, parent) for parent in candidate.cores[code])
-                and not any(key[0] == code for key in candidate.nonaffirmed)
+                and not any(code in (key[0], key[2]) for key in candidate.nonaffirmed)
                 for code, _, born, _ in extra
             ):
                 candidate.merges = ground.merges
@@ -937,7 +974,9 @@ class SemanticExtractor(QwenExtractor):
         stage(
             diagnostics,
             "grounding",
-            elapsed=ground_seconds - ground.identity_seconds - ground.normalization_seconds,
+            elapsed=0
+            if prepared
+            else ground_seconds - ground.identity_seconds - ground.normalization_seconds,
             inputs=count,
             accepted=len(proofs),
             rejected=len(unresolved) - ambiguous,

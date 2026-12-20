@@ -75,11 +75,11 @@ def reverify(saved, pool):
     return worker.extract(saved.request)
 
 
-def sweep(saved, pool, runs):
+def sweep_request(request, pool, runs):
     """Measure machinery only. A changed prompt has no recorded model response."""
-    text = saved.request.text
+    text = request.text
     results = {}
-    for target in (2048, 4096, 6144, 8192):
+    for target in (2048, 4096, 6144, 8192, 24000):
         windows = list(plan(text, [Window(0, len(text))], pool.endpoints, target))
         sizes = [w.end - w.context_start(text) for w in windows]
         settings = QwenSettings(semantic_pool=pool.model_copy(update={"window_max_chars": target}))
@@ -105,11 +105,13 @@ def sweep(saved, pool, runs):
         timings = []
         for _ in range(runs):
             started = perf_counter()
-            result = worker.extract(saved.request)
+            result = worker.extract(request)
             timings.append(perf_counter() - started)
             assert result.diagnostics.total_generation_calls == len(windows)
             assert result.diagnostics.semantic_covered_chars == len(text)
-        results[target] = dict(mock_calls=len(sizes), chars=sizes, median_seconds=median(timings))
+        results["unlimited" if target == 24000 else target] = dict(
+            mock_calls=len(sizes), chars=sizes, median_seconds=median(timings)
+        )
     return results
 
 
@@ -125,6 +127,8 @@ def main():
     saved = ExtractionResult.model_validate_json(args.artifact.read_bytes())
     with ZipFile(args.archive) as source:
         data = json.loads(source.read("genealogy_large_gold.json"))
+        if source.read("genealogy_large_test.txt").decode("utf-8-sig") != saved.request.text:
+            raise ValueError("Archived input differs")
     if hashlib.sha256(saved.request.text.encode()).hexdigest() != data["text_sha256"]:
         raise ValueError("Wrong reference document")
     gold = reference(data)
@@ -143,11 +147,13 @@ def main():
             result = reverify(saved, pool)
             timings.append(perf_counter() - started)
         report = dict(
+            text_sha256=data["text_sha256"],
+            chars=len(saved.request.text),
             original=quality(saved, gold),
             replay=quality(result, gold),
             merges=result.diagnostics.semantic_stages["document_identity"],
             median_replay_seconds=median(timings),
-            empty_response_scheduler_only=sweep(saved, pool, args.runs),
+            empty_response_scheduler_only=sweep_request(saved.request, pool, args.runs),
         )
     write_report(args.output, report)
     print(json.dumps(report, indent=2))

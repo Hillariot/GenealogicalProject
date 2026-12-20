@@ -95,6 +95,7 @@ class SemanticPool(BaseModel):
     deadline_seconds: float = Field(default=170, gt=0, le=86400)
     retries: int = Field(default=1, ge=0, le=3)
     cooldown_seconds: float = Field(default=2, gt=0, le=300)
+    metadata_ttl_seconds: float = Field(default=0, ge=0, le=60)
     checkpoint_ttl: int = Field(default=3600, ge=0, le=86400)
 
     @model_validator(mode="after")
@@ -274,6 +275,9 @@ def _local_tokenizer(path):
 
 
 class QwenClient:
+    metadata_cache = None
+    drain_generation = False
+
     def __init__(self, settings: QwenSettings, *, transport=None, telemetry=None):
         self.settings = settings
         self.telemetry = telemetry
@@ -299,15 +303,25 @@ class QwenClient:
         if self.telemetry:
             self.telemetry({"path": path})
         limit = 4 * 1024 * 1024
+        drain = self.drain_generation and path == "/v1/chat/completions"
         with client.stream("POST", path, json=data) as response:
+            if self.telemetry:
+                self.telemetry({"http_status": response.status_code})
             response.raise_for_status()
             body = bytearray()
             for chunk in response.iter_bytes():
-                if cancelled:
+                # The page can already have returned its checkpoint. Consume
+                # the bounded non-streaming response in its worker before
+                # releasing the fence, then discard it on cancellation.
+                if cancelled and not drain:
                     cancelled()
                 if len(body) + len(chunk) > limit:
+                    if drain:
+                        raise GenerationUncertain("Generation response exceeded read limit")
                     raise QwenInvalidOutput("Qwen response exceeds the size limit")
                 body.extend(chunk)
+        if self.telemetry and drain:
+            self.telemetry({"response_complete": True})
         if path == "/v1/chat/completions" and self.capture and (capture := _capture_stage.get()):
             stage, capture_id = capture
             self.capture.save(body, stage, capture_id=capture_id)
@@ -317,7 +331,7 @@ class QwenClient:
             return json.loads(body)
         except (ValueError, RecursionError):
             if path == "/v1/chat/completions":
-                raise QwenResponseError("Некорректный JSON ответа API") from None
+                raise QwenJSONError("Некорректный JSON ответа API") from None
             raise
 
     def _context_limit(self, client):
@@ -325,9 +339,18 @@ class QwenClient:
         if not settings.discover_context:
             return settings.context_tokens
         path = "/props" if settings.protocol == "llama_cpp" else "/v1/models"
+        if self.metadata_cache is not None:
+            cache, ttl = self.metadata_cache
+            expires, limit = cache.get(settings.url, (0, 0))
+            if perf_counter() < expires:
+                if self.telemetry:
+                    self.telemetry({"metadata_hits": 1})
+                return limit
         if self.telemetry:
             self.telemetry({"metadata_path": path})
         with client.stream("GET", path) as response:
+            if self.telemetry:
+                self.telemetry({"http_status": response.status_code})
             response.raise_for_status()
             body = bytearray()
             for chunk in response.iter_bytes():
@@ -349,7 +372,10 @@ class QwenClient:
             limit = models[0].get("max_model_len") if len(models) == 1 else None
         if type(limit) is not int or limit <= 0:
             raise QwenInvalidOutput("Server did not advertise context for the selected model")
-        return min(limit, settings.context_tokens)
+        limit = min(limit, settings.context_tokens)
+        if self.metadata_cache is not None:
+            cache[settings.url] = perf_counter() + ttl, limit
+        return limit
 
     def _prompt_tokens(self, post, template):
         settings = self.settings
@@ -629,6 +655,8 @@ class QwenClient:
                             raise QwenResponseError("Некорректный формат ответа API") from None
                         return _generated_response(content, response_type, emit)
                     except httpx.HTTPStatusError as exc:
+                        if self.telemetry:
+                            self.telemetry({"transport_error": type(exc).__name__})
                         status = exc.response.status_code
                         if generating and (
                             status in {408, 504} or (status == 502 and retries == 0)
@@ -639,10 +667,12 @@ class QwenClient:
                         if status not in {408, 429} and status < 500:
                             raise QwenInvalidOutput("Qwen rejected the request") from None
                     except httpx.RequestError as exc:
+                        if self.telemetry:
+                            self.telemetry({"transport_error": type(exc).__name__})
                         # After a read/write disconnect generation may still be running.
                         # Do not submit a second copy automatically in that case.
                         if generating and not isinstance(
-                            exc, (httpx.ConnectError, httpx.ConnectTimeout)
+                            exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
                         ):
                             raise GenerationUncertain(
                                 "Qwen generation interrupted; retry the job"

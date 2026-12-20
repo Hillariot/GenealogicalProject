@@ -26,7 +26,7 @@ from genealogy_extraction.semantic import (
 )
 from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
 from genealogy_extraction.semantic_grounding import SourceLexicon, paragraphs, sentences
-from genealogy_extraction.semantic_pool import BudgetExceeded, PoolClient
+from genealogy_extraction.semantic_pool import BudgetExceeded, MalformedWindow, PoolClient
 
 
 def diagnostics():
@@ -79,6 +79,7 @@ class Journal:
         self.ttl = pool.config.checkpoint_ttl
         self.owner = uuid4().hex
         digest = sha256(request.model_dump_json().encode())
+        pool.document = digest.hexdigest()
         digest.update(pool.settings.model_dump_json().encode())
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
@@ -150,6 +151,7 @@ class Page:
                 "",
                 None,
                 SemanticResponse,
+                window=[w.start, w.end],
                 retries=0,
                 wire_messages=[{"role": "user", "content": PROMPT + source}],
                 max_output_tokens=None
@@ -160,6 +162,8 @@ class Page:
             return "context_limit"
         except QwenGenerationLimit:
             return "generation_limit"
+        except MalformedWindow:
+            return "repeated_invalid_output"
         except QwenInvalidOutput:
             return "invalid_output"
         except BudgetExceeded:
@@ -182,7 +186,8 @@ class Page:
             self.states[w] = value
             return
         if (
-            value in ("context_limit", "generation_limit", "source_size")
+            value in ("context_limit", "generation_limit", "source_size", "repeated_invalid_output")
+            and self.pool.totals["generation_calls"] < self.pool.config.max_calls
             and self.splits < self.pool.config.max_calls
             and (parts := w.split(self.text))
         ):
@@ -193,6 +198,8 @@ class Page:
             self.ordered.insert(i + 1, parts[1])
             self.todo.extendleft(reversed(parts))
             return
+        if value == "repeated_invalid_output":
+            value = "invalid_output"
         self.done[w] = (
             self.worker.window_review(self.request, w, reason=value),
             {},
@@ -240,7 +247,17 @@ class Page:
             prepared = window_grounding(
                 self.request, state, self.pool.check_cancelled, self.lexicon
             )
-            stage(self.stats, "grounding", elapsed=perf_counter() - started)
+            stage(
+                self.stats,
+                "grounding",
+                elapsed=max(
+                    0,
+                    perf_counter()
+                    - started
+                    - prepared[0].identity_seconds
+                    - prepared[0].normalization_seconds,
+                ),
+            )
             demand = sum(
                 reviewable(issue) and i not in state.checked for i, issue in enumerate(prepared[2])
             )
@@ -313,6 +330,7 @@ class Page:
 
         models = sorted({p.model for p in self.pool.config.endpoints})
         result.diagnostics.requested_model = models[0] if len(models) == 1 else "semantic-pool"
+        result.diagnostics.semantic_seconds = perf_counter() - self.pool.start
         return result
 
     def publish(self):
@@ -358,6 +376,15 @@ class Page:
             return result
         except TimeoutError:
             self.pool.cancel()
+            self.pool.stopped.set()
+            for w in set(self.ordered) | set(self.todo) | {w for w, _ in self.pending.values()}:
+                if w not in self.states and w not in self.done:
+                    self.done[w] = (
+                        self.worker.window_review(self.request, w, reason="timeout"),
+                        {},
+                        {},
+                        diagnostics(),
+                    )
             result = self.snapshot()
             result.limitations.append("Semantic page checkpoint: timeout")
             return result

@@ -2,6 +2,7 @@
 
 import time
 from collections import Counter
+from hashlib import sha256
 from math import isfinite
 from threading import Event, Lock
 
@@ -9,6 +10,7 @@ from genealogy_extraction.qwen import (
     GenerationUncertain,
     QwenClient,
     QwenContextExceeded,
+    QwenGenerationLimit,
     QwenInvalidOutput,
     QwenSettings,
     QwenUnavailable,
@@ -16,9 +18,42 @@ from genealogy_extraction.qwen import (
 from genealogy_extraction.review_runtime import ReviewLimitReached
 from genealogy_extraction.semantic_queue import Admission, Store
 
+ADDITIVE = {
+    "generation_calls",
+    "token_reservation",
+    "generation_seconds",
+    "preflight_seconds",
+    "parse_seconds",
+    "validation_seconds",
+    "prompt_tokens",
+    "completion_tokens",
+    "metadata_hits",
+}
+
+
+def aggregate(counter, event):
+    for key, value in event.items():
+        if type(value) not in (float, int) or not isfinite(value) or value < 0:
+            continue
+        if key in ADDITIVE:
+            counter[key] += value
+        elif key in ("context_limit", "preflight_tokens"):
+            counter[key] = value
+            if key == "preflight_tokens":
+                counter["peak_preflight_tokens"] = max(value, counter["peak_preflight_tokens"])
+
+
+def end_stage(trace, now):
+    if "since" in trace:
+        trace["durations"][trace["stage"]] = now - trace.pop("since")
+
 
 class BudgetExceeded(QwenUnavailable):
     pass
+
+
+class MalformedWindow(QwenInvalidOutput):
+    """Multiple completed generations failed response validation."""
 
 
 class PoolClient:
@@ -40,6 +75,10 @@ class PoolClient:
         self.served = set()
         self.generating = 0
         self.max_generating = 0
+        self.metadata = {}
+        self.attempts = []
+        self.inflight = {}
+        self.document = ""
 
     def check_cancelled(self):
         self.cancel()
@@ -58,6 +97,11 @@ class PoolClient:
     def call(self, role, args, kwargs):
         previous = set()
         callback = kwargs.pop("telemetry", None)
+        window = kwargs.pop("window", None)
+        operation = sha256(
+            repr((self.document, role, window, args, kwargs.get("wire_messages"))).encode()
+        ).hexdigest()
+        last = reason = None
         # Charge the parent Reviewer only after the combined page budget admits
         # this physical generation. Keep the client's review-mode preflight.
         reserve = kwargs.get("reserve")
@@ -67,22 +111,71 @@ class PoolClient:
             kwargs["retries"] = 0
         for attempt in range(self.config.retries + 1):
             self.check_cancelled()
+            if attempt:
+                # Do not wait for cooldown/probe when we cannot send again.
+                with self.lock:
+                    if (
+                        self.totals["generation_calls"] >= self.config.max_calls
+                        or self.totals["token_reservation"] >= self.config.max_tokens
+                    ):
+                        raise BudgetExceeded("Semantic generation budget exhausted")
+                previous.add(last)
+                if len(previous) == len(self.metrics):
+                    previous = {last}
             queued = time.perf_counter()
-            host, ticket = self.queue.acquire(role, previous)
+            host, ticket = self.queue.acquire(role, previous, operation)
             profile = self.queue.profiles[host]
             started = time.perf_counter()
             metrics = self.metrics[host]
             failed = uncertain = sent = False
+            trace = dict(
+                endpoint="endpoint_" + str(list(self.metrics).index(host)),
+                role=role,
+                window=window,
+                attempt=attempt + 1,
+                retry_reason=reason,
+                stage="admission",
+                durations={},
+                generation="not_started",
+                outcome="interrupted",
+            )
             with self.lock:
+                self.inflight[host] = (started, role, window, attempt + 1)
                 metrics["wait_seconds"] += started - queued
                 metrics[role + "_tasks"] += 1
                 metrics["retries"] += int(attempt > 0)
-                metrics["switches"] += int(bool(previous) and host not in previous)
+                metrics["switches"] += int(last is not None and host != last)
+                last = host
                 self.active += 1
                 self.peak = max(self.peak, self.active)
 
-            def observe(event, host=host, ticket=ticket, metrics=metrics, profile=profile):
+            def observe(
+                event, host=host, ticket=ticket, metrics=metrics, profile=profile, trace=trace
+            ):
                 nonlocal sent
+                if "preflight_seconds" in event:
+                    trace["preflight_seconds"] = event["preflight_seconds"]
+                path = event.get("path") or event.get("metadata_path")
+                if path or "preflight_tokens" in event or "generation_seconds" in event:
+                    now = time.perf_counter()
+                    end_stage(trace, now)
+                    if path:
+                        trace.update(stage=path, since=now)
+                        trace.pop("http_status", None)
+                if "http_status" in event:
+                    trace["http_status"] = event["http_status"]
+                    trace.setdefault("statuses", {})[trace["stage"]] = event["http_status"]
+                if event.get("response_complete"):
+                    trace["response_complete"] = True
+                if "transport_error" in event:
+                    trace["exception"] = event["transport_error"]
+                for key, name in (
+                    ("parse_seconds", "parsing"),
+                    ("validation_seconds", "schema_validation"),
+                ):
+                    if key in event:
+                        trace["stage"] = name
+                        trace["durations"][name] = event[key]
                 if event.get("generation_calls"):
                     self.check_cancelled()
                     self.queue.fence(host, ticket)
@@ -98,14 +191,16 @@ class PoolClient:
                             reserve()
                         metrics[role + "_calls"] += 1
                         sent = True
+                        trace["generation"] = "submitted"
                         self.generating += 1
                         self.max_generating = max(self.max_generating, self.generating)
                     if "generation_seconds" in event:
                         self.generating -= 1
-                    for key, value in event.items():
-                        if type(value) in (float, int) and isfinite(value) and value >= 0:
-                            self.totals[key] += value
-                            metrics[key] += value
+                        trace["generation"] = (
+                            "returned" if trace.get("http_status") == 200 else "failed"
+                        )
+                    aggregate(self.totals, event)
+                    aggregate(metrics, event)
                     if event.get("served_model") == profile.model:
                         self.served.add(profile.model)
                 if callback:
@@ -120,35 +215,70 @@ class PoolClient:
                 client = QwenClient(
                     QwenSettings(**values, retries=0), transport=self.transport, telemetry=observe
                 )
+                client.drain_generation = True
+                if self.config.metadata_ttl_seconds:
+                    client.metadata_cache = self.metadata, self.config.metadata_ttl_seconds
                 invoke = client.complete_review if role == "review" else client.complete
                 result = invoke(*args, **kwargs, telemetry=None, cancelled=self.check_cancelled)
                 self.check_cancelled()
+                trace["outcome"] = "success"
                 return result
             except ReviewLimitReached:
+                trace["outcome"] = "review_limit"
                 if attempt:
                     raise QwenUnavailable("Retry needs additional review budget") from None
                 raise
             except BudgetExceeded:
+                trace["outcome"] = "window_limit"
                 with self.lock:
                     metrics["budget_rejections"] += 1
                 raise
             except TimeoutError:
+                trace["outcome"] = "timeout"
                 failed = True
-                uncertain = sent
+                uncertain = sent and not trace.get("response_complete")
                 raise
             except QwenUnavailable as exc:
                 failed = True
                 uncertain = isinstance(exc, GenerationUncertain)
-                previous.add(host)
+                trace.setdefault("exception", type(exc).__name__)
+                reason = trace["outcome"] = "uncertain" if uncertain else "unavailable"
+                self.metadata.pop(profile.url, None)
                 if attempt == self.config.retries:
                     raise
-            except (QwenInvalidOutput, QwenContextExceeded):
+            except (QwenInvalidOutput, QwenContextExceeded) as exc:
+                trace.setdefault("exception", type(exc).__name__)
+                reason = trace["outcome"] = (
+                    "context_limit"
+                    if isinstance(exc, QwenContextExceeded)
+                    else "generation_limit"
+                    if isinstance(exc, QwenGenerationLimit)
+                    else "invalid_output"
+                )
                 with self.lock:
                     metrics["rejected"] += 1
-                raise
+                if (
+                    role != "extract"
+                    or reason != "invalid_output"
+                    or trace.get("http_status", 0) >= 400
+                ):
+                    raise
+                if attempt == self.config.retries:
+                    if sent and attempt and trace["retry_reason"] == "invalid_output":
+                        raise MalformedWindow("Repeated invalid generation") from None
+                    raise
             finally:
+                end_stage(trace, time.perf_counter())
+                if uncertain:
+                    trace["generation"] = "uncertain"
                 with self.lock:
                     duration = time.perf_counter() - started
+                    del self.inflight[host]
+                    trace["seconds"] = duration
+                    if "preflight_seconds" not in trace and trace["durations"]:
+                        trace["preflight_seconds"] = duration
+                        metrics["preflight_seconds"] += duration
+                        self.totals["preflight_seconds"] += duration
                     metrics["execution_seconds"] += duration
                     metrics[role + "_seconds"] += duration
                     metrics["errors"] += int(failed)
@@ -156,27 +286,52 @@ class PoolClient:
                     self.active -= 1
                 owned = self.queue.release(host, ticket, failed, uncertain)
                 if not owned:
+                    trace["outcome"] = "ownership_lost"
+                    if sent:
+                        trace["generation"] = "untrusted"
+                with self.lock:
+                    self.attempts.append(trace)
+                if not owned:
                     raise QwenUnavailable("Lost endpoint ownership")
 
     def report(self, diagnostics):
         states = self.queue.status()
-        elapsed = max(time.perf_counter() - self.start, 1e-9)
         with self.lock:
-            busy = sum(m["execution_seconds"] for m in self.metrics.values())
+            now = time.perf_counter()
+            elapsed = max(now - self.start, 1e-9)
+            metrics = {host: m.copy() for host, m in self.metrics.items()}
+            diagnostics.semantic_attempts = self.attempts.copy()
+            for host, (started, role, window, number) in self.inflight.items():
+                metrics[host]["execution_seconds"] += now - started
+                metrics[host][role + "_seconds"] += now - started
+                diagnostics.semantic_attempts.append(
+                    dict(
+                        endpoint="endpoint_" + str(list(metrics).index(host)),
+                        role=role,
+                        window=window,
+                        attempt=number,
+                        outcome="in_progress",
+                        seconds=now - started,
+                    )
+                )
+            busy = sum(m["execution_seconds"] for m in metrics.values())
             diagnostics.semantic_stages["scheduler"] = dict(
                 instances=len(self.metrics),
                 peak_parallelism=self.max_generating,
                 peak_allocated=self.peak,
                 utilization=busy / (len(self.metrics) * elapsed),
+                execution_seconds=busy,
+                generation_seconds=self.totals["generation_seconds"],
+                preflight_seconds=self.totals["preflight_seconds"],
                 seconds=elapsed,
                 reserved_tokens=self.totals["token_reservation"],
             )
             diagnostics.semantic_stages.setdefault("primary", {})["seconds"] = sum(
-                m["execution_seconds"] - m["review_seconds"] for m in self.metrics.values()
+                m["execution_seconds"] - m["review_seconds"] for m in metrics.values()
             )
             for step in ("parse", "validation"):
                 diagnostics.semantic_stages[step] = dict(seconds=self.totals[step + "_seconds"])
-            for index, (host, m) in enumerate(self.metrics.items()):
+            for index, (host, m) in enumerate(metrics.items()):
                 diagnostics.semantic_stages[f"endpoint_{index}"] = dict(
                     m, **states[host], utilization=m["execution_seconds"] / elapsed
                 )

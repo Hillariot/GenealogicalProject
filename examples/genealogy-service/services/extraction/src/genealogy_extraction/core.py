@@ -241,6 +241,7 @@ class NLPDiagnostics(Model):
     effective_mode: Literal["semantic", "standard", "hybrid"] | None = None
     fallback_reason: str | None = None
     semantic_decisions: list[dict[str, JsonValue]] | None = None
+    semantic_attempts: list[dict[str, JsonValue]] | None = None
     semantic_stages: dict[str, dict[str, int | float]] | None = None
     semantic_seconds: float | None = None
     semantic_covered_chars: int | None = None
@@ -252,6 +253,7 @@ class NLPDiagnostics(Model):
             "effective_mode",
             "fallback_reason",
             "semantic_decisions",
+            "semantic_attempts",
             "semantic_stages",
             "semantic_seconds",
             "semantic_covered_chars",
