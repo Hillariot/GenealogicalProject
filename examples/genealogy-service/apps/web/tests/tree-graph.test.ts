@@ -108,3 +108,33 @@ it('handles a 1000-generation chain and windows without losing the original grap
   expect(window.nodes.some((n) => n.endpoint === 'm999')).toBe(true);
   expect(graph.edges).toHaveLength(999);
 });
+
+it('keeps children of different marriages and independent contradiction flags without treating confidence as review', () => {
+  const rows = [
+    relation('marriage-a', 'p', 's1', {
+      type: 'spouse',
+      direction: 'symmetric',
+      status: 'confirmed',
+      confidence_percent: null,
+    }),
+    relation('marriage-b', 'p', 's2', {
+      type: 'spouse',
+      direction: 'symmetric',
+      status: 'confirmed',
+      confidence_percent: null,
+    }),
+    relation('child-a', 'p', 'c1', { confidence_percent: 99, evidence: [{ contradictory: true }] }),
+    relation('mother-a', 's1', 'c1'),
+    relation('child-b', 'p', 'c2'),
+    relation('mother-b', 's2', 'c2'),
+  ];
+  const graph = buildGraph(rows, options);
+  expect(graph.nodes).toHaveLength(5);
+  expect(graph.edges).toHaveLength(6);
+  expect(graph.edges.find((edge) => edge.relationId === 'child-a')).toMatchObject({
+    status: 'proposed',
+    contradictory: true,
+    conflict: false,
+    confidence: 99,
+  });
+});

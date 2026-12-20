@@ -107,7 +107,7 @@ it('uses the restored viewer session for both searches with CSRF', async () => {
   expect(await screen.findByText('Петровъ Иванъ')).toBeVisible();
   await userEvent.click(screen.getByRole('link', { name: /Каталог персон/ }));
   await userEvent.click(await screen.findByRole('link', { name: 'Генеалогический поиск' }));
-  await userEvent.type(screen.getByLabelText('ФИО для сопоставления'), 'Петров Иван');
+  await userEvent.type(screen.getByLabelText('Имя, фамилия или ФИО'), 'Петров Иван');
   await userEvent.click(screen.getByRole('button', { name: 'Найти соответствия' }));
   expect(await screen.findByText('Совпадения не найдены')).toBeVisible();
   for (const endpoint of ['/archive-search', '/matches/search']) {

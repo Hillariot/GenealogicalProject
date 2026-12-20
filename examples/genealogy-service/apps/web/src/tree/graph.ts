@@ -1,21 +1,22 @@
 import type { Relation } from '../api/types';
 
-export const typeLabels: Record<string, string> = {
-  parent: 'Родитель → ребёнок',
-  adoptive_parent: 'Приёмный родитель → ребёнок',
-  spouse: 'Супруги',
-  sibling: 'Братья / сёстры',
-};
-export const statusLabels = {
-  confirmed: 'Подтверждено',
-  proposed: 'Предположение',
-  rejected: 'Отклонено',
-};
+import type { MentionCard } from '../api/types';
+import {
+  relationTypes,
+  relationStatuses,
+  participantLabel,
+  hasContradictions,
+} from '../relationships/presentation';
+import { personName, factValues } from '../persons/catalogue';
+export const typeLabels: Record<string, string> = relationTypes;
+export const statusLabels = relationStatuses;
 export type TreeNode = {
   id: string;
   endpoint: string | null;
   label: string;
   missing: boolean;
+  summary?: string;
+  central?: boolean;
   x: number;
   y: number;
   level: number;
@@ -30,6 +31,8 @@ export type TreeEdge = {
   stale: boolean;
   directed: boolean;
   conflict: boolean;
+  contradictory: boolean;
+  confidence: number | null;
 };
 export type TreeGraph = {
   nodes: TreeNode[];
@@ -37,14 +40,15 @@ export type TreeGraph = {
   conflicts: number;
   missing: number;
 };
-export type TreeOptions = { proposed: boolean; rejected: boolean };
-function endpointLabel(row: Relation, side: 'subject' | 'object') {
-  const value = row.result[side];
-  if (value && typeof value === 'object' && 'label' in value && typeof value.label === 'string')
-    return value.label;
-  return '';
-}
-
+export type TreeOptions = {
+  proposed: boolean;
+  rejected: boolean;
+  lowConfidence?: boolean;
+  threshold?: number;
+  center?: MentionCard;
+  detail?: MentionCard;
+  people?: MentionCard[];
+};
 // This is a display projection only. Identity, direction and parallel hypotheses are preserved.
 export function buildGraph(rows: Relation[], options: TreeOptions): TreeGraph {
   const nodes = new Map<string, TreeNode>();
@@ -53,7 +57,11 @@ export function buildGraph(rows: Relation[], options: TreeOptions): TreeGraph {
   for (const row of rows) {
     if (
       seen.has(row.id) ||
-      (row.status === 'proposed' && !options.proposed) ||
+      (row.status === 'proposed' &&
+        (!options.proposed ||
+          (options.lowConfidence === false &&
+            row.confidence_percent !== null &&
+            row.confidence_percent < (options.threshold ?? 35)))) ||
       (row.status === 'rejected' && !options.rejected)
     )
       continue;
@@ -66,19 +74,19 @@ export function buildGraph(rows: Relation[], options: TreeOptions): TreeGraph {
     ).map(([key, side]) => {
       const endpoint = row[key]?.trim() ? row[key] : null;
       const id = endpoint === null ? `missing:${row.id}:${side}` : `n:${endpoint}`;
-      const label = endpointLabel(row, side);
+      const label = participantLabel(row, side === 'subject' ? 'source' : 'target');
       const previous = nodes.get(id);
       if (!previous)
         nodes.set(id, {
           id,
           endpoint,
-          label: label || endpoint || 'Участник не указан',
+          label: label || 'Имя не указано',
           missing: endpoint === null,
           x: 0,
           y: 0,
           level: 0,
         });
-      else if (label && previous.label === endpoint) previous.label = label;
+      else if (label && previous.label === 'Имя не указано') previous.label = label;
       return id;
     });
     edges.push({
@@ -91,7 +99,32 @@ export function buildGraph(rows: Relation[], options: TreeOptions): TreeGraph {
       stale: row.freshness === 'stale' || row.reviewed_evidence_current === false,
       directed: row.direction !== 'symmetric',
       conflict: false,
+      contradictory: hasContradictions(row),
+      confidence: row.confidence_percent,
     });
+  }
+
+  for (const person of [...(options.people || []), options.center, options.detail]) {
+    if (!person) continue;
+    const id = 'n:' + person.mention_id;
+    let node = nodes.get(id);
+    if (!node && person === options.center) {
+      node = {
+        id,
+        endpoint: person.mention_id,
+        label: personName(person),
+        missing: false,
+        x: 0,
+        y: 0,
+        level: 0,
+      };
+      nodes.set(id, node);
+    }
+    if (node) {
+      node.label = personName(person);
+      node.summary = factValues(person, ['birth_date', 'death_date', 'birth_place', 'residence']);
+      node.central = person.mention_id === options.center?.mention_id;
+    }
   }
 
   // Spouses and siblings occupy the same display generation. Rejected edges never constrain layout.
@@ -189,7 +222,7 @@ export function buildGraph(rows: Relation[], options: TreeOptions): TreeGraph {
     for (const node of members) {
       const column = columns.get(node.level) || 0;
       node.x = column * 220;
-      node.y = node.level * 150;
+      node.y = node.level * 210;
       columns.set(node.level, column + 1);
     }
   }

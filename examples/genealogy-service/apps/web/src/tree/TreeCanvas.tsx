@@ -6,12 +6,14 @@ import { createTreeRenderer, graphElements } from './renderer';
 export function TreeCanvas({
   graph,
   selected,
+  central,
   focusRequest,
   onSelect,
   onEdge,
 }: {
   graph: TreeGraph;
   selected: string | null;
+  central: string;
   focusRequest: number;
   onSelect: (id: string) => void;
   onEdge: (id: string) => void;
@@ -34,7 +36,18 @@ export function TreeCanvas({
       );
       engine.current = cy;
       if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver(() => cy.resize());
+        let previous = { width: cy.width(), height: cy.height() };
+        observer = new ResizeObserver(() => {
+          const pan = cy.pan();
+          cy.resize();
+          const next = { width: cy.width(), height: cy.height() };
+          if (previous.width && previous.height)
+            cy.pan({
+              x: pan.x + (next.width - previous.width) / 2,
+              y: pan.y + (next.height - previous.height) / 2,
+            });
+          previous = next;
+        });
         observer.observe(container.current!);
       }
     } catch {
@@ -48,18 +61,24 @@ export function TreeCanvas({
     };
   }, []);
   useEffect(() => {
+    initialized.current = false;
+  }, [central]);
+  useEffect(() => {
     const cy = engine.current;
     if (!cy) return;
-    // Keep the viewport during refreshes and filters. No physics simulation or animated relayout.
+    // Keep the viewport during display filters and name enrichment; a new tree fits once.
     cy.batch(() => {
       cy.elements().remove();
       cy.add(graphElements(graph));
     });
     if (!initialized.current && graph.nodes.length) {
-      cy.fit(undefined, 35);
+      if (graph.nodes.length > 40 && cy.getElementById(central).length) {
+        cy.zoom(1);
+        cy.center(cy.getElementById(central));
+      } else cy.fit(undefined, 35);
       initialized.current = true;
     }
-  }, [graph]);
+  }, [graph, central]);
   useEffect(() => {
     const cy = engine.current;
     if (!cy) return;
@@ -68,18 +87,17 @@ export function TreeCanvas({
     if (selected) {
       const node = cy.getElementById(selected);
       node.select();
-      cy.elements().difference(node.closedNeighborhood()).addClass('tree-muted');
     }
   }, [graph, selected]);
   useEffect(() => {
     const cy = engine.current;
-    if (!cy || !selected) return;
+    if (!cy || !selected || !focusRequest) return;
     const node = cy.getElementById(selected);
     if (node.length) {
       cy.zoom(1);
       cy.center(node);
     }
-  }, [selected, focusRequest]);
+  }, [focusRequest]);
   function zoom(factor: number) {
     const cy = engine.current;
     if (cy)
@@ -98,6 +116,18 @@ export function TreeCanvas({
           −
         </button>
         <button onClick={() => engine.current?.fit(undefined, 35)}>Вписать дерево</button>
+        <button
+          onClick={() => {
+            const cy = engine.current;
+            if (cy) {
+              onSelect(central);
+              cy.zoom(1);
+              cy.center(cy.getElementById(central));
+            }
+          }}
+        >
+          К центральной персоне
+        </button>
         <button
           onClick={() => engine.current?.panBy({ x: 100, y: 0 })}
           aria-label="Переместить дерево вправо"
@@ -125,6 +155,30 @@ export function TreeCanvas({
       </div>
       <div
         ref={container}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          const cy = engine.current;
+          if (!cy) return;
+          const delta: Record<string, { x: number; y: number }> = {
+            ArrowRight: { x: 100, y: 0 },
+            ArrowLeft: { x: -100, y: 0 },
+            ArrowDown: { x: 0, y: 100 },
+            ArrowUp: { x: 0, y: -100 },
+          };
+          if (delta[event.key]) {
+            event.preventDefault();
+            cy.panBy(delta[event.key]);
+          } else if (event.key === '+' || event.key === '=') {
+            event.preventDefault();
+            zoom(1.4);
+          } else if (event.key === '-') {
+            event.preventDefault();
+            zoom(1 / 1.4);
+          } else if (event.key === 'Home') {
+            event.preventDefault();
+            cy.fit(undefined, 35);
+          }
+        }}
         className="tree-canvas"
         role="img"
         aria-label={`Генеалогический граф: ${graph.nodes.length} участников, ${graph.edges.length} связей`}
@@ -132,8 +186,9 @@ export function TreeCanvas({
       />
       {error && <p role="alert">{error}</p>}
       <p id="tree-help" className="muted">
-        Колесо мыши или жест — масштаб; перетаскивание фона — перемещение. Выберите узел или
-        участника в списке. Стрелки на связях направлены от родителя к ребёнку.
+        Клавиатура: стрелки — перемещение, +/− — масштаб, Home — вписать дерево. Колесо мыши или
+        жест — масштаб; перетаскивание фона — перемещение. Выберите узел или участника в списке.
+        Стрелки на связях направлены от родителя к ребёнку.
       </p>
     </section>
   );

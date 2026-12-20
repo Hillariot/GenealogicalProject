@@ -124,7 +124,9 @@ async def transition(root: Path, job_id: str, state: str) -> None:
         await db.close()
 
 
-async def seed_ocr(root: Path, document_id: str, relationships=False) -> list[str]:
+async def seed_ocr(
+    root: Path, document_id: str, relationships=False, synthetic_text: str | None = None
+) -> list[str]:
     """Synthetic OCR fixtures, followed by the existing baseline extractor. No OCR model runs."""
     from genealogy_api.models import ArchiveReference, Document, DocumentPage, StoredFile
     from genealogy_api.services.results import ResultService, stable_id
@@ -194,6 +196,8 @@ async def seed_ocr(root: Path, document_id: str, relationships=False) -> list[st
             )
             if relationships:
                 text = "Петров Иван Петрович — сын Петров Петр Иванович."
+            if synthetic_text is not None:
+                text = synthetic_text
             status = "success" if number == 1 else "partial"
 
             def executor(sample, image_root, config, weights, text=text, status=status):
@@ -393,6 +397,7 @@ def main() -> None:
     parser.add_argument("--job")
     parser.add_argument("--seed-ocr")
     parser.add_argument("--seed-relationships")
+    parser.add_argument("--seed-tree")
     parser.add_argument("--cleanup", action="store_true")
     parser.add_argument("--extract-job")
     parser.add_argument("--state", choices=["running", "completed", "failed"])
@@ -411,6 +416,12 @@ def main() -> None:
                     connection.execute(text('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE'))
             finally:
                 engine.dispose()
+        return
+    if args.seed_tree:
+        from tree_seed import seed
+
+        result = asyncio.run(seed(root, args.seed_tree), loop_factory=asyncio.SelectorEventLoop)
+        print(json.dumps(result), flush=True)
         return
     if args.seed_relationships:
         ids = asyncio.run(

@@ -1,112 +1,29 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
-import type { ManualRelation, MentionCard, MentionList, Relation } from '../api/types';
+import type { ManualRelation, MentionCard, Relation } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { useDraftGuard } from '../navigation/DraftGuard';
-import { relationTypes } from '../pages/Relationships';
-import { ErrorBox } from './common';
+import { relationTypes, participantTitles } from '../relationships/presentation';
+import { PersonPicker, personSourceLabel, usePersonDocuments } from '../persons/PersonPicker';
+import { ArchiveLine, ErrorBox } from './common';
 
-function MentionPicker({
-  title,
-  value,
-  onChange,
-  generation,
+export function ManualRelationshipForm({
+  onSaved,
+  openRequest = 0,
 }: {
-  title: string;
-  value: MentionCard | null;
-  onChange: (value: MentionCard) => void;
-  generation: number;
+  onSaved: () => void;
+  openRequest?: number;
 }) {
-  const [q, setQ] = useState('');
-  const [offset, setOffset] = useState(0);
-  const [data, setData] = useState<MentionList | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    setData(null);
-    setError('');
-    const timer = setTimeout(() => {
-      void api
-        .mentions(q, offset, controller.signal)
-        .then((value) => {
-          if (!controller.signal.aborted) setData(value);
-        })
-        .catch((error) => {
-          if (!isAbort(error)) setError(errorText(error));
-        });
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q, offset, generation]);
-  return (
-    <fieldset>
-      <legend>{title}</legend>
-      <label>
-        Поиск упоминания
-        <input
-          maxLength={200}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setOffset(0);
-          }}
-        />
-      </label>
-      {value && (
-        <p>
-          Выбрано: {value.record.record.mention.name.value || 'Имя неизвестно'} · {value.mention_id}
-        </p>
-      )}
-      {error && <ErrorBox message={error} />}
-      {data && (
-        <>
-          <label>
-            Упоминание
-            <select
-              aria-label={title}
-              value={
-                data.items.some((item) => item.mention_id === value?.mention_id)
-                  ? value?.mention_id
-                  : ''
-              }
-              onChange={(e) => {
-                const card = data.items.find((item) => item.mention_id === e.target.value);
-                if (card) onChange(card);
-              }}
-            >
-              <option value="">Выберите запись</option>
-              {data.items.map((item) => (
-                <option key={item.mention_id} value={item.mention_id}>
-                  {item.record.record.mention.name.value || 'Имя неизвестно'} · {item.document_id} ·{' '}
-                  {item.mention_id}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            disabled={!offset}
-            onClick={() => setOffset(Math.max(0, offset - 20))}
-          >
-            Назад по упоминаниям
-          </button>
-          <button
-            type="button"
-            disabled={offset + 20 >= data.total || offset >= 10000}
-            onClick={() => setOffset(offset + 20)}
-          >
-            Ещё упоминания
-          </button>
-        </>
-      )}
-    </fieldset>
-  );
-}
-export function ManualRelationshipForm({ onSaved }: { onSaved: () => void }) {
   const { user } = useAuth();
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (openRequest && disclosure.current) {
+      disclosure.current.open = true;
+      disclosure.current.querySelector('summary')?.focus();
+      disclosure.current.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    }
+  }, [openRequest]);
   const guard = useDraftGuard();
   const [a, setA] = useState<MentionCard | null>(null);
   const [b, setB] = useState<MentionCard | null>(null);
@@ -127,9 +44,18 @@ export function ManualRelationshipForm({ onSaved }: { onSaved: () => void }) {
   const [generation, setGeneration] = useState(0);
   const [cursor, setCursor] = useState('');
   const [indexNotice, setIndexNotice] = useState('');
+  const [advanced, setAdvanced] = useState(false);
+  const [validation, setValidation] = useState(0);
+  const invalid = useRef<HTMLElement | null>(null);
   const lock = useRef(false);
   const request = useRef<AbortController | null>(null);
   const pending = useRef<{ content: string; id: string } | null>(null);
+  const selected = [a, b].filter((row): row is MentionCard => !!row);
+  const sources = usePersonDocuments(selected);
+  const documents = sources.data?.documents || {};
+  const sourceRows = [...new Map(selected.map((row) => [row.page_id, row])).values()];
+  const sourceRow = sourceRows.find((row) => row.page_id === source);
+  const titles = participantTitles(kind);
   const dirty = !!(
     a ||
     b ||
@@ -140,7 +66,8 @@ export function ManualRelationshipForm({ onSaved }: { onSaved: () => void }) {
     source ||
     kind !== 'parent' ||
     parentage !== 'unknown' ||
-    adoption !== 'unspecified'
+    adoption !== 'unspecified' ||
+    precision !== 'exact'
   );
   useEffect(() => {
     guard.track('manual-relationship', dirty);
@@ -153,6 +80,9 @@ export function ManualRelationshipForm({ onSaved }: { onSaved: () => void }) {
     [guard.track],
   );
   useEffect(() => {
+    invalid.current?.focus();
+  }, [validation]);
+  function clear() {
     setA(null);
     setB(null);
     setAssertion('');
@@ -163,6 +93,10 @@ export function ManualRelationshipForm({ onSaved }: { onSaved: () => void }) {
     setKind('parent');
     setParentage('unknown');
     setAdoption('unspecified');
+    setPrecision('exact');
+  }
+  useEffect(() => {
+    clear();
   }, [guard.discardRevision]);
   async function index() {
     if (lock.current || user?.role !== 'researcher') return;
@@ -175,8 +109,8 @@ export function ManualRelationshipForm({ onSaved }: { onSaved: () => void }) {
       setCursor(result.next_after_page_id || '');
       setIndexNotice(
         result.complete
-          ? 'Индекс упоминаний обновлён. Автоматические отношения не вычислялись.'
-          : 'Обработано 50 страниц. Нажмите ещё раз для следующих страниц.',
+          ? 'Список людей обновлён. Автоматические связи не пересчитывались.'
+          : 'Добавлены сведения с 50 страниц. Продолжите обновление списка для следующих страниц.',
       );
       setGeneration((value) => value + 1);
     } catch (error) {
@@ -186,17 +120,58 @@ export function ManualRelationshipForm({ onSaved }: { onSaved: () => void }) {
       if (!request.current.signal.aborted) setBusy(false);
     }
   }
-  async function submit(event: FormEvent) {
+  function problem(message: string, field: HTMLElement | null, expand = false) {
+    setError(message);
+    invalid.current = field;
+    if (expand) setAdvanced(true);
+    setValidation((value) => value + 1);
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!a || !b || lock.current || user?.role !== 'researcher') return;
-    if (a.mention_id === b.mention_id) {
-      setError('Выберите два разных упоминания.');
+    if (lock.current || user?.role !== 'researcher') return;
+    setSaved(null);
+    const form = event.currentTarget;
+    if (!a || !b) {
+      problem(
+        'Выберите обоих участников из списка.',
+        form.querySelector(!a ? '#manual-subject-search' : '#manual-object-search'),
+      );
+      return;
+    }
+    if (a.mention_id === b.mention_id || (a.person_id && a.person_id === b.person_id)) {
+      problem(
+        'Выберите двух разных людей. Два упоминания одной установленной личности не создают связь человека с самим собой.',
+        form.querySelector('#manual-object-choice'),
+      );
+      return;
+    }
+    if (!a.current || !b.current) {
+      setError(
+        'Сведения выбранного человека устарели. Обновите список и выберите актуальную запись.',
+      );
+      return;
+    }
+    if (!assertion.trim()) {
+      problem(
+        'Укажите основание связи: что известно об отношении и откуда получены сведения.',
+        form.querySelector('#manual-assertion'),
+      );
+      return;
+    }
+    if (!form.checkValidity()) {
+      const field = form.querySelector<HTMLElement>(
+        'input:invalid, select:invalid, textarea:invalid',
+      );
+      problem(
+        'Проверьте заполнение полей. Для даты используйте год, год-месяц или год-месяц-день; для периода укажите обе границы.',
+        field,
+        !!field?.closest('#manual-advanced'),
+      );
       return;
     }
     lock.current = true;
     setBusy(true);
     setError('');
-    setSaved(null);
     request.current = new AbortController();
     const dated = kind === 'spouse' && !!period.trim();
     const body = {
@@ -236,23 +211,16 @@ export function ManualRelationshipForm({ onSaved }: { onSaved: () => void }) {
       setSaved(result);
       pending.current = null;
       guard.track('manual-relationship', false);
-      setA(null);
-      setB(null);
-      setAssertion('');
-      setComment('');
-      setPeriod('');
-      setEnd('');
-      setSource('');
-      setKind('parent');
-      setParentage('unknown');
-      setAdoption('unspecified');
+      clear();
       onSaved();
     } catch (error) {
       if (!isAbort(error))
         setError(
           error instanceof ApiError && error.status === 409
-            ? 'Данные изменились или такое ручное отношение уже существует. Обновите индекс и проверьте список. Введённые сведения сохранены в форме.'
-            : errorText(error),
+            ? 'Сведения изменились или такая связь уже существует. Обновите список и проверьте участников. Введённые сведения сохранены в форме.'
+            : error instanceof ApiError && error.status === 422
+              ? 'Не удалось сохранить связь. Проверьте участников, направление, даты и источник. Сервер не принял сведения; введённые значения сохранены.'
+              : errorText(error),
         );
     } finally {
       lock.current = false;
@@ -261,143 +229,236 @@ export function ManualRelationshipForm({ onSaved }: { onSaved: () => void }) {
   }
   if (user?.role !== 'researcher') return null;
   return (
-    <details className="panel relation-card">
-      <summary>Добавить отношение вручную</summary>
+    <details
+      ref={disclosure}
+      className="panel relation-card manual-relationship"
+      id="manual-relationship"
+    >
+      <summary>Добавить связь вручную</summary>
       <p>
-        Предварительное автоматическое предложение не требуется. Укажите два упоминания; направление
-        — от родителя к ребёнку.
+        Выберите две записи о людях и укажите, откуда известно об их родстве. Поля со знаком *
+        обязательны.
       </p>
-      <button type="button" disabled={busy} onClick={() => void index()}>
-        {cursor ? 'Индексировать следующие страницы' : 'Обновить индекс упоминаний'}
-      </button>
+      <div className="relation-actions">
+        <button type="button" disabled={busy} onClick={() => void index()}>
+          {cursor ? 'Продолжить обновление списка людей' : 'Обновить список людей'}
+        </button>
+      </div>
       {indexNotice && <p role="status">{indexNotice}</p>}
-      <form onSubmit={(event) => void submit(event)}>
-        <MentionPicker
-          title="Первый участник"
-          value={a}
-          onChange={(value) => {
-            setA(value);
-            setSource('');
-          }}
-          generation={generation}
-        />
-        <MentionPicker
-          title="Второй участник"
-          value={b}
-          onChange={(value) => {
-            setB(value);
-            setSource('');
-          }}
-          generation={generation}
-        />
-        <label>
-          Тип ручного отношения
-          <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-            {Object.entries(relationTypes).map(([key, value]) => (
-              <option key={key} value={key}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        {kind === 'parent' && (
+      <div className="relation-actions" role="group" aria-label="Режим добавления связи">
+        <button
+          type="button"
+          disabled={busy}
+          aria-pressed={!advanced}
+          onClick={() => setAdvanced(false)}
+        >
+          Простой режим
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          aria-pressed={advanced}
+          aria-controls="manual-advanced"
+          onClick={() => setAdvanced(true)}
+        >
+          Расширенный режим
+        </button>
+      </div>
+      {!advanced &&
+        (comment || period || parentage !== 'unknown' || adoption !== 'unspecified') && (
+          <p className="muted">
+            Дополнительные сведения сохранены и будут отправлены вместе со связью.
+          </p>
+        )}
+      <form
+        onSubmit={(event) => void submit(event)}
+        noValidate
+        aria-label="Добавление родственной связи"
+      >
+        <fieldset disabled={busy} className="manual-fields">
+          <legend className="visually-hidden">Сведения о связи</legend>
           <label>
-            Происхождение родительства
-            <select
-              value={parentage}
-              onChange={(e) => setParentage(e.target.value as typeof parentage)}
-            >
-              <option value="unknown">Не установлено</option>
-              <option value="biological">Явно биологическое</option>
+            Тип родственной связи *
+            <select value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>
+              {Object.entries(relationTypes).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
             </select>
           </label>
-        )}
-        {kind === 'adoptive_parent' && (
-          <label>
-            Основание усыновления
-            <select
-              value={adoption}
-              onChange={(e) => setAdoption(e.target.value as typeof adoption)}
-            >
-              <option value="unspecified">Не уточнено</option>
-              <option value="explicit_adoption">Явное усыновление</option>
-              <option value="foster_term">Термин «приёмный», без юридического вывода</option>
-            </select>
-          </label>
-        )}
-        <label>
-          {kind === 'spouse'
-            ? 'Дата брака / начало периода (YYYY, YYYY-MM, YYYY-MM-DD)'
-            : 'Дата/период исходной записи (сохраняется в комментарии)'}
-          <input
-            value={period}
-            maxLength={1000}
-            pattern={kind === 'spouse' ? '[0-9]{4}(-[0-9]{2})?(-[0-9]{2})?' : undefined}
-            onChange={(e) => setPeriod(e.target.value)}
-          />
-        </label>
-        {kind === 'spouse' && (
-          <>
-            <label>
-              Точность даты
-              <select
-                value={precision}
-                onChange={(e) => setPrecision(e.target.value as typeof precision)}
-              >
-                <option value="exact">Точно</option>
-                <option value="approximate">Приблизительно</option>
-                <option value="range">Период</option>
-              </select>
-            </label>
-            {precision === 'range' && (
-              <label>
-                Конец периода
-                <input
-                  required={!!period}
-                  pattern="[0-9]{4}(-[0-9]{2})?(-[0-9]{2})?"
-                  value={end}
-                  onChange={(e) => setEnd(e.target.value)}
-                />
-              </label>
-            )}
-          </>
-        )}
-        <label>
-          Утверждение / известный источник
+          <p className="muted">
+            {kind === 'parent' || kind === 'adoptive_parent'
+              ? 'Направление: от родителя к ребёнку. Выберите родителя первым.'
+              : 'Порядок участников не меняет смысл этой связи.'}
+          </p>
+          <div className="manual-participants">
+            <PersonPicker
+              id="manual-subject"
+              title={titles[0]}
+              value={a}
+              required
+              currentOnly
+              generation={generation}
+              onChange={(value) => {
+                setA(value);
+                if (source && source !== value?.page_id && source !== b?.page_id) setSource('');
+              }}
+            />
+            <PersonPicker
+              id="manual-object"
+              title={titles[1]}
+              value={b}
+              required
+              currentOnly
+              generation={generation}
+              onChange={(value) => {
+                setB(value);
+                if (source && source !== value?.page_id && source !== a?.page_id) setSource('');
+              }}
+            />
+          </div>
+          <label htmlFor="manual-assertion">Основание связи / известный источник *</label>
           <textarea
+            id="manual-assertion"
             required
             maxLength={4000}
             value={assertion}
-            onChange={(e) => setAssertion(e.target.value)}
+            aria-describedby="manual-assertion-help"
+            placeholder="Какая связь известна и в каком документе или исследовании она указана"
+            onChange={(event) => setAssertion(event.target.value)}
           />
-        </label>
-        <label>
-          Комментарий
-          <textarea maxLength={2500} value={comment} onChange={(e) => setComment(e.target.value)} />
-        </label>
-        <label>
-          Цитируемая страница
-          <select value={source} onChange={(e) => setSource(e.target.value)}>
-            <option value="">Без архивной цитаты — ручное исследовательское утверждение</option>
-            {[...new Set([a?.page_id, b?.page_id].filter((id): id is string => !!id))].map((id) => (
-              <option key={id} value={id}>
-                {id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="muted">
-          Исторические противоречия не удаляются. Ручное утверждение хранится отдельно от
-          автоматических результатов; оценки алгоритма для него нет.
-        </p>
+          <p className="muted" id="manual-assertion-help">
+            Основание обязательно в обоих режимах. Без выбранной архивной страницы связь сохраняется
+            как исследовательское утверждение и не считается архивным доказательством.
+          </p>
+          <label>
+            Страница документа-источника
+            <select value={source} onChange={(event) => setSource(event.target.value)}>
+              <option value="">Без архивной страницы — исследовательское утверждение</option>
+              {sourceRows.map((row, index) => (
+                <option key={row.page_id} value={row.page_id}>
+                  {personSourceLabel(row, documents[row.document_id])} · источник {index + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="muted">
+            Можно выбрать страницу одного из участников. Система проверит её и сохранит исходную
+            цитату и версии доказательств.
+          </p>
+          <div id="manual-advanced" hidden={!advanced}>
+            <h3>Дополнительные сведения</h3>
+            {kind === 'parent' && (
+              <label>
+                Происхождение родительства
+                <select
+                  value={parentage}
+                  onChange={(event) => setParentage(event.target.value as typeof parentage)}
+                >
+                  <option value="unknown">Не установлено</option>
+                  <option value="biological">Явно биологическое</option>
+                </select>
+              </label>
+            )}
+            {kind === 'adoptive_parent' && (
+              <label>
+                Основание усыновления
+                <select
+                  value={adoption}
+                  onChange={(event) => setAdoption(event.target.value as typeof adoption)}
+                >
+                  <option value="unspecified">Не уточнено</option>
+                  <option value="explicit_adoption">Явное усыновление</option>
+                  <option value="foster_term">Термин «приёмный», без юридического вывода</option>
+                </select>
+              </label>
+            )}
+            <label>
+              {kind === 'spouse'
+                ? 'Дата брака / начало периода'
+                : 'Дата или период исходной записи (в комментарии)'}
+              <input
+                name="manual-date"
+                value={period}
+                maxLength={1000}
+                placeholder={
+                  kind === 'spouse' ? 'Например, 1860 или 1860-05-12' : 'Например, около 1860 года'
+                }
+                pattern={kind === 'spouse' ? '[0-9]{4}(-[0-9]{2})?(-[0-9]{2})?' : undefined}
+                onChange={(event) => setPeriod(event.target.value)}
+              />
+            </label>
+            {kind === 'spouse' && (
+              <>
+                <label>
+                  Точность даты
+                  <select
+                    value={precision}
+                    onChange={(event) => setPrecision(event.target.value as typeof precision)}
+                  >
+                    <option value="exact">Точно</option>
+                    <option value="approximate">Приблизительно</option>
+                    <option value="range">Период</option>
+                  </select>
+                </label>
+                {precision === 'range' && (
+                  <label>
+                    Конец периода
+                    <input
+                      name="manual-date-end"
+                      required={!!period}
+                      pattern="[0-9]{4}(-[0-9]{2})?(-[0-9]{2})?"
+                      value={end}
+                      onChange={(event) => setEnd(event.target.value)}
+                    />
+                  </label>
+                )}
+              </>
+            )}
+            <label>
+              Комментарий
+              <textarea
+                maxLength={2500}
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+              />
+            </label>
+            <h3>Архивные реквизиты выбранной страницы</h3>
+            {sourceRow ? (
+              documents[sourceRow.document_id] ? (
+                <ArchiveLine archive={documents[sourceRow.document_id].archive_reference ?? null} />
+              ) : (
+                <p className="muted">Реквизиты выбранной страницы пока не загружены.</p>
+              )
+            ) : (
+              <p className="muted">
+                Выберите страницу источника в основном разделе формы. Реквизиты берутся из её
+                документа; дополнительные пояснения можно сохранить в комментарии.
+              </p>
+            )}
+          </div>
+          {sources.data?.failed && (
+            <p className="warning">
+              Названия некоторых документов недоступны.{' '}
+              <button type="button" className="text-button" onClick={sources.retry}>
+                Повторить загрузку источников
+              </button>
+            </p>
+          )}
+          <p className="muted">
+            Исторические противоречия сохраняются. Для ручной связи оценка алгоритма отсутствует.
+            Несколько браков и дети от разных супругов добавляются отдельными связями.
+          </p>
+        </fieldset>
         {error && <ErrorBox message={error} />}
-        <button className="primary" disabled={busy || !a || !b || !assertion.trim()}>
-          Сохранить ручное отношение
+        <button type="submit" className="primary" disabled={busy}>
+          {busy ? 'Сохраняем связь…' : 'Сохранить связь'}
         </button>
         {saved && (
           <div role="status">
             <Link className="text-button" to={'/relationships/' + encodeURIComponent(saved.id)}>
-              Ручное отношение сохранено. Открыть
+              Связь сохранена. Открыть
             </Link>
             {Array.isArray(saved.result.warnings) &&
               saved.result.warnings.map((warning, index) => (

@@ -1,28 +1,68 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
-import type { Relation, RelationList, RelationHistory } from '../api/types';
+import type { Relation, RelationHistory } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { ErrorBox } from '../components/common';
 import { RelationshipSources } from '../components/RelationshipSources';
 import { ManualRelationshipForm } from '../components/ManualRelationshipForm';
 import { object, uncertain, valueText, precisionLabels } from '../structured/evidence';
 
-export const relationTypes = {
-  parent: 'Родитель → ребёнок',
-  adoptive_parent: 'Приёмный родитель → ребёнок',
-  spouse: 'Супруги',
-  sibling: 'Братья / сёстры',
-};
-const statuses = {
-  proposed: 'Предположение — требует проверки',
-  confirmed: 'Подтверждено исследователем',
-  rejected: 'Отклонено — не действующее родство',
-};
-function label(row: Relation, end: 'source' | 'target') {
-  return String(
-    object(row.result[end === 'source' ? 'subject' : 'object']).label ||
-      row[end === 'source' ? 'source_endpoint' : 'target_endpoint'],
+import {
+  relationTypes,
+  relationStatuses as statuses,
+  participantLabel as label,
+  participantTitles,
+  hasContradictions,
+} from '../relationships/presentation';
+import { RelationshipFilters } from '../relationships/RelationshipFilters';
+import { RelationshipEmpty } from '../relationships/RelationshipEmpty';
+import { Pagination } from '../persons/PersonResult';
+import { personName } from '../persons/catalogue';
+import { useRequest } from '../persons/useRequest';
+export { relationTypes } from '../relationships/presentation';
+
+function EndpointName({ id }: { id: string }) {
+  const { data, error, loading, retry } = useRequest(id, (signal) => api.mention(id, signal));
+  return (
+    <>
+      <Link to={'/mentions/' + encodeURIComponent(id)}>
+        {data ? personName(data) : loading ? 'Загружаем имя…' : 'Открыть участника'}
+      </Link>
+      {error && (
+        <button type="button" className="text-button" onClick={retry}>
+          Повторить загрузку имени
+        </button>
+      )}
+    </>
+  );
+}
+function RelationParticipants({ row }: { row: Relation }) {
+  const titles = participantTitles(row.type);
+  return (
+    <div className="relationship-participants">
+      {(['source', 'target'] as const).map((end, index) => {
+        const person = object(row.result[end === 'source' ? 'subject' : 'object']);
+        const id = row[end === 'source' ? 'source_endpoint' : 'target_endpoint'];
+        return (
+          <div key={end}>
+            <span className="muted">{titles[index]}</span>
+            <strong>
+              {label(row, end) === 'Имя не указано' ? (
+                <EndpointName id={id} />
+              ) : (
+                <Link to={'/mentions/' + encodeURIComponent(id)}>{label(row, end)}</Link>
+              )}
+            </strong>
+            <small>
+              {person.kind === 'confirmed_identity'
+                ? 'Упоминание установленной личности'
+                : 'Упоминание в документе'}
+            </small>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 function relationshipSummary(value: unknown) {
@@ -69,6 +109,26 @@ function Explanation({ row }: { row: Relation }) {
           )}
         </section>
       ))}
+      {(['positives', 'negatives', 'explanations'] as const).map(
+        (key) =>
+          Array.isArray(row.result[key]) &&
+          row.result[key].length > 0 && (
+            <section key={key}>
+              <h3>
+                {key === 'positives'
+                  ? 'Поддерживающие сведения'
+                  : key === 'negatives'
+                    ? 'Противоречия и ограничения'
+                    : 'Пояснения'}
+              </h3>
+              <ul>
+                {row.result[key].map((value: unknown, index: number) => (
+                  <li key={index}>{String(value)}</li>
+                ))}
+              </ul>
+            </section>
+          ),
+      )}
       {missing.map((value, index) => (
         <p className="warning" key={index}>
           {String(value)}
@@ -100,7 +160,24 @@ function Explanation({ row }: { row: Relation }) {
 export function RelationState({ row }: { row: Relation }) {
   return (
     <div className="relation-state">
-      <strong>{statuses[row.status]}</strong>
+      <strong
+        className={
+          'badge ' +
+          (row.status === 'confirmed'
+            ? 'completed'
+            : row.status === 'rejected'
+              ? 'neutral'
+              : 'queued')
+        }
+      >
+        {statuses[row.status]}
+      </strong>
+      {hasContradictions(row) && (
+        <span className="badge failed">Есть противоречия — проверьте основания</span>
+      )}
+      {Array.isArray(row.result.warnings) && row.result.warnings.length > 0 && (
+        <span className="badge queued">Есть замечания к связи</span>
+      )}
       <span>
         {row.freshness === 'stale' ? 'Исходные данные устарели' : 'Исходные данные актуальны'}
       </span>
@@ -108,7 +185,7 @@ export function RelationState({ row }: { row: Relation }) {
         <span className="warning">Доказательства проверенной ревизии устарели</span>
       )}
       <span>
-        {row.origin === 'manual' ? 'Ручное отношение' : 'Автоматическое предложение'} ·{' '}
+        {row.origin === 'manual' ? 'Добавлено исследователем' : 'Автоматическое предложение'} ·{' '}
         {row.confidence_percent == null
           ? 'Оценка алгоритма отсутствует'
           : 'Оценка алгоритма: ' + row.confidence_percent + '%'}
@@ -118,48 +195,65 @@ export function RelationState({ row }: { row: Relation }) {
 }
 export function Relationships() {
   const [params, setParams] = useSearchParams();
-  const lowFromUrl = params.get('include_low_confidence') === 'true';
-  const staleFromUrl = params.get('include_stale') === 'true';
-  const [showLow, setShowLow] = useState(lowFromUrl);
-  const [showStale, setShowStale] = useState(staleFromUrl);
-  // Update controls synchronously; Router navigation may commit in a transition.
-  useEffect(() => setShowLow(lowFromUrl), [lowFromUrl]);
-  useEffect(() => setShowStale(staleFromUrl), [staleFromUrl]);
-  const [data, setData] = useState<RelationList | null>(null);
-  const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const { hash } = useLocation();
+  const [openManual, setOpenManual] = useState(hash === '#manual-relationship' ? 1 : 0);
+  useEffect(() => {
+    if (hash === '#manual-relationship') setOpenManual((value) => value + 1);
+  }, [hash]);
   const [analyzing, setAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState('');
   const analysisLock = useRef(false);
   const analysisRequest = useRef<AbortController | null>(null);
   useEffect(() => () => analysisRequest.current?.abort(), []);
   const { user } = useAuth();
-  const offset = Math.min(10000, Math.max(0, Number(params.get('offset')) || 0));
+  const raw = Number(params.get('offset'));
+  const offset =
+    Number.isSafeInteger(raw) && raw >= 0 && raw <= 10000 ? Math.floor(raw / 20) * 20 : 0;
   const query = new URLSearchParams(params);
   query.set('limit', '20');
   query.set('offset', String(offset));
-  query.set('include_rejected', params.get('status') === 'rejected' ? 'true' : 'false');
+  query.set(
+    'include_rejected',
+    params.get('status') === 'rejected' || params.get('include_rejected') === 'true'
+      ? 'true'
+      : 'false',
+  );
   const key = query.toString();
-  useEffect(() => {
-    const controller = new AbortController();
-    setData(null);
-    setError('');
-    void api
-      .relationships(new URLSearchParams(key), controller.signal)
-      .then((value) => {
-        if (!controller.signal.aborted) setData(value);
-      })
-      .catch((error) => {
-        if (!isAbort(error)) setError(errorText(error));
-      });
-    return () => controller.abort();
-  }, [key, reload]);
+  const { data, error, loading, retry } = useRequest(key + ':' + reload, (signal) =>
+    api.relationships(new URLSearchParams(key), signal),
+  );
   function filter(name: string, value: string) {
     const next = new URLSearchParams(params);
+    if (name === 'status') {
+      next.delete('include_rejected');
+      if (value === 'all') {
+        next.set('include_rejected', 'true');
+        value = '';
+      }
+    }
     if (value) next.set(name, value);
     else next.delete(name);
     next.delete('offset');
     setParams(next, { replace: true });
   }
+  function page(value: number) {
+    const next = new URLSearchParams(params);
+    next.set('offset', String(value));
+    setParams(next);
+  }
+  const filtered =
+    [
+      'q',
+      'participant_id',
+      'type',
+      'status',
+      'document_id',
+      'source_id',
+      'period_from',
+      'period_to',
+    ].some((key) => !!params.get(key)) || Number(params.get('min_confidence')) > 0;
+  const add = user?.role === 'researcher' ? () => setOpenManual((value) => value + 1) : undefined;
   return (
     <>
       <header className="page-heading">
@@ -167,10 +261,22 @@ export function Relationships() {
           <p className="eyebrow">ПРОВЕРКА ИСТОЧНИКОВ</p>
           <h1>Родственные связи</h1>
           <p>
-            Связи между упоминаниями в документах. Упоминания ещё не объединены в реестр персон.
+            Найдите отношения между людьми, проверьте основания и решение исследователя. Отдельные
+            упоминания сохраняют связь с документами.
           </p>
         </div>
+        {add && (
+          <button className="primary" onClick={add}>
+            Добавить связь
+          </button>
+        )}
       </header>
+      <RelationshipFilters
+        params={params}
+        change={filter}
+        reset={() => setParams({})}
+        threshold={data?.publication_threshold}
+      />
       {user?.role === 'researcher' && !!params.get('document_id') && (
         <button
           disabled={analyzing}
@@ -178,13 +284,13 @@ export function Relationships() {
             if (analysisLock.current) return;
             analysisLock.current = true;
             setAnalyzing(true);
-            setError('');
+            setAnalysisError('');
             analysisRequest.current = new AbortController();
             try {
               await api.inferRelations(params.get('document_id')!, analysisRequest.current.signal);
               setReload((value) => value + 1);
             } catch (error) {
-              if (!isAbort(error)) setError(errorText(error));
+              if (!isAbort(error)) setAnalysisError(errorText(error));
             } finally {
               analysisLock.current = false;
               if (!analysisRequest.current.signal.aborted) setAnalyzing(false);
@@ -194,156 +300,69 @@ export function Relationships() {
           Повторить анализ документа
         </button>
       )}
-      <section className="panel relation-filters" aria-label="Фильтры связей">
-        <label>
-          Поиск по имени, цитате или ID
-          <input
-            value={params.get('q') || ''}
-            maxLength={200}
-            onChange={(e) => filter('q', e.target.value)}
-          />
-        </label>
-        <label>
-          ID участника (упоминание)
-          <input
-            value={params.get('participant_id') || ''}
-            onChange={(e) => filter('participant_id', e.target.value)}
-          />
-        </label>
-        <label>
-          Тип отношения
-          <select value={params.get('type') || ''} onChange={(e) => filter('type', e.target.value)}>
-            <option value="">Все типы</option>
-            {Object.entries(relationTypes).map(([key, title]) => (
-              <option key={key} value={key}>
-                {title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Статус
-          <select
-            value={params.get('status') || ''}
-            onChange={(e) => filter('status', e.target.value)}
-          >
-            <option value="">Действующие и предложенные</option>
-            {Object.entries(statuses).map(([key, title]) => (
-              <option key={key} value={key}>
-                {title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Сортировка
-          <select
-            value={params.get('sort') || 'id'}
-            onChange={(e) => filter('sort', e.target.value)}
-          >
-            <option value="id">По ID</option>
-            <option value="confidence_desc">Сначала высокая оценка</option>
-            <option value="confidence_asc">Сначала низкая оценка</option>
-            <option value="newest">Новые ревизии</option>
-          </select>
-        </label>
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={showLow}
-            onChange={(e) => {
-              setShowLow(e.target.checked);
-              filter('include_low_confidence', e.target.checked ? 'true' : '');
-            }}
-          />
-          Показать предположения
-        </label>
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={showStale}
-            onChange={(e) => {
-              setShowStale(e.target.checked);
-              filter('include_stale', e.target.checked ? 'true' : '');
-            }}
-          />
-          Показать устаревшие предложения
-        </label>
-        <p className="muted">
-          Слабые неподтверждённые предложения{' '}
-          {data ? 'ниже ' + data.publication_threshold + '%' : ''} скрыты по умолчанию.
-          Подтверждённые связи остаются видимыми. Оценка — эвристика, а не гарантированная
-          вероятность.
-        </p>
-        {!!params.get('document_id') && (
-          <p>
-            Документ: {params.get('document_id')}{' '}
-            <button className="text-button" onClick={() => filter('document_id', '')}>
-              Все документы
-            </button>
-          </p>
-        )}
-      </section>
-      {error && <ErrorBox message={error} retry={() => setReload(reload + 1)} />}
-      {!data && !error && <p role="status">Загружаем связи…</p>}
+      {analysisError && <ErrorBox message={analysisError} />}
+      {error && <ErrorBox message={error} retry={retry} />}
+      {loading && <p role="status">Загружаем связи…</p>}
       {data && (
         <section aria-label="Список связей">
-          <p>Найдено: {data.total}</p>
+          <p role="status">Найдено: {data.total}</p>
+          <p className="muted">
+            Оценка алгоритма в процентах помогает определить, что проверить в первую очередь. Это не
+            гарантированная вероятность и не подтверждение связи исследователем.
+          </p>
           {data.items.map((row) => (
-            <article className={'panel relation-card ' + row.status} key={row.id}>
+            <article className={'panel relation-card relationship-card ' + row.status} key={row.id}>
               <h2>
-                <Link className="text-button" to={'/relationships/' + encodeURIComponent(row.id)}>
+                <Link to={'/relationships/' + encodeURIComponent(row.id)}>
                   {relationTypes[row.type]}
                 </Link>
               </h2>
-              <p>
-                <Link to={'/mentions/' + encodeURIComponent(row.source_endpoint)}>
-                  {label(row, 'source')}
-                </Link>{' '}
-                {row.direction === 'symmetric' ? '↔' : '→'}{' '}
-                <Link to={'/mentions/' + encodeURIComponent(row.target_endpoint)}>
-                  {label(row, 'target')}
-                </Link>
-              </p>
+              <RelationParticipants row={row} />
               <RelationState row={row} />
+              <div className="relation-actions">
+                <Link to={'/relationships/' + encodeURIComponent(row.id)}>
+                  Основания, источники и проверка связи
+                </Link>
+              </div>
+              <details className="relationship-card-sources">
+                <summary>Источники связи</summary>
+                <RelationshipSources refs={row.source_refs} />
+              </details>
             </article>
           ))}
           {!data.items.length && (
-            <p>
-              По этим фильтрам связи не найдены. Слабые предложения могут быть скрыты
-              переключателем.
-            </p>
-          )}
-          <nav className="pagination" aria-label="Страницы связей">
-            <button
-              disabled={offset === 0}
-              onClick={() =>
+            <RelationshipEmpty
+              filtered={filtered}
+              offset={offset}
+              reset={() => setParams({})}
+              firstPage={() => page(0)}
+              showHidden={() =>
                 setParams({
-                  ...Object.fromEntries(params),
-                  offset: String(Math.max(0, offset - 20)),
+                  include_low_confidence: 'true',
+                  include_stale: 'true',
+                  include_rejected: 'true',
                 })
               }
-            >
-              Назад
-            </button>
-            <span>
-              {offset + 1}–{Math.min(offset + 20, data.total)}
-            </span>
-            <button
-              disabled={offset + 20 >= data.total || offset + 20 > 10000}
-              onClick={() =>
-                setParams({ ...Object.fromEntries(params), offset: String(offset + 20) })
-              }
-            >
-              Далее
-            </button>
-          </nav>
+              add={add}
+            />
+          )}
+          <Pagination
+            offset={offset}
+            total={data.total}
+            count={data.items.length}
+            loading={loading}
+            maximum={10000}
+            onPage={page}
+          />
         </section>
       )}
       {user?.role === 'researcher' ? (
-        <ManualRelationshipForm onSaved={() => setReload(reload + 1)} />
+        <ManualRelationshipForm
+          openRequest={openManual}
+          onSaved={() => setReload((value) => value + 1)}
+        />
       ) : (
-        <p>Наблюдатель: доступен только просмотр.</p>
+        <p>Режим просмотра: добавлять и проверять связи может исследователь.</p>
       )}
     </>
   );
@@ -467,26 +486,19 @@ export function RelationshipDetail() {
         <>
           <section className="panel relation-card">
             <h1>{relationTypes[row.type]}</h1>
-            <p>
-              <Link
-                className="text-button"
-                to={'/mentions/' + encodeURIComponent(row.source_endpoint)}
-              >
-                {label(row, 'source')}
-              </Link>{' '}
-              {row.direction === 'symmetric' ? '↔' : '→'}{' '}
-              <Link
-                className="text-button"
-                to={'/mentions/' + encodeURIComponent(row.target_endpoint)}
-              >
-                {label(row, 'target')}
-              </Link>
-            </p>
+            <RelationParticipants row={row} />
             <RelationState row={row} />
-            <p>
-              Последняя ревизия: {row.revision_id} (№{row.revision}). Проверена:{' '}
-              {row.reviewed_revision_id || 'ещё не проверена'}.
+            <p className="muted">
+              Оценка алгоритма помогает выбрать, что проверить. Высокая оценка не заменяет
+              подтверждение исследователем.
             </p>
+            <details className="relationship-technical">
+              <summary>Версии и служебные сведения</summary>
+              <p>
+                Последняя ревизия: {row.revision_id} (№{row.revision}). Проверена:{' '}
+                {row.reviewed_revision_id || 'ещё не проверена'}.
+              </p>
+            </details>
             {row.reviewed_revision_id && row.reviewed_revision_id !== row.revision_id && (
               <p className="warning">
                 Новый результат алгоритма ещё не проверен. Решение относится к другой ревизии.
@@ -504,9 +516,12 @@ export function RelationshipDetail() {
               </p>
             )}
             <Explanation row={row} />
-            <small>
-              Алгоритм/конфигурация: {row.config_version} · входы: {row.input_fingerprint}
-            </small>
+            <details className="relationship-technical">
+              <summary>Сведения об алгоритме</summary>
+              <small>
+                Алгоритм/конфигурация: {row.config_version} · входы: {row.input_fingerprint}
+              </small>
+            </details>
           </section>
           {user?.role === 'researcher' ? (
             <section className="panel relation-card">
@@ -541,16 +556,16 @@ export function RelationshipDetail() {
               )}
             </section>
           ) : (
-            <p>Наблюдатель: доступен только просмотр.</p>
+            <p>Режим просмотра: добавлять и проверять связи может исследователь.</p>
           )}
           {notice && <p role="status">{notice}</p>}
           <section className="panel relation-card">
-            <h2>Источники последней ревизии</h2>
+            <h2>Источники последней версии</h2>
             <RelationshipSources refs={row.source_refs} />
           </section>
           {!!row.reviewed_revision_id && (
             <section className="panel relation-card">
-              <h2>Источники проверенной ревизии</h2>
+              <h2>Источники проверенной версии</h2>
               <RelationshipSources refs={row.reviewed_source_refs} />
             </section>
           )}

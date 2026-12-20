@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../src/api/client';
 import type { CataloguePerson } from '../src/api/persons';
 import { Persons } from '../src/pages/Persons';
@@ -8,6 +8,15 @@ import { PersonMatches } from '../src/pages/PersonMatches';
 import { PersonSearch } from '../src/pages/PersonSearch';
 import { catalogueParams } from '../src/persons/catalogue';
 afterEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  vi.spyOn(api, 'document').mockResolvedValue({
+    id: 'doc-1',
+    title: 'Документ',
+    pages: [],
+  } as unknown as Awaited<ReturnType<typeof api.document>>);
+  vi.spyOn(api, 'documents').mockResolvedValue({ items: [], total: 0, offset: 0, limit: 10 });
+  vi.spyOn(api, 'personMatches').mockResolvedValue({ items: [], total: 0, offset: 0, limit: 20 });
+});
 const row: CataloguePerson = {
   mention_id: 'mention-1',
   document_id: 'doc-1',
@@ -69,7 +78,7 @@ it('searches globally with all filters, groups, paginates and links to A-03 sect
     'href',
     '/persons/mention-1/matches',
   );
-  expect(screen.getByText(/Рождение:/)).toHaveTextContent('1860');
+  expect(screen.getByText('Рождение:').parentElement).toHaveTextContent('1860');
   fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
   await waitFor(() => expect(load.mock.calls.at(-1)?.[0].get('offset')).toBe('20'));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Петров' } });
@@ -100,7 +109,7 @@ it('handles missing data, empty results and request errors with retry', async ()
   setup();
   expect(await screen.findByRole('alert')).toHaveTextContent('Сервис временно недоступен');
   fireEvent.click(screen.getByRole('button', { name: 'Повторить запрос' }));
-  expect(await screen.findByText('Персоны не найдены')).toBeVisible();
+  expect(await screen.findByText('В каталоге пока нет персон')).toBeVisible();
   expect(load).toHaveBeenCalledTimes(2);
 });
 it('cancels obsolete queries and ignores late responses', async () => {
@@ -156,7 +165,7 @@ it('restores filters from URL and bounds malformed pagination', async () => {
   setup(<Persons />, '/persons?q=Петров&place=Тула');
   expect(screen.getByRole('searchbox')).toHaveValue('Петров');
   expect(await screen.findByRole('link', { name: 'Имя не указано' })).toBeVisible();
-  expect(screen.getByText(/дата не указана/)).toBeVisible();
+  expect(screen.getAllByText('дата не указана')).toHaveLength(2);
 });
 it('shows saved matches including stale, rejected and explained candidates', async () => {
   vi.spyOn(api, 'personMatches').mockResolvedValue({
@@ -202,12 +211,12 @@ it('uses existing Backend matching only on an explicit submitted query and prese
   });
   setup(<PersonSearch />, '/persons/search');
   expect(search).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('ФИО для сопоставления'), {
+  fireEvent.change(screen.getByLabelText('Имя, фамилия или ФИО'), {
     target: { value: 'Петров Иван' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Найти соответствия' }));
   expect(await screen.findByText('Кандидат — тождество не установлено')).toBeVisible();
-  expect(screen.getByText(/Выборка ограничена Backend/)).toBeVisible();
+  expect(screen.getByText(/Поиск охватил часть записей/)).toBeVisible();
   expect(search.mock.calls[0][0]).toMatchObject({ name: 'Петров Иван', offset: 0, limit: 20 });
   fireEvent.click(screen.getByRole('button', { name: 'Найти соответствия' }));
   await waitFor(() => expect(search).toHaveBeenCalledTimes(2));

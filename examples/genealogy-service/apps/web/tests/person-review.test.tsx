@@ -96,7 +96,10 @@ it('preserves alternative facts, precision, sources, and navigation without conf
   expect(screen.getByText('Точное значение: 1851')).toBeInTheDocument();
   expect(screen.getByText('Точное значение: Кузнец')).toBeInTheDocument();
   expect(screen.getByText('Противоречит фактам: f1')).toBeInTheDocument();
-  expect(screen.getAllByRole('link', { name: 'doc' })[0]).toHaveAttribute('href', '/documents/doc');
+  expect(screen.getAllByRole('link', { name: 'Открыть документ-источник' })[0]).toHaveAttribute(
+    'href',
+    '/documents/doc?page_id=page',
+  );
   expect(
     await screen.findByRole('link', { name: 'Сравнить и проверить совпадение' }),
   ).toHaveAttribute('href', '/matches/match1');

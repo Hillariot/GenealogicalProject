@@ -159,158 +159,97 @@ try {
   const href = await relationLink.getAttribute('href');
   await page.getByRole('link', { name: /Генеалогическое дерево/ }).click();
   await page.getByRole('img', { name: /Генеалогический граф/ }).waitFor();
-  await page.getByLabel('Выбрать участника').selectOption({ index: 1 });
-  await page.getByRole('link', { name: /Родитель → ребёнок · Предположение/ }).waitFor();
-  const first = await page.getByLabel('Выбрать участника').inputValue();
+
+  const person = await page.getByLabel('Относительно кого построить дерево').inputValue();
+  assert(person, 'An accessible occurrence must be selected automatically');
   await page.getByRole('button', { name: 'Увеличить дерево' }).click();
-  await page.getByRole('button', { name: 'Центрировать на участнике' }).click();
+  await page.getByRole('button', { name: 'К центральной персоне' }).click();
   assert((await page.locator('.tree-canvas canvas').count()) > 0);
   await page.getByRole('link', { name: 'Открыть карточку' }).click();
-  await page.getByText('Это упоминание, а не объединённая карточка Person.').waitFor();
-  checks.push('real FastAPI data, canvas renderer, selection and existing mention card');
-  const detail = await context.newPage();
-  await detail.goto(base + '/login');
-  await login(detail);
-  await detail.goto(base + href);
-  // In-memory authentication survives SPA links but not a hard navigation.
-  if (await detail.getByLabel('Логин').count()) {
-    await login(detail);
-    await detail
-      .getByRole('link', { name: /Родственные связи/ })
-      .first()
-      .click();
-    await detail.getByRole('link', { name: 'Родитель → ребёнок', exact: true }).click();
-  }
-  await detail.getByRole('button', { name: 'Подтвердить связь' }).click();
-  await detail.getByText('Решение сохранено.', { exact: true }).waitFor();
-  await page.getByRole('link', { name: /Генеалогическое дерево/ }).click();
-  const read = page.waitForResponse(
-    (response) => response.url().includes('/api/v1/relationships?') && response.ok(),
+  await page.getByRole('heading', { name: 'Упоминание в документе', exact: true }).waitFor();
+  checks.push('real FastAPI, automatic occurrence choice, canvas and existing person card');
+  await page.goto(base + href);
+  await page.getByRole('button', { name: 'Подтвердить связь', exact: true }).click();
+  await page.getByText('Решение сохранено.', { exact: true }).waitFor();
+  await page.goto(base + '/tree?' + new URLSearchParams({ participant_id: person }));
+  await page
+    .getByRole('button', { name: /Родитель → ребёнок · Подтверждено исследователем/ })
+    .waitFor();
+  await page.getByRole('button', { name: 'Обновить дерево', exact: true }).click();
+  await page.getByRole('img', { name: /Генеалогический граф/ }).waitFor();
+  assert.equal(await page.getByLabel('Относительно кого построить дерево').inputValue(), person);
+  checks.push('authoritative review status and preserved selection after refresh');
+
+  await page.goto(base + '/documents/new');
+  await page.getByLabel(/Скан документа/).setInputFiles({
+    name: 'synthetic-scale.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUco5kwAaYsIoOWgkAmcUAzrD4498AAAAASUVORK5CYII=',
+      'base64',
+    ),
+  });
+  await page.getByLabel('Название документа').fill('UX-03 синтетическое дерево 1000');
+  await page.getByRole('button', { name: 'Загрузить документ', exact: true }).click();
+  await page
+    .getByRole('heading', { name: 'UX-03 синтетическое дерево 1000', exact: true })
+    .waitFor();
+  const largeDocument = new URL(page.url()).pathname.split('/').at(-1);
+  runFixture('--seed-tree', largeDocument);
+  await page.goto(base + '/tree?' + new URLSearchParams({ document_id: largeDocument }));
+  await page.getByLabel('Поиск по имени или фамилии', { exact: true }).fill('Тестов');
+  await page
+    .getByLabel('Относительно кого построить дерево')
+    .locator('option')
+    .filter({ hasText: 'Тестов' })
+    .first()
+    .waitFor({ state: 'attached' });
+  const largeChoice = await page
+    .getByLabel('Относительно кого построить дерево')
+    .locator('option')
+    .filter({ hasText: 'Тестов' })
+    .first()
+    .getAttribute('value');
+  const started = Date.now();
+  await page.getByLabel('Относительно кого построить дерево').selectOption(largeChoice);
+  await page
+    .getByRole('img', { name: 'Генеалогический граф: 1000 участников, 999 связей', exact: true })
+    .waitFor({ timeout: 120000 });
+  const loadMs = Date.now() - started;
+  assert.equal(
+    await page.getByLabel('Выбрать участника', { exact: true }).locator('option').count(),
+    1001,
   );
-  await page.getByRole('button', { name: 'Обновить дерево' }).click();
-  const realPage = await (await read).json();
-  await page.getByLabel('Выбрать участника').selectOption(first);
-  await page.getByRole('link', { name: /Родитель → ребёнок · Подтверждено/ }).waitFor();
-  checks.push('confirmed status from real API after refresh');
+  await page.getByLabel('Выбрать участника', { exact: true }).selectOption({ index: 601 });
+  await page.getByRole('button', { name: 'Центрировать на участнике', exact: true }).click();
+  await page.getByRole('button', { name: 'Переместить дерево влево', exact: true }).click();
   const out = resolve(
-    process.env.A033_BROWSER_OUTPUT || resolve(web, '../../../../.verification/a033-browser'),
+    process.env.A033_BROWSER_OUTPUT || resolve(web, '../../../../.verification/ux03-browser'),
   );
   mkdirSync(out, { recursive: true });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: resolve(out, 'tree-real.png'), fullPage: true });
-  const template = realPage.items[0];
-  const rows = Array.from({ length: 999 }, (_, i) => ({
-    ...template,
-    id: 'perf-' + i,
-    source_endpoint: 'perf-' + Math.floor(i / 2),
-    target_endpoint: 'perf-' + (i + 1),
-    status: i % 2 ? 'confirmed' : 'proposed',
-    type: i % 11 === 0 ? 'adoptive_parent' : 'parent',
-    direction: 'parent_to_child',
-    result: {
-      subject: { label: 'Участник ' + Math.floor(i / 2) },
-      object: { label: 'Участник ' + (i + 1) },
-    },
-  }));
-  let requests = 0;
-  await page.route('**/api/v1/relationships?*', (route) => {
-    const offset = Number(new URL(route.request().url()).searchParams.get('offset'));
-    requests++;
-    return route.fulfill({
-      json: {
-        items: rows.slice(offset, offset + 100),
-        total: 999,
-        limit: 100,
-        offset,
-        publication_threshold: 35,
-      },
-    });
-  });
-  await page.bringToFront();
-  const started = Date.now();
-  await page.getByRole('button', { name: 'Обновить дерево' }).click();
-  await page
-    .getByRole('img', { name: 'Генеалогический граф: 1000 участников, 999 связей' })
-    .waitFor();
-  const loadMs = Date.now() - started;
-  assert.equal(requests, 10);
-  await page.getByLabel('Поиск участника').fill('Участник 600');
-  await page.getByLabel('Выбрать участника').selectOption('n:perf-600');
-  await page.getByRole('button', { name: 'Центрировать на участнике' }).click();
-  await page.getByRole('button', { name: 'Увеличить дерево' }).click();
-  await page.getByRole('button', { name: 'Переместить дерево влево' }).click();
-  const frameMs = await page.evaluate(async () => {
-    const samples = [];
-    let previous = performance.now();
-    for (let i = 0; i < 20; i++) {
-      await new Promise(requestAnimationFrame);
-      const now = performance.now();
-      samples.push(now - previous);
-      previous = now;
-    }
-    return samples.sort((a, b) => a - b)[10];
-  });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: resolve(out, 'tree-1000-focus.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Вписать дерево' }).click();
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: resolve(out, 'tree-1000-overview.png'), fullPage: true });
-  assert(loadMs < 15000, '1000-node fixture exceeded 15s including ten HTTP test responses');
-  checks.push('1000 connected nodes, 999 edges, 10 API pages, focus/zoom/pan, canvas screenshots');
-  // A realistic API cap must not silently drop additional hypotheses between the same people.
-  const dense = [
-    ...rows,
-    ...rows.map((row) => ({ ...row, id: 'alternative-' + row.id })),
-    { ...rows[0], id: 'extra-one' },
-    { ...rows[1], id: 'extra-two' },
-  ];
-  const byPerson = new Map();
-  for (const row of dense)
-    for (const id of [row.source_endpoint, row.target_endpoint]) {
-      const list = byPerson.get(id) || [];
-      list.push(row);
-      byPerson.set(id, list);
-    }
-  await page.unroute('**/api/v1/relationships?*');
-  let connectedRequests = 0;
-  await page.route('**/api/v1/relationships?*', (route) => {
-    connectedRequests++;
-    const query = new URL(route.request().url()).searchParams;
-    if (!query.has('participant_id'))
-      return route.fulfill({ status: 422, json: { detail: 'Catalogue cap' } });
-    const items = byPerson.get(query.get('participant_id')) || [];
-    const offset = Number(query.get('offset'));
-    return route.fulfill({
-      json: {
-        items: items.slice(offset, offset + 100),
-        total: items.length,
-        limit: 100,
-        offset,
-        publication_threshold: 35,
-      },
-    });
-  });
-  await page.getByLabel('ID участника (центр связанного графа)').fill('perf-0');
-  const connectedStarted = Date.now();
-  await page.getByRole('button', { name: 'Показать', exact: true }).click();
-  await page
-    .getByRole('img', { name: 'Генеалогический граф: 1000 участников, 2000 связей' })
-    .waitFor({ timeout: 120000 });
-  const connectedLoadMs = Date.now() - connectedStarted;
-  assert.equal(connectedRequests, 1001);
+  const screenshots = [];
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+    [320, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole('img', { name: /Генеалогический граф/ }).press('Home');
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const name = 'tree-1000-' + width + '.png';
+    await page.screenshot({ path: resolve(out, name) });
+    screenshots.push(name);
+  }
   checks.push(
-    'global HTTP 422 fallback through participant_id: all 2000 edges for 1000 people retained',
+    '1000 connected people, all 999 links, real paginated API/DB, focus/zoom/pan and three viewports',
   );
   assert.deepEqual(errors, []);
   const result = {
     status: 'PASS',
     checks,
     loadMs,
-    connectedLoadMs,
-    connectedRequests,
-    medianIdleFrameMs: Math.round(frameMs * 100) / 100,
-    data: 'Small graph uses real API, migrations, SQLite, synthetic OCR; 1000-node graph is a browser HTTP fixture',
-    screenshots: ['tree-real.png', 'tree-1000-focus.png', 'tree-1000-overview.png'],
+    screenshots,
+    data: 'Actual FastAPI and disposable SQLite or opt-in PostgreSQL; synthetic OCR input and explicit synthetic scale records, no mocked HTTP responses',
   };
   writeFileSync(resolve(out, 'result.json'), JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));

@@ -41,20 +41,20 @@ function SearchResults({
       {data && (
         <section aria-label="Результаты генеалогического поиска">
           <p role="status">
-            Найдено: {data.total}. Проверено кандидатов: {data.checked_candidates}.
+            Найдено: {data.total}. Сопоставлено записей: {data.checked_candidates}.
           </p>
           <p className={data.truncated ? 'warning' : 'muted'}>
             {data.truncated
-              ? 'Выборка ограничена Backend: показаны результаты только среди отобранных кандидатов. Уточните запрос.'
-              : 'Результаты в пределах отобранных Backend кандидатов.'}{' '}
-            Запрос пользователя не является архивным свидетельством.
+              ? 'Поиск охватил часть записей. Уточните имя или место рождения, чтобы сузить результаты.'
+              : 'Показаны подходящие упоминания из обработанных документов.'}{' '}
+            Совпадение имени само по себе не подтверждает, что это один человек.
           </p>
           {!data.items.length && (
             <div className="panel relation-card">
               <h2>Совпадения не найдены</h2>
               <p>
-                Измените ФИО или место рождения. Поиск использует только проиндексированные
-                документы.
+                Измените имя, фамилию или место рождения. Поиск использует сведения, уже добавленные
+                в поиск из обработанных документов.
               </p>
               {offset > 0 && <button onClick={() => page(0)}>На первую страницу</button>}
             </div>
@@ -96,18 +96,18 @@ export function PersonSearch({ openList = false }: { openList?: boolean }) {
       <h1>Генеалогический поиск</h1>
       {openList && <Link to="/persons/openlist">Поиск в «Открытом списке»</Link>}
       <p>
-        Сопоставление по существующему алгоритму Backend. Результаты не подтверждают тождество
-        автоматически.
+        Найдите возможные упоминания с учётом поддерживаемых вариантов написания имени и ошибок
+        распознавания. Найденные записи проверяет исследователь.
       </p>
       <form
         key={JSON.stringify([name, place])}
-        className="panel relation-filters"
+        className="panel relation-filters person-matching-form"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           const nextName = String(form.get('name') || '').trim();
           if (!nextName) {
-            setNotice('Введите ФИО для поиска.');
+            setNotice('Введите имя, фамилию или ФИО для поиска.');
             return;
           }
           setNotice('');
@@ -116,13 +116,27 @@ export function PersonSearch({ openList = false }: { openList?: boolean }) {
         }}
       >
         <label>
-          ФИО для сопоставления
-          <input name="name" required maxLength={512} defaultValue={name} />
+          Имя, фамилия или ФИО
+          <input
+            name="name"
+            type="search"
+            required
+            maxLength={512}
+            defaultValue={name}
+            placeholder="Например, Иван Петров"
+            aria-describedby="matching-name-help"
+          />
         </label>
-        <label>
-          Известное место рождения
-          <input name="place" maxLength={512} defaultValue={place} />
-        </label>
+        <p id="matching-name-help" className="muted">
+          Введите известную часть имени или полное имя, как оно встречается в источнике.
+        </p>
+        <details open={!!place} className="person-advanced">
+          <summary>Дополнительные параметры</summary>
+          <label>
+            Известное место рождения
+            <input name="place" maxLength={512} defaultValue={place} placeholder="Например, Тула" />
+          </label>
+        </details>
         <button className="primary" type="submit">
           Найти соответствия
         </button>
