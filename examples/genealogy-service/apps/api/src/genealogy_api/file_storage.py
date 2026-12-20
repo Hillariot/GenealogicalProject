@@ -44,10 +44,13 @@ EXTENSIONS = {
     ".webp": "WEBP",
     ".bmp": "BMP",
 }
+PDF = "application/pdf"
 
 
 def filename_mime(filename: str) -> str:
     extension = Path(filename).suffix.lower()
+    if extension == ".pdf":
+        return PDF
     if extension in SOURCE_EXTENSIONS:
         return SOURCE_EXTENSIONS[extension]
     image_format = EXTENSIONS.get(extension)
@@ -177,7 +180,11 @@ class LocalFileStorage:
 
     def stage(self, source: BinaryIO, *, text_mime: str | None = None) -> StagedFile:
         key, created = uuid4().hex, False
-        limit = min(self.max_bytes, MAX_TEXT_BYTES) if text_mime else self.max_bytes
+        limit = (
+            min(self.max_bytes, MAX_TEXT_BYTES)
+            if text_mime and text_mime != PDF
+            else self.max_bytes
+        )
         try:
             for directory in (self.root, self.root / ".staging", self.root / ".pending"):
                 self._directory(directory)
@@ -212,6 +219,9 @@ class LocalFileStorage:
                         text = extract_docx(stream)
                     elif mime == TXT:
                         text = decode_txt(read_bounded(stream))
+                    elif mime == PDF:
+                        if stream.read(5) != b"%PDF-":
+                            raise ServiceError(422, "Файл повреждён или не является корректным PDF")
                     elif mime not in IMPORT_MIMES:
                         raise ServiceError(415, "Неподдерживаемый формат файла")
             digest, saved_size = hashlib.sha256(), 0
@@ -308,7 +318,7 @@ class LocalFileStorage:
         try:
             if (
                 metadata.mime_type
-                not in {*MIMES.values(), *SOURCE_EXTENSIONS.values(), *IMPORT_MIMES}
+                not in {*MIMES.values(), *SOURCE_EXTENSIONS.values(), *IMPORT_MIMES, PDF}
                 or metadata.size < 0
                 or not re.fullmatch(r"[0-9a-f]{64}", metadata.sha256)
             ):

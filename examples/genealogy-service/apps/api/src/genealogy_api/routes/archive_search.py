@@ -3,9 +3,14 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, Request
+from genealogy_search.fulltext import FullTextResult
 
 from genealogy_api.auth import current_user
-from genealogy_api.schemas.archive_search import ArchiveSearchRequest, ArchiveSearchResponse
+from genealogy_api.schemas.archive_search import (
+    ArchiveSearchRequest,
+    ArchiveSearchResponse,
+    WordSearchRequest,
+)
 from genealogy_api.schemas.health import ErrorResponse
 from genealogy_api.service_errors import ServiceError
 from genealogy_api.services.archive_search import ArchiveSearchService
@@ -38,5 +43,21 @@ async def archive_search(body: ArchiveSearchRequest, request: Request) -> Archiv
     try:
         async with asyncio.timeout(15):
             return await service(request).search(body)
+    except TimeoutError as exc:
+        raise ServiceError(503, "Archive search deadline exceeded; narrow the query") from exc
+
+
+@router.post(
+    "/archive-search/words",
+    dependencies=[Depends(current_user)],
+    response_model=FullTextResult,
+    responses={code: {"model": ErrorResponse} for code in (400, 401, 403, 409, 413, 422, 503)},
+    summary="Поиск по началу слова в сохранённом тексте",
+    description="Существующий движок C-03.3. Последнее слово — префикс от 3 символов; например, Петр находит Петровъ. Остальные слова ищутся целиком. Поддерживаются фильтры документа, источника и вида. Только доступные пользователю документы. Результат не устанавливает личность.",
+)
+async def word_search(body: WordSearchRequest, request: Request):
+    try:
+        async with asyncio.timeout(15):
+            return await service(request).words(body)
     except TimeoutError as exc:
         raise ServiceError(503, "Archive search deadline exceeded; narrow the query") from exc

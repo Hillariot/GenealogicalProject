@@ -20,7 +20,10 @@ export function NewDocument() {
         <div>
           <p className="eyebrow">ПОПОЛНЕНИЕ АРХИВА</p>
           <h1>Новый документ</h1>
-          <p className="muted">Загрузите скан, текстовый документ, GEDCOM, CSV или SQLite.</p>
+          <p className="muted">
+            Загрузите фотографию, скан, многостраничный PDF, текстовый документ, GEDCOM, CSV или
+            SQLite.
+          </p>
         </div>
       </header>
       <section className="panel form-panel centered-form">
@@ -137,7 +140,7 @@ export function DocumentPage() {
               documentId={id}
               nextPage={nextPage}
               onSuccess={() => {
-                setNotice('Страница сохранена.');
+                setNotice('Все страницы файла сохранены.');
                 setRevision((value) => value + 1);
               }}
             />

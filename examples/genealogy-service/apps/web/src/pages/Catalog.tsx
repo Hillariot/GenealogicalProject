@@ -29,13 +29,13 @@ function DocumentRow({
         if (!controller.signal.aborted) setDetail(value);
       })
       .catch((error) => {
-        if (!isAbort(error)) setError(errorText(error));
+        if (!controller.signal.aborted && !isAbort(error)) setError(errorText(error));
       });
     return () => controller.abort();
   }, [document.id, retry]);
   return (
     <tr>
-      <td>
+      <td data-label="Документ">
         <Link className="document-title" to={'/documents/' + encodeURIComponent(document.id)}>
           {document.title}
         </Link>
@@ -44,7 +44,7 @@ function DocumentRow({
           {document.visibility === 'private' ? 'Приватный' : 'Общий'}
         </span>
       </td>
-      <td className="archive-cell">
+      <td className="archive-cell" data-label="Архивные реквизиты">
         {error ? (
           <ErrorBox message={error} retry={() => setRetry((value) => value + 1)} />
         ) : detail ? (
@@ -53,11 +53,13 @@ function DocumentRow({
           <span className="muted">Получаем реквизиты…</span>
         )}
       </td>
-      <td className="date-cell">{date(document.created_at)}</td>
-      <td>
+      <td className="date-cell" data-label="Дата загрузки">
+        {date(document.created_at)}
+      </td>
+      <td data-label="Обработка">
         <Jobs documentId={document.id} compact />
       </td>
-      <td>
+      <td data-label="Действия">
         <Link
           aria-label={'Просмотреть распознанный текст: ' + document.title}
           title="Просмотреть распознанный текст"
@@ -107,7 +109,7 @@ export function Catalog() {
         if (!controller.signal.aborted) setData(result);
       })
       .catch((error) => {
-        if (!isAbort(error)) setError(errorText(error));
+        if (!controller.signal.aborted && !isAbort(error)) setError(errorText(error));
       });
     return () => controller.abort();
   }, [kind, offset, limit, retry]);
@@ -153,6 +155,14 @@ export function Catalog() {
               ))}
             </select>
           </label>
+          <button
+            type="button"
+            className="text-button"
+            disabled={!params.size}
+            onClick={() => setParams({})}
+          >
+            Сбросить фильтры
+          </button>
         </div>
         {error ? (
           <ErrorBox message={error} retry={() => setRetry((value) => value + 1)} />
@@ -172,7 +182,18 @@ export function Catalog() {
                   ? 'Документов этого типа пока нет'
                   : 'Начните с первого документа'}
             </h3>
-            <p className="muted">Здесь появятся загруженные исторические источники.</p>
+            <p className="muted">
+              {kind
+                ? 'Выберите другой тип документа или сбросьте фильтры.'
+                : offset
+                  ? 'Вернитесь на первую страницу архива.'
+                  : 'Загрузите фотографию, скан или PDF. Архивные реквизиты необязательны.'}
+            </p>
+            {kind && (
+              <button type="button" onClick={() => setParams({})}>
+                Показать все документы
+              </button>
+            )}
             {offset > 0 && <button onClick={() => change(kind, 0)}>На первую страницу</button>}
             {!offset && user?.role === 'researcher' && (
               <Link to="/documents/new" className="text-button">
@@ -182,7 +203,7 @@ export function Catalog() {
           </div>
         ) : (
           <div className="table-scroll">
-            <table>
+            <table className="catalog-table">
               <thead>
                 <tr>
                   <th>Документ</th>

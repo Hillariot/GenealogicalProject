@@ -1,0 +1,35 @@
+{
+  "id": "DOC-UX-01",
+  "title": "PDF и удобство работы с документами",
+  "description": "По поручению пользователя: PDF через существующий OCR, формы загрузки, статусы, архив, поиск и адаптивность. Без production и новых OCR/NLP.",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 1,
+  "status": "done",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "PDF с ограничениями и атомарным сохранением страниц",
+    "Понятные формы, статусы, фильтры и результаты",
+    "Локальные проверки и отчёт"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-12-16T14:53:05.153343+00:00"
+    }
+  ],
+  "updated_at": "2026-12-16T14:53:06.107553+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

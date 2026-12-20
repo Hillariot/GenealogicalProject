@@ -7,8 +7,29 @@ from typing import Literal
 
 from genealogy_matching.models import Identifier
 from genealogy_search import CombinedHit, CombinedQuery, CombinedResult
-from genealogy_search.models import Model
+from genealogy_search.fulltext import prepare_text
+from genealogy_search.models import Model, SearchQuery
 from pydantic import Field, TypeAdapter, field_validator, model_validator
+
+
+class WordSearchRequest(Model):
+    """Existing C-03.3 prefix retrieval: all words, with the last word incomplete."""
+
+    text: str = Field(min_length=3, max_length=10000)
+    document_id: Identifier | None = None
+    source_id: Identifier | None = None
+    document_type: Literal["newspaper", "metric_book", "revision_list", "other"] | None = None
+    include_stale: bool = False
+    limit: int = Field(default=20, ge=1, le=50)
+    cursor: str | None = Field(default=None, min_length=1, max_length=2048)
+
+    def search_query(self):
+        return SearchQuery.model_validate(self.model_dump(exclude={"cursor"}))
+
+    @model_validator(mode="after")
+    def valid(self):
+        prepare_text(self.search_query(), prefix=True)
+        return self
 
 
 class ArchiveSearchRequest(CombinedQuery):

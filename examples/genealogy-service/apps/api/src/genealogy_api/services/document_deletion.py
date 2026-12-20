@@ -151,6 +151,13 @@ class DocumentDeletionService:
                 session, "artifact_versions", t["artifact_versions"].c.id.in_(versions), "file_id"
             )
         )
+        file_ids.update(
+            value
+            for value in await self._ids(
+                session, "document_pages", t["document_pages"].c.id.in_(pages), "pdf_file_id"
+            )
+            if value is not None
+        )
         files = list(
             (
                 await session.execute(
@@ -253,7 +260,12 @@ class DocumentDeletionService:
         for file in files:
             referenced = await session.scalar(
                 select(t["document_pages"].c.id)
-                .where(t["document_pages"].c.original_file_id == file["id"])
+                .where(
+                    or_(
+                        t["document_pages"].c.original_file_id == file["id"],
+                        t["document_pages"].c.pdf_file_id == file["id"],
+                    )
+                )
                 .limit(1)
             )
             referenced = referenced or await session.scalar(

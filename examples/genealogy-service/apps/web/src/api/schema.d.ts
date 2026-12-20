@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/archive-search/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Поиск по началу слова в сохранённом тексте
+         * @description Существующий движок C-03.3. Последнее слово — префикс от 3 символов; например, Петр находит Петровъ. Остальные слова ищутся целиком. Поддерживаются фильтры документа, источника и вида. Только доступные пользователю документы. Результат не устанавливает личность.
+         */
+        post: operations["word_search_api_v1_archive_search_words_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -116,7 +136,12 @@ export interface paths {
         put?: never;
         /**
          * Create Document
-         * @description Загрузить оригинал и архивные реквизиты (researcher); нужен title или description.
+         * @description Загрузить изображение, PDF или текст (researcher); нужен title или description.
+         *
+         *     PDF преобразуется в последовательные PNG-страницы для существующего OCR.
+         *     Исходный PDF сохраняется. Лимиты по умолчанию: 32 МиБ, 50 страниц,
+         *     25 млн пикселей на страницу, 100 млн суммарно, 200 dpi, 45 секунд.
+         *     Защищённые и повреждённые PDF отклоняются без частичного сохранения.
          */
         post: operations["create_document_api_v1_documents_post"];
         delete?: never;
@@ -272,7 +297,13 @@ export interface paths {
         /** List Pages */
         get: operations["list_pages_api_v1_documents__document_id__pages_get"];
         put?: never;
-        /** Add Page */
+        /**
+         * Add Page
+         * @description Добавить изображение или все страницы PDF; ответ содержит первую добавленную страницу.
+         *
+         *     Нумерация PDF начинается с page_number. Любое пересечение номеров отменяет весь импорт.
+         *     Получить полный список после добавления: GET /documents/{document_id}/pages.
+         */
         post: operations["add_page_api_v1_documents__document_id__pages_post"];
         delete?: never;
         options?: never;
@@ -340,6 +371,26 @@ export interface paths {
         };
         /** Download Original */
         get: operations["download_original_api_v1_documents__document_id__pages__page_id__original_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/pages/{page_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Pdf
+         * @description Скачать неизменённый PDF-источник страницы с теми же правами доступа.
+         */
+        get: operations["download_pdf_api_v1_documents__document_id__pages__page_id__pdf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1540,6 +1591,85 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** FullTextHit */
+        FullTextHit: {
+            analysis: components["schemas"]["Analysis"];
+            /** Archive Description */
+            archive_description?: {
+                [key: string]: string | null;
+            } | null;
+            /** Current */
+            current: boolean;
+            /** Document Id */
+            document_id: string;
+            /** End */
+            end?: number | null;
+            /** Extraction Artifact Sha256 */
+            extraction_artifact_sha256?: string | null;
+            /** Extraction Version Id */
+            extraction_version_id?: string | null;
+            /**
+             * Highlights
+             * @default []
+             */
+            highlights: components["schemas"]["Highlight"][];
+            /** Image Url */
+            image_url: string;
+            /** Input Version Id */
+            input_version_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ocr_text" | "extracted_mention";
+            /** Mention Id */
+            mention_id?: string | null;
+            /** Original Name */
+            original_name?: string | null;
+            /** Page Id */
+            page_id: string;
+            /** Quote */
+            quote: string;
+            region?: components["schemas"]["VerifiedRegion"] | null;
+            review?: components["schemas"]["ReviewSnapshot"] | null;
+            /** Review Matches Url */
+            review_matches_url?: string | null;
+            /**
+             * Schema Version
+             * @default c-03.3
+             * @constant
+             */
+            schema_version: "c-03.3";
+            /** Source Id */
+            source_id: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** Start */
+            start?: number | null;
+            /** Text Artifact Sha256 */
+            text_artifact_sha256?: string | null;
+            /** Text Sha256 */
+            text_sha256: string;
+            /** Text Url */
+            text_url: string;
+        };
+        /** FullTextResult */
+        FullTextResult: {
+            /** Candidate Budget */
+            candidate_budget: number;
+            /** Examined Pages */
+            examined_pages: number;
+            /** Items */
+            items: components["schemas"]["FullTextHit"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /**
+             * Schema Version
+             * @default c-03.3
+             * @constant
+             */
+            schema_version: "c-03.3";
+        };
         /** GedcomPreview */
         GedcomPreview: {
             /** People */
@@ -1552,6 +1682,18 @@ export interface components {
             version: string;
             /** Warnings */
             warnings: string[];
+        };
+        /**
+         * Highlight
+         * @description Absolute Python Unicode offsets in the cited text version, not HTML markup.
+         */
+        Highlight: {
+            /** End */
+            end: number;
+            /** Quote */
+            quote: string;
+            /** Start */
+            start: number;
         };
         /** HistoricalDate */
         HistoricalDate: {
@@ -2340,6 +2482,8 @@ export interface components {
             original_file: components["schemas"]["FileRead"];
             /** Page Number */
             page_number: number;
+            /** Pdf Original Url */
+            pdf_original_url?: string | null;
             /** Scan Number */
             scan_number: string | null;
         };
@@ -3460,6 +3604,32 @@ export interface components {
             /** Text */
             text: string | null;
         };
+        /**
+         * WordSearchRequest
+         * @description Existing C-03.3 prefix retrieval: all words, with the last word incomplete.
+         */
+        WordSearchRequest: {
+            /** Cursor */
+            cursor?: string | null;
+            /** Document Id */
+            document_id?: string | null;
+            /** Document Type */
+            document_type?: ("newspaper" | "metric_book" | "revision_list" | "other") | null;
+            /**
+             * Include Stale
+             * @default false
+             */
+            include_stale: boolean;
+            /**
+             * Limit
+             * @default 20
+             */
+            limit: number;
+            /** Source Id */
+            source_id?: string | null;
+            /** Text */
+            text: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3520,6 +3690,102 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    word_search_api_v1_archive_search_words_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullTextResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5368,6 +5634,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Timeout */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    download_pdf_api_v1_documents__document_id__pages__page_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
             };
             /** @description Bad Request */
             400: {

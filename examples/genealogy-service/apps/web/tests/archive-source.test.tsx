@@ -53,7 +53,9 @@ it('opens the cited scan and OCR directly from a document-scoped search', async 
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Найти в архиве' }));
-  fireEvent.click(await screen.findByRole('link', { name: 'Открыть документ и цитируемый OCR' }));
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Открыть документ и распознанный текст' }),
+  );
   expect(search).toHaveBeenCalledWith(
     expect.objectContaining({
       sources: [{ field: 'document_id', value: 'doc-1', requirement: 'required' }],

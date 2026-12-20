@@ -153,10 +153,11 @@ class DocumentPage(Identity, Base):
     original_file_id: Mapped[str] = mapped_column(
         ForeignKey("stored_files.id", ondelete="RESTRICT"), index=True
     )
+    pdf_file_id: Mapped[str | None] = mapped_column(ForeignKey("stored_files.id"), index=True)
     archive_sheet: Mapped[str | None] = mapped_column(Text)
     scan_number: Mapped[str | None] = mapped_column(Text)
     document: Mapped[Document] = relationship(back_populates="pages", lazy="raise")
-    original_file: Mapped[StoredFile] = relationship(lazy="raise")
+    original_file: Mapped[StoredFile] = relationship(lazy="raise", foreign_keys=[original_file_id])
 
 
 class ProcessingJob(Identity, Created, Base):

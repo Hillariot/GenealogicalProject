@@ -26,7 +26,10 @@ export function validateFile(file: File | undefined, isNew = true) {
       ? Math.min(MAX_UPLOAD_BYTES, 8 * 1048576)
       : MAX_UPLOAD_BYTES;
   if (file.size > limit) return 'Файл превышает лимит ' + Math.round(limit / 1048576) + ' МиБ.';
-  if (!/\.(jpe?g|png|tiff?|webp|bmp|docx|txt)$/i.test(file.name) && !(isNew && isImport(file.name)))
+  if (
+    !/\.(pdf|jpe?g|png|tiff?|webp|bmp|docx|txt)$/i.test(file.name) &&
+    !(isNew && isImport(file.name))
+  )
     return 'Неподдерживаемый формат файла';
   return '';
 }
@@ -146,15 +149,18 @@ export function UploadForm({
     >
       <fieldset disabled={busy || uncertain || !!preview}>
         <legend>{documentId ? 'Следующая страница' : 'Файл и описание'}</legend>
+        <p className="muted">
+          Обязательные поля отмечены *. Архивные реквизиты можно не заполнять.
+        </p>
         <div className="file-picker">
           <label className="file-trigger">
-            <span className="sr-only">Скан документа или текстовый файл</span>
+            <span className="sr-only">Скан документа, PDF или текстовый файл *</span>
             <input
               className="file-input"
               name="file"
               type="file"
               accept={
-                '.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.docx,.txt' +
+                '.pdf,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp,.docx,.txt' +
                 (documentId ? '' : ',.ged,.gedcom,.csv,.sqlite,.sqlite3,.db')
               }
               required
@@ -168,21 +174,26 @@ export function UploadForm({
             {fileName || 'Файл не выбран'}
           </span>
           <small>
-            JPEG, PNG, TIFF, WebP, BMP · до {Math.round(MAX_UPLOAD_BYTES / 1048576)} МиБ. DOCX, TXT
+            PDF, JPEG, PNG, TIFF, WebP, BMP · до {Math.round(MAX_UPLOAD_BYTES / 1048576)} МиБ. DOCX,
+            TXT
             {!documentId && ', GEDCOM, CSV, SQLite'} · до {Math.min(8, MAX_UPLOAD_BYTES / 1048576)}{' '}
             МиБ.
           </small>
         </div>
         <p className="muted">
-          Каждый скан или текстовый файл загружается отдельной страницей
+          Страницы PDF добавляются автоматически в исходном порядке. По умолчанию — до 50 страниц;
+          сервер также проверяет разрешение страниц. Изображение или текстовый файл — одна страница
           {!documentId && '. Для GEDCOM, CSV и SQLite доступен предварительный просмотр'}.
         </p>
         {!documentId && (
           <div className="form-grid">
             <label className="wide">
-              Название документа
+              <span>
+                Название документа<span aria-hidden="true"> *</span>
+              </span>
               <input
                 name="title"
+                aria-label="Название документа"
                 required
                 maxLength={1000}
                 placeholder="Например, метрическая книга села Ивановского за 1897 год"
@@ -219,39 +230,46 @@ export function UploadForm({
           </div>
         )}
       </fieldset>
-      <fieldset disabled={busy || uncertain || !!preview}>
-        <legend>{documentId ? 'Реквизиты страницы' : '02 / Архивные реквизиты'}</legend>
-        <div className="form-grid">
-          {!documentId && (
-            <>
-              {field('repository', 'Архив')}
-              {field('fond', 'Фонд')}
-              {field('inventory', 'Опись')}
-              {field('archive_file', 'Дело')}
-            </>
-          )}
-          {field('archive_sheet', 'Лист')}
-          {field('scan_number', 'Номер скана')}
-          <label>
-            Номер страницы
-            <input
-              name="page_number"
-              type="number"
-              required
-              min={1}
-              max={2147483647}
-              step={1}
-              defaultValue={nextPage}
-            />
-          </label>
-          {!documentId && (
-            <label className="wide">
-              Примечание к источнику
-              <textarea name="source_description" rows={2} maxLength={4000} />
+      <details className="upload-additional">
+        <summary>Дополнительно — архивные реквизиты и нумерация</summary>
+        <p className="muted">
+          Для личных фотографий и других неархивных материалов оставьте реквизиты пустыми.
+        </p>
+        <fieldset disabled={busy || uncertain || !!preview}>
+          <legend>
+            {documentId ? 'Реквизиты страницы' : 'Архивные реквизиты (необязательно)'}
+          </legend>
+          <div className="form-grid">
+            {!documentId && (
+              <>
+                {field('repository', 'Архив')}
+                {field('fond', 'Фонд')}
+                {field('inventory', 'Опись')}
+                {field('archive_file', 'Дело')}
+              </>
+            )}
+            {field('archive_sheet', 'Лист')}
+            {field('scan_number', 'Номер скана')}
+            <label>
+              Номер страницы
+              <input
+                name="page_number"
+                type="number"
+                min={1}
+                max={2147483647}
+                step={1}
+                defaultValue={nextPage}
+              />
             </label>
-          )}
-        </div>
-      </fieldset>
+            {!documentId && (
+              <label className="wide">
+                Примечание к источнику
+                <textarea name="source_description" rows={2} maxLength={4000} />
+              </label>
+            )}
+          </div>
+        </fieldset>
+      </details>
       {preview?.kind === 'gedcom' && <GedcomPreviewPanel preview={preview.value} />}
       {preview?.kind === 'tabular' && (
         <TabularImportPanel
@@ -265,6 +283,13 @@ export function UploadForm({
         />
       )}
       {error && <ErrorBox message={error} />}
+      {busy && (
+        <p role="status">
+          {structured
+            ? 'Читаем файл…'
+            : 'Загружаем и подготавливаем документ… Для PDF это может занять до минуты.'}
+        </p>
+      )}
       {uncertain && (
         <div className="warning">
           <p>
@@ -288,7 +313,9 @@ export function UploadForm({
       )}
       {preview?.kind !== 'tabular' && (
         <div className="form-footer">
-          <span className="muted">Оригинал сохраняется без изменения.</span>
+          <span className="muted">
+            Оригинал сохраняется без изменения. Страницы PDF доступны как изображения.
+          </span>
           {preview ? (
             <>
               <button

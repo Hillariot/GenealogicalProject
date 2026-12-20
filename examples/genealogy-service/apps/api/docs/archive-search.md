@@ -1,9 +1,30 @@
 # Archive search API (C-03.6)
 
-`POST /api/v1/archive-search` is the only archive search HTTP entry point.
+`POST /api/v1/archive-search` is the combined archive search HTTP entry point.
 It uses the existing FastAPI application, immutable ResultService and C-03.5
 PostgreSQL adapter. Active viewers and researchers share read access to the archive.
 Anonymous, expired or revoked sessions receive 401.
+
+## Incomplete words (DOC-UX-01)
+
+`POST /api/v1/archive-search/words` exposes the existing C-03.3 prefix engine:
+
+```json
+{"text": "Петр", "limit": 20, "include_stale": false}
+```
+
+The last word is a prefix of at least three normalized characters; preceding words
+are complete tokens. Examples: `Петр` finds `Петровъ` and `Петрович`; `Иван Петр`
+requires `Иван` as well. Optional filters: `document_id`, `source_id`, `document_type`.
+Use the returned `next_cursor` for continuation with the same parameters. This endpoint
+returns the existing C-03.3 `FullTextResult`, not combined genealogical relevance.
+The original combined endpoint, its scoring, fuzzy name variants and structured facts
+remain unchanged. Date/place/kinship criteria use that combined endpoint.
+
+Both endpoints use request-scoped access, a 65,536-byte request bound, verified original
+quotes, bounded candidate retrieval and existing PostgreSQL indexes. SQLite returns 503;
+there is no unbounded fallback scan. The frontend displays existing scores as low (<50),
+medium (50..<80) or high (>=80) correspondence. This is never an identity probability.
 
 ## Request
 

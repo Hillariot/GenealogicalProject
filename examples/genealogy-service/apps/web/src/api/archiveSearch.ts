@@ -4,6 +4,11 @@ type Schemas = components['schemas'];
 export type ArchiveSearchRequest = Schemas['ArchiveSearchRequest'];
 export type ArchiveSearchResponse = Schemas['ArchiveSearchResponse'];
 export type ArchiveSearchHit = Schemas['ArchiveSearchHit'];
+export type WordSearchRequest = Schemas['WordSearchRequest'];
+export type WordSearchResponse = Schemas['FullTextResult'];
+export type WordSearchHit = Schemas['FullTextHit'];
+export const relevanceLevel = (score: number) =>
+  score >= 80 ? 'Высокое' : score >= 50 ? 'Среднее' : 'Низкое';
 export type SearchEvidence = ArchiveSearchHit['evidence'];
 
 export const emptyFilters = {
@@ -77,14 +82,47 @@ export function searchRequest(filters: SearchFilters): ArchiveSearchRequest {
     relatives: [],
     sources: [],
   };
-  if (!['exact', 'normal', 'fuzzy'].includes(f.mode) || !['10', '20', '50'].includes(f.limit))
+  if (
+    !['exact', 'normal', 'fuzzy', 'prefix'].includes(f.mode) ||
+    !['10', '20', '50'].includes(f.limit)
+  )
     throw new Error('Проверьте режим и размер страницы.');
   const spellings = f.spellings
     .split(/\r?\n/)
     .map((v) => v.trim())
     .filter(Boolean);
+  if (f.mode === 'prefix') {
+    if (!f.text || f.text.trim().split(/\s+/).at(-1)!.length < 3)
+      throw new Error(
+        'Для поиска по началу слова введите текст; последнее слово должно содержать хотя бы три буквы.',
+      );
+    if (
+      [
+        f.surname,
+        f.given_name,
+        f.patronymic,
+        f.spellings,
+        f.date,
+        f.date_to,
+        f.place,
+        f.relative,
+        f.repository,
+        f.fond,
+        f.inventory,
+        f.file,
+      ].some(Boolean)
+    )
+      throw new Error(
+        'Поиск по началу слова использует поле «Текст документа». Очистите остальные критерии; можно оставить вид, ID документа и источника.',
+      );
+  }
   if (spellings.length > 8 || spellings.some((v) => v.length < 2 || v.length > 256))
     throw new Error('Допустимо до 8 вариантов написания, от 2 до 256 символов каждый.');
+  const componentCount = [f.surname, f.given_name, f.patronymic].filter(Boolean).length;
+  if (componentCount && spellings.some((value) => value.split(/\s+/).length !== componentCount))
+    throw new Error(
+      'В каждом варианте написания повторите все заполненные части ФИО в порядке: фамилия, имя, отчество.',
+    );
   if (f.surname || f.given_name || f.patronymic || spellings.length) {
     body.name = {
       matching_mode: f.mode as 'normal' | 'exact' | 'fuzzy',
@@ -167,7 +205,9 @@ export function searchRequest(filters: SearchFilters): ArchiveSearchRequest {
     throw new Error('Укажите хотя бы один критерий поиска.');
   return body;
 }
-export function sourcePath(e: SearchEvidence) {
+export function sourcePath(
+  e: Pick<SearchEvidence, 'document_id' | 'page_id' | 'input_version_id'>,
+) {
   return (
     '/documents/' +
     encodeURIComponent(e.document_id) +
