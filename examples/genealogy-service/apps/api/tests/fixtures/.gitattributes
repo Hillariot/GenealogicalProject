@@ -1,0 +1,2 @@
+# PDF cross-reference offsets and fixed-width records require byte preservation.
+*.pdf binary

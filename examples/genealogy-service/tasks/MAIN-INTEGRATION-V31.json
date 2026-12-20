@@ -1,0 +1,35 @@
+{
+  "id": "MAIN-INTEGRATION-V31",
+  "title": "Интеграция Semantic v3.1, UX и GPU",
+  "description": "Сохранить актуальный API и объединить локальные ветки без развёртывания",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web",
+    "infra"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Все доступные согласованные коммиты включены с историей",
+    "Целевые проверки интеграционной ветки и миграции выполнены"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-12-20T16:41:48.727421+00:00"
+    }
+  ],
+  "updated_at": "2026-12-20T16:41:59.538638+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}
