@@ -28,6 +28,8 @@ from genealogy_extraction.qwen import (
     QwenContextExceeded,
     QwenGenerationLimit,
     QwenInvalidOutput,
+    QwenJSONError,
+    QwenSchemaError,
     QwenUnavailable,
     observe_qwen_run,
 )
@@ -49,16 +51,36 @@ from genealogy_extraction.semantic_grounding import (
     Grounding,
     Proof,
     SourceLexicon,
+    missing_children,
     paragraphs,
     place_key,
     sentences,
 )
-from genealogy_extraction.semantic_identity import canonical, preserve_repeats, reconcile
+from genealogy_extraction.semantic_identity import (
+    canonical,
+    local_identity,
+    preserve_repeats,
+    reconcile,
+    supported_unions,
+)
 from genealogy_extraction.source_text import locate
 
 MODE = SEMANTIC_ROUTE
 WINDOW = "semantic_window_v1"
-PENDING_REVIEW = {"review_unavailable", "review_cancelled"}
+RETRY_REVIEW = {
+    "review_truncated",
+    "review_json_error",
+    "review_schema_error",
+    "review_invalid_indices",
+}
+PENDING_REVIEW = RETRY_REVIEW | {
+    "review_unavailable",
+    "review_cancelled",
+    "review_context_limit",
+    "review_invalid_output",
+    "review_budget_limit",
+    "review_invalid_citation",
+}
 RELATION_PREDICATES = {"parent", "spouse", "marriage_date"}
 MAX_WINDOWS = 32
 MAX_SOURCE_CHARS = 24000
@@ -107,6 +129,19 @@ class Window:
         return [Window(self.start, at), Window(at, self.end)]
 
     def context_start(self, text):
+        # A short tail can depend on a much longer sentence introducing
+        # the family. Carry the whole antecedent, never a partial name.
+        if re.match(
+            r"\s*(?:их|его|е[её]|у них|у супругов|у этой пары|дата брака|они|он[а]?)\b",
+            text[self.start : self.end],
+            re.I,
+        ):
+            low = max(0, self.start - 768)
+            prefix = text[low : self.start]
+            if not re.search(r"\r?\n[ \t]*\r?\n[ \t]*$", prefix):
+                prior = list(sentences(prefix, 0, len(prefix)))
+                if prior and (low == 0 or len(prior) > 1):
+                    return low + prior[-1][0]
         low = max(0, self.start - min(240, (self.end - self.start) // 3))
         prefix = text[low : self.start]
         if not prefix or re.search(r"\r?\n[ \t]*\r?\n[ \t]*$", prefix):
@@ -177,7 +212,7 @@ def cyclic(grounding, child, parent):
     return False
 
 
-def grounded_claims(response, grounding, start):
+def grounded_claims(response, grounding, start, *, recover=True):
     indexed = {}
     alternatives = {}
     nonaffirmed = {
@@ -200,7 +235,32 @@ def grounded_claims(response, grounding, start):
     accepted = []
     issues = []
     seen = set()
-    for code, predicate, related, value in claim_keys(response):
+    claims = list(claim_keys(response))
+    claimed = {key[:3] for key in claims}
+    for key in indexed if recover else ():
+        code, predicate, related, _ = key
+        if key[:3] in claimed or predicate not in {"parent", "married_surname"}:
+            continue
+        if predicate == "parent" and (
+            (related, "parent", code) in claimed
+            or len(grounding.cores[code]) > 2
+            or len(grounding.people[related].name.split()) < 2
+        ):
+            continue
+        if len(grounding.people[code].name.split()) < 2 or len(alternatives[key[:3]]) != 1:
+            continue
+        if any(k[:3] == key[:3] for k in nonaffirmed):
+            continue
+        proof = indexed[key]
+        if any(
+            not any(proof.start <= a < b <= proof.end for a, b in grounding.complete_spans[person])
+            for person in (code, related)
+            if person is not None
+        ):
+            continue
+        claims.append(proof.key)
+        grounding.recovered.add(proof.key)
+    for code, predicate, related, value in claims:
         norm = normalized_key(predicate, value)
         key = (code, predicate, related, norm)
         if key in seen:
@@ -241,6 +301,7 @@ def grounded_claims(response, grounding, start):
             and len(options) == 1
             and norm is not None
             and key not in nonaffirmed
+            and (not recover or options[0].key not in claims)
             else None
         )
         if alternative and predicate in {"birth_date", "marriage_date"}:
@@ -299,8 +360,44 @@ def window_grounding(request, state, check_cancelled, lexicon=None):
     if state.end > len(request.text) or state.end - state.source_start > MAX_SOURCE_CHARS:
         raise QwenInvalidOutput("Invalid Semantic verification window")
     response = SemanticResponse.model_validate(state.candidates, strict=True)
-    ground = Grounding(request, response, state.source_start, state.end, check_cancelled, lexicon)
-    grounded, unresolved, count = grounded_claims(response, ground, state.start)
+    recover = state.version == "2" and not state.legacy_projection
+
+    def bind(data):
+        return Grounding(
+            request, data, state.source_start, state.end, check_cancelled, lexicon, recover=recover
+        )
+
+    ground = bind(response)
+    if recover:
+        original = response
+        resolved = local_identity(response, ground)
+        if resolved is not response:
+            checked = bind(resolved)
+            if supported_unions(checked, ground.merges):
+                checked.merges = ground.merges
+                response, ground = resolved, checked
+            else:
+                ground.merges = []
+        extra = missing_children(request.text, state.source_start, state.end, original)
+        if extra:
+            expanded = response.model_copy(update={"people": response.people + extra})
+            candidate = bind(expanded)
+            if all(
+                code in candidate.anchors
+                and len(candidate.complete_spans[code]) == 1
+                and len(candidate.cores[code]) == 2
+                and candidate.cores[code] <= candidate.anchors.keys()
+                and (code, "birth_date", None, born) in candidate.proofs
+                and all(not cyclic(candidate, code, parent) for parent in candidate.cores[code])
+                and not any(key[0] == code for key in candidate.nonaffirmed)
+                for code, _, born, _ in extra
+            ):
+                candidate.merges = ground.merges
+                candidate.recovered.update(
+                    (code, "birth_date", None, born) for code, _, born, _ in extra
+                )
+                response, ground = expanded, candidate
+    grounded, unresolved, count = grounded_claims(response, ground, state.start, recover=recover)
     if any(
         index >= len(unresolved) or not reviewable(unresolved[index]) for index in state.checked
     ):
@@ -651,6 +748,7 @@ class SemanticExtractor(QwenExtractor):
                 continue
             if state is None:
                 state = SemanticWindowState(
+                    version="2",
                     start=w.start,
                     end=w.end,
                     source_start=low,
@@ -682,7 +780,11 @@ class SemanticExtractor(QwenExtractor):
             reviews[bounds] = review
             if windows and self.checkpoint_observer and review.status == "completed":
                 self.checkpoint_observer(snapshot())
-            if review.termination_reason in PENDING_REVIEW | {"grounding_cancelled"}:
+            if review.termination_reason in {
+                "review_cancelled",
+                "review_unavailable",
+                "grounding_cancelled",
+            }:
                 for waiting in windows:
                     reviews.setdefault(
                         (waiting.start, waiting.end),
@@ -733,7 +835,8 @@ class SemanticExtractor(QwenExtractor):
         if aliases:
             reviews = preserve_repeats(reviews, mentions, facts, aliases)
             mentions, facts = canonical(request, mentions, facts, aliases)
-        diagnostics.duplicates = len(aliases)
+        local_merges = sum(d["decision"] == "merged" for d in diagnostics.semantic_decisions)
+        diagnostics.duplicates = len(aliases) + local_merges
         diagnostics.semantic_stages["model_claims"] = {
             "inputs": sum(
                 sum(
@@ -756,6 +859,7 @@ class SemanticExtractor(QwenExtractor):
         }
         diagnostics.semantic_stages["document_identity"] = {
             "merged": len(aliases),
+            "window_merges": local_merges,
             "unique": len(mentions),
         }
         return ExtractionResult(
@@ -897,15 +1001,18 @@ class SemanticExtractor(QwenExtractor):
             outcome, confirmed = self.review(
                 request, list(batch.values()), ground, budget, tried, collect, diagnostics
             )
+            for position, (number, item) in enumerate(batch.items()):
+                if position in confirmed:
+                    checked.add(number)
+                    corrected.add(number)
+                    approved.add(item.key)
             if outcome in PENDING_REVIEW:
                 pending = outcome
                 break
             checked.update(batch)
-            for position, (number, item) in enumerate(batch.items()):
-                if position in confirmed:
-                    corrected.add(number)
-                    approved.add(item.key)
 
+        if queue and not pending and (state.phase == "review_pending" or budget.used):
+            pending = "review_budget_limit"
         state = progress("review_pending" if pending else "completed", checked, corrected)
         remaining = []
         for index, issue in enumerate(unresolved):
@@ -937,6 +1044,25 @@ class SemanticExtractor(QwenExtractor):
             Issue(code, "person", None, "absent", reason="missing_person")
             for code in sorted(ground.people.keys() - ground.observed)
         )
+        for merge in ground.merges:
+            diagnostics.semantic_decisions.append(
+                dict(window=window.start, decision="merged", **merge)
+            )
+        for proof in proofs:
+            if proof.key in ground.recovered:
+                diagnostics.semantic_decisions.append(
+                    dict(
+                        window=window.start,
+                        subject=proof.subject,
+                        predicate=proof.predicate,
+                        related=proof.related,
+                        accepted=proof.value,
+                        decision="recovered",
+                        reason="explicit_source_event",
+                        start=proof.start,
+                        end=proof.end,
+                    )
+                )
         for (code, predicate, related, value), original in ground.repairs.items():
             diagnostics.semantic_decisions.append(
                 dict(
@@ -1017,6 +1143,16 @@ class SemanticExtractor(QwenExtractor):
         if key in tried:
             return "review_already_attempted", set()
         tried.add(key)
+        outcome, accepted = self.review_attempt(
+            request, proofs, ground, budget, collect, diagnostics
+        )
+        if outcome in RETRY_REVIEW and not budget.exhausted and not budget.circuit_open:
+            return self.review_attempt(
+                request, proofs, ground, budget, collect, diagnostics, retry=True
+            )
+        return outcome, accepted
+
+    def review_attempt(self, request, proofs, ground, budget, collect, diagnostics, *, retry=False):
         items = [
             {
                 "text": request.text[proof.start : proof.end],
@@ -1040,6 +1176,8 @@ class SemanticExtractor(QwenExtractor):
         source = (
             items[0] if single else {"items": [dict(item, index=i) for i, item in enumerate(items)]}
         )
+        if retry:
+            instruction += " Верни только полный JSON по схеме, без пояснений."
         started = perf_counter()
         before = budget.used
         accepted = set()
@@ -1054,23 +1192,26 @@ class SemanticExtractor(QwenExtractor):
                     SemanticReviewResponse if single else SemanticReviewBatch,
                     reserve=budget.reserve,
                     telemetry=None,
-                    max_output_tokens=192 if single else 384,
+                    max_output_tokens=(192 if single else 384) * (2 if retry else 1),
                 )
             choices = [(0, decision)] if single else [(d.index, d) for d in decision.decisions]
             if sorted(i for i, _ in choices) != list(range(len(items))):
-                termination = "review_invalid_output"
+                termination = "review_invalid_indices"
                 return termination, accepted
             for i, choice in choices:
                 context = items[i]["text"]
-                if choice.text is None or choice.start is None:
+                if choice.text is None and choice.start is None:
                     continue
                 if (
                     choice.text == proofs[i].raw
+                    and choice.start is not None
                     and context.startswith(choice.text, choice.start)
                     and context.count(choice.text) == 1
                 ):
                     accepted.add(i)
-            if accepted:
+                else:
+                    termination = "review_invalid_citation"
+            if accepted and termination == "review_no_match":
                 termination = "review_corrected"
             return termination, accepted
         except QwenUnavailable:
@@ -1082,6 +1223,15 @@ class SemanticExtractor(QwenExtractor):
             return termination, accepted
         except QwenContextExceeded:
             termination = "review_context_limit"
+            return termination, accepted
+        except QwenGenerationLimit:
+            termination = "review_truncated"
+            return termination, accepted
+        except QwenJSONError:
+            termination = "review_json_error"
+            return termination, accepted
+        except QwenSchemaError:
+            termination = "review_schema_error"
             return termination, accepted
         except QwenInvalidOutput:
             termination = "review_invalid_output"

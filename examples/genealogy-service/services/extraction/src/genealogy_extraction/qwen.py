@@ -90,6 +90,7 @@ class SemanticPool(BaseModel):
     database: Path | None = None
     redis_env: str | None = Field(default=None, pattern="^[A-Za-z_][A-Za-z_0-9]*$")
     max_calls: int = Field(default=34, ge=1, le=4096)
+    window_max_chars: int | None = Field(default=None, ge=128, le=24000, strict=True)
     max_tokens: int = Field(default=500000, ge=1)
     deadline_seconds: float = Field(default=170, gt=0, le=86400)
     retries: int = Field(default=1, ge=0, le=3)
@@ -171,17 +172,25 @@ class QwenGenerationLimit(QwenResponseError):
     """The server reported a truncated completion."""
 
 
+class QwenJSONError(QwenResponseError):
+    """Malformed or ambiguous JSON in generated content."""
+
+
+class QwenSchemaError(QwenResponseError):
+    """Parsed JSON does not conform to the response schema."""
+
+
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
-            raise QwenResponseError("Повторяющиеся ключи JSON")
+            raise QwenJSONError("Повторяющиеся ключи JSON")
         result[key] = value
     return result
 
 
 def _reject_constant(_value):
-    raise QwenResponseError("JSON содержит недопустимое числовое значение")
+    raise QwenJSONError("JSON содержит недопустимое числовое значение")
 
 
 def _generated_response(content, response_type, emit):
@@ -193,7 +202,7 @@ def _generated_response(content, response_type, emit):
     except (ValueError, TypeError, RecursionError) as exc:
         if isinstance(exc, QwenResponseError):
             raise
-        raise QwenResponseError("Ответ не является полным корректным JSON") from None
+        raise QwenJSONError("Ответ не является полным корректным JSON") from None
     finally:
         emit({"parse_seconds": perf_counter() - started})
     started = perf_counter()
@@ -218,7 +227,7 @@ def _generated_response(content, response_type, emit):
                 str(key) if isinstance(key, int) or key in fields else "?" for key in error["loc"]
             )
             items.append(f"{path or 'корень'} ({error['type']})")
-        raise QwenResponseError("Нарушение схемы: " + ", ".join(items), data) from None
+        raise QwenSchemaError("Нарушение схемы: " + ", ".join(items), data) from None
     finally:
         emit({"validation_seconds": perf_counter() - started})
 

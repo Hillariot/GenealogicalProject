@@ -6,9 +6,11 @@ from dataclasses import dataclass, field
 
 from genealogy_extraction.core import identifier
 from genealogy_extraction.evidence_values import name_key
+from genealogy_extraction.semantic_contract import SemanticResponse
 from genealogy_extraction.semantic_grounding import (
     DENIAL,
     NAMESAKE,
+    PARAGRAPHS,
     UNCERTAINTY,
     paragraphs,
     place_key,
@@ -30,6 +32,208 @@ NOTE = re.compile(
     r"другой человек|другая женщина|полный т[её]зка|не (?:тот|та))\b",
     re.I,
 )
+
+SAME = re.compile(r"\b(?:тот же|та же|ранее упомянут(?:ый|ая))\s+$", re.I)
+
+
+def family_continuation(ground, spans, born):
+    """A dated child followed by an explicitly linked family record.
+
+    Check the ordinal among children of the stated sex, or an explicit
+    cross-reference and a second dated occurrence. Require a later named
+    pair to recur in a parental declaration in the same record.
+    """
+    if len(spans) < 3 or not born:
+        return False
+    text = ground.text
+    first, second, last = spans[0][0], spans[1][0], spans[-1][0]
+    records = list(paragraphs(text, first, last))
+    if len(records) < 2:
+        return False
+    lo, _ = records[-1]
+    if not lo <= second < last or DISTINCTION.search(text, first, last):
+        return False
+    intro = text[lo:second].casefold()
+    ordinal = re.search(
+        r"\bсемь[яиею]\s+(старшего|первого|второго|третьего|старшей|первой|второй|третьей) (сына|дочери)\b",
+        intro,
+    )
+    if ordinal:
+        if DENIAL.search(intro) or UNCERTAINTY.search(intro):
+            return False
+        gender = "родившийся" if ordinal[2] == "сына" else "родившаяся"
+        start = text.rfind("\n", 0, first) + 1
+        prefix = text[start:first].casefold()
+        lists = list(re.finditer(r"\b(?:дети|детей|ребенка|сыновья|дочери)\s*[:—–-]", prefix))
+        order = 2 if ordinal[1].startswith("втор") else 3 if ordinal[1].startswith("трет") else 1
+        if (
+            bool(lists)
+            and prefix[lists[-1].end() :].count(gender) == order - 1
+            and text[spans[0][1] :].lstrip(", ").casefold().startswith(gender)
+        ):
+            return "ordered_child_record"
+        return False
+    between = text[records[0][1] : lo]
+    for paragraph in PARAGRAPHS.split(between):
+        affirmed = " ".join(
+            paragraph[a:b]
+            for a, b in sentences(paragraph, 0, len(paragraph))
+            if not DENIAL.search(paragraph, a, b) and not UNCERTAINTY.search(paragraph, a, b)
+        )
+        if re.search(
+            r"\b(?:детям|дети|лицам|людям|участникам|лица|люди)\b[^.]*\b(?:предыдущ\w+|ранее|выше)\b",
+            affirmed,
+            re.I,
+        ) and re.search(
+            r"\b(?:повтор\w+|приведен\w+|указан\w+)\b[^.]*\bдат\w* рождения\b", affirmed, re.I
+        ):
+            return "dated_cross_reference"
+    return False
+
+
+def local_identity(response, ground):
+    """Propose disjoint unions from one source anchor or an explicit source alias.
+
+    Dates/places can veto a union, never authorize one. Keep the original wire
+    data in the checkpoint so replay must derive the same mappings from scratch.
+    """
+    groups = defaultdict(list)
+    for code, name, *_ in response.people:
+        groups[name_key(name)].append(code)
+    proposals = []
+    for name, ids in groups.items():
+        if len(name.split()) < 2 or "." in name:
+            continue
+        if len(ids) > 1:
+            proposals.append((min(ids), ids, "shared_source_anchor"))
+        elif len(ground.explicit_aliases[ids[0]]) == 1:
+            alias = " ".join(next(iter(ground.explicit_aliases[ids[0]])))
+            if alias != name and len(groups.get(alias, ())) == 1:
+                proposals.append((ids[0], ids + groups[alias], "explicit_surname_alias"))
+
+    owners = defaultdict(int)
+    for _, ids, _ in proposals:
+        for code in ids:
+            owners[code] += 1
+    mapping = {}
+    for root, ids, reason in proposals:
+        people = [ground.people[i] for i in ids]
+        parents = [{parent for child, parent in response.parents if child == i} for i in ids]
+        if (
+            any(owners[i] != 1 for i in ids)
+            or len(set().union(*parents)) > 2
+            or len({p.born for p in people if p.born}) > 1
+            or len({place_key(p.place) for p in people if p.place}) > 1
+            or any(a in ids and b in ids for a, b, *_ in response.parents + response.marriages)
+        ):
+            continue
+        spans = sorted(ground.complete_spans[root])
+        if not spans:
+            continue
+        if reason == "explicit_surname_alias":
+            other = ground.complete_spans[ids[1]]
+            if len(spans) != 1 or len(other) > 1 or any(start <= spans[0][0] for start, _ in other):
+                continue
+            spans.extend(sorted(other))
+        elif len(spans) > 1:
+            if all(SAME.search(ground.text[max(0, a - 90) : a]) for a, _ in spans[1:]):
+                reason = "explicit_same_person"
+            else:
+                reason = family_continuation(
+                    ground, spans, next((p.born for p in people if p.born), None)
+                )
+                if not reason:
+                    continue
+        # Do not treat a second record, an editorial distinction, a denial
+        # or a hypothetical mention as evidence of equivalence.
+        a, b = spans[0][0], spans[-1][1]
+        left = ground.text.rfind("\n", 0, a) + 1
+        right = ground.text.find("\n", b)
+        right = right if right >= 0 else len(ground.text)
+        context = ground.text[left:right]
+        if (
+            (
+                reason not in {"ordered_child_record", "dated_cross_reference"}
+                and PARAGRAPHS.search(ground.text, a, b)
+            )
+            or DISTINCTION.search(context)
+            or any(NAMESAKE.search(ground.text[max(0, x - 90) : x]) for x, _ in spans)
+            or any(
+                (DENIAL.search(ground.text, lo, hi) or UNCERTAINTY.search(ground.text, lo, hi))
+                and any(lo <= x < hi for x, _ in spans)
+                for lo, hi in sentences(ground.text, left, right)
+            )
+        ):
+            continue
+        for code in sorted(ids):
+            if code != root:
+                mapping[code] = root
+                ground.merges.append(
+                    dict(
+                        subject=code, canonical=root, reason=reason, spans=[list(s) for s in spans]
+                    )
+                )
+    if not mapping:
+        return response
+
+    rows = {r[0]: r.copy() for r in response.people if r[0] not in mapping}
+    for code, _, born, place in response.people:
+        if code in mapping:
+            row = rows[mapping[code]]
+            row[2] = row[2] or born
+            row[3] = row[3] or place
+
+    def remap(code):
+        return mapping.get(code, code)
+
+    return SemanticResponse(
+        people=list(rows.values()),
+        parents=[[remap(a), remap(b)] for a, b in response.parents],
+        marriages=[[remap(a), remap(b), date] for a, b, date in response.marriages],
+        surname_changes=[[remap(a), value] for a, value in response.surname_changes],
+    )
+
+
+def supported_unions(ground, merges):
+    for merge in merges:
+        root = merge["canonical"]
+        if root not in ground.anchors:
+            return False
+        if (
+            len(ground.cores[root]) > 2
+            or len(
+                {place_key(v) for i, k, _, v in ground.proofs if i == root and k == "birth_place"}
+            )
+            > 1
+        ):
+            return False
+        if merge["reason"] not in {"ordered_child_record", "dated_cross_reference"}:
+            continue
+        first, second, *rest = (s[0] for s in merge["spans"])
+        last = rest[-1]
+        dates = ground.proofs.get((root, "birth_date", None, ground.people[root].born), ())
+        if not any(p.start <= first < p.end for p in dates) or not ground.cores[root]:
+            return False
+        if len(ground.birth_occurrences[root]) != 1 or len(ground.cores[root]) > 2:
+            return False
+        if merge["reason"] == "dated_cross_reference" and not any(
+            p.start <= second < p.end for p in dates
+        ):
+            return False
+        spouses = {
+            b if a == root else a
+            for (a, kind, b, _), proofs in ground.proofs.items()
+            if kind == "spouse"
+            and root in (a, b)
+            and any(p.start <= second < p.end for p in proofs)
+        }
+        if len(spouses) != 1 or not any(
+            {root, *spouses} == parents
+            and any(p.start <= last < p.end for p in ground.proofs[child, "parent", root, None])
+            for child, parents in ground.cores.items()
+        ):
+            return False
+    return True
 
 
 def distinctions(text, mentions):
@@ -105,9 +309,7 @@ def reconcile(request, bounds, mentions, facts):
         p.distinct = bool(mid in distinct or NAMESAKE.search(prefix))
         clause = re.split(r"[.!?\n]", prefix)[-1]
         p.same = bool(
-            re.search(r"\b(?:тот же|та же|ранее упомянут(?:ый|ая))\s+$", clause, re.I)
-            and not DENIAL.search(clause)
-            and not UNCERTAINTY.search(clause)
+            SAME.search(clause) and not DENIAL.search(clause) and not UNCERTAINTY.search(clause)
         )
         groups[key].append(mid)
     for fact, _ in facts.values():
