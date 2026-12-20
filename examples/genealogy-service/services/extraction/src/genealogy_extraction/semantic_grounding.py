@@ -63,8 +63,7 @@ LIST_LIMITS = {
     "четверо": 4,
     "четыре": 4,
 }
-LIST_ITEM = re.compile(rf"\s*(?:и\s+)?{NAME}(?:[\s,(]+{BORN}\s+(?:в\s+)?{DATE}\)?)?\s*[.!]?\s*")
-LIST_BOUNDARY = re.compile(r";|,\s+(?=(?:и\s+)?@\d+@)")
+MAIDEN = re.compile(r"\s*\((?:в девичестве|урожд[её]нная)\s+([А-ЯЁ][а-яё-]+)\)")
 CHILD_OF = re.compile(rf"{NAME}\s*,?\s+{CHILD}\s+{NAME}(?:\s+и\s+{NAME})?(?=,|[.;]|$)")
 DIRECT_PARENT = re.compile(
     rf"{NAME}\s+(?:[—–-]\s+|(?:является|был[а]?)\s+)"
@@ -273,6 +272,44 @@ def source_name_inventory(text, start, end):
         elif len(parts) == 2 and SURNAME_END.search(parts[1]) and not PATRONYMIC.search(parts[1]):
             names.add(tuple(parts))
     return names
+
+
+DATED_CHILD = re.compile(
+    r"(?:[:;]|,)\s*(?:и\s+)?([А-ЯЁ][а-яё-]+ [А-ЯЁ][а-яё-]+ [А-ЯЁ][а-яё-]+)"
+    r",\s+родивш(?:ийся|аяся)\s+"
+)
+
+
+def missing_children(text, start, end, reserved):
+    """Only seed full, dated names in explicit lists. Require parent proofs later."""
+    known = {name_key(row[1]) for row in reserved.people}
+    ids = {row[0] for row in reserved.people}
+    rows = []
+    for lo, hi in sentences(text, start, end):
+        if not re.search(r"\b(?:дети|детей|ребенка|сыновья|дочери)\s*:", text[lo:hi], re.I):
+            continue
+        if DENIAL.search(text, lo, hi) or UNCERTAINTY.search(text, lo, hi):
+            continue
+        for match in DATED_CHILD.finditer(text, lo, hi):
+            name = match[1]
+            if (
+                len(name) > 200
+                or name_key(name) in known
+                or not PATRONYMIC.search(name_key(name.split()[1]))
+            ):
+                continue
+            date = next(iter(temporal_evidence(text[match.end() : hi])), None)
+            if not date or date[0] or date[2].precision != "exact":
+                continue
+            code = next(i for i in range(1, 252) if i not in ids)
+            ids.add(code)
+            known.add(name_key(name))
+            rows.append([code, name, date[2].value, None])
+            if len(ids) >= 250:
+                break
+        if len(ids) >= 250:
+            break
+    return rows if len(ids) <= 250 else []
 
 
 @dataclass(frozen=True)
@@ -614,7 +651,10 @@ def link_children(ground, frames, i):
 
 
 class Grounding:
-    def __init__(self, request, response, start, end, check_cancelled, lexicon=None):
+    def __init__(
+        self, request, response, start, end, check_cancelled, lexicon=None, *, recover=True
+    ):
+        self.recover = recover
         self.text = request.text
         self.people = {row[0]: Candidate(*row) for row in response.people}
         self.repairs = {}
@@ -625,6 +665,9 @@ class Grounding:
         lexicon = lexicon if lexicon is not None else SourceLexicon.read(self.text)
         self.source_names = lexicon.names
         self.explicit_aliases = defaultdict(set)
+        self.complete_spans = defaultdict(set)
+        self.merges = []
+        self.recovered = set()
         self.anchors = {}
         self.repeated = defaultdict(list)
         self.observations = defaultdict(set)
@@ -699,7 +742,13 @@ class Grounding:
         self.normalized_dates += len(dates)
         self.exact_dates += sum(value.precision == "exact" for _, _, value in dates)
         self.normalization_seconds += perf_counter() - began
-        return Sentence.read(raw, start, end, names, dates)
+        sentence = Sentence.read(raw, start, end, names, dates)
+        if self.recover:
+            # Only the parsing view loses the modifier. Proofs retain it.
+            sentence.text = re.sub(
+                r"(?<=@) ?\((?:в девичестве|урожденная) [а-я-]+\)", "", sentence.text
+            )
+        return sentence
 
     def add(self, code, predicate, value, s, *, start=None, raw=None, related=None):
         start = s.start if start is None else start
@@ -766,6 +815,8 @@ class Grounding:
         births = []
         for occurrence in s.names if observe else ():
             self.observed.update(occurrence.candidates)
+            for code in occurrence.complete:
+                self.complete_spans[code].add((occurrence.start, occurrence.end))
             for code in occurrence.candidates:
                 self.observations[code].add((occurrence.start, occurrence.end))
             if (code := unique(occurrence.complete)) is not None and NAMESAKE.search(
@@ -820,6 +871,15 @@ class Grounding:
         for index, occurrence in enumerate(s.names):
             if observe and (code := resolve(str(index))) is not None:
                 self.remember(code, occurrence)
+                if (
+                    asserted
+                    and code in occurrence.complete
+                    and self.recover
+                    and " " in self.people[code].name
+                    and (maiden := MAIDEN.match(s.raw, occurrence.end - s.start))
+                ):
+                    prior = self.people[code].name.rsplit(" ", 1)[0]
+                    self.add_alias(code, f"{prior} {maiden[1]}", s.start, lookup)
                 if (
                     asserted
                     and code in occurrence.complete
@@ -955,8 +1015,21 @@ class Grounding:
         return matches[0] if len(matches) == 1 else None
 
     def children(self, tail, adults, s, resolve, *, start=None, limit=None):
-        for clause in LIST_BOUNDARY.split(tail)[:limit]:
-            match = LIST_ITEM.fullmatch(clause)
+        if not self.recover:
+            # Version 1 checkpoints refer to disputed claims by their old indices.
+            for clause in re.split(r";|,\s+(?=(?:и\s+)?@\d+@)", tail)[:limit]:
+                match = re.fullmatch(
+                    rf"\s*(?:и\s+)?{NAME}(?:[\s,(]+{BORN}\s+(?:в\s+)?{DATE}\)?)?\s*[.!]?\s*", clause
+                )
+                if match is None:
+                    break
+                self.parents(resolve(match[1]), adults, s, start=start)
+            return
+        clauses = SEPARATOR.split(tail.rstrip(".!"))
+        if limit and limit > 1 and len(clauses) < limit:
+            return
+        for clause in clauses[:limit]:
+            match = ITEM.fullmatch(clause.strip())
             if match is None:
                 break  # An independent clause ends the explicitly introduced list.
             self.parents(resolve(match[1]), adults, s, start=start)

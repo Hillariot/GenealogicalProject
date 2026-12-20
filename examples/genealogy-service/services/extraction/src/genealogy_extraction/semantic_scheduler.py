@@ -25,7 +25,7 @@ from genealogy_extraction.semantic import (
     window_grounding,
 )
 from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
-from genealogy_extraction.semantic_grounding import SourceLexicon
+from genealogy_extraction.semantic_grounding import SourceLexicon, paragraphs, sentences
 from genealogy_extraction.semantic_pool import BudgetExceeded, PoolClient
 
 
@@ -33,8 +33,32 @@ def diagnostics():
     return NLPDiagnostics(semantic_stages={}, effective_mode="semantic", semantic_decisions=[])
 
 
-def plan(text, windows, profiles):
-    # v2's verification cap still applies. Estimate output before exact tokenizer preflight.
+def plan(text, windows, profiles, window_max_chars=None):
+    if window_max_chars is not None:
+        for w in windows:
+            while w.end - w.context_start(text) > window_max_chars:
+                # Pack whole paragraphs first. Use a sentence boundary when
+                # even the first paragraph would exceed the target.
+                limit = w.context_start(text) + window_max_chars
+                cuts = (a for a, _ in paragraphs(text, w.start, w.end) if a > w.start)
+                at = None
+                for a in cuts:
+                    if a > limit:
+                        break
+                    at = a
+                if at is None:
+                    for _, end in sentences(text, w.start, w.end):
+                        if end > limit:
+                            at = at or end
+                            break
+                        at = end
+                if at is None or at >= w.end:
+                    break
+                yield Window(w.start, at)
+                w = Window(at, w.end)
+            yield w
+        return
+    # Preserve the v3 heuristic only for existing configurations.
     target = min(MAX_SOURCE_CHARS, min(max(1024, 4 * (p.max_tokens - 512)) for p in profiles))
     pending = deque(windows)
     while pending:
@@ -108,7 +132,9 @@ class Page:
             if not old or (old.phase != "completed" and len(state.checked) >= len(old.checked)):
                 self.states[w] = state
         holes = missing_windows(self.text, [(w.start, w.end) for w in self.states])
-        self.todo = deque(plan(self.text, holes, self.pool.config.endpoints))
+        self.todo = deque(
+            plan(self.text, holes, self.pool.config.endpoints, self.pool.config.window_max_chars)
+        )
         self.ordered = deque(sorted([*self.todo, *self.states], key=lambda w: w.start))
         self.pending = {}
         self.done = {}
@@ -126,7 +152,9 @@ class Page:
                 SemanticResponse,
                 retries=0,
                 wire_messages=[{"role": "user", "content": PROMPT + source}],
-                max_output_tokens=512 + len(source) // 4,
+                max_output_tokens=None
+                if self.pool.config.window_max_chars
+                else 512 + len(source) // 4,
             )
         except QwenContextExceeded:
             return "context_limit"
@@ -139,6 +167,7 @@ class Page:
         except QwenUnavailable:
             return "unavailable"
         return SemanticWindowState(
+            version="2",
             start=w.start,
             end=w.end,
             source_start=low,

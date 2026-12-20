@@ -773,7 +773,11 @@ def test_review_batch_validates_each_local_citation_and_id(duplicate_index):
     assert [f.value.value for f in result.facts] == (
         [] if duplicate_index else ["1900-07-01", "1900-07-03"]
     )
-    assert result.reviews[0].semantic_window.checked == [0, 1, 2]
+    assert result.reviews[0].status == "partial"
+    assert result.reviews[0].semantic_window.checked == ([] if duplicate_index else [0, 2])
+    assert result.reviews[0].termination_reason == (
+        "review_invalid_indices" if duplicate_index else "review_invalid_citation"
+    )
 
 
 def test_explicit_namesake_with_the_same_birthday_is_separate():
