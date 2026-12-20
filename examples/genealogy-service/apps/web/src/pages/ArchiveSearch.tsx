@@ -1,3 +1,6 @@
+import { DocumentFilter } from '../components/DocumentFilter';
+import { PersonPicker } from '../persons/PersonPicker';
+import { useRequest } from '../persons/useRequest';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
@@ -63,10 +66,10 @@ function Hit({
         вероятность установления личности.
       </p>
       <blockquote className="preserve">{e.quote}</blockquote>
-      <h3>{document?.title || 'Документ ' + e.document_id}</h3>
+      <h3>{document?.title || 'Документ без названия'}</h3>
       {document?.description && <p>{document.description}</p>}
       <p>
-        Страница {page?.page_number ?? e.page_id}
+        {page ? 'Страница ' + page.page_number : 'Номер страницы неизвестен'}
         {page?.archive_sheet ? ' · лист ' + page.archive_sheet : ''}
       </p>
       {!document && (
@@ -83,9 +86,6 @@ function Hit({
         ) : (
           <ArchiveLine archive={document?.archive_reference ?? null} />
         )}
-      </p>
-      <p className="footnote">
-        Источник: {e.source_id} · Версия текста: {e.input_version_id}
       </p>
       {!e.current && (
         <p className="warning">
@@ -117,6 +117,11 @@ function Hit({
         </details>
       )}
       <div className="relation-actions">
+        {e.source_id && (
+          <Link to={'?' + filterParams({ ...emptyFilters, source: e.source_id })}>
+            Искать в этом источнике
+          </Link>
+        )}
         {archiveUrl && (
           <a href={archiveUrl} target="_blank" rel="noreferrer noopener">
             Архивный источник
@@ -155,6 +160,11 @@ export function ArchiveSearch() {
   const [filters, setFilters] = useState(() =>
     restoreFilters(new URLSearchParams(location.search)),
   );
+  const [advanced, setAdvanced] = useState(false);
+  const [pickRelative, setPickRelative] = useState(false);
+  const relative = useRequest(filters.relative, (signal) =>
+    filters.relative ? api.mention(filters.relative, signal) : Promise.resolve(null),
+  );
   const [savedSnapshot, setSnapshot] = useState<Snapshot | null>(null);
   const snapshot = savedSnapshot?.owner === user?.id ? savedSnapshot : null;
   const [busy, setBusy] = useState(false);
@@ -174,6 +184,7 @@ export function ArchiveSearch() {
     setBusy(false);
     setError('');
     setConflict(false);
+    setPickRelative(false);
     setFilters(restoreFilters(new URLSearchParams(location.search)));
     const stored = location.state?.archiveSearch as Snapshot | undefined;
     setSnapshot(stored && stored.owner === user?.id ? stored : null);
@@ -277,7 +288,7 @@ export function ArchiveSearch() {
         changed
           ? 'Поисковая выборка изменилась. Начните поиск заново без старого курсора.'
           : e instanceof ApiError && e.status === 422
-            ? 'Проверьте критерии: даты, идентификаторы и режим поиска. При слишком широком запросе уточните условия.'
+            ? 'Проверьте критерии: даты, фильтры и режим поиска. При слишком широком запросе уточните условия.'
             : errorText(e),
       );
     } finally {
@@ -316,6 +327,11 @@ export function ArchiveSearch() {
       >
         <fieldset disabled={busy}>
           <legend>Основные критерии</legend>
+          {filters.source && (
+            <button type="button" onClick={() => setFilters((f) => ({ ...f, source: '' }))}>
+              Убрать ограничение по источнику
+            </button>
+          )}
           <label>
             Текст документа
             <textarea
@@ -343,7 +359,7 @@ export function ArchiveSearch() {
             опечатки в ФИО. Начало слова: в поле текста «Петр» найдёт «Петров» и «Петрович».
             Последнее слово — от 3 букв. Точное написание: ищет введённые слова без изменений.
           </p>
-          <details>
+          <details onToggle={(event) => setAdvanced(event.currentTarget.open)}>
             <summary>Дополнительные фильтры</summary>
             <label>
               Варианты написания — каждый с новой строки
@@ -378,7 +394,32 @@ export function ArchiveSearch() {
               {field('place', 'Место')}
               {select('place_semantic', 'Тип места', { ...semantics, residence: 'Проживание' })}
               {select('place_required', 'Условие места', requirement)}
-              {field('relative', 'ID упоминания родственника', 200)}
+              {filters.relative || pickRelative ? (
+                <div>
+                  <PersonPicker
+                    id="archive-relative"
+                    title="Родственник"
+                    value={relative.data || null}
+                    onChange={(row) =>
+                      setFilters((f) => ({ ...f, relative: row?.mention_id || '' }))
+                    }
+                  />
+                  {relative.error && <ErrorBox message={relative.error} retry={relative.retry} />}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickRelative(false);
+                      setFilters((f) => ({ ...f, relative: '' }));
+                    }}
+                  >
+                    Убрать родственника
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setPickRelative(true)}>
+                  Выбрать родственника
+                </button>
+              )}
               {select('role', 'Роль известного родственника', {
                 parent: 'Родитель',
                 child: 'Ребёнок',
@@ -389,8 +430,11 @@ export function ArchiveSearch() {
               })}
               {select('relative_required', 'Условие родства', requirement)}
               {select('kind', 'Вид документа', { '': 'Любой', ...kinds })}
-              {field('source', 'ID источника', 200)}
-              {field('document', 'ID документа', 200)}
+              <DocumentFilter
+                active={advanced}
+                value={filters.document}
+                change={(document) => setFilters((f) => ({ ...f, document }))}
+              />
               {field('repository', 'Архив')}
               {field('fond', 'Фонд')}
               {field('inventory', 'Опись')}
@@ -401,9 +445,8 @@ export function ArchiveSearch() {
               })}
             </div>
             <p className="footnote">
-              Родственник задаётся ID реального упоминания. Учитываются подтверждённые связи. Даты,
-              места и родство по умолчанию предпочтительны: отсутствие сведений не исключает
-              результат.
+              Учитываются подтверждённые связи. Даты, места и родство по умолчанию предпочтительны:
+              отсутствие сведений не исключает результат.
             </p>
           </details>
           <div className="search-fields">

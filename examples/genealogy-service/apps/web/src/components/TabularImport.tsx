@@ -259,7 +259,7 @@ export function TabularImportPanel({
           <ul>
             {review.people.map((person) => (
               <li key={person.source_id}>
-                {person.name} · {person.source_id}
+                {person.name}
                 {Object.entries(person.facts).map(([key, value]) => (
                   <div key={key}>
                     {personFields.find(([field]) => field === key)?.[1] || key}: {value}
@@ -272,7 +272,11 @@ export function TabularImportPanel({
             <ul>
               {review.relationships.map((edge) => (
                 <li key={JSON.stringify(edge)}>
-                  {edge.subject} · {edge.kind} · {edge.target}
+                  {review.people.find((person) => person.source_id === edge.subject)?.name ||
+                    'Имя неизвестно'}{' '}
+                  · {edge.kind} ·{' '}
+                  {review.people.find((person) => person.source_id === edge.target)?.name ||
+                    'Имя неизвестно'}
                 </li>
               ))}
             </ul>

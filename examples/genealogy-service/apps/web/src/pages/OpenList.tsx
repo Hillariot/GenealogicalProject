@@ -231,7 +231,7 @@ export function OpenListWorkspace() {
           }}
         >
           <label>
-            Имя или ID в каталоге
+            Имя в каталоге
             <input name="local" required maxLength={200} />
           </label>
           <button type="submit">Найти в каталоге</button>

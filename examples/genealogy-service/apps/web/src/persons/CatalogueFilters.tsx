@@ -1,3 +1,4 @@
+import { DocumentFilter } from '../components/DocumentFilter';
 import { useState } from 'react';
 import { Icon } from '../components/Icon';
 import { catalogueParams, groups } from './catalogue';
@@ -11,6 +12,7 @@ export function CatalogueFilters({
   onSearch: (query: URLSearchParams) => void;
   onReset: () => void;
 }) {
+  const [documentId, setDocumentId] = useState(query.get('document_id') || '');
   const [expanded, setExpanded] = useState(
     ['surname', 'document_id', 'confirmed'].some((key) => query.has(key)),
   );
@@ -125,23 +127,11 @@ export function CatalogueFilters({
               <option value="false">Нет подтверждённых</option>
             </select>
           </label>
-          <label>
-            Документ-источник (идентификатор)
-            <input
-              name="document_id"
-              maxLength={200}
-              defaultValue={query.get('document_id') || ''}
-              aria-describedby="person-document-help"
-            />
-          </label>
+          <DocumentFilter active={expanded} value={documentId} change={setDocumentId} />
         </div>
         <p className="muted" id="person-surname-help">
           Фильтр по фамилии работает, когда она выделена в документе отдельно. Для остальных записей
           используйте основной поиск.
-        </p>
-        <p className="muted" id="person-document-help">
-          Необязательный фильтр для сохранённых ссылок. Сведения из одного документа также доступны
-          в его карточке.
         </p>
       </details>
       <div className="person-filter-footer">

@@ -20,6 +20,12 @@ let user = researcher;
 vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user }) }));
 beforeEach(() => {
   user = researcher;
+  vi.spyOn(api, 'documents').mockResolvedValue({
+    items: [multipage],
+    total: 1,
+    offset: 0,
+    limit: 50,
+  });
   vi.spyOn(api, 'archiveSearch').mockResolvedValue(archiveResponse);
   vi.spyOn(api, 'document').mockResolvedValue(multipage);
 });
@@ -105,7 +111,10 @@ it('requires an explicit informative query, runs once in StrictMode and preserve
   expect(screen.queryByRole('button', { name: /Подтвердить/ })).not.toBeInTheDocument();
 });
 it('submits full names, all advanced criteria, fuzzy and approximate dates without requiring text', async () => {
-  mount();
+  vi.spyOn(api, 'mentions').mockResolvedValue({ items: [], limit: 20, total: 0, offset: 0 });
+  vi.spyOn(api, 'mention').mockRejectedValue(new ApiError(404));
+  mount('/search?relative=mention-real&source=source-real&document=doc-real');
+  expect(document.body).not.toHaveTextContent(/mention-real|doc-real|source-real/);
   change('Фамилия', 'Петров');
   change('Имя', 'Иван');
   change('Отчество', 'Петрович');
@@ -123,12 +132,9 @@ it('submits full names, all advanced criteria, fuzzy and approximate dates witho
     'Условие даты': 'required',
     Место: 'Тула',
     'Тип места': 'residence',
-    'ID упоминания родственника': 'mention-real',
     'Роль известного родственника': 'spouse',
     'Условие родства': 'required',
     'Вид документа': 'metric_book',
-    'ID источника': 'source-real',
-    'ID документа': 'doc-real',
     Архив: 'ГАТО',
     Фонд: '123',
     Опись: '2',
@@ -158,6 +164,20 @@ it('submits full names, all advanced criteria, fuzzy and approximate dates witho
     include_stale: true,
   });
   expect(vi.mocked(api.archiveSearch).mock.calls[0][0].sources).toHaveLength(7);
+});
+it('selects a document by title without displaying its internal key', async () => {
+  mount();
+  fireEvent.click(screen.getByText('Дополнительные фильтры'));
+  await screen.findByRole('option', { name: new RegExp(multipage.title) });
+  change('Документ-источник', multipage.id);
+  expect(document.body).not.toHaveTextContent(multipage.id);
+  submit();
+  await waitFor(() => expect(api.archiveSearch).toHaveBeenCalled());
+  expect(vi.mocked(api.archiveSearch).mock.calls[0][0].sources).toContainEqual({
+    field: 'document_id',
+    value: multipage.id,
+    requirement: 'required',
+  });
 });
 it('supports exact text, date ranges and source-only requests', () => {
   expect(

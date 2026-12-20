@@ -198,7 +198,7 @@ it('replaces a conflicted proposal with authoritative state without claiming suc
   await screen.findByText('Предполагаемое совпадение');
   await userEvent.click(screen.getByRole('button', { name: 'Подтвердить совпадение' }));
   expect(await screen.findByText('Совпадение отклонено')).toBeInTheDocument();
-  expect(screen.getByText(/Ревизия: concurrent-revision/)).toBeInTheDocument();
+  expect(screen.queryByText(/concurrent-revision/)).not.toBeInTheDocument();
   expect(
     screen.queryByText('Решение сохранено. Объединение персон не выполнялось.'),
   ).not.toBeInTheDocument();

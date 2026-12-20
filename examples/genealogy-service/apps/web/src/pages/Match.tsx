@@ -1,3 +1,4 @@
+import { displayDetails } from '../structured/displayDetails';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
@@ -105,8 +106,8 @@ function MatchReview({ id }: { id: string }) {
             <h2>{matchStatuses[data.status]}</h2>
             <p>{data.current ? 'Данные актуальны' : 'Данные устарели — решение недоступно'}</p>
             <p>
-              Ревизия: {data.revision_id}. Оценка алгоритма:{' '}
-              {String(data.comparison.score ?? 'отсутствует')}. Оценка не подтверждает личность.
+              Оценка алгоритма: {String(data.comparison.score ?? 'отсутствует')}. Оценка не
+              подтверждает личность.
             </p>
             <p>
               Подтверждение сохраняет решение о совпадении без объединения персон и изменения
@@ -136,7 +137,7 @@ function MatchReview({ id }: { id: string }) {
               </dl>
               <details>
                 <summary>Все извлечённые сведения</summary>
-                <pre className="source-text">{JSON.stringify(card.record.record, null, 2)}</pre>
+                <pre className="source-text">{displayDetails(card.record.record)}</pre>
               </details>
               <RelationshipSources
                 refs={[
@@ -162,7 +163,7 @@ function MatchReview({ id }: { id: string }) {
               ))}
             <details>
               <summary>Полные основания сравнения</summary>
-              <pre className="source-text">{JSON.stringify(data.comparison, null, 2)}</pre>
+              <pre className="source-text">{displayDetails(data.comparison)}</pre>
             </details>
           </section>
           {user?.role === 'researcher' ? (

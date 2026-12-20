@@ -37,7 +37,7 @@ export function GedcomPreviewPanel({ preview }: { preview: GedcomPreview }) {
         <ul>
           {preview.people.map((person) => (
             <li key={person.source_id}>
-              {person.name || 'Имя неизвестно'} <code>{person.source_id}</code>
+              {person.name || 'Имя неизвестно'}
               {person.events.map((event, index) => (
                 <div key={index}>
                   {[events[event.kind] || event.kind, event.date, event.place]
@@ -54,8 +54,8 @@ export function GedcomPreviewPanel({ preview }: { preview: GedcomPreview }) {
         <ul>
           {preview.relationships.map((link, index) => (
             <li key={index}>
-              {relations[link.kind]} · {names.get(link.subject) || link.subject} и{' '}
-              {names.get(link.target) || link.target} <code>{link.family_id}</code>
+              {relations[link.kind]} · {names.get(link.subject) || 'Имя неизвестно'} и{' '}
+              {names.get(link.target) || 'Имя неизвестно'}
               {link.date && ' · ' + link.date}
               {link.place && ' · ' + link.place}
             </li>

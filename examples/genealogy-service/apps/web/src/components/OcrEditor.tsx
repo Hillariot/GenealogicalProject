@@ -110,17 +110,6 @@ export function OcrEditor({
         </span>
         {version.kind !== 'source_text' && <span>Состояние OCR: {value.status}</span>}
         {value.quality && <span>Качество: {value.quality}</span>}
-        <small>
-          Версия: <code>{version.id}</code>
-        </small>
-        <small>
-          SHA-256: <code>{version.sha256}</code>
-        </small>
-        {version.parent_version_id && (
-          <small>
-            Основана на: <code>{version.parent_version_id}</code>
-          </small>
-        )}
       </div>
       {value.text === null && (
         <p className="warning">

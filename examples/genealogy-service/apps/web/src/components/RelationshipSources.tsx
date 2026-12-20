@@ -67,14 +67,6 @@ function Source({ refData: ref }: { refData: Record<string, unknown> }) {
       )}
       {!!ref.quote && <blockquote className="preserve">{String(ref.quote)}</blockquote>}
       <p>{archive || 'Архивные реквизиты не указаны'}</p>
-      <details className="relationship-technical">
-        <summary>Сведения о версии источника</summary>
-        <small>
-          Источник: {String(ref.source_id || 'не указан')} · Версия текста:{' '}
-          {version || 'не указана'} · Версия извлечённых сведений:{' '}
-          {String(ref.extraction_version_id || 'не указана')}
-        </small>
-      </details>
       <button className="text-button" aria-expanded={opened} onClick={() => setOpened(!opened)}>
         {opened ? 'Закрыть источник' : 'Открыть скан и исходный текст'}
       </button>

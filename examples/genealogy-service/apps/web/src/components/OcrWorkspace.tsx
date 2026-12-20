@@ -451,7 +451,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
           </div>
           {displayedJob && (
             <p role="status">
-              Задание <code>{displayedJob.id}</code>: <JobBadge job={displayedJob} />
+              Задание <JobBadge job={displayedJob} />
             </p>
           )}
           {processError && <ErrorBox message={processError} />}

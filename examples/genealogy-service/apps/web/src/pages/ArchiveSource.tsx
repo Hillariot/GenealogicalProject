@@ -80,8 +80,8 @@ export function ArchiveSource() {
               <ArchiveLine archive={data.document.archive_reference} />
             </p>
             <p className="warning">
-              Открыта зафиксированная версия OCR: {versionId}. Она может отличаться от актуального
-              текста документа.
+              Открыта зафиксированная версия OCR. Она может отличаться от актуального текста
+              документа.
             </p>
             {evidence && !evidence.current && (
               <p className="warning">

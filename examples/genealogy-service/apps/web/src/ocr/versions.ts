@@ -53,7 +53,7 @@ export function versionLabel(version: Artifact) {
     dateStyle: 'short',
     timeStyle: 'medium',
   }).format(new Date(version.created_at));
-  return versionKind(version) + ' · ' + timestamp + ' · ' + version.id;
+  return versionKind(version) + ' · ' + timestamp;
 }
 export function reprocessInputs(
   pages: Page[],

@@ -1,3 +1,4 @@
+import { displayDetails } from '../structured/displayDetails';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
@@ -104,7 +105,7 @@ function Explanation({ row }: { row: Relation }) {
           {factor.values != null && (
             <details>
               <summary>Исходные значения и альтернативы</summary>
-              <pre className="source-text">{JSON.stringify(factor.values, null, 2)}</pre>
+              <pre className="source-text">{displayDetails(factor.values)}</pre>
             </details>
           )}
         </section>
@@ -492,13 +493,10 @@ export function RelationshipDetail() {
               Оценка алгоритма помогает выбрать, что проверить. Высокая оценка не заменяет
               подтверждение исследователем.
             </p>
-            <details className="relationship-technical">
-              <summary>Версии и служебные сведения</summary>
-              <p>
-                Последняя ревизия: {row.revision_id} (№{row.revision}). Проверена:{' '}
-                {row.reviewed_revision_id || 'ещё не проверена'}.
-              </p>
-            </details>
+            <p className="muted">
+              Ревизия №{row.revision} ·{' '}
+              {row.reviewed_revision_id === row.revision_id ? 'проверена' : 'ещё не проверена'}
+            </p>
             {row.reviewed_revision_id && row.reviewed_revision_id !== row.revision_id && (
               <p className="warning">
                 Новый результат алгоритма ещё не проверен. Решение относится к другой ревизии.
@@ -590,17 +588,17 @@ export function RelationshipDetail() {
                     <p key={String(decision.id)}>
                       Решение №{String(decision.decision_version)}:{' '}
                       {decision.action === 'confirm' ? 'Подтверждено' : 'Отклонено'} ·{' '}
-                      {String(decision.reviewer_id)} · {String(decision.created_at)} · ревизия{' '}
-                      {String(decision.revision_id)} · {String(decision.reason || '')}
+                      {String(decision.created_at)}
+                      {decision.reason ? ' · ' + String(decision.reason) : ''}
                     </p>
                   ))}
                   {history.revisions.map((revision) => (
                     <details key={String(revision.id)}>
                       <summary>
-                        Ревизия {String(revision.revision)} · {String(revision.id)} ·{' '}
+                        Ревизия {String(revision.revision)} ·{' '}
                         {revision.current ? 'актуальна' : 'устарела'}
                       </summary>
-                      <pre className="source-text">{JSON.stringify(revision.result, null, 2)}</pre>
+                      <pre className="source-text">{displayDetails(revision.result)}</pre>
                     </details>
                   ))}
                   <button

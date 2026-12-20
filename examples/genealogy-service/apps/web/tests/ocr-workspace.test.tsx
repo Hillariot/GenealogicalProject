@@ -135,6 +135,10 @@ it('defaults to a correction when a newer machine version is present', async () 
   show();
   expect(await ready()).toHaveValue((correction.payload.data as { text: string }).text);
   expect(screen.getByRole('combobox', { name: 'История версий' })).toHaveValue(correction.id);
+  for (const artifact of [correction, ocr1, ocr2]) {
+    expect(document.body).not.toHaveTextContent(artifact.id);
+    expect(document.body).not.toHaveTextContent(artifact.sha256);
+  }
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'История версий' }), ocr1.id);
   expect(await ready()).toHaveValue((ocr1.payload.data as { text: string }).text);
 });
@@ -290,7 +294,7 @@ it('sends a selected text version for every page and displays the new queued job
     ),
   );
   expect(await screen.findByText(/Повторное извлечение поставлено в очередь/)).toBeVisible();
-  expect(screen.getByText('new-job')).toBeVisible();
+  expect(screen.queryByText('new-job')).not.toBeInTheDocument();
 });
 it('does not enqueue an incomplete document and shows absence/error states', async () => {
   vi.mocked(api.allResults).mockResolvedValue([ocr1]);

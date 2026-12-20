@@ -1,3 +1,4 @@
+import { displayDetails } from '../structured/displayDetails';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, errorText, isAbort } from '../api/client';
@@ -49,7 +50,7 @@ function MentionDetails({ id, openList }: { id: string; openList: boolean }) {
           <section className="panel relation-card">
             <h2>{valueText(mention.name) || 'Имя неизвестно'}</h2>
             <p>
-              {precisionLabels[mention.name.precision]} · {id} ·{' '}
+              {precisionLabels[mention.name.precision]} ·{' '}
               {data.current ? 'Индекс актуален' : 'Индекс требует обновления'}
             </p>
             <p>Это упоминание, а не объединённая карточка Person.</p>
@@ -93,7 +94,7 @@ function MentionDetails({ id, openList }: { id: string; openList: boolean }) {
                     <RelationshipSources refs={sourceRefs(fact.source_refs, data)} />
                     <details>
                       <summary>Полные сведения факта</summary>
-                      <pre className="source-text">{JSON.stringify(fact, null, 2)}</pre>
+                      <pre className="source-text">{displayDetails(fact)}</pre>
                     </details>
                   </article>
                 );
@@ -103,7 +104,7 @@ function MentionDetails({ id, openList }: { id: string; openList: boolean }) {
             )}
             <details>
               <summary>Все сведения упоминания, варианты имени и оценки</summary>
-              <pre className="source-text">{JSON.stringify(mention, null, 2)}</pre>
+              <pre className="source-text">{displayDetails(mention)}</pre>
             </details>
           </section>
           <section className="panel relation-card">

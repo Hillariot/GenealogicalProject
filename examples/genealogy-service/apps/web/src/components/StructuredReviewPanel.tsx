@@ -41,9 +41,6 @@ function SourceRefs({
       {target.source_refs.map((ref, index) => (
         <details key={index}>
           <summary>Источник · страница {pageNumber}</summary>
-          <p>
-            {ref.source_id} · {ref.document_id} · {ref.page_id}
-          </p>
           {ref.quote && <blockquote>{ref.quote}</blockquote>}
           <button className="text-button" onClick={onSource}>
             К скану и OCR страницы {pageNumber}
@@ -581,11 +578,9 @@ export function StructuredReviewPanel({
               : <strong>{valueText(item.value)}</strong>
             </p>
             <small>
-              Автор: {item.author_id} ·{' '}
               {new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(
                 new Date(item.created_at),
-              )}{' '}
-              · {item.id}
+              )}
             </small>
             <p>Предыдущий вариант: {valueText(item.previous_value)}</p>
             {item.reason && <p>Основание: {item.reason}</p>}

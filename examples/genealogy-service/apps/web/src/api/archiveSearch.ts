@@ -113,7 +113,7 @@ export function searchRequest(filters: SearchFilters): ArchiveSearchRequest {
       ].some(Boolean)
     )
       throw new Error(
-        'Поиск по началу слова использует поле «Текст документа». Очистите остальные критерии; можно оставить вид, ID документа и источника.',
+        'Поиск по началу слова использует поле «Текст документа». Очистите остальные критерии; можно оставить вид документа, документ и источник.',
       );
   }
   if (spellings.length > 8 || spellings.some((v) => v.length < 2 || v.length > 256))
