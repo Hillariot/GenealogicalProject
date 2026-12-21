@@ -92,7 +92,7 @@ def test_schema_diagnostics_do_not_serialize_response_values(tmp_path):
         sample(BIRTH)
     )
     attempts = result.diagnostics.semantic_attempts
-    assert len(attempts) == 2
+    assert len(attempts) == 1
     assert all(
         t["schema_errors"] == [{"path": "parents.0.1", "code": "semantic_relation_id"}]
         for t in attempts

@@ -64,10 +64,14 @@ def test_partial_relation_projection_survives_explicit_retry(tmp_path, field, ro
     assert f"{field}.0.1" in calls[-1]
     assert run(GOOD, 1).facts == first.facts
     assert len(calls) == 2
-    final = run(GOOD, 2)
+    omitted = run(dict(GOOD, people=[]), 2)
+    assert omitted.facts == first.facts
+    assert omitted.reviews[0].status == "partial"
+    assert omitted.diagnostics.termination_counts["retry_omitted_confirmed"] == 1
+    final = run(GOOD, 3)
     assert final.facts == first.facts
     assert final.diagnostics.semantic_covered_chars == len(request.text)
-    assert len(calls) == 3
+    assert len(calls) == 4
 
 
 def test_relation_id_recovery_is_exact_and_requires_unique_people():
@@ -82,6 +86,36 @@ def test_relation_id_recovery_is_exact_and_requires_unique_people():
         recovered, failures = salvage_relation_ids(invalid)
         assert not recovered.parents and failures == ["parents.0.1"]
     assert salvage_relation_ids(dict(valid, people=[valid["people"][0]] * 2)) is None
+
+
+def test_large_partial_response_is_grounded_before_any_new_generation(tmp_path):
+    from copy import deepcopy
+
+    answer = deepcopy(GOOD)
+    answer["parents"] = [[1, 999]]
+    cfg = config(tmp_path / "store", 1)
+    req = sample(BIRTH + "\n\n" + ("Дополнительная запись. " * 70 + "\n\n") * 3)
+    worker = runtime(cfg, lambda *_: completion(answer), tokenize=lambda _: 100, review=0)
+    worker.semantic_store = Memory(cfg)
+    result = worker.extract(req)
+    assert result.diagnostics.total_generation_calls == 1
+    assert len(result.reviews) == 1 and result.reviews[0].status == "partial"
+    assert result.diagnostics.semantic_covered_chars == 0 and len(result.facts) == 1
+
+
+def test_unambiguous_decimal_reference_needs_no_corrective_generation(tmp_path):
+    from test_semantic import PEOPLE, SOURCE, reply
+
+    answer = reply(
+        (1, PEOPLE[0], "1860-05-06", None),
+        (2, PEOPLE[1], None, None),
+        marriages=[[1, "2", "1880-04-04"]],
+    )
+    worker = runtime(config(tmp_path / "store", 1), lambda *_: completion(answer), review=0)
+    result = worker.extract(sample(SOURCE))
+    assert result.diagnostics.total_generation_calls == 1
+    assert result.diagnostics.semantic_covered_chars == len(SOURCE)
+    assert any(fact.predicate == "spouse" for fact in result.facts)
 
 
 def test_overlapping_context_is_not_source_coverage():

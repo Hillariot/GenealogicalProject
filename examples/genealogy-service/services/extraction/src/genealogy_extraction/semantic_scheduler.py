@@ -289,11 +289,15 @@ class Page:
         if ok:
             if (
                 value.schema_errors
+                and not value.candidates["people"]
                 and w not in self.recovery_children
                 and not (self.ledger and w in self.ledger.reprocessing)
                 and (parts := repair_partition(self.text, w))
             ):
                 self.recovery_children.update(parts)
+                self.stats.termination_counts["invalid_response_split"] = (
+                    self.stats.termination_counts.get("invalid_response_split", 0) + 1
+                )
                 self.partition(w, parts)
                 return
             self.states[w] = value

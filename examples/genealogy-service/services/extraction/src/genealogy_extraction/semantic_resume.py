@@ -153,6 +153,13 @@ class Ledger:
         state = output[0].semantic_window
         if state is None:
             return
+        stats = output[3]
+        stages = stats.semantic_stages or {}
+        if not {"identity", "normalization", "grounding", "projection"} <= stages.keys():
+            raise ValueError("Incomplete partial Semantic projection")
+        ground = stages["grounding"]
+        if ground["inputs"] != sum(ground[key] for key in ("accepted", "rejected", "ambiguous")):
+            raise ValueError("Incomplete partial Semantic grounding")
         values = Counter(
             extracted=1,
             checked=len(state.checked),
@@ -160,10 +167,15 @@ class Ledger:
             mentions=len(output[1]),
             facts=len(output[2]),
             links=sum(f.predicate in ("parent", "spouse") for f, _ in output[2].values()),
+            checked_people=len(state.candidates["people"]),
+            checked_claims=ground["inputs"],
         )
         self.counts.subtract(self.previous.get(window, {}))
         self.previous[window] = values
         self.counts.update(values)
+        self.reasons.subtract(self.window_reasons.get(window, {}))
+        self.window_reasons[window] = stats.reason_counts
+        self.reasons.update(stats.reason_counts)
 
     def write(self, stage, w=None, plan=False, rejected=None, result=None):
         rows = {}

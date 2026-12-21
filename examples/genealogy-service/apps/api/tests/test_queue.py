@@ -603,7 +603,18 @@ def test_processing_does_not_rewrite_originals_or_versions(q):
 
 @pytest.mark.parametrize(
     "outcome",
-    ["success", "repeat", "calls", "tokens", "cycles", "restart", "repeat_restart", "cancel"],
+    [
+        "success",
+        "repeat",
+        "calls",
+        "tokens",
+        "cycles",
+        "restart",
+        "repeat_restart",
+        "cancel",
+        "legacy332",
+        "legacy333",
+    ],
 )
 def test_semantic_explicit_retry_reprocesses_only_rejected_window(
     q, monkeypatch, tmp_path, outcome
@@ -681,7 +692,7 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
             started.set()
             assert release.wait(5)
         answer = dict(
-            people=[[1, included[0], "1890-01-05", None]],
+            people=[] if len(included) > 1 else [[1, included[0], "1890-01-05", None]],
             parents=[[1, 999]] if bad else [],
             marriages=[],
             surname_changes=[],
@@ -728,12 +739,6 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
         {"path": "parents.0.1", "code": "semantic_relation_id"}
     ]
     assert status()["semantic_progress"]["completed"] == 3
-    # Emulate the exact v3.3.2 durable fingerprint and row format, including
-    # the complete projections and rejection without an attempt marker.
-    digest = sha256(request.model_dump_json().encode())
-    digest.update(settings.qwen.model_dump_json().encode())
-    digest.update(b"5f8478e5075e51752184ae416c80bb056199d315ab8daab34e816f77180705bc")
-    legacy_key = "progress:" + digest.hexdigest()
     with q.engine.begin() as conn:
         progress = conn.scalar(
             select(ProcessingJob.semantic_progress).where(ProcessingJob.id == job["id"])
@@ -751,31 +756,52 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
             [2600, 3902, "recovery_child"],
             [3902, 5183, "recovery_child"],
         ]
-        rejected = rows["3902"]
-        rejected.pop("retry_epoch", None)
-        conn.execute(
-            SemanticUnit.__table__.update()
-            .where(SemanticUnit.job_id == job["id"], SemanticUnit.unit == "3902")
-            .values(payload=rejected)
-        )
-        conn.execute(
-            SemanticUnit.__table__.update()
-            .where(SemanticUnit.job_id == job["id"])
-            .values(fingerprint=legacy_key)
-        )
-        progress["key"] = legacy_key
-        for field in (
-            "retry_pending",
-            "restored_completed",
-            "active_seconds",
-            "active_seconds_partial",
-        ):
-            progress.pop(field, None)
-        conn.execute(
-            ProcessingJob.__table__.update()
-            .where(ProcessingJob.id == job["id"])
-            .values(semantic_progress=progress)
-        )
+        journal_key = progress["key"]
+        if outcome in ("legacy332", "legacy333"):
+            # Recreate an actual older rejection: no candidate state or facts
+            # were retained at the failing window. Completed sibling rows survive.
+            digest = sha256(request.model_dump_json().encode())
+            digest.update(settings.qwen.model_dump_json().encode())
+            digest.update(
+                b"5f8478e5075e51752184ae416c80bb056199d315ab8daab34e816f77180705bc"
+                if outcome == "legacy332"
+                else b"854be10b63fd97e8a856b1529449fd7b8b26ca2dd278bb560b170e81315d3abe"
+            )
+            journal_key = "progress:" + digest.hexdigest()
+            rejected = rows["3902"]
+            rejected["output"][0].update(status="deferred", issues=[], findings=[])
+            rejected["output"][0].pop("semantic_window")
+            rejected["output"][1:3] = [{}, {}]
+            rejected["output"][3].update(
+                semantic_stages={}, semantic_decisions=[], reason_counts={}
+            )
+            if outcome == "legacy332":
+                rejected.pop("retry_epoch", None)
+            conn.execute(
+                SemanticUnit.__table__.update()
+                .where(SemanticUnit.job_id == job["id"], SemanticUnit.unit == "3902")
+                .values(payload=rejected)
+            )
+            conn.execute(
+                SemanticUnit.__table__.update()
+                .where(SemanticUnit.job_id == job["id"])
+                .values(fingerprint=journal_key)
+            )
+            progress["key"] = journal_key
+            progress.update(facts=3, mentions=3, extracted=3)
+            if outcome == "legacy332":
+                for field in (
+                    "retry_pending",
+                    "restored_completed",
+                    "active_seconds",
+                    "active_seconds_partial",
+                ):
+                    progress.pop(field, None)
+            conn.execute(
+                ProcessingJob.__table__.update()
+                .where(ProcessingJob.id == job["id"])
+                .values(semantic_progress=progress)
+            )
 
     if outcome in ("calls", "cycles"):
         assert retry().status_code == 409
@@ -792,7 +818,7 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
                     await handler(ctx)
             else:
                 store = SemanticStore(ctx, pool, monotonic() + 8)
-                await asyncio.to_thread(store.open, legacy_key)
+                await asyncio.to_thread(store.open, journal_key)
             raise LeaseLost()
 
         assert not run(run_delivery(deliveries(q)[-1], q.service, crashed))

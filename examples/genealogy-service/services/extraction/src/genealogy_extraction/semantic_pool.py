@@ -18,7 +18,7 @@ from genealogy_extraction.qwen import (
     QwenUnavailable,
 )
 from genealogy_extraction.review_runtime import ReviewLimitReached
-from genealogy_extraction.semantic_contract import relation_error_guidance
+from genealogy_extraction.semantic_contract import relation_error_guidance, salvage_relation_ids
 from genealogy_extraction.semantic_queue import Admission, Store
 
 ADDITIVE = {
@@ -319,6 +319,12 @@ class PoolClient:
                 )
                 with self.lock:
                     metrics["rejected"] += 1
+                if role == "extract" and isinstance(exc, QwenSchemaError):
+                    recovered = salvage_relation_ids(exc.payload)
+                    if recovered is not None and (recovered[0].people or not recovered[1]):
+                        # The scheduler can ground this response. Replacing it with
+                        # another model answer could discard independent valid facts.
+                        raise
                 if repair_error is not None and isinstance(exc, QwenContextExceeded):
                     raise repair_error from None
                 if (

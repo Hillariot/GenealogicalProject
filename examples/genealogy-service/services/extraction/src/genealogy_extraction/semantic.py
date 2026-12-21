@@ -1190,9 +1190,9 @@ class SemanticExtractor(QwenExtractor):
             {code: m for code, (m, _) in identities.items()},
             identity_issues + remaining,
         )
-        diagnostics.reason_counts = dict(Counter(diagnostics.reason_counts) + issues)
         if state.schema_errors:
             issues["semantic_relation_id"] += len(state.schema_errors)
+        diagnostics.reason_counts = dict(Counter(diagnostics.reason_counts) + issues)
         return self.window_review(
             request,
             window,

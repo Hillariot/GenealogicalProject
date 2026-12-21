@@ -2,7 +2,7 @@
 
 import hashlib
 import re
-from typing import Literal, Protocol
+from typing import Annotated, Literal, Protocol
 
 from genealogy_ocr.result import OCRFragment
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_serializer, model_validator
@@ -163,7 +163,9 @@ class SemanticWindowState(Model):
     checked: list[int] = Field(default_factory=list)
     corrected: list[int] = Field(default_factory=list)
     legacy_projection: bool = False
-    schema_errors: list[str] = Field(default_factory=list)
+    schema_errors: list[
+        Annotated[str, Field(pattern=r"^(parents|marriages|surname_changes)\.[0-9]{1,3}\.[01]$")]
+    ] = Field(default_factory=list, max_length=1750)
 
     @model_serializer(mode="wrap")
     def omit_default_projection(self, handler):
