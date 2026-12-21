@@ -61,7 +61,7 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  vi.spyOn(api, 'relationships').mockResolvedValue(page());
+  vi.spyOn(api, 'graphRelationships').mockResolvedValue(page());
   vi.spyOn(api, 'mentions').mockResolvedValue({
     items: [card('m1'), card('m2')],
     total: 2,
@@ -127,7 +127,7 @@ it('retains explicit selection across refreshed/reordered lists and uses mention
   expect(screen.getByLabelText('Относительно кого построить дерево')).toHaveValue('m2');
 });
 it('switches central person by name, changes the connected graph and keeps same-name people separate', async () => {
-  vi.mocked(api.relationships).mockResolvedValue(
+  vi.mocked(api.graphRelationships).mockResolvedValue(
     page([
       relation('a', 'm1', 'a', { confidence_percent: 70 }),
       relation('b', 'm2', 'b', { confidence_percent: 70 }),
@@ -149,7 +149,7 @@ it('switches central person by name, changes the connected graph and keeps same-
   expect(captured.engine!.getElementById('n:m2').data('central')).toBe(true);
 });
 it('preserves all review states, uses the API confidence threshold and shows independent contradictions', async () => {
-  vi.mocked(api.relationships).mockResolvedValue({
+  vi.mocked(api.graphRelationships).mockResolvedValue({
     ...page([
       relation('high', 'm1', 'm2', { confidence_percent: 99, evidence: [{ contradictory: true }] }),
       relation('low', 'm1', 'm3', { confidence_percent: 45 }),
@@ -183,14 +183,14 @@ it('preserves all review states, uses the API confidence threshold and shows ind
 it('refreshes authoritative state while preserving the explicit person and never reports hidden edges as absent', async () => {
   mount();
   await ready();
-  vi.mocked(api.relationships).mockResolvedValue(
+  vi.mocked(api.graphRelationships).mockResolvedValue(
     page([relation('r1', 'm1', 'm2', { status: 'confirmed' })]),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Обновить дерево' }));
   await waitFor(() =>
     expect(captured.engine!.getElementById('e:r1').data('status')).toBe('confirmed'),
   );
-  vi.mocked(api.relationships).mockResolvedValue(
+  vi.mocked(api.graphRelationships).mockResolvedValue(
     page([relation('r1', 'm1', 'm2', { status: 'rejected' })]),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Обновить дерево' }));
@@ -205,7 +205,7 @@ it('refreshes authoritative state while preserving the explicit person and never
   );
 });
 it('distinguishes no people, an isolated person, name misses and a deliberate cleared choice', async () => {
-  vi.mocked(api.relationships).mockResolvedValue(page([]));
+  vi.mocked(api.graphRelationships).mockResolvedValue(page([]));
   const { router } = mount();
   await screen.findByText('Для этого человека родственные связи пока не найдены');
   expect(captured.engine!.nodes()).toHaveLength(1);
@@ -242,18 +242,18 @@ it('does not replace a failed/forbidden explicit person with the first search re
   const { router } = mount('/tree?participant_id=forbidden');
   await screen.findByText('Нет доступа к записи');
   expect(router.state.location.search).toBe('?participant_id=forbidden');
-  expect(api.relationships).not.toHaveBeenCalled();
+  expect(api.graphRelationships).not.toHaveBeenCalled();
   expect(screen.queryByText('В каталоге пока нет персон')).not.toBeInTheDocument();
 });
 it('reports tree errors, retries and aborts on unmount without showing stale graph data', async () => {
-  vi.mocked(api.relationships).mockRejectedValueOnce(new Error('API дерева недоступен'));
+  vi.mocked(api.graphRelationships).mockRejectedValueOnce(new Error('API дерева недоступен'));
   const view = mount('/tree?participant_id=m1');
   await screen.findByText('API дерева недоступен');
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
-  vi.mocked(api.relationships).mockImplementation(async () => new Promise(() => {}));
+  vi.mocked(api.graphRelationships).mockImplementation(async () => new Promise(() => {}));
   fireEvent.click(screen.getByRole('button', { name: /Повторить запрос/ }));
-  await waitFor(() => expect(api.relationships).toHaveBeenCalledTimes(2));
-  const signal = vi.mocked(api.relationships).mock.calls[1][1]!;
+  await waitFor(() => expect(api.graphRelationships).toHaveBeenCalledTimes(2));
+  const signal = vi.mocked(api.graphRelationships).mock.calls[1][1]!;
   view.unmount();
   expect(signal.aborted).toBe(true);
 });
@@ -323,7 +323,7 @@ it('does not describe an empty scoped document as an entirely empty accessible c
   mount('/tree?document_id=doc-2');
   await screen.findByText('По этому документу доступные записи о людях не найдены');
   expect(screen.queryByText('В каталоге пока нет персон')).not.toBeInTheDocument();
-  expect(api.relationships).not.toHaveBeenCalled();
+  expect(api.graphRelationships).not.toHaveBeenCalled();
 });
 
 it('keeps the selected occurrence visible while its refresh is pending and the picker list finishes first', async () => {
@@ -341,7 +341,7 @@ it('keeps the selected occurrence visible while its refresh is pending and the p
 });
 
 it('keeps the selected viewport during folds, reveals search hits and restores a hidden root', async () => {
-  vi.mocked(api.relationships).mockResolvedValue(
+  vi.mocked(api.graphRelationships).mockResolvedValue(
     page([
       relation('r1', 'm1', 'm2', { status: 'confirmed' }),
       relation('r2', 'm2', 'm3', { status: 'confirmed' }),
@@ -365,5 +365,5 @@ it('keeps the selected viewport during folds, reveals search hits and restores a
   expect(cy.nodes()).toHaveLength(3);
   expect(cy.getElementById('n:m1').selected()).toBe(true);
   expect(cy.getElementById('n:m1').renderedPosition()).toEqual({ x: 0.5, y: 0.5 });
-  expect(api.relationships).toHaveBeenCalledTimes(1);
+  expect(api.graphRelationships).toHaveBeenCalledTimes(1);
 });

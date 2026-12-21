@@ -16,6 +16,7 @@ import type {
 import type {
   Relation,
   RelationList,
+  GraphList,
   RelationHistory,
   RelationDecision,
   ManualRelation,
@@ -284,6 +285,9 @@ export class ApiClient {
       method: 'DELETE',
       signal: AbortSignal.any([AbortSignal.timeout(30000), ...(signal ? [signal] : [])]),
     });
+  }
+  graphRelationships(params: URLSearchParams, signal?: AbortSignal) {
+    return this.request<GraphList>('/relationships/graph/snapshot?' + params, { signal });
   }
   relationships(params: URLSearchParams, signal?: AbortSignal) {
     return this.request<RelationList>('/relationships?' + params, { signal });

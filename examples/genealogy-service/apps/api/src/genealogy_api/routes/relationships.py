@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from genealogy_api.auth import researcher
 from genealogy_api.schemas.relationships import (
     DecisionRead,
+    GraphList,
     InferenceRead,
     InferRequest,
     ManualRelationRequest,
@@ -47,6 +48,26 @@ async def relationships(
     filters = dict(locals())
     filters.pop("request")
     return await service(request).list(filters)
+
+
+@router.get("/graph/snapshot", response_model=GraphList)
+async def graph_snapshot(
+    request: Request,
+    participant_id: str | None = Query(None, max_length=200),
+    document_id: str | None = Query(None, max_length=200),
+):
+    """One bounded read using the catalogue's ACL, freshness and review rules."""
+    return await service(request).list(
+        {
+            "participant_id": participant_id,
+            "document_id": document_id,
+            "include_low_confidence": True,
+            "include_stale": True,
+            "include_rejected": True,
+            "offset": 0,
+            "limit": 1000,
+        }
+    )
 
 
 @router.post("/infer", response_model=InferenceRead)

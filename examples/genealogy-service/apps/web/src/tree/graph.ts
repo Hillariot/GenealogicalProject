@@ -1,5 +1,5 @@
 import { layout, type Point } from './layout';
-import type { Relation } from '../api/types';
+import type { GraphRelation as Relation } from '../api/types';
 
 import type { MentionCard } from '../api/types';
 import {

@@ -97,6 +97,33 @@ class RelationRead(BaseModel):
     history_url: str
 
 
+class GraphRelation(BaseModel):
+    """Fields consumed by the tree, excluding the repeated run manifest."""
+
+    id: str
+    source_endpoint: str
+    target_endpoint: str
+    type: Literal["parent", "adoptive_parent", "spouse", "sibling"]
+    direction: Literal["parent_to_child", "adoptive_parent_to_child", "symmetric"]
+    status: Literal["proposed", "confirmed", "rejected"]
+    decision_version: int
+    revision_id: str
+    reviewed_evidence_current: bool | None
+    confidence_percent: float | None
+    freshness: Literal["current", "stale"]
+    source_refs: list[dict]
+    evidence: list[dict]
+    result: dict
+
+
+class GraphList(BaseModel):
+    items: list[GraphRelation]
+    publication_threshold: float
+    total: int
+    limit: int
+    offset: int
+
+
 class RelationList(BaseModel):
     items: list[RelationRead]
     publication_threshold: float

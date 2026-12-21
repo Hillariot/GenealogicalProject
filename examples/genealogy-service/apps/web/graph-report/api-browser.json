@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "checks": [
+    "root change, drag and mouse wheel change the painted canvas",
+    "modes, overview, fit, minimap, fullscreen, collapse all, expand all, document",
+    "real FastAPI, automatic occurrence choice, canvas and existing person card",
+    "authoritative review status and preserved selection after refresh",
+    "1000 connected people, all 999 links, one scoped snapshot per refresh, real API/DB, focus/zoom/pan and three viewports"
+  ],
+  "loadMs": 377,
+  "refreshMs": [
+    892,
+    694,
+    692,
+    880,
+    666
+  ],
+  "screenshots": [
+    "tree-1000-1440.png",
+    "tree-1000-390.png",
+    "tree-1000-320.png"
+  ],
+  "data": "Actual FastAPI and disposable SQLite or opt-in PostgreSQL; synthetic OCR input and explicit synthetic scale records, no mocked HTTP responses"
+}

@@ -1163,3 +1163,26 @@ def test_new_algorithm_qualifiers_cannot_replace_confirmed_semantics(matching, m
     assert current["reviewed_revision_id"] == old["revision_id"]
     assert current["reviewed_evidence_current"] is False
     assert current["reviewed_source_refs"] == old["source_refs"]
+
+
+def test_graph_snapshot_matches_authorized_catalogue_before_and_after_review(matching):
+    page, pid, row = parent(matching)
+    url = "/api/v1/relationships"
+    for reviewed in (False, True):
+        if reviewed:
+            response, _ = decide(matching, row)
+            assert response.status_code == 200
+        scope = {"document_id": page["document_id"], "participant_id": row["source_endpoint"]}
+        full = matching.client.get(
+            url, params={**scope, "include_stale": True, "include_low_confidence": True}
+        ).json()
+        result = matching.client.get(url + "/graph/snapshot", params=scope)
+        assert result.status_code == 200
+        graph = result.json()
+        assert graph["publication_threshold"] == full["publication_threshold"]
+        assert graph["total"] == full["total"] == len(graph["items"])
+        assert [x["id"] for x in graph["items"]] == [x["id"] for x in full["items"]]
+        assert pid in {x["id"] for x in graph["items"]}
+        for edge, original in zip(graph["items"], full["items"], strict=True):
+            assert "input_versions" not in edge
+            assert edge == {key: original[key] for key in edge}

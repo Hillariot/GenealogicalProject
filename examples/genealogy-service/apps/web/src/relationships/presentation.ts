@@ -11,11 +11,11 @@ export const relationStatuses = {
   confirmed: 'Подтверждено исследователем',
   rejected: 'Отклонено — не действующее родство',
 };
-export function participantLabel(row: Relation, end: 'source' | 'target') {
+export function participantLabel(row: Pick<Relation, 'result'>, end: 'source' | 'target') {
   const value = object(row.result[end === 'source' ? 'subject' : 'object']).label;
   return typeof value === 'string' && value.trim() ? value : 'Имя не указано';
 }
-export function hasContradictions(row: Relation) {
+export function hasContradictions(row: Pick<Relation, 'result' | 'evidence'>) {
   return (
     row.evidence.some((item) => item.contradictory === true) || row.result.contradictory === true
   );

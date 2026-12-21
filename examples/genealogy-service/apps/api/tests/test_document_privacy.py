@@ -255,6 +255,20 @@ def test_relationships_hide_entire_cross_document_provenance(users):
         for client in (app.other, app.viewer):
             assert client.get("/api/v1/relationships/" + pid).status_code == 404
             assert client.get("/api/v1/relationships/" + pid + "/history").status_code == 404
+    snapshot = "/api/v1/relationships/graph/snapshot"
+    visible = app.client.get(snapshot)
+    assert visible.status_code == 200 and visible.json()["total"] == len(ids)
+    for client in (app.other, app.viewer):
+        for scope in (
+            {},
+            {"document_id": public["document_id"]},
+            {"document_id": private["document_id"]},
+            {"participant_id": public["mention_id"]},
+        ):
+            result = client.get(snapshot, params=scope)
+            assert result.status_code == 200
+            assert result.json()["total"] == 0 and result.json()["items"] == []
+            assert private["page_id"] not in result.text
     listing = app.other.get("/api/v1/relationships?include_stale=true&include_low_confidence=true")
     assert listing.status_code == 200 and listing.json()["total"] == 0
     assert app.other.get(f"/api/v1/documents/{public['document_id']}/structured").status_code == 200

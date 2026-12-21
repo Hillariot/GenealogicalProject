@@ -68,9 +68,17 @@ class DocumentPolicy:
             .correlate(relations)
             .exists()
         )
+
+        def visible_endpoint(endpoint):
+            if dialect != "sqlite":
+                return endpoint.in_(self.mentions)
+            # Two independent IN lists make SQLite probe the composite index
+            # for every pair of readable mentions. Check only actual endpoints.
+            return self.mentions.where(mentions.c.id == endpoint).correlate(relations).exists()
+
         self.relations = select(relations.c.id).where(
-            relations.c.subject_id.in_(self.mentions),
-            relations.c.object_id.in_(self.mentions),
+            visible_endpoint(relations.c.subject_id),
+            visible_endpoint(relations.c.object_id),
             ~hidden_revision,
         )
         self.revisions = select(revisions.c.id).where(

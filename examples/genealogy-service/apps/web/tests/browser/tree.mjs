@@ -285,6 +285,26 @@ try {
     .getByRole('img', { name: 'Генеалогический граф: 1000 участников, 999 связей', exact: true })
     .waitFor({ timeout: 120000 });
   const loadMs = Date.now() - started;
+  const refreshMs = [];
+  for (let i = 0; i < 5; i++) {
+    const index = urls.length;
+    const begin = Date.now();
+    const response = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === '/api/v1/relationships/graph/snapshot',
+    );
+    await page.getByRole('button', { name: 'Обновить дерево', exact: true }).click();
+    assert.equal((await response).status(), 200);
+    await page
+      .getByRole('img', { name: 'Генеалогический граф: 1000 участников, 999 связей', exact: true })
+      .waitFor();
+    refreshMs.push(Date.now() - begin);
+    const reads = urls
+      .slice(index)
+      .filter((u) => new URL(u).pathname.startsWith('/api/v1/relationships'));
+    assert.equal(reads.length, 1);
+    assert.equal(new URL(reads[0]).searchParams.get('document_id'), largeDocument);
+  }
+
   assert.equal(
     await page.getByLabel('Выбрать участника', { exact: true }).locator('option').count(),
     1001,
@@ -324,13 +344,14 @@ try {
     screenshots.push(name);
   }
   checks.push(
-    '1000 connected people, all 999 links, real paginated API/DB, focus/zoom/pan and three viewports',
+    '1000 connected people, all 999 links, one scoped snapshot per refresh, real API/DB, focus/zoom/pan and three viewports',
   );
   assert.deepEqual(errors, []);
   const result = {
     status: 'PASS',
     checks,
     loadMs,
+    refreshMs,
     screenshots,
     data: 'Actual FastAPI and disposable SQLite or opt-in PostgreSQL; synthetic OCR input and explicit synthetic scale records, no mocked HTTP responses',
   };

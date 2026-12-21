@@ -1,7 +1,10 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../src/api/client';
 import { loadTree } from '../src/tree/load';
 import { relation } from './tree-fixtures';
+beforeEach(() => {
+  vi.spyOn(api, 'graphRelationships').mockRejectedValue(new ApiError(404));
+});
 afterEach(() => vi.restoreAllMocks());
 const signal = () => new AbortController().signal;
 it('loads all real API pages with weak and stale hypotheses and exact document filtering', async () => {
@@ -119,4 +122,35 @@ it('fails rather than silently mixing revisions during connected fallback', asyn
     return { items: [row], total: 1, limit: 100, offset: 0, publication_threshold: 35 };
   });
   await expect(loadTree('', signal(), 'm1')).rejects.toMatchObject({ status: 409 });
+});
+
+it('loads one scoped snapshot without a second catalogue request', async () => {
+  const legacy = vi.spyOn(api, 'relationships');
+  const rows = Array.from({ length: 999 }, (_, i) => relation('r' + i, 'm' + i, 'm' + (i + 1)));
+  vi.mocked(api.graphRelationships).mockResolvedValue({
+    items: rows,
+    offset: 0,
+    total: 999,
+    limit: 1000,
+    publication_threshold: 42,
+  });
+  expect(await loadTree('doc / one', signal(), 'm0')).toEqual(rows);
+  expect(vi.mocked(api.graphRelationships).mock.calls[0][0].get('document_id')).toBe('doc / one');
+  expect(api.graphRelationships).toHaveBeenCalledTimes(1);
+  expect(legacy).not.toHaveBeenCalled();
+});
+it('does not retry forbidden or partial snapshots via another read path', async () => {
+  const legacy = vi.spyOn(api, 'relationships');
+  vi.mocked(api.graphRelationships)
+    .mockRejectedValueOnce(new ApiError(403))
+    .mockResolvedValueOnce({
+      items: [relation()],
+      offset: 0,
+      total: 2,
+      limit: 1000,
+      publication_threshold: 35,
+    });
+  await expect(loadTree('doc', signal(), 'm1')).rejects.toMatchObject({ status: 403 });
+  await expect(loadTree('doc', signal(), 'm1')).rejects.toMatchObject({ status: 409 });
+  expect(legacy).not.toHaveBeenCalled();
 });

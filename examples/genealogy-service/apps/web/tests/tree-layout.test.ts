@@ -137,7 +137,7 @@ it('overview respects document scope, pagination and isolated records', async ()
       total: 3,
     };
   });
-  const links = vi.spyOn(api, 'relationships').mockResolvedValue({
+  const links = vi.spyOn(api, 'graphRelationships').mockResolvedValue({
     items: [relation()],
     limit: 100,
     offset: 0,

@@ -770,7 +770,13 @@ class RelationshipService:
                     deps = deps.where(Document.id == filters["document_id"])
                 if filters.get("source_id"):
                     deps = deps.where(Document.source_id == filters["source_id"])
-                sql = sql.where(RelationRevision.id.in_(deps))
+                # Probe dependencies of this revision. SQLite otherwise tries every
+                # visible revision ID for each proposal via the composite index.
+                sql = sql.where(
+                    deps.where(RelationDependency.revision_id == RelationRevision.id)
+                    .correlate(RelationRevision)
+                    .exists()
+                )
             # Paginate after freshness/period filtering. Bounded scan, explicit cursor-like offset.
             rows = (await session.execute(sql.order_by(RelationProposal.id).limit(1001))).all()
             if len(rows) > 1000:

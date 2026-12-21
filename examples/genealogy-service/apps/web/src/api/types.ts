@@ -53,3 +53,22 @@ export type MentionCard = {
   };
 };
 export type MentionList = { items: MentionCard[]; total: number; limit: number; offset: number };
+
+export type GraphRelation = Pick<
+  Relation,
+  | 'id'
+  | 'source_endpoint'
+  | 'target_endpoint'
+  | 'type'
+  | 'direction'
+  | 'status'
+  | 'decision_version'
+  | 'revision_id'
+  | 'reviewed_evidence_current'
+  | 'confidence_percent'
+  | 'freshness'
+  | 'source_refs'
+  | 'evidence'
+  | 'result'
+>;
+export type GraphList = Omit<RelationList, 'items'> & { items: GraphRelation[] };

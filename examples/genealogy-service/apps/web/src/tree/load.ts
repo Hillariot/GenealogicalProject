@@ -1,18 +1,44 @@
 import { api, ApiError } from '../api/client';
-import type { MentionCard, Relation } from '../api/types';
+import type { MentionCard, GraphRelation as Relation } from '../api/types';
 
 export type TreeSnapshot = {
   people?: MentionCard[];
   rows: Relation[];
   publicationThreshold: number;
 };
-// Existing read APIs only: retain weak, rejected and stale edges for optional display.
+function tooMany() {
+  return new ApiError(
+    422,
+    'Слишком много связей для одной выборки. Выберите человека или ограничьте дерево документом.',
+  );
+}
+// The snapshot includes all review states. Preserve paging checks on the legacy API.
 async function loadCatalogue(
   documentId: string,
   signal: AbortSignal,
   participantId = '',
 ): Promise<TreeSnapshot> {
   const rows = new Map<string, Relation>();
+  signal.throwIfAborted();
+  const scope = new URLSearchParams();
+  if (documentId) scope.set('document_id', documentId);
+  if (participantId) scope.set('participant_id', participantId);
+  try {
+    const page = await api.graphRelationships(scope, signal);
+    signal.throwIfAborted();
+    if (
+      page.offset !== 0 ||
+      page.total !== page.items.length ||
+      page.total > 1000 ||
+      new Set(page.items.map((row) => row.id)).size !== page.total
+    )
+      throw new ApiError(409, 'Неполный ответ API. Обновите дерево или выберите документ.');
+    return { rows: page.items, publicationThreshold: page.publication_threshold };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 422) throw tooMany();
+    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+  }
+  // Older deployments do not yet have the snapshot route.
   let total: number | undefined;
   let threshold: number | undefined;
   for (let offset = 0; offset <= 10000;) {
@@ -25,14 +51,9 @@ async function loadCatalogue(
       include_stale: 'true',
       include_rejected: 'true',
     });
-    if (documentId) query.set('document_id', documentId);
-    if (participantId) query.set('participant_id', participantId);
+    scope.forEach((value, key) => query.set(key, value));
     const page = await api.relationships(query, signal).catch((error) => {
-      if (error instanceof ApiError && error.status === 422)
-        throw new ApiError(
-          422,
-          'Слишком много связей для одной выборки. Выберите человека или ограничьте дерево документом.',
-        );
+      if (error instanceof ApiError && error.status === 422) throw tooMany();
       throw error;
     });
     signal.throwIfAborted();
