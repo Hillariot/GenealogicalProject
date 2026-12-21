@@ -178,10 +178,22 @@ class JobQueueService:
             )
 
         progress = job.semantic_progress
+        if progress and "active_seconds" not in progress:
+            progress = dict(
+                progress,
+                active_seconds=progress.get("elapsed_cycle", 0),
+                active_seconds_partial=bool(
+                    progress.get("active_seconds_partial")
+                    or progress.get("history")
+                    or progress.get("metrics_cycle", 0) > 1
+                ),
+            )
         if progress and progress.get("start") and job.status in {"running", "queued"}:
             from time import time
 
             progress = dict(progress, seconds=max(0, time() - progress["start"]))
+        if progress and job.status == "failed":
+            progress = dict(progress, exhausted_reason=self._semantic_limit(progress))
         return JobRead(
             id=job.id,
             document_id=job.document_id,
@@ -316,6 +328,25 @@ class JobQueueService:
         await self._outbox(session, attempt, now + timedelta(seconds=delay))
         return job
 
+    def _semantic_limit(self, progress):
+        pool = self.settings.qwen.semantic_pool
+        reason = progress.get("exhausted_reason")
+        if not pool or reason:
+            return reason
+        if progress.get("cycles", 0) >= pool.max_cycles:
+            return "cycles"
+        if progress.get("stalls", 0) >= pool.max_stalled_cycles:
+            return "stalls"
+        # A partially grounded candidate may still finish without a call.
+        if progress.get("retry_pending", 0) or (
+            "retry_pending" not in progress and progress.get("phase") == "partial"
+        ):
+            if progress.get("calls", 0) >= pool.max_job_calls:
+                return "calls"
+            if progress.get("tokens", 0) >= pool.max_job_tokens:
+                return "tokens"
+        return None
+
     async def retry(self, job_id):
         async with self.database.transaction() as session:
             repo = QueueRepository(session)
@@ -328,6 +359,9 @@ class JobQueueService:
             job, attempt = locked
             if job.status != "failed":
                 raise ServiceError(409, "Only failed processing jobs can be retried")
+            progress = job.semantic_progress
+            if progress and (reason := self._semantic_limit(progress)):
+                raise ServiceError(409, f"Semantic resource limit reached ({reason})")
             if attempt.attempt_number >= job.max_attempts:
                 raise ServiceError(
                     409, "Attempt limit reached; create a new processing job to run again"
@@ -337,6 +371,8 @@ class JobQueueService:
                 raise ServiceError(409, "Document already has an active processing job")
             await self.ready_sources(session, job.document_id, job.ocr_page_id)
             job = await self._retry(session, job, await repo.now(), delayed=False)
+            if progress:
+                job.semantic_progress = dict(progress, retry_epoch=attempt.attempt_number + 1)
             return self._dto(await repo.job(job.id))
 
     async def claim(self, delivery_id):
@@ -489,11 +525,18 @@ class JobQueueService:
             if not job.semantic_progress or job.status not in {"queued", "running"}:
                 raise ServiceError(409, "No active semantic analysis")
             now = await repo.now()
+            was_running = job.status == "running"
             if job.status == "queued":
                 await ProcessingJobService(session).start(job_id, "extraction", now=now)
             code = "SEMANTIC_CANCELLED"
             await ProcessingJobService(session).finish(job_id, now=now, error=SAFE_ERRORS[code])
             job.semantic_progress = dict(job.semantic_progress, phase="cancelled")
+            if was_running:
+                job.semantic_progress["active_seconds_partial"] = True
+            if job.semantic_progress.get("start"):
+                job.semantic_progress["seconds"] = max(
+                    0, aware(now).timestamp() - job.semantic_progress["start"]
+                )
             attempt.failure_code = code
             intent = await session.scalar(
                 select(JobOutbox).where(JobOutbox.attempt_id == attempt.id)
@@ -509,28 +552,39 @@ class JobQueueService:
                 job, attempt, now = await self._owned(session, job_id, token)
             except LeaseLost:
                 return False
-            progress = dict(job.semantic_progress or {})
-            unchanged = progress.get("baseline") == [
-                progress.get(k, 0) for k in ("completed", "extracted", "total", "checked")
-            ]
-            stalls = progress.get("stalls", 0) + 1 if unchanged else 0
-            delay = min(60, 2 ** min(6, stalls)) if stalls else 0
-            progress.update(stalls=stalls, phase="waiting" if stalls else "continuation")
-            job.semantic_progress = progress
-            for row in (job, attempt):
-                row.status = "queued"
-                row.started_at = None
-                row.stage = "extraction"
-            job.lease_token = job.lease_expires_at = job.heartbeat_at = None
-            intent = await session.scalar(
-                select(JobOutbox).where(JobOutbox.attempt_id == attempt.id)
-            )
-            intent.id = "id_" + uuid4().hex
-            intent.consumed_at = intent.last_published_at = intent.error_code = None
-            intent.available_at = intent.next_publish_at = now + timedelta(seconds=delay)
+            await self._continue_semantic(session, job, attempt, now)
             return True
 
-    async def finish(self, job_id, token, *, result=None, failure_code=None, transient=False):
+    @staticmethod
+    async def _continue_semantic(session, job, attempt, now):
+        progress = dict(job.semantic_progress or {})
+        baseline = [progress.get(k, 0) for k in ("completed", "extracted", "total", "checked")]
+        stalls = progress.get("stalls", 0) + 1 if progress.get("baseline") == baseline else 0
+        delay = min(60, 2 ** min(6, stalls)) if stalls else 0
+        progress.update(
+            stalls=stalls, baseline=baseline, phase="waiting" if stalls else "continuation"
+        )
+        job.semantic_progress = progress
+        for row in (job, attempt):
+            row.status = "queued"
+            row.started_at = None
+            row.stage = "extraction"
+        job.lease_token = job.lease_expires_at = job.heartbeat_at = None
+        intent = await session.scalar(select(JobOutbox).where(JobOutbox.attempt_id == attempt.id))
+        intent.id = "id_" + uuid4().hex
+        intent.consumed_at = intent.last_published_at = intent.error_code = None
+        intent.available_at = intent.next_publish_at = now + timedelta(seconds=delay)
+
+    async def finish(
+        self,
+        job_id,
+        token,
+        *,
+        result=None,
+        failure_code=None,
+        transient=False,
+        exhausted_reason=None,
+    ):
         async with self.database.transaction() as session:
             try:
                 job, attempt, now = await self._owned(session, job_id, token)
@@ -549,6 +603,12 @@ class JobQueueService:
                     if failure_code == "EXTRACTION_PARTIAL"
                     else "interrupted",
                 )
+                if job.semantic_progress.get("start"):
+                    job.semantic_progress["seconds"] = max(
+                        0, aware(now).timestamp() - job.semantic_progress["start"]
+                    )
+                if exhausted_reason:
+                    job.semantic_progress["exhausted_reason"] = exhausted_reason
                 if not failure_code:
                     from sqlalchemy import delete
 
@@ -611,6 +671,30 @@ class JobQueueService:
                 if job.status != "running" or (
                     job.lease_expires_at and aware(job.lease_expires_at) > now
                 ):
+                    continue
+                pool = self.settings.qwen.semantic_pool
+                if job.semantic_progress and pool:
+                    # A lost delivery is recoverable on the same user attempt.
+                    # The next delivery is still subject to the persisted guards.
+                    progress = dict(job.semantic_progress, active_seconds_partial=True)
+                    job.semantic_progress = progress
+                    reason = self._semantic_limit(progress)
+                    if reason in ("cycles", "stalls"):
+                        code = "SEMANTIC_EXHAUSTED"
+                        await ProcessingJobService(session).finish(
+                            job.id, now=now, error=SAFE_ERRORS[code]
+                        )
+                        attempt.failure_code = code
+                        job.semantic_progress = dict(
+                            progress, phase="interrupted", exhausted_reason=reason
+                        )
+                        if progress.get("start"):
+                            job.semantic_progress["seconds"] = max(
+                                0, aware(now).timestamp() - progress["start"]
+                            )
+                    else:
+                        await self._continue_semantic(session, job, attempt, now)
+                    recovered += 1
                     continue
                 await ProcessingJobService(session).finish(
                     job.id, error=SAFE_ERRORS["WORKER_INTERRUPTED"], now=now

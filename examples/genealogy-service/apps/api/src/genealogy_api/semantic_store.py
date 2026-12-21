@@ -193,21 +193,33 @@ class SemanticStore:
 
         return self.transact(apply)
 
-    def open(self, key):
-        self.key = key
-
+    def open(self, key, compatible_keys=()):
         async def restore(session, data, now):
+            # Reuse an explicitly compatible fingerprint for the exact request
+            # and settings. Keep its original ledger and partition.
+            previous = data.get("key")
             job = self.context.job_id
+            fingerprints = (key, *compatible_keys)
+            available_keys = set(
+                await session.scalars(
+                    select(SemanticUnit.fingerprint)
+                    .where(SemanticUnit.job_id == job, SemanticUnit.fingerprint.in_(fingerprints))
+                    .distinct()
+                )
+            )
+            self.key = next(
+                (candidate for candidate in fingerprints if candidate in available_keys), key
+            )
             rows = dict(
                 (
                     await session.execute(
                         select(SemanticUnit.unit, SemanticUnit.payload).where(
-                            SemanticUnit.job_id == job, SemanticUnit.fingerprint == key
+                            SemanticUnit.job_id == job, SemanticUnit.fingerprint == self.key
                         )
                     )
                 ).all()
             )
-            if data.get("key") != key:
+            if previous != self.key:
                 for name in (
                     "completed",
                     "extracted",
@@ -228,14 +240,17 @@ class SemanticStore:
                     "final_facts",
                     "final_links",
                     "restored",
+                    "restored_completed",
+                    "retry_pending",
                 ):
                     data.pop(name, None)
-                data["key"] = key
-            if (
-                data.get("cycles", 0) >= self.config.max_cycles
-                or data.get("stalls", 0) >= self.config.max_stalled_cycles
-            ):
-                raise SemanticExhausted()
+                data["key"] = self.key
+            if data.get("cycles", 0) >= self.config.max_cycles:
+                raise SemanticExhausted("cycles")
+            if data.get("stalls", 0) >= self.config.max_stalled_cycles:
+                raise SemanticExhausted("stalls")
+            self.retry_epoch = data.get("retry_epoch", 0)
+            self.splits = data.get("splits", 0)
             data["phase"] = "restoring"
             data.setdefault("start", aware(now).timestamp())
             data["cycles"] = data.get("cycles", 0) + 1
@@ -250,8 +265,10 @@ class SemanticStore:
         async def charge(session, data, now):
             calls = data.get("calls", 0) + 1
             total = data.get("tokens", 0) + tokens
-            if calls > self.config.max_job_calls or total > self.config.max_job_tokens:
-                raise SemanticExhausted()
+            if calls > self.config.max_job_calls:
+                raise SemanticExhausted("calls")
+            if total > self.config.max_job_tokens:
+                raise SemanticExhausted("tokens")
             data.update(
                 calls=calls, tokens=total, phase="review" if role == "review" else "extraction"
             )
@@ -274,8 +291,21 @@ class SemanticStore:
                 else:
                     row.payload = payload
             # Keep one bounded numeric summary per cycle. No source or HTTP data.
+            if "active_seconds" not in data:
+                # v3.3.2 retained only the last cycle duration. Older elapsed
+                # time cannot be recovered from summed parallel node metrics.
+                data["active_seconds"] = data.get("elapsed_cycle", 0)
+                data.setdefault(
+                    "active_seconds_partial",
+                    bool(data.get("history") or data.get("metrics_cycle", 0) > 1),
+                )
             if data.get("metrics") and data.get("metrics_cycle") != data["cycles"]:
                 data["history"] = [*data.get("history", [])[-31:], data["metrics"]]
+            elapsed = progress.get("elapsed_cycle", 0)
+            previous = (
+                data.get("elapsed_cycle", 0) if data.get("metrics_cycle") == data["cycles"] else 0
+            )
+            data["active_seconds"] += max(0, elapsed - previous)
             data["metrics_cycle"] = data["cycles"]
             data.update(progress)
             if data.get("baseline") == [

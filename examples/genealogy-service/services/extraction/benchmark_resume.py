@@ -28,7 +28,7 @@ class LocalLedger(Store):
     def reserve(self, tokens, role):
         pass
 
-    def open(self, key):
+    def open(self, key, compatible_keys=()):
         self.key = key
         plan = self.update(key, lambda record: record.get("plan", []))
         rows = [self.update(key + str(bounds[0]), lambda record: record.copy()) for bounds in plan]
@@ -39,7 +39,12 @@ class LocalLedger(Store):
         if plan:
             self.update(self.key, lambda record: record.update(plan=plan))
         for key, row in rows.items():
-            self.update(self.key + key, lambda record, row=row: record.update(row))
+
+            def replace(record, row=row):
+                record.clear()
+                record.update(row)
+
+            self.update(self.key + key, replace)
         self.seconds += time.perf_counter() - start
 
 

@@ -6461,6 +6461,16 @@
       },
       "SemanticProgress": {
         "properties": {
+          "active_seconds": {
+            "default": 0,
+            "title": "Active Seconds",
+            "type": "number"
+          },
+          "active_seconds_partial": {
+            "default": false,
+            "title": "Active Seconds Partial",
+            "type": "boolean"
+          },
           "available": {
             "default": 0,
             "title": "Available",
@@ -6505,6 +6515,24 @@
             "default": 0,
             "title": "Cycles",
             "type": "integer"
+          },
+          "exhausted_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "calls",
+                  "tokens",
+                  "cycles",
+                  "stalls",
+                  "splits"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exhausted Reason"
           },
           "facts": {
             "default": 0,
@@ -6601,6 +6629,16 @@
           "restored": {
             "default": 0,
             "title": "Restored",
+            "type": "integer"
+          },
+          "restored_completed": {
+            "default": 0,
+            "title": "Restored Completed",
+            "type": "integer"
+          },
+          "retry_pending": {
+            "default": 0,
+            "title": "Retry Pending",
             "type": "integer"
           },
           "seconds": {

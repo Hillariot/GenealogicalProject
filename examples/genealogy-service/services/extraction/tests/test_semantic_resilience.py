@@ -94,7 +94,8 @@ def test_schema_diagnostics_do_not_serialize_response_values(tmp_path):
     attempts = result.diagnostics.semantic_attempts
     assert len(attempts) == 2
     assert all(
-        t["schema_errors"] == [{"path": "$", "code": "semantic_relation_id"}] for t in attempts
+        t["schema_errors"] == [{"path": "parents.0.1", "code": "semantic_relation_id"}]
+        for t in attempts
     )
     assert private_name not in json.dumps(attempts)
     assert not result.facts

@@ -122,8 +122,10 @@ async def run_delivery(delivery_id, service, handler=None):
         return await service.finish(job_id, token, result=result)
     except ContinueSemantic:
         return await service.continue_semantic(job_id, token)
-    except SemanticExhausted:
-        await service.finish(job_id, token, failure_code="SEMANTIC_EXHAUSTED")
+    except SemanticExhausted as exc:
+        await service.finish(
+            job_id, token, failure_code="SEMANTIC_EXHAUSTED", exhausted_reason=exc.reason
+        )
     except LeaseLost:
         logger.warning("Processing lease lost job=%s", job_id)
         return False

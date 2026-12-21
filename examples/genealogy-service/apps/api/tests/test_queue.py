@@ -601,6 +601,259 @@ def test_processing_does_not_rewrite_originals_or_versions(q):
     )
 
 
+@pytest.mark.parametrize(
+    "outcome",
+    ["success", "repeat", "calls", "tokens", "cycles", "restart", "repeat_restart", "cancel"],
+)
+def test_semantic_explicit_retry_reprocesses_only_rejected_window(
+    q, monkeypatch, tmp_path, outcome
+):
+    import json
+    from hashlib import sha256
+    from time import monotonic
+
+    import httpx
+    from genealogy_api import pipeline
+    from genealogy_api.models import SemanticUnit
+    from genealogy_api.pipeline import IncompleteExtraction
+    from genealogy_api.semantic_store import SemanticStore
+    from genealogy_extraction.core import ExtractionRequest
+    from genealogy_extraction.qwen import QwenClient, QwenSettings, SemanticPool
+    from genealogy_extraction.semantic_contract import PROMPT
+
+    doc, job = create(q)
+    names = [
+        "Яков Давыдович Нестеров",
+        "Иван Петрович Орлов",
+        "Анна Ивановна Соколова",
+        "Пётр Иванович Волков",
+    ]
+    lengths = [1300, 1300, 1302, 1281]
+    paragraphs = []
+    for name, length in zip(names, lengths, strict=True):
+        body = name + " родился 5 января 1890 года."
+        paragraphs.append(body + " " * (length - len(body) - 2) + "\n\n")
+    pool = SemanticPool(
+        database=tmp_path / "unused",
+        endpoints=[dict(url="http://local.invalid", context_tokens=4096)],
+        max_calls=8,
+        max_job_calls=6 if outcome == "calls" else 20,
+        max_job_tokens=9232 if outcome == "tokens" else 32000000,
+        max_cycles=1 if outcome == "cycles" else 512,
+    )
+    settings = q.settings.model_copy(
+        update={
+            "qwen": QwenSettings(semantic_pool=pool, review_max_calls=0),
+            "nlp_extraction_mode": "semantic",
+            "processing_timeout_seconds": 10,
+        }
+    )
+    q.app.state.settings = q.service.settings = settings
+    request = ExtractionRequest(
+        document_id=doc["id"],
+        page_id=doc["pages"][0]["id"],
+        source_id="source",
+        input_version_id="v1",
+        document_type="other",
+        text="".join(paragraphs),
+    )
+    assert len(request.text) == 5183
+    posts = []
+    results = []
+    started = threading.Event()
+    release = threading.Event()
+    cancel_next = False
+    repeat = outcome in ("repeat", "repeat_restart")
+
+    def handle(req):
+        if req.url.path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "mock"})
+        if req.url.path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1]})
+        if req.url.path == "/slots":
+            return httpx.Response(200, json=[{"is_processing": False}])
+        assert req.url.path == "/v1/chat/completions"
+        source = json.loads(req.content)["messages"][0]["content"].removeprefix(PROMPT)
+        included = [name for name in names if name in source]
+        posts.append(included)
+        bad = len(included) > 1 or (included == [names[-1]] and (len(posts) <= 6 or repeat))
+        if cancel_next and len(posts) == 7:
+            started.set()
+            assert release.wait(5)
+        answer = dict(
+            people=[[1, included[0], "1890-01-05", None]],
+            parents=[[1, 999]] if bad else [],
+            marriages=[],
+            surname_changes=[],
+        )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "content": json.dumps(answer),
+                        },
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(
+        pipeline,
+        "qwen_client",
+        lambda _: QwenClient(settings.qwen, transport=httpx.MockTransport(handle)),
+    )
+
+    async def handler(ctx):
+        store = SemanticStore(ctx, pool, monotonic() + 8)
+        result = await pipeline.bounded_extract_page(request, None, settings, semantic_store=store)
+        results.append(result)
+        if pipeline.incomplete_extraction(result):
+            raise IncompleteExtraction()
+        return HandlerResult(completed=True, stage="extraction")
+
+    def status():
+        return q.client.get(f"/api/v1/jobs/{job['id']}").json()
+
+    def retry():
+        return q.client.post(f"/api/v1/jobs/{job['id']}/retry")
+
+    assert not run(run_delivery(deliveries(q)[-1], q.service, handler))
+    assert len(posts) == 6 and len(results[0].facts) == 3
+    assert results[0].diagnostics.semantic_covered_chars == 3902
+    assert results[0].reviews[-1].termination_reason == "invalid_output"
+    assert results[0].diagnostics.semantic_attempts[-1]["schema_errors"] == [
+        {"path": "parents.0.1", "code": "semantic_relation_id"}
+    ]
+    assert status()["semantic_progress"]["completed"] == 3
+    # Emulate the exact v3.3.2 durable fingerprint and row format, including
+    # the complete projections and rejection without an attempt marker.
+    digest = sha256(request.model_dump_json().encode())
+    digest.update(settings.qwen.model_dump_json().encode())
+    digest.update(b"5f8478e5075e51752184ae416c80bb056199d315ab8daab34e816f77180705bc")
+    legacy_key = "progress:" + digest.hexdigest()
+    with q.engine.begin() as conn:
+        progress = conn.scalar(
+            select(ProcessingJob.semantic_progress).where(ProcessingJob.id == job["id"])
+        )
+        rows = dict(
+            conn.execute(
+                select(SemanticUnit.unit, SemanticUnit.payload).where(
+                    SemanticUnit.job_id == job["id"]
+                )
+            ).all()
+        )
+        assert rows["plan"] == [
+            [0, 1300, "recovery_child"],
+            [1300, 2600, "recovery_child"],
+            [2600, 3902, "recovery_child"],
+            [3902, 5183, "recovery_child"],
+        ]
+        rejected = rows["3902"]
+        rejected.pop("retry_epoch", None)
+        conn.execute(
+            SemanticUnit.__table__.update()
+            .where(SemanticUnit.job_id == job["id"], SemanticUnit.unit == "3902")
+            .values(payload=rejected)
+        )
+        conn.execute(
+            SemanticUnit.__table__.update()
+            .where(SemanticUnit.job_id == job["id"])
+            .values(fingerprint=legacy_key)
+        )
+        progress["key"] = legacy_key
+        for field in (
+            "retry_pending",
+            "restored_completed",
+            "active_seconds",
+            "active_seconds_partial",
+        ):
+            progress.pop(field, None)
+        conn.execute(
+            ProcessingJob.__table__.update()
+            .where(ProcessingJob.id == job["id"])
+            .values(semantic_progress=progress)
+        )
+
+    if outcome in ("calls", "cycles"):
+        assert retry().status_code == 409
+        assert status()["attempt_count"] == 1 and len(posts) == 6
+        assert status()["semantic_progress"]["exhausted_reason"] == outcome
+        return
+
+    assert retry().status_code == 202
+    if outcome in ("restart", "repeat_restart"):
+
+        async def crashed(ctx):
+            if outcome == "repeat_restart":
+                with pytest.raises(IncompleteExtraction):
+                    await handler(ctx)
+            else:
+                store = SemanticStore(ctx, pool, monotonic() + 8)
+                await asyncio.to_thread(store.open, legacy_key)
+            raise LeaseLost()
+
+        assert not run(run_delivery(deliveries(q)[-1], q.service, crashed))
+        with q.engine.begin() as conn:
+            conn.execute(
+                ProcessingJob.__table__.update()
+                .where(ProcessingJob.id == job["id"])
+                .values(lease_expires_at=text("CURRENT_TIMESTAMP"))
+            )
+        assert run(q.service.recover()) == 1
+        with q.engine.begin() as conn:
+            conn.execute(
+                JobOutbox.__table__.update().values(available_at=text("CURRENT_TIMESTAMP"))
+            )
+        assert status()["attempt_count"] == 2
+    if outcome == "cancel":
+        cancel_next = True
+
+        async def cancelled(ctx):
+            task = asyncio.create_task(handler(ctx))
+            try:
+                assert await asyncio.to_thread(started.wait, 5)
+                await q.service.cancel_semantic(ctx.job_id)
+            finally:
+                release.set()
+            await task
+
+        assert not run(run_delivery(deliveries(q)[-1], q.service, cancelled))
+        assert status()["semantic_progress"]["phase"] == "cancelled"
+        assert len(posts) == 7
+        assert retry().status_code == 202
+
+    completed = run(run_delivery(deliveries(q)[-1], q.service, handler))
+    current = status()
+    assert current["attempt_count"] == (3 if outcome == "cancel" else 2)
+    assert current["semantic_progress"]["restored"] == 4
+    assert current["semantic_progress"]["restored_completed"] == 3
+    if outcome in ("restart", "repeat_restart", "cancel"):
+        assert current["semantic_progress"]["active_seconds_partial"]
+    assert (
+        current["semantic_progress"]["active_seconds"]
+        <= current["semantic_progress"]["seconds"] + 0.1
+    )
+    if outcome == "tokens":
+        assert not completed and len(posts) == 6
+        assert current["semantic_progress"]["exhausted_reason"] == "tokens"
+        assert retry().status_code == 409
+        return
+    assert posts[6:] == [[names[-1]]] * (2 if outcome == "cancel" else 1)
+    final = results[-1]
+    if repeat:
+        assert not completed and final.diagnostics.semantic_covered_chars == 3902
+        assert current["semantic_progress"]["retry_pending"] == 1
+        assert final.facts == results[0].facts
+    else:
+        assert completed and final.diagnostics.semantic_covered_chars == 5183
+        assert current["semantic_progress"]["retry_pending"] == 0
+        assert len(final.facts) == 4 and len({fact.id for fact in final.facts}) == 4
+        assert all(fact in final.facts for fact in results[0].facts)
+
+
 def test_semantic_cycle_retains_projection_and_attempt(q, monkeypatch, tmp_path):
     import json
     from time import monotonic
@@ -845,12 +1098,18 @@ def test_semantic_small_job_recovers_cancelled_slots(q, reason, monkeypatch):
         if reason == "cancel":
             await q.service.cancel_semantic(ctx.job_id)
         elif reason == "lost":
-            with q.engine.begin() as conn:
-                conn.execute(
-                    ProcessingJob.__table__.update()
-                    .where(ProcessingJob.id == ctx.job_id)
-                    .values(lease_expires_at=text("CURRENT_TIMESTAMP"))
-                )
+
+            def expire_lease():
+                with q.engine.begin() as conn:
+                    conn.execute(
+                        ProcessingJob.__table__.update()
+                        .where(ProcessingJob.id == ctx.job_id)
+                        .values(lease_expires_at=text("CURRENT_TIMESTAMP"))
+                    )
+
+            # A concurrent heartbeat may hold the PostgreSQL row lock. Let
+            # its event loop finish instead of blocking it with a sync UPDATE.
+            await asyncio.to_thread(expire_lease)
         else:
             with monkeypatch.context() as patch:
 

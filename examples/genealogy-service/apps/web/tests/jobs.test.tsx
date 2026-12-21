@@ -130,6 +130,11 @@ it('reports counts without claiming completion when the analysis is partial', ()
           links: 2,
           facts: 4,
           restored: 1,
+          restored_completed: 1,
+          retry_pending: 0,
+          active_seconds: 200,
+          active_seconds_partial: true,
+          exhausted_reason: 'tokens',
           available: 1,
           cycles: 2,
           stalls: 0,
@@ -148,5 +153,11 @@ it('reports counts without claiming completion when the analysis is partial', ()
   expect(progress).toHaveTextContent('После объединения на странице — упоминаний 4, фактов 3');
   expect(progress).toHaveTextContent('Проверьте формат записей');
   expect(progress).toHaveTextContent('Повторных попыток генерации 1');
+  expect(progress).toHaveTextContent('Восстановлено записей 1');
+  expect(progress).toHaveTextContent('Из них завершённых фрагментов 1');
+  expect(progress).toHaveTextContent('Ожидают повторной обработки 0');
+  expect(progress).toHaveTextContent('Активное время не менее 200 с');
+  expect(progress).toHaveTextContent('С первого запуска 930 с');
+  expect(progress).toHaveTextContent('Для повторной обработки исчерпан лимит токенов');
   expect(progress).not.toHaveTextContent('100%');
 });

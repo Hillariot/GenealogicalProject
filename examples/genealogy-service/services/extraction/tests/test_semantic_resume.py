@@ -12,7 +12,7 @@ class Memory(Store):
     def seconds_left(self):
         return 880
 
-    def open(self, key):
+    def open(self, key, compatible_keys=()):
         self.key = key
         plan, rows = self.update(
             key, lambda state: (state.get("plan"), list(state.get("rows", {}).values()))
@@ -68,6 +68,27 @@ def test_recovery_children_cannot_cascade_after_restart(tmp_path, failure):
     assert all(r.status == "deferred" for r in result.reviews)
     prior = list(calls)
     assert worker.extract(request).reviews == result.reviews and calls == prior
+
+    # A user-authorized replay uses the same partition even when the per-cycle
+    # budget forces several deliveries. Only the rejected children are sent.
+    def corrected(_, body):
+        calls.append(body["messages"][0]["content"])
+        return completion(GOOD)
+
+    for _ in range(10):
+        worker = runtime(cfg, corrected, tokenize=lambda _: 100)
+        worker.semantic_store = Memory(cfg)
+        worker.semantic_store.retry_epoch = 2
+        try:
+            recovered = worker.extract(request)
+            break
+        except ContinueSemantic:
+            continue
+    else:
+        pytest.fail("No terminal checkpoint after explicit retry")
+    assert len(calls) - len(prior) == len(result.reviews)
+    assert recovered.diagnostics.semantic_covered_chars == len(request.text)
+    assert [r.context for r in recovered.reviews] == [r.context for r in result.reviews]
 
 
 def test_resume_after_split_with_one_generation_per_delivery(tmp_path):

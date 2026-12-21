@@ -436,7 +436,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
                   job.status === 'failed' &&
                   (job.attempt_count < job.max_attempts ? (
                     <button
-                      disabled={!canStart}
+                      disabled={!canStart || Boolean(job.semantic_progress?.exhausted_reason)}
                       onClick={() => void startProcessing({ retryJobId: job.id })}
                     >
                       Повторить обработку

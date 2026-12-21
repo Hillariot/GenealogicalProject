@@ -3366,6 +3366,16 @@ export interface components {
         /** SemanticProgress */
         SemanticProgress: {
             /**
+             * Active Seconds
+             * @default 0
+             */
+            active_seconds: number;
+            /**
+             * Active Seconds Partial
+             * @default false
+             */
+            active_seconds_partial: boolean;
+            /**
              * Available
              * @default 0
              */
@@ -3410,6 +3420,8 @@ export interface components {
              * @default 0
              */
             cycles: number;
+            /** Exhausted Reason */
+            exhausted_reason?: ("calls" | "tokens" | "cycles" | "stalls" | "splits") | null;
             /**
              * Facts
              * @default 0
@@ -3448,6 +3460,16 @@ export interface components {
              * @default 0
              */
             restored: number;
+            /**
+             * Restored Completed
+             * @default 0
+             */
+            restored_completed: number;
+            /**
+             * Retry Pending
+             * @default 0
+             */
+            retry_pending: number;
             /**
              * Seconds
              * @default 0

@@ -29,7 +29,7 @@ from genealogy_extraction.semantic import (
 from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
 from genealogy_extraction.semantic_grounding import SourceLexicon, paragraphs, sentences
 from genealogy_extraction.semantic_pool import BudgetExceeded, PoolClient
-from genealogy_extraction.semantic_resume import ContinueSemantic, Ledger
+from genealogy_extraction.semantic_resume import ContinueSemantic, Ledger, SemanticExhausted
 
 
 def diagnostics():
@@ -109,6 +109,16 @@ class Journal:
         digest = sha256(request.model_dump_json().encode())
         pool.document = digest.hexdigest()
         digest.update(pool.settings.model_dump_json().encode())
+        # v3.3.2 used the source-wide implementation hash. Its durable
+        # projection and grounding formats remain compatible with this fix.
+        self.compatible_keys = []
+        for revision in (
+            "5f8478e5075e51752184ae416c80bb056199d315ab8daab34e816f77180705bc",
+            "9f1bb8a1b527e984e833d90531d5abfaa9353ba3b29d22de868320e4c3e50ab3",
+        ):
+            previous = digest.copy()
+            previous.update(revision.encode())
+            self.compatible_keys.append("progress:" + previous.hexdigest())
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -160,7 +170,11 @@ class Page:
             old = self.states.get(w)
             if not old or (old.phase != "completed" and len(state.checked) >= len(old.checked)):
                 self.states[w] = state
-        saved_plan = self.pool.durable.open(self.journal.key) if self.pool.durable else (None, [])
+        saved_plan = (
+            self.pool.durable.open(self.journal.key, self.journal.compatible_keys)
+            if self.pool.durable
+            else (None, [])
+        )
         holes = missing_windows(self.text, [(w.start, w.end) for w in self.states])
         self.todo = (
             deque()
@@ -182,6 +196,8 @@ class Page:
         self.yielding = False
 
     def partition(self, w, parts):
+        if self.ledger and self.splits + len(parts) - 1 > self.pool.config.max_job_calls:
+            raise SemanticExhausted("splits")
         self.splits += len(parts) - 1
         i = self.ordered.index(w)
         self.ordered.remove(w)
@@ -209,6 +225,14 @@ class Page:
         source = self.text[low : w.end]
         if len(source) > MAX_SOURCE_CHARS:
             return "source_size"
+        correcting = self.ledger and w in self.ledger.reprocessing
+        prompt = PROMPT + source
+        if correcting:
+            prompt += (
+                "\nПроверь JSON перед ответом: все ID людей уникальны, положительны и целочисленны. "
+                "Каждая связь должна использовать только ID из people. "
+                "Не добавляй неподтверждённые отношения или отсутствующих людей."
+            )
         try:
             answer = self.pool.complete(
                 "",
@@ -216,8 +240,8 @@ class Page:
                 SemanticResponse,
                 window=[w.start, w.end],
                 retries=0,
-                wire_messages=[{"role": "user", "content": PROMPT + source}],
-                repair_invalid=w not in self.recovery_children,
+                wire_messages=[{"role": "user", "content": prompt}],
+                repair_invalid=not correcting and w not in self.recovery_children,
                 max_output_tokens=None
                 if self.pool.config.window_max_chars or self.ledger
                 else 512 + len(source) // 4,
@@ -252,7 +276,11 @@ class Page:
                 self.ledger.write("grounding", w)
             return
         if value == "invalid_response":
-            if w not in self.recovery_children and (parts := repair_partition(self.text, w)):
+            if (
+                not (self.ledger and w in self.ledger.reprocessing)
+                and w not in self.recovery_children
+                and (parts := repair_partition(self.text, w))
+            ):
                 self.recovery_children.update(parts)
                 self.stats.termination_counts["invalid_response_split"] = (
                     self.stats.termination_counts.get("invalid_response_split", 0) + 1
@@ -262,6 +290,7 @@ class Page:
             value = "invalid_output"
         if (
             value in ("context_limit", "generation_limit", "source_size")
+            and not (self.ledger and w in self.ledger.reprocessing)
             and (value != "generation_limit" or w not in self.recovery_children)
             and (self.ledger or self.pool.totals["generation_calls"] < self.pool.config.max_calls)
             and (self.ledger or self.splits < self.pool.config.max_calls)
@@ -421,6 +450,8 @@ class Page:
         if self.ledger:
             result.diagnostics.semantic_stages["checkpoint"] = dict(
                 restored=self.ledger.restored,
+                restored_completed=self.ledger.restored_completed,
+                retry_pending=len(self.ledger.retry_windows),
                 created=len(self.ledger.plan) - self.ledger.restored,
                 completed=self.ledger.counts["completed"],
             )
@@ -439,6 +470,7 @@ class Page:
     def run(self):
         width = len(self.pool.config.endpoints)
         executor = ThreadPoolExecutor(max_workers=width + 2, thread_name_prefix="semantic")
+        exhausted = None
         try:
             while self.todo or self.pending or self.ordered:
                 self.pool.check_cancelled()
@@ -467,6 +499,9 @@ class Page:
                     room -= 1
                 self.ready(executor)
                 if not self.pending:
+                    if exhausted:
+                        self.ledger.write("waiting")
+                        raise exhausted
                     if self.yielding:
                         raise ContinueSemantic()
                     continue
@@ -479,15 +514,22 @@ class Page:
                         changed = True
                 for future in completed:
                     w, role = self.pending.pop(future)
-                    if role == "extract":
-                        self.extracted(w, future.result())
-                    else:
-                        self.finish(w, future.result())
+                    try:
+                        if role == "extract":
+                            self.extracted(w, future.result())
+                        else:
+                            self.finish(w, future.result())
+                    except SemanticExhausted as error:
+                        exhausted = error
+                        self.yielding = True
                     changed = True
                 if changed and (self.states or self.done):
                     self.publish()
             self.pool.check_cancelled()
             if self.ledger:
+                if exhausted:
+                    self.ledger.write("waiting")
+                    raise exhausted
                 if self.yielding or any(
                     item[0].termination_reason
                     in {"review_cancelled", "review_unavailable", "grounding_cancelled"}

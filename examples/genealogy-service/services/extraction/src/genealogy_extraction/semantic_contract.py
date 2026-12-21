@@ -3,7 +3,7 @@
 import re
 from typing import Annotated, Literal
 
-from pydantic import Field, StrictInt, StringConstraints, model_validator
+from pydantic import Field, StrictInt, StringConstraints, ValidationError, model_validator
 from pydantic_core import PydanticCustomError
 
 from genealogy_extraction.core import Model
@@ -83,15 +83,22 @@ class SemanticResponse(Model):
                 raise PydanticCustomError("semantic_person_text", "Invalid person text")
             people.add(identifier)
 
-        for rows in (self.parents, self.marriages):
-            for left, right, *values in rows:
-                if (
-                    type(left) is not int
-                    or type(right) is not int
-                    or left not in people
-                    or right not in people
-                ):
-                    raise PydanticCustomError("semantic_relation_id", "Unknown relation ID")
+        for field in ("parents", "marriages"):
+            for index, (left, right, *values) in enumerate(getattr(self, field)):
+                for position, identifier in enumerate((left, right)):
+                    if type(identifier) is not int or identifier not in people:
+                        raise ValidationError.from_exception_data(
+                            type(self).__name__,
+                            [
+                                dict(
+                                    type=PydanticCustomError(
+                                        "semantic_relation_id", "Unknown relation ID"
+                                    ),
+                                    loc=(field, index, position),
+                                    input=None,
+                                )
+                            ],
+                        )
                 if left == right:
                     raise PydanticCustomError("semantic_relation_self", "Relation refers to itself")
                 if values and not date(values[0]):

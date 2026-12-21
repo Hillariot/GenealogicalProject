@@ -32,6 +32,13 @@ class ContinueSemantic(Exception):
 class SemanticExhausted(Exception):
     """Persistent resource or stall guard reached."""
 
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+RETRYABLE_REJECTIONS = {"invalid_output", "generation_limit", "context_limit"}
+
 
 class Ledger:
     def __init__(self, page, saved_plan):
@@ -44,11 +51,16 @@ class Ledger:
         self.window_reasons = {}
         self.grounding_seconds = 0.0
         self.saved_seconds = 0
+        self.retry_epoch = getattr(self.store, "retry_epoch", 0)
+        page.splits = getattr(self.store, "splits", 0)
+        self.retry_windows = set()
+        self.reprocessing = set()
         saved, units = saved_plan
         if units and not saved:
             raise ValueError("Missing partition")
         if saved:
             self.plan = set()
+            page.states.clear()
             for entry in saved:
                 start, end, *flags = entry
                 window = Window(start, end)
@@ -69,8 +81,21 @@ class Ledger:
                         raise ValueError("Invalid deferred window")
                     seen.add(w)
                     output = Projection.validate_python(body["output"])
-                    if output[0].status == "completed" or output[1] or output[2]:
+                    review = output[0]
+                    if (
+                        review.status == "completed"
+                        or review.semantic_window is not None
+                        or len(review.context) != 1
+                        or (review.context[0].start, review.context[0].end) != (w.start, w.end)
+                        or output[1]
+                        or output[2]
+                    ):
                         raise ValueError("Invalid deferred projection")
+                    if review.termination_reason in RETRYABLE_REJECTIONS:
+                        self.retry_windows.add(w)
+                        if body.get("retry_epoch", 0) < self.retry_epoch:
+                            self.reprocessing.add(w)
+                            continue
                     page.done[w] = output
                     continue
                 state = SemanticWindowState.model_validate(body["state"])
@@ -90,6 +115,9 @@ class Ledger:
             page.ordered.clear()
             page.ordered.extend(sorted(self.plan - page.done.keys(), key=lambda w: w.start))
         self.restored = len(units)
+        self.restored_completed = sum(
+            output[0].status == "completed" for output in page.done.values()
+        )
         self.write("restoring" if units else "segmentation", plan=not saved)
 
     def write(self, stage, w=None, plan=False, rejected=None, result=None):
@@ -98,12 +126,17 @@ class Ledger:
             rows[str(rejected.start)] = dict(
                 rejected=[rejected.start, rejected.end],
                 output=Projection.dump_python(self.page.done[rejected], mode="json"),
+                retry_epoch=self.retry_epoch,
             )
+            self.retry_windows.discard(rejected)
+            if self.page.done[rejected][0].termination_reason in RETRYABLE_REJECTIONS:
+                self.retry_windows.add(rejected)
 
         for window in (
             [w] if w else list(self.page.states) if stage in ("segmentation", "restoring") else []
         ):
             state = self.page.states[window]
+            self.retry_windows.discard(window)
             output = self.page.done.get(window)
             values = Counter(
                 checked=len(state.checked), candidates=len(state.candidates["people"]), extracted=1
@@ -204,6 +237,8 @@ class Ledger:
                 total=len(self.plan),
                 chars=len(self.page.text),
                 restored=self.restored,
+                restored_completed=self.restored_completed,
+                retry_pending=len(self.retry_windows),
                 splits=self.page.splits,
                 limits=self.page.stats.termination_counts.get("generation_limit", 0),
                 elapsed_cycle=perf_counter() - pool.start,

@@ -75,8 +75,13 @@ class SemanticProgress(BaseModel):
     links: int = 0
     available: int = 0
     seconds: float = 0
+    active_seconds: float = 0
+    active_seconds_partial: bool = False
     cycles: int = 0
     restored: int = 0
+    restored_completed: int = 0
+    retry_pending: int = 0
+    exhausted_reason: Literal["calls", "tokens", "cycles", "stalls", "splits"] | None = None
     calls: int = 0
     tokens: int = 0
     stalls: int = 0

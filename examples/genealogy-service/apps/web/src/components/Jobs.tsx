@@ -103,9 +103,29 @@ function SemanticStatus({ job }: { job: Job }) {
         </small>
       )}
       <small>
-        Свободно слотов по журналу {p.available} · Восстановлено фрагментов {p.restored} · Цикл{' '}
-        {p.cycles} · Циклов без прогресса подряд {p.stalls} · Прошло {Math.floor(p.seconds)} с
+        Восстановлено записей {p.restored} · Из них завершённых фрагментов {p.restored_completed} ·
+        Ожидают повторной обработки {p.retry_pending}
       </small>
+      <small>
+        Свободно слотов по журналу {p.available} · Цикл {p.cycles} · Циклов без прогресса подряд{' '}
+        {p.stalls} · Активное время {p.active_seconds_partial && 'не менее '}
+        {Math.floor(p.active_seconds)} с · С первого запуска {Math.floor(p.seconds)} с
+      </small>
+      {p.exhausted_reason && (
+        <strong>
+          Для повторной обработки исчерпан лимит{' '}
+          {
+            {
+              calls: 'запросов',
+              tokens: 'токенов',
+              cycles: 'циклов',
+              stalls: 'циклов без прогресса',
+              splits: 'разбиений',
+            }[p.exhausted_reason]
+          }
+          .
+        </strong>
+      )}
       {p.reason_counts && (
         <small>
           Без доказательств {p.reason_counts.absent} · Неоднозначно {p.reason_counts.ambiguous} ·
