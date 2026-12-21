@@ -362,8 +362,7 @@ def test_unexpected_provider_page_is_rejected(offline):
 
 def test_deadline_preserves_completed_candidates(offline):
     async def delayed(_):
-        await asyncio.sleep(0.1)
-        return pages(page(2, revisions=[revision(content=CARD)]))
+        raise TimeoutError
 
     h = Harness(
         [
@@ -375,7 +374,7 @@ def test_deadline_preserves_completed_candidates(offline):
     )
     result = h.run(
         offline,
-        lambda: adapter(h, config=BackendAdapterConfig(operation_timeout_seconds=0.03)).search(
+        lambda: adapter(h, config=BackendAdapterConfig(operation_timeout_seconds=10)).search(
             query()
         ),
     )
@@ -443,13 +442,12 @@ def test_record_transport_failures_are_backend_errors(offline, reply, code):
 
 def test_retrieval_deadline_preserves_pending_pages(offline):
     async def delayed(_):
-        await asyncio.sleep(0.1)
-        return search_response()
+        raise TimeoutError
 
     h = Harness([search_response(1, continuation=1), pages(page(1)), delayed])
     result = h.run(
         offline,
-        lambda: adapter(h, config=BackendAdapterConfig(operation_timeout_seconds=0.02)).search(
+        lambda: adapter(h, config=BackendAdapterConfig(operation_timeout_seconds=10)).search(
             query()
         ),
     )

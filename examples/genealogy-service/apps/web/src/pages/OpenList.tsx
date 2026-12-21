@@ -46,9 +46,12 @@ function Candidates({
                 ))}
                 {data.errors.map(({ error: issue }, index) => (
                   <li key={index}>
-                    {issue.code === 'rate_limited'
-                      ? 'Источник ограничил частоту обращений.'
-                      : issue.message}
+                    {issue.upstream_code === 'search-text-disabled' ||
+                    issue.upstream_code === 'search-title-disabled'
+                      ? 'Стандартный поиск отключён источником. Используйте официальный расширенный поиск и откройте карточку по ссылке.'
+                      : issue.code === 'rate_limited'
+                        ? 'Источник ограничил частоту обращений.'
+                        : issue.message}
                     {issue.retry_after_seconds != null &&
                       ' Повтор через ' + issue.retry_after_seconds + ' с.'}
                   </li>

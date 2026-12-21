@@ -3820,10 +3820,31 @@
       },
       "OpenListImportSource": {
         "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
           "content_sha256": {
             "pattern": "^[a-f0-9]{64}$",
             "title": "Content Sha256",
             "type": "string"
+          },
+          "provenance_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenListProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "retrieved_at": {
             "format": "date-time",
@@ -3833,6 +3854,18 @@
           "revision_id": {
             "title": "Revision Id",
             "type": "integer"
+          },
+          "revision_timestamp": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Timestamp"
           },
           "source": {
             "$ref": "#/components/schemas/OpenListReference"
@@ -3881,6 +3914,117 @@
           "differing_values"
         ],
         "title": "OpenListImportedFact",
+        "type": "object"
+      },
+      "OpenListProvenance": {
+        "additionalProperties": false,
+        "description": "Source terms and archive declarations are independent evidence.",
+        "properties": {
+          "license_status": {
+            "enum": [
+              "site_text_terms",
+              "unverified_snapshot",
+              "unknown"
+            ],
+            "title": "License Status",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "live",
+              "snapshot"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "revision_editor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Editor"
+          },
+          "revision_url": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Revision Url",
+            "type": "string"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenListSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_license": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source License"
+          },
+          "source_license_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source License Url"
+          },
+          "terms_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Url"
+          },
+          "transformations": {
+            "default": [],
+            "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Transformations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "revision_url",
+          "license_status"
+        ],
+        "title": "OpenListProvenance",
         "type": "object"
       },
       "OpenListRecord": {
@@ -3944,6 +4088,16 @@
               }
             ],
             "title": "Namespace"
+          },
+          "provenance_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenListProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "retrieved_at": {
             "format": "date-time",
@@ -4261,6 +4415,75 @@
           "status"
         ],
         "title": "OpenListReviewRequest",
+        "type": "object"
+      },
+      "OpenListSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Archive Sha256",
+            "type": "string"
+          },
+          "archive_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Url"
+          },
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "declared_license": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared License"
+          },
+          "declared_license_url": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared License Url"
+          },
+          "snapshot_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Snapshot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "captured_at",
+          "archive_sha256"
+        ],
+        "title": "OpenListSnapshot",
         "type": "object"
       },
       "PageRead": {

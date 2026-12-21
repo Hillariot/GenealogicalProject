@@ -4,6 +4,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from alembic import command
+from alembic.script import ScriptDirectory
 from genealogy_api.document_text import OPENLIST
 from genealogy_api.models import Document, MatchingRecord, OpenListImport, RelationProposal, User
 from genealogy_api.service_errors import ServiceError
@@ -18,7 +19,7 @@ from test_openlist_reviews import comparison as comparison
 from test_uploads import api as api
 from test_uploads import count
 
-pytestmark = pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+pytestmark = pytest.mark.parametrize("empty_store", ["sqlite", "postgres"], indirect=True)
 PREFIX = "/api/v1/openlist/imports"
 DECISIONS = "/api/v1/openlist/decisions"
 
@@ -44,7 +45,7 @@ def test_migration_upgrades_b052_and_preserves_confirmed_review(empty_store):
         command.upgrade(cfg, "head")
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0015_nlp_reuse_scope"
+            == ScriptDirectory.from_config(cfg).get_current_head()
         )
         assert connection.scalar(text("SELECT status FROM openlist_reviews")) == "confirmed"
         assert {
@@ -193,11 +194,17 @@ def test_preserves_primary_source_uncertainty_and_conflicting_evidence(compariso
     assert source["source_name"] == "Открытый список"
     assert source["revision_id"] == 7 and source["content_sha256"] == review["content_sha256"]
     assert source["retrieved_at"] and saved["author_id"] and saved["created_at"]
+    details = source["provenance_details"]
+    assert details["source_license"] == "CC BY-SA 3.0"
+    assert details["revision_url"].endswith("curid=42&oldid=7")
+    assert details["license_status"] == "site_text_terms"
+    assert details["transformations"]
     artifact = app.client.get(
         f"/api/v1/documents/{saved['document_id']}/results/{saved['extraction_id']}"
     ).json()["payload"]
     assert artifact["source_snapshot"]["url"] == SOURCE
     assert artifact["openlist"]["review_id"] == review["id"]
+    assert artifact["openlist"]["provenance_details"] == details
     facts = artifact["data"]["facts"]
     assert {f["predicate"] for f in facts} == {"birth_date", "alternative_name"}
     assert all(

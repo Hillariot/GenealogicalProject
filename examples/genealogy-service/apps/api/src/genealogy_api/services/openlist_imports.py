@@ -115,6 +115,16 @@ class OpenListImportService:
 
     async def plan(self, session, review, local, card):
         record = card.record
+        details = record.provenance_details
+        if details:
+            details = details.model_copy(
+                update={
+                    "transformations": (
+                        *details.transformations,
+                        "Selected assertions; exact source revision retained.",
+                    )
+                }
+            )
         provenance = OpenListImportSource(
             source=record.source,
             source_id=record.source.source_id,
@@ -122,6 +132,9 @@ class OpenListImportService:
             revision_id=record.revision_id,
             retrieved_at=record.retrieved_at,
             content_sha256=record.content_sha256,
+            revision_timestamp=record.revision_timestamp,
+            attribution=record.attribution,
+            provenance_details=details,
         )
         existing = local_evidence(local)
         imported = set()

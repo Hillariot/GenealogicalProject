@@ -246,6 +246,24 @@ def test_get_by_id_uses_legacy_content_and_explicit_revision(offline):
     params = h.queries[0].url.params
     assert params["pageids"] == "42" and params["rvlimit"] == "1"
     assert "rvslots" not in params and "formatversion" not in params
+    assert record.provenance_details.source_license == "CC BY-SA 3.0"
+    assert str(record.provenance_details.revision_url).endswith("curid=42&oldid=7")
+
+
+@pytest.mark.parametrize("upstream_code", ["search-text-disabled", "search-title-disabled"])
+def test_search_disabled_is_nonretryable_and_keeps_card_reads_available(offline, upstream_code):
+    h = Harness([{"error": {"code": upstream_code}}, pages(page(revisions=[revision()]))])
+
+    async def work():
+        with pytest.raises(OpenListAdapterError) as error:
+            await h.client.search(OpenListSearchRequest(criteria=SearchQuery(text="Synthetic")))
+        assert error.value.error.code == "unsupported_query"
+        assert error.value.error.upstream_code == upstream_code
+        assert not error.value.error.retryable
+        return await h.client.get_page(page_id=42)
+
+    assert h.run(offline, work).revision_id == 7
+    assert len(h.queries) == 2
 
 
 def test_get_by_title_uses_server_normalization(offline):
@@ -349,7 +367,7 @@ def test_retry_after_http_date_and_large_delay_do_not_retry_early(offline):
             "invalid_response",
         ),
         (httpx.Response(200, json=[]), "invalid_response"),
-        ({"error": {"code": "search-text-disabled"}}, "api_error"),
+        ({"error": {"code": "search-text-disabled"}}, "unsupported_query"),
         ({"warnings": {"query": {"*": "ignored parameter"}}}, "unsupported_query"),
         ({"query": {"search": "invalid"}}, "invalid_response"),
     ],

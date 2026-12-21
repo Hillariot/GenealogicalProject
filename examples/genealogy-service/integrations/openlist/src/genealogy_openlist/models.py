@@ -117,6 +117,54 @@ class ExternalAssertion(Model):
     status: Literal["proposed"] = "proposed"
 
 
+class OpenListSnapshot(Model):
+    snapshot_id: Label
+    captured_at: AwareDatetime
+    archive_url: HttpUrl | None = None
+    archive_sha256: Digest
+    declared_license: Label | None = None
+    declared_license_url: HttpUrl | None = None
+
+
+class OpenListProvenance(Model):
+    """Source terms and archive declarations are independent evidence."""
+
+    mode: Literal["live", "snapshot"]
+    revision_url: HttpUrl
+    license_status: Literal["site_text_terms", "unverified_snapshot", "unknown"]
+    source_license: Label | None = None
+    source_license_url: HttpUrl | None = None
+    terms_url: HttpUrl | None = None
+    revision_editor: Label | None = None
+    snapshot: OpenListSnapshot | None = None
+    transformations: tuple[Label, ...] = ()
+
+    @model_validator(mode="after")
+    def snapshot_consistency(self):
+        if (self.mode == "snapshot") != (self.snapshot is not None):
+            raise ValueError("Snapshot provenance must identify the snapshot")
+        if self.mode == "snapshot" and self.license_status == "site_text_terms":
+            raise ValueError("Archive rights require independent confirmation")
+        return self
+
+
+def exact_revision_url(page_id, revision_id):
+    return f"https://ru.openlist.wiki/index.php?curid={page_id}&oldid={revision_id}"
+
+
+def site_provenance(page_id, revision_id, *, revision_editor=None, snapshot=None):
+    return OpenListProvenance(
+        mode="snapshot" if snapshot else "live",
+        revision_url=exact_revision_url(page_id, revision_id),
+        license_status="unverified_snapshot" if snapshot else "site_text_terms",
+        source_license="CC BY-SA 3.0",
+        source_license_url="https://creativecommons.org/licenses/by-sa/3.0/",
+        terms_url="https://ru.openlist.wiki/Открытый_список:Условия_использования",
+        revision_editor=revision_editor,
+        snapshot=snapshot,
+    )
+
+
 class OpenListRecord(Model):
     schema_version: Literal["b-04.1"] = "b-04.1"
     source: OpenListReference
@@ -130,6 +178,7 @@ class OpenListRecord(Model):
     assertions: tuple[ExternalAssertion, ...] = Field(default=(), max_length=1000)
     # Preserve the upstream attribution verbatim when available; unknown stays null.
     attribution: str | None = Field(default=None, max_length=10000)
+    provenance_details: OpenListProvenance | None = None
     review_required: Literal[True] = True
     limitations: tuple[Label, ...] = ()
 
@@ -137,6 +186,10 @@ class OpenListRecord(Model):
     def provenance(self):
         if hashlib.sha256(self.content.encode("utf-8")).hexdigest() != self.content_sha256:
             raise ValueError("Content checksum differs from the exact UTF-8 wikitext")
+        if self.provenance_details and str(
+            self.provenance_details.revision_url
+        ) != exact_revision_url(self.source.page_id, self.revision_id):
+            raise ValueError("Provenance URL differs from the exact page revision")
         ids = {assertion.id for assertion in self.assertions}
         if len(ids) != len(self.assertions):
             raise ValueError("Duplicate assertion IDs")

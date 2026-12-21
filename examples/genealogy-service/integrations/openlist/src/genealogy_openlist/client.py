@@ -21,6 +21,7 @@ from .models import (
     OpenListReference,
     OpenListSearchRequest,
     OpenListSearchResult,
+    site_provenance,
 )
 
 MODULES = ("main", "query", "query+search", "query+info", "query+revisions", "query+siteinfo")
@@ -64,6 +65,7 @@ class MediaWikiClient:
         self._metadata: MediaWikiAPIMetadata | None = None
         self._cursor_key = secrets.token_bytes(32)
         self._snippets = False
+        self._revision_user = False
 
     @property
     def capabilities(self) -> SearchCapabilities:
@@ -149,7 +151,10 @@ class MediaWikiClient:
         positive_id(limit)
         self._snippets = "snippet" in sequence(parameter("query+search", "prop").get("type"))
         parameter("query+info", "prop", ("url",))
-        parameter("query+revisions", "prop", ("ids", "timestamp", "content", "contentmodel"))
+        revision_properties = parameter(
+            "query+revisions", "prop", ("ids", "timestamp", "content", "contentmodel")
+        )
+        self._revision_user = "user" in sequence(revision_properties.get("type"))
         parameter("query+revisions", "limit")
         data = await self._http.request(
             "siteinfo", {"action": "query", "meta": "siteinfo", "siprop": "general"}
@@ -374,7 +379,8 @@ class MediaWikiClient:
             "action": "query",
             "prop": "info|revisions",
             "inprop": "url",
-            "rvprop": "ids|timestamp|content|contentmodel",
+            "rvprop": "ids|timestamp|content|contentmodel"
+            + ("|user" if self._revision_user else ""),
         }
         if request.revision_id is not None:
             params["revids"] = request.revision_id
@@ -420,4 +426,9 @@ class MediaWikiClient:
             namespace=page.get("ns"),
             content=content,
             content_sha256=hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            provenance_details=site_provenance(
+                reference.page_id,
+                revision_id,
+                revision_editor=revision.get("user") if "userhidden" not in revision else None,
+            ),
         )

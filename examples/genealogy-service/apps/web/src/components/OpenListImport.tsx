@@ -4,7 +4,12 @@ import { api, errorText } from '../api/client';
 import type { OpenListImportPreview, OpenListImportRead } from '../api/openlist';
 import { useRequest } from '../persons/useRequest';
 import { ErrorBox } from './common';
-import { historicalFactLabel, historicalValueText, OpenListSourceLink } from './OpenListRecord';
+import {
+  historicalFactLabel,
+  historicalValueText,
+  OpenListAttribution,
+  OpenListSourceLink,
+} from './OpenListRecord';
 
 function Selection({ plan }: { plan: OpenListImportPreview }) {
   const [selected, setSelected] = useState<string[]>([]);
@@ -48,6 +53,7 @@ function Selection({ plan }: { plan: OpenListImportPreview }) {
         {' · Редакция '}
         {provenance.revision_id}
       </p>
+      <OpenListAttribution data={provenance} />
       {items.length === 0 ? (
         <p>В редакции нет сведений для импорта.</p>
       ) : (
@@ -102,14 +108,26 @@ function Selection({ plan }: { plan: OpenListImportPreview }) {
       {pending && <p role="status">Сохраняем выбранные свидетельства…</p>}
       {error && <ErrorBox message={error} />}
       {receipt && (
-        <p role="status">
-          Импортировано сведений: {receipt.imported.length}.{' '}
-          {receipt.document_id && (
-            <Link to={'/documents/' + encodeURIComponent(receipt.document_id)}>
-              Открыть документ-источник
-            </Link>
-          )}
-        </p>
+        <>
+          <p role="status">
+            Импортировано сведений: {receipt.imported.length}.{' '}
+            {receipt.document_id && (
+              <Link to={'/documents/' + encodeURIComponent(receipt.document_id)}>
+                Открыть документ-источник
+              </Link>
+            )}
+          </p>
+          <OpenListAttribution data={receipt.provenance} />
+          <a
+            download={`openlist-${receipt.id}.json`}
+            href={
+              'data:application/json;charset=utf-8,' +
+              encodeURIComponent(JSON.stringify(receipt, null, 2))
+            }
+          >
+            Скачать квитанцию JSON
+          </a>
+        </>
       )}
     </>
   );

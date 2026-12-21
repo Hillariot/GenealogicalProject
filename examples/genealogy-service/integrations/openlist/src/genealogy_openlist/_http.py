@@ -154,6 +154,13 @@ class ReadTransport:
                     code, retryable = "rate_limited", True
                 elif upstream.startswith("internal_api_error_"):
                     code, retryable = "unavailable", True
+                elif upstream in {"search-text-disabled", "search-title-disabled"}:
+                    raise failure(
+                        "unsupported_query",
+                        "Standard MediaWiki search is disabled; use a known page ID or title",
+                        http_status=status,
+                        upstream_code=upstream,
+                    )
                 elif upstream in {"readapidenied", "permissiondenied", "blocked", "badaccess"}:
                     code = "forbidden"
                 elif upstream in {

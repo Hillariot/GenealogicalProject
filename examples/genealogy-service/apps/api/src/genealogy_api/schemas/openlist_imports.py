@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from genealogy_openlist.models import ExternalAssertion, OpenListReference
+from genealogy_openlist.models import ExternalAssertion, OpenListProvenance, OpenListReference
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -33,6 +33,9 @@ class OpenListImportSource(BaseModel):
     revision_id: int
     retrieved_at: datetime
     content_sha256: Digest
+    revision_timestamp: datetime | None = None
+    attribution: str | None = None
+    provenance_details: OpenListProvenance | None = None
 
 
 class OpenListImportItem(BaseModel):

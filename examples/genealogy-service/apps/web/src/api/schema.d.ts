@@ -2396,8 +2396,11 @@ export interface components {
         };
         /** OpenListImportSource */
         OpenListImportSource: {
+            /** Attribution */
+            attribution?: string | null;
             /** Content Sha256 */
             content_sha256: string;
+            provenance_details?: components["schemas"]["OpenListProvenance"] | null;
             /**
              * Retrieved At
              * Format: date-time
@@ -2405,6 +2408,8 @@ export interface components {
             retrieved_at: string;
             /** Revision Id */
             revision_id: number;
+            /** Revision Timestamp */
+            revision_timestamp?: string | null;
             source: components["schemas"]["OpenListReference"];
             /** Source Id */
             source_id: string;
@@ -2420,6 +2425,41 @@ export interface components {
             }[];
             /** Fact Id */
             fact_id: string;
+        };
+        /**
+         * OpenListProvenance
+         * @description Source terms and archive declarations are independent evidence.
+         */
+        OpenListProvenance: {
+            /**
+             * License Status
+             * @enum {string}
+             */
+            license_status: "site_text_terms" | "unverified_snapshot" | "unknown";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "live" | "snapshot";
+            /** Revision Editor */
+            revision_editor?: string | null;
+            /**
+             * Revision Url
+             * Format: uri
+             */
+            revision_url: string;
+            snapshot?: components["schemas"]["OpenListSnapshot"] | null;
+            /** Source License */
+            source_license?: string | null;
+            /** Source License Url */
+            source_license_url?: string | null;
+            /** Terms Url */
+            terms_url?: string | null;
+            /**
+             * Transformations
+             * @default []
+             */
+            transformations: string[];
         };
         /** OpenListRecord */
         OpenListRecord: {
@@ -2447,6 +2487,7 @@ export interface components {
             limitations: string[];
             /** Namespace */
             namespace?: number | null;
+            provenance_details?: components["schemas"]["OpenListProvenance"] | null;
             /**
              * Retrieved At
              * Format: date-time
@@ -2574,6 +2615,24 @@ export interface components {
              * @enum {string}
              */
             status: "confirmed" | "rejected" | "undecided";
+        };
+        /** OpenListSnapshot */
+        OpenListSnapshot: {
+            /** Archive Sha256 */
+            archive_sha256: string;
+            /** Archive Url */
+            archive_url?: string | null;
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            /** Declared License */
+            declared_license?: string | null;
+            /** Declared License Url */
+            declared_license_url?: string | null;
+            /** Snapshot Id */
+            snapshot_id: string;
         };
         /** PageRead */
         PageRead: {

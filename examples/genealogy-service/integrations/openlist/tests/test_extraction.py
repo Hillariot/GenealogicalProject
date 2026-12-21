@@ -41,6 +41,17 @@ def values(result, predicate):
     return [a for a in result.record.assertions if a.predicate == predicate]
 
 
+def test_identical_source_fields_are_one_assertion_but_both_raw_spans_survive():
+    result = extract("{{Формуляр|фамилия=Иванов|имя=Иван|имя=Иван|имя=Иоанн}}")
+    assert len(result.fields) == 4
+    names = values(result, "given_name")
+    assert len(names) == 2
+    assert names[0].contradicts_ids == (names[1].id,)
+    assert result.fields[2].issue == "duplicate_evidence"
+    assert result.fields[2].assertion_id is None
+    to_matching_dataset(result)
+
+
 def test_typical_card_extracts_explicit_names_and_source_without_local_identity():
     source = """{{Формуляр
 |фамилия=Петровъ

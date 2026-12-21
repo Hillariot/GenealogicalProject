@@ -97,6 +97,10 @@ class OpenListRecordExtractor:
 
         text = record.content
         clean = record.model_dump() | {"assertions": ()}
+        if record.provenance_details:
+            clean["provenance_details"]["transformations"] = (
+                "Deterministic Formular field extraction and normalization; templates are not expanded.",
+            )
         issues = []
         code = mwparserfromhell.parse(text)
         if sum(1 for _ in code.ifilter(recursive=True)) > self.limits.max_nodes:
@@ -151,6 +155,7 @@ class OpenListRecordExtractor:
         else:
             classification = "person"
         fields, assertions = [], []
+        evidence_keys = set()
         aliases = {_key(k): v for k, v in self.profile.field_aliases.items()}
         prefix = f"{record.source.source_id}:r{record.revision_id}:{record.content_sha256}"
         for template, start, _end in templates:
@@ -187,15 +192,20 @@ class OpenListRecordExtractor:
                 elif len(quote) > self.limits.quote_characters:
                     issue = "quote_budget_exceeded"
                 else:
-                    assertion_id = f"{prefix}:field:{len(fields)}"
                     value = _value(predicate, str(param.value))
-                    assertions.append(
-                        ExternalAssertion(
-                            id=assertion_id, predicate=predicate, value=value, quote=quote
+                    evidence_key = (predicate, value.model_dump_json(), quote)
+                    if evidence_key in evidence_keys:
+                        issue = "duplicate_evidence"
+                    else:
+                        evidence_keys.add(evidence_key)
+                        assertion_id = f"{prefix}:field:{len(fields)}"
+                        assertions.append(
+                            ExternalAssertion(
+                                id=assertion_id, predicate=predicate, value=value, quote=quote
+                            )
                         )
-                    )
-                    if value.precision == "unknown":
-                        issue = "unknown_or_unresolved_value"
+                        if value.precision == "unknown":
+                            issue = "unknown_or_unresolved_value"
                 fields.append(
                     WikiField(
                         name=str(param.name),
@@ -242,14 +252,18 @@ class OpenListRecordExtractor:
             predicate = section_predicates.get(_key(label))
             if classification == "person" and predicate and body.strip():
                 if len(body) <= self.limits.quote_characters:
-                    assertions.append(
-                        ExternalAssertion(
-                            id=f"{prefix}:section:{i}",
-                            predicate=predicate,
-                            value=_value(predicate, body),
-                            quote=body,
+                    value = _value(predicate, body)
+                    evidence_key = (predicate, value.model_dump_json(), body)
+                    if evidence_key not in evidence_keys:
+                        evidence_keys.add(evidence_key)
+                        assertions.append(
+                            ExternalAssertion(
+                                id=f"{prefix}:section:{i}",
+                                predicate=predicate,
+                                value=value,
+                                quote=body,
+                            )
                         )
-                    )
                 else:
                     issues.append(
                         f"Section {i} preserved outside assertions: quote budget exceeded"
@@ -267,7 +281,7 @@ class OpenListRecordExtractor:
         if not parts and classification == "person":
             issues.append("Name components absent; page title retained without guessing name order")
         if any(f.issue for f in fields):
-            issues.append("Raw unknown, empty or unresolved parameters were retained")
+            issues.append("Raw unknown, duplicate, empty or unresolved parameters were retained")
         enriched = OpenListRecord.model_validate(clean | {"assertions": tuple(assertions)})
         single = templates[0] if len(templates) == 1 and classification == "person" else None
         return OpenListExtraction(

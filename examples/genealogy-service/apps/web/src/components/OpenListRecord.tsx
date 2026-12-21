@@ -1,5 +1,5 @@
 import type { MentionCard } from '../api/types';
-import type { OpenListCandidate, OpenListCard } from '../api/openlist';
+import type { OpenListCandidate, OpenListCard, OpenListImportPreview } from '../api/openlist';
 import { personName, personPath } from '../persons/catalogue';
 import { object, predicates, precisionLabels, uncertain, valueText } from '../structured/evidence';
 import { Link } from 'react-router-dom';
@@ -34,6 +34,90 @@ export function OpenListSourceLink({ url, children }: { url: string; children: s
     </a>
   ) : (
     <span>{children}</span>
+  );
+}
+
+function PublicTermsLink({ url, label }: { url?: string | null; label: string }) {
+  const parsed = url && URL.canParse(url) ? new URL(url) : null;
+  return parsed?.protocol === 'https:' && !parsed.username && !parsed.password ? (
+    <a href={parsed.href} target="_blank" rel="noreferrer">
+      {label}
+    </a>
+  ) : (
+    <span>{label}</span>
+  );
+}
+
+export function OpenListAttribution({
+  data,
+}: {
+  data: Pick<
+    OpenListImportPreview['provenance'],
+    | 'source'
+    | 'revision_id'
+    | 'retrieved_at'
+    | 'content_sha256'
+    | 'attribution'
+    | 'provenance_details'
+  >;
+}) {
+  const details = data.provenance_details;
+  return (
+    <details>
+      <summary>Источник и условия использования</summary>
+      <p>
+        Открытый список · {data.source.title} · openlist:ru:{data.source.page_id}
+      </p>
+      <p>
+        Редакция {data.revision_id}
+        {details && (
+          <>
+            {' '}
+            · <OpenListSourceLink url={details.revision_url}>Точная редакция</OpenListSourceLink>
+          </>
+        )}
+        {' · Получено '}
+        {data.retrieved_at}
+      </p>
+      <p className="preserve">SHA-256: {data.content_sha256}</p>
+      {data.attribution && <p>{data.attribution}</p>}
+      {details?.revision_editor && <p>Редактор этой редакции: {details.revision_editor}</p>}
+      {details?.source_license && (
+        <p>
+          Условия для текстов сайта:{' '}
+          <PublicTermsLink url={details.source_license_url} label={details.source_license} />
+          {' · '}
+          <PublicTermsLink url={details.terms_url} label="Условия источника" />
+        </p>
+      )}
+      {!details || details.license_status !== 'site_text_terms' ? (
+        <p className="warning">Лицензионный статус конкретных данных требует уточнения.</p>
+      ) : null}
+      {details?.snapshot && (
+        <>
+          <p className="warning">
+            Архивный снимок {details.snapshot.snapshot_id} от {details.snapshot.captured_at}.
+            Сведения могут быть устаревшими.
+          </p>
+          <p>SHA-256 XML: {details.snapshot.archive_sha256}</p>
+          {details.snapshot.archive_url && (
+            <PublicTermsLink url={details.snapshot.archive_url} label="Архивный источник" />
+          )}
+          {details.snapshot.declared_license && (
+            <p>
+              Заявленная лицензия архива:{' '}
+              <PublicTermsLink
+                url={details.snapshot.declared_license_url}
+                label={details.snapshot.declared_license}
+              />
+            </p>
+          )}
+        </>
+      )}
+      {details?.transformations?.map((change) => (
+        <p key={change}>{change}</p>
+      ))}
+    </details>
   );
 }
 
@@ -133,7 +217,7 @@ export function ExternalRecord({ card, brief = false }: { card: OpenListCard; br
               {issue}
             </p>
           ))}
-          {card.record.attribution && <p>{card.record.attribution}</p>}
+          <OpenListAttribution data={card.record} />
           <details>
             <summary>Исходный текст редакции</summary>
             <pre className="source-text">{card.record.content}</pre>

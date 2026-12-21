@@ -25,6 +25,15 @@ const plan: OpenListImportPreview = {
     revision_id: 7,
     retrieved_at: '2026-11-28T00:00:00Z',
     content_sha256: '0'.repeat(64),
+    provenance_details: {
+      mode: 'live',
+      revision_url: 'https://ru.openlist.wiki/index.php?curid=42&oldid=7',
+      license_status: 'site_text_terms',
+      source_license: 'CC BY-SA 3.0',
+      source_license_url: 'https://creativecommons.org/licenses/by-sa/3.0/',
+      terms_url: 'https://ru.openlist.wiki/Открытый_список:Условия_использования',
+      transformations: ['Selected assertions'],
+    },
   },
   items: [
     {
@@ -83,6 +92,8 @@ it('shows conflicting evidence and sends only the facts explicitly selected from
   });
   expect(field).not.toBeChecked();
   expect(screen.getByText(/Расхождение с сохранёнными сведениями.*1902/)).toBeVisible();
+  fireEvent.click(screen.getByText('Источник и условия использования'));
+  expect(screen.getByRole('link', { name: 'CC BY-SA 3.0' })).toBeVisible();
   expect(screen.getByRole('checkbox', { name: /Учитель/ })).toBeDisabled();
   expect(screen.getByRole('button', { name: /Импортировать выбранное/ })).toBeDisabled();
   expect(confirm).not.toHaveBeenCalled();
@@ -99,4 +110,9 @@ it('shows conflicting evidence and sends only the facts explicitly selected from
     'href',
     '/documents/doc-source',
   );
+  const exported = screen.getByRole('link', { name: 'Скачать квитанцию JSON' });
+  const contents = exported.getAttribute('href')!.split(',')[1];
+  expect(
+    JSON.parse(decodeURIComponent(contents)).provenance.provenance_details.source_license,
+  ).toBe('CC BY-SA 3.0');
 });
