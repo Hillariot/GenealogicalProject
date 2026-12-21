@@ -11,6 +11,8 @@ dates (including uncertainty) and places are also stored as structured JSON.
 The existing candidate refinement still validates relevance using the original
 revision. Exact archived hits pin snapshot, page and revision. Pagination
 rejects cursors when the active snapshot changes.
+Cancelled API reads never return successful candidates; a dispatched, read-only
+PostgreSQL operation may run until its configured statement timeout.
 
 ## Maintenance
 

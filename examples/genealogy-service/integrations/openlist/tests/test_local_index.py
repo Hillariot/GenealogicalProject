@@ -4,6 +4,7 @@ import os
 import tracemalloc
 from datetime import UTC, datetime
 from io import BytesIO
+from threading import Event
 from time import perf_counter
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -68,6 +69,35 @@ def test_xml_stream_preserves_revision_content_and_rejects_dtd():
                 hashlib.sha256(),
             )
         )
+
+
+def test_cancelled_local_read_cannot_return_a_completed_search(monkeypatch):
+    pytest.importorskip("psycopg")
+    from genealogy_openlist.local_index import LocalIndex, LocalOpenListAdapter
+
+    started, release = Event(), Event()
+    adapter = LocalOpenListAdapter(LocalIndex("unused"))
+
+    def blocked(_request):
+        started.set()
+        assert release.wait(5)
+        return "unexpected success"
+
+    monkeypatch.setattr(adapter, "_search", blocked)
+
+    async def work():
+        task = asyncio.create_task(
+            adapter.search(OpenListSearchRequest(criteria=SearchQuery(text="Иванов")))
+        )
+        try:
+            assert await asyncio.to_thread(started.wait, 5)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        finally:
+            release.set()
+
+    asyncio.run(work())
 
 
 @pytest.fixture
