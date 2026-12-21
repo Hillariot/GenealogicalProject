@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { useAuth } from '../auth/AuthProvider';
+import { api, errorText } from '../api/client';
 import type { Job } from '../api/types';
 import { useJobs } from '../hooks/useJobs';
 import { ErrorBox } from './common';
@@ -31,7 +34,76 @@ export const jobStage = (job: Job) =>
   jobNames[job.kind] ||
   'Обработка документа';
 
+const semanticPhases = {
+  segmentation: 'Разбиение текста',
+  restoring: 'Восстановление сохранённых результатов',
+  extraction: 'Извлечение кандидатов',
+  grounding: 'Проверка доказательств',
+  review: 'Проверка неоднозначных сведений',
+  identity: 'Сопоставление персон',
+  projection: 'Подготовка результатов',
+  continuation: 'Прогресс сохранён, ожидается продолжение',
+  waiting: 'Ожидание доступных ресурсов',
+  completed: 'Анализ завершён',
+  partial: 'Часть сведений требует проверки',
+  interrupted: 'Анализ прерван',
+  cancelled: 'Остановлено исследователем',
+};
+
+function StopAnalysis({ job }: { job: Job }) {
+  const { user } = useAuth();
+  const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState('');
+  if (user?.role !== 'researcher') return null;
+  return (
+    <>
+      <button
+        className="text-button"
+        disabled={waiting}
+        onClick={async () => {
+          if (!window.confirm('Остановить анализ? Уже опубликованные результаты сохранятся.'))
+            return;
+          setWaiting(true);
+          try {
+            await api.cancelSemantic(job.id);
+          } catch (err) {
+            setError(errorText(err));
+            setWaiting(false);
+          }
+        }}
+      >
+        {waiting ? 'Остановка…' : 'Остановить анализ'}
+      </button>
+      {error && <ErrorBox message={error} />}
+    </>
+  );
+}
+function SemanticStatus({ job }: { job: Job }) {
+  const p = job.semantic_progress;
+  if (!p) return null;
+  return (
+    <div className="semantic-progress" role="status">
+      <strong>{semanticPhases[p.phase]}</strong>
+      {(job.status === 'queued' || job.status === 'running') && <StopAnalysis job={job} />}
+      <p>
+        Проверено фрагментов страницы {p.completed} из {p.total} · Покрыто символов {p.covered} из{' '}
+        {p.chars}
+      </p>
+      <small>
+        Кандидатов {p.candidates} · Подтверждено в окнах до объединения повторов — фактов {p.facts},
+        связей {p.links}
+      </small>
+      <small>
+        Доступно узлов {p.available} · Восстановлено фрагментов {p.restored} · Цикл {p.cycles} ·
+        Прошло {Math.floor(p.seconds)} с
+      </small>
+    </div>
+  );
+}
+
 const processingErrors: Record<string, string> = {
+  'Semantic resource limit or repeated cycles without progress':
+    'Достигнут лимит ресурсов анализа или несколько циклов не дали новых результатов. Проверьте доступность моделей и бюджет задания.',
   'Qwen server is not configured or temporarily unavailable':
     'Сервис извлечения сведений сейчас недоступен. Распознанный текст сохранён. Повторите обработку позже; если ошибка сохраняется, обратитесь к администратору.',
   'Qwen extraction is disabled':
@@ -67,6 +139,7 @@ export function JobFeedback({ job }: { job: Job }) {
       <small>
         Попытки: {job.attempt_count} / {job.max_attempts}
       </small>
+      <SemanticStatus job={job} />
       {active && !job.processing_enabled && (
         <p className="muted">
           Автоматическая обработка пока недоступна. Документ сохранён. Обратитесь к администратору.
@@ -78,7 +151,9 @@ export function JobFeedback({ job }: { job: Job }) {
           ожидает выполнения.
         </p>
       )}
-      {job.error && <ErrorBox message={processingError(job.error)} />}
+      {job.error && job.semantic_progress?.phase !== 'cancelled' && (
+        <ErrorBox message={processingError(job.error)} />
+      )}
       {job.dispatch_error && (
         <ErrorBox message="Очередь обработки временно недоступна. Документ сохранён; система попробует продолжить автоматически. Обновите состояние позже." />
       )}
@@ -110,7 +185,11 @@ export function Jobs({
     return (
       <div>
         <JobBadge job={latest} />
-        <small>{jobStage(latest)}</small>
+        <small>
+          {latest.semantic_progress
+            ? semanticPhases[latest.semantic_progress.phase]
+            : jobStage(latest)}
+        </small>
       </div>
     );
   }

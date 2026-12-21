@@ -151,6 +151,7 @@ def test_private_document_all_related_reads_and_writes_are_isolated(users):
             assert source["text"] not in denied.text
             assert denied.headers["cache-control"] == "private, no-store"
     for path, payload in [
+        (paths[-1] + "/cancel", {}),
         (root + "/process", {}),
         (root + f"/pages/{page}/ocr/reprocess", {}),
         (root + "/reprocess", {"input_version_ids": [source["text_id"]]}),

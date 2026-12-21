@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict
 from genealogy_api.services.documents import OriginalImageService
 
 SAFE_ERRORS = {
+    "SEMANTIC_CANCELLED": "Semantic processing cancelled by researcher",
+    "SEMANTIC_EXHAUSTED": "Semantic resource limit or repeated cycles without progress",
     "OCR_PARTIAL": "Some pages require review; full pipeline did not complete",
     "OCR_FAILED": "One or more pages could not be recognized",
     "OCR_TIMEOUT": "Page recognition exceeded its time limit",

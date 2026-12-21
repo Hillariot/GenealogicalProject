@@ -1892,6 +1892,164 @@
         "title": "GedcomPreview",
         "type": "object"
       },
+      "GraphList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GraphRelation"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "publication_threshold": {
+            "title": "Publication Threshold",
+            "type": "number"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "publication_threshold",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "GraphList",
+        "type": "object"
+      },
+      "GraphRelation": {
+        "description": "Fields consumed by the tree, excluding the repeated run manifest.",
+        "properties": {
+          "confidence_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Percent"
+          },
+          "decision_version": {
+            "title": "Decision Version",
+            "type": "integer"
+          },
+          "direction": {
+            "enum": [
+              "parent_to_child",
+              "adoptive_parent_to_child",
+              "symmetric"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "freshness": {
+            "enum": [
+              "current",
+              "stale"
+            ],
+            "title": "Freshness",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          },
+          "reviewed_evidence_current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Evidence Current"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "source_endpoint": {
+            "title": "Source Endpoint",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "confirmed",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_endpoint": {
+            "title": "Target Endpoint",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "parent",
+              "adoptive_parent",
+              "spouse",
+              "sibling"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_endpoint",
+          "target_endpoint",
+          "type",
+          "direction",
+          "status",
+          "decision_version",
+          "revision_id",
+          "reviewed_evidence_current",
+          "confidence_percent",
+          "freshness",
+          "source_refs",
+          "evidence",
+          "result"
+        ],
+        "title": "GraphRelation",
+        "type": "object"
+      },
       "Highlight": {
         "additionalProperties": false,
         "description": "Absolute Python Unicode offsets in the cited text version, not HTML markup.",
@@ -2212,6 +2370,16 @@
           "rerun_requested": {
             "title": "Rerun Requested",
             "type": "boolean"
+          },
+          "semantic_progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanticProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "stage": {
             "title": "Stage",
@@ -6258,6 +6426,104 @@
           "explanation"
         ],
         "title": "SearchVariant",
+        "type": "object"
+      },
+      "SemanticProgress": {
+        "properties": {
+          "available": {
+            "default": 0,
+            "title": "Available",
+            "type": "integer"
+          },
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "candidates": {
+            "default": 0,
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "chars": {
+            "default": 0,
+            "title": "Chars",
+            "type": "integer"
+          },
+          "completed": {
+            "default": 0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "covered": {
+            "default": 0,
+            "title": "Covered",
+            "type": "integer"
+          },
+          "cycles": {
+            "default": 0,
+            "title": "Cycles",
+            "type": "integer"
+          },
+          "facts": {
+            "default": 0,
+            "title": "Facts",
+            "type": "integer"
+          },
+          "links": {
+            "default": 0,
+            "title": "Links",
+            "type": "integer"
+          },
+          "phase": {
+            "enum": [
+              "segmentation",
+              "restoring",
+              "extraction",
+              "grounding",
+              "review",
+              "identity",
+              "projection",
+              "waiting",
+              "continuation",
+              "completed",
+              "partial",
+              "interrupted",
+              "cancelled"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "restored": {
+            "default": 0,
+            "title": "Restored",
+            "type": "integer"
+          },
+          "seconds": {
+            "default": 0,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "stalls": {
+            "default": 0,
+            "title": "Stalls",
+            "type": "integer"
+          },
+          "tokens": {
+            "default": 0,
+            "title": "Tokens",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "phase"
+        ],
+        "title": "SemanticProgress",
         "type": "object"
       },
       "SessionRead": {
@@ -11269,6 +11535,94 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/cancel": {
+      "post": {
+        "description": "Остановить активный семантический анализ в доступном документе.",
+        "operationId": "cancel_semantic_api_v1_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Semantic",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
     "/api/v1/matches/index": {
       "post": {
         "operationId": "index_api_v1_matches_index_post",
@@ -12984,6 +13338,89 @@
           }
         ],
         "summary": "Relationships",
+        "tags": [
+          "relationships"
+        ]
+      }
+    },
+    "/api/v1/relationships/graph/snapshot": {
+      "get": {
+        "description": "One bounded read using the catalogue's ACL, freshness and review rules.",
+        "operationId": "graph_snapshot_api_v1_relationships_graph_snapshot_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "participant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Participant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Graph Snapshot",
         "tags": [
           "relationships"
         ]

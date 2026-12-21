@@ -1,0 +1,33 @@
+{
+  "id": "API-SEMANTIC-V3-3",
+  "title": "Semantic v3.3 A",
+  "description": "Устойчивое продолжение NLP и диагностика",
+  "assignee": "A",
+  "direction": "platform",
+  "priority": 2,
+  "status": "review",
+  "dependencies": [],
+  "allowed_paths": [
+    "apps/api",
+    "apps/web"
+  ],
+  "required_contracts": [],
+  "contract_pins": {},
+  "completion_criteria": [
+    "Проверить сохранность результатов при продолжении"
+  ],
+  "required_checks": [
+    "stub-demo"
+  ],
+  "check_results": [
+    {
+      "name": "stub-demo",
+      "passed": true,
+      "details": "exit code 0\n{\"document\": \"doc-1\", \"mention\": \"mention-1\", \"relationship\": \"rel-1\", \"job\": \"job-1\", \"passed\": true}\r\n",
+      "checked_at": "2026-12-21T11:06:50.533336+00:00"
+    }
+  ],
+  "updated_at": "2026-12-21T11:07:02.686725+00:00",
+  "cycle_id": null,
+  "origin_task_id": null
+}

@@ -177,6 +177,11 @@ class JobQueueService:
                 else None
             )
 
+        progress = job.semantic_progress
+        if progress and progress.get("start") and job.status in {"running", "queued"}:
+            from time import time
+
+            progress = dict(progress, seconds=max(0, time() - progress["start"]))
         return JobRead(
             id=job.id,
             document_id=job.document_id,
@@ -189,6 +194,7 @@ class JobQueueService:
             error=(safe_error(attempts[-1]) if attempts else "Processing failed")
             if job.status == "failed"
             else None,
+            semantic_progress=progress,
             attempt_count=len(attempts),
             max_attempts=job.max_attempts,
             processing_enabled=self.settings.processing_enabled,
@@ -348,7 +354,8 @@ class JobQueueService:
             outbox = await repo.delivery(delivery_id)
             now = await repo.now()
             if (
-                job.status != "queued"
+                outbox is None
+                or job.status != "queued"
                 or attempt.id != outbox.attempt_id
                 or outbox.consumed_at is not None
                 or aware(outbox.available_at) > now
@@ -472,6 +479,57 @@ class JobQueueService:
             return "integration" if self.settings.nlp_extraction_enabled else "recognition"
         return job.kind
 
+    async def cancel_semantic(self, job_id):
+        async with self.database.transaction() as session:
+            repo = QueueRepository(session)
+            locked = await repo.lock_job(job_id)
+            if locked is None:
+                raise ServiceError(404, "Processing job not found")
+            job, attempt = locked
+            if not job.semantic_progress or job.status not in {"queued", "running"}:
+                raise ServiceError(409, "No active semantic analysis")
+            now = await repo.now()
+            if job.status == "queued":
+                await ProcessingJobService(session).start(job_id, "extraction", now=now)
+            code = "SEMANTIC_CANCELLED"
+            await ProcessingJobService(session).finish(job_id, now=now, error=SAFE_ERRORS[code])
+            job.semantic_progress = dict(job.semantic_progress, phase="cancelled")
+            attempt.failure_code = code
+            intent = await session.scalar(
+                select(JobOutbox).where(JobOutbox.attempt_id == attempt.id)
+            )
+            intent.consumed_at = now
+            await session.flush()
+            return self._dto(await repo.job(job_id))
+
+    async def continue_semantic(self, job_id, token):
+        # Keep the existing attempt, but invalidate both the lease and old RQ delivery.
+        async with self.database.transaction() as session:
+            try:
+                job, attempt, now = await self._owned(session, job_id, token)
+            except LeaseLost:
+                return False
+            progress = dict(job.semantic_progress or {})
+            unchanged = progress.get("baseline") == [
+                progress.get(k, 0) for k in ("completed", "extracted", "total", "checked")
+            ]
+            stalls = progress.get("stalls", 0) + 1 if unchanged else 0
+            delay = min(60, 2 ** min(6, stalls)) if stalls else 0
+            progress.update(stalls=stalls, phase="waiting" if stalls else "continuation")
+            job.semantic_progress = progress
+            for row in (job, attempt):
+                row.status = "queued"
+                row.started_at = None
+                row.stage = "extraction"
+            job.lease_token = job.lease_expires_at = job.heartbeat_at = None
+            intent = await session.scalar(
+                select(JobOutbox).where(JobOutbox.attempt_id == attempt.id)
+            )
+            intent.id = "id_" + uuid4().hex
+            intent.consumed_at = intent.last_published_at = intent.error_code = None
+            intent.available_at = intent.next_publish_at = now + timedelta(seconds=delay)
+            return True
+
     async def finish(self, job_id, token, *, result=None, failure_code=None, transient=False):
         async with self.database.transaction() as session:
             try:
@@ -482,6 +540,21 @@ class JobQueueService:
             await ProcessingJobService(session).finish(
                 job.id, now=now, error=SAFE_ERRORS[failure_code] if failure_code else None
             )
+            if job.semantic_progress:
+                job.semantic_progress = dict(
+                    job.semantic_progress,
+                    phase="completed"
+                    if not failure_code
+                    else "partial"
+                    if failure_code == "EXTRACTION_PARTIAL"
+                    else "interrupted",
+                )
+                if not failure_code:
+                    from sqlalchemy import delete
+
+                    from genealogy_api.models import SemanticUnit
+
+                    await session.execute(delete(SemanticUnit).where(SemanticUnit.job_id == job.id))
             if not failure_code:
                 job.stage = attempt.stage = result.stage
             attempt.failure_code = failure_code
@@ -576,7 +649,11 @@ class JobQueueService:
                 job, attempt = await repo.lock_job(job_id)
                 outbox = await repo.delivery(delivery_id)
                 now = await repo.now()
-                if outbox.consumed_at is not None or aware(outbox.next_publish_at) > now:
+                if (
+                    outbox is None
+                    or outbox.consumed_at is not None
+                    or aware(outbox.next_publish_at) > now
+                ):
                     continue
                 if job.status != "queued" or outbox.attempt_id != attempt.id:
                     outbox.consumed_at = now

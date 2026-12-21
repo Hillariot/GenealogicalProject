@@ -24,7 +24,7 @@ from genealogy_api.services.auth import Principal
 from genealogy_api.services.document_deletion import DocumentDeletionService
 from genealogy_api.worker import run_delivery
 from sqlalchemy import event, func, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from test_database import empty_store as empty_store
 from test_database import store as store
 from test_matches import matching as matching
@@ -72,12 +72,17 @@ def test_delete_pages_originals_and_repeat_without_touching_other_document(api):
     assert remove(api, first["id"]).json() == response.json()
     assert remove(api, "never-existed").status_code == 404
     with api.engine.begin() as c:
-        with pytest.raises(IntegrityError):
+        # PostgreSQL RAISE EXCEPTION reports P0001, SQLite RAISE(ABORT)
+        # reports an integrity violation. Require the exact tombstone trigger.
+        error = DBAPIError if c.dialect.name == "postgresql" else IntegrityError
+        with pytest.raises(error, match="deleted document ID cannot be reused") as raised:
             c.execute(
                 Document.__table__.insert().values(
                     id=first["id"], kind="other", title="Must not resurrect"
                 )
             )
+        if c.dialect.name == "postgresql":
+            assert raised.value.orig.sqlstate == "P0001"
 
 
 def test_permissions_and_cookie_csrf_are_checked_before_deletion(api):

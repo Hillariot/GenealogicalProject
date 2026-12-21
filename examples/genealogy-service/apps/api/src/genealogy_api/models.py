@@ -160,6 +160,22 @@ class DocumentPage(Identity, Base):
     original_file: Mapped[StoredFile] = relationship(lazy="raise", foreign_keys=[original_file_id])
 
 
+class SemanticUnit(Base):
+    __tablename__ = "semantic_units"
+    job_id: Mapped[str] = mapped_column(
+        ForeignKey("processing_jobs.id", ondelete="CASCADE"), primary_key=True
+    )
+    fingerprint: Mapped[str] = mapped_column(Text, primary_key=True)
+    unit: Mapped[str] = mapped_column(Text, primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON)
+
+
+class SemanticAdmission(Base):
+    __tablename__ = "semantic_admission"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    state: Mapped[dict] = mapped_column(JSON)
+
+
 class ProcessingJob(Identity, Created, Base):
     __tablename__ = "processing_jobs"
     __table_args__ = (
@@ -198,6 +214,7 @@ class ProcessingJob(Identity, Created, Base):
     input_version_ids: Mapped[list[str] | None] = mapped_column(JSON)
     ocr_page_id: Mapped[str | None] = mapped_column(Text)
     max_attempts: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    semantic_progress: Mapped[dict | None] = mapped_column(JSON)
     lease_token: Mapped[str | None] = mapped_column(String(32))
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

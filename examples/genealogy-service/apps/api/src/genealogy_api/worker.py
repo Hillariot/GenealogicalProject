@@ -5,6 +5,7 @@ import asyncio
 import logging
 import sys
 
+from genealogy_extraction.semantic_resume import ContinueSemantic, SemanticExhausted
 from rq import Worker
 from rq.serializers import JSONSerializer
 from sqlalchemy.exc import InterfaceError, OperationalError
@@ -119,6 +120,10 @@ async def run_delivery(delivery_id, service, handler=None):
         if not isinstance(result, HandlerResult):
             raise PermanentProcessingError()
         return await service.finish(job_id, token, result=result)
+    except ContinueSemantic:
+        return await service.continue_semantic(job_id, token)
+    except SemanticExhausted:
+        await service.finish(job_id, token, failure_code="SEMANTIC_EXHAUSTED")
     except LeaseLost:
         logger.warning("Processing lease lost job=%s", job_id)
         return False

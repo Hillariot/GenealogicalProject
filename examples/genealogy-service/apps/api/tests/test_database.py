@@ -63,7 +63,7 @@ def empty_store(request, tmp_path):
                 "PostgreSQL tests require an explicit loopback database with name ending in _test"
             )
         schema = "a012_test_" + uuid4().hex
-        admin = create_engine(url, hide_parameters=True)
+        admin = create_engine(url, hide_parameters=True, pool_pre_ping=True)
         with admin.begin() as connection:
             connection.execute(text(f'CREATE SCHEMA "{schema}"'))
         args = {"options": f"-csearch_path={schema}"}
@@ -71,7 +71,7 @@ def empty_store(request, tmp_path):
         url = make_url("sqlite:///" + (tmp_path / "models.sqlite").as_posix())
         args = {}
         admin = None
-    engine = create_engine(url, connect_args=args, hide_parameters=True)
+    engine = create_engine(url, connect_args=args, hide_parameters=True, pool_pre_ping=True)
     if request.param == "sqlite":
         event.listen(
             engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON")
@@ -464,7 +464,8 @@ def test_migration_empty_upgrade_repeat_and_metadata(empty_store):
     migrate(engine)
     with engine.connect() as connection:
         assert (
-            connection.scalar(text("SELECT version_num FROM alembic_version")) == "0016_pdf_sources"
+            connection.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0017_semantic_units"
         )
         assert (
             connection.scalar(text("SELECT title FROM documents WHERE id='preserved'")) == "Retain"

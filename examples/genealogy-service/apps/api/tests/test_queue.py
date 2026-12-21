@@ -599,3 +599,233 @@ def test_processing_does_not_rewrite_originals_or_versions(q):
     assert (
         q.client.get(doc["pages"][0]["image_url"]).headers["etag"] == '"' + original["sha256"] + '"'
     )
+
+
+def test_semantic_cycle_retains_projection_and_attempt(q, monkeypatch, tmp_path):
+    import json
+    from time import monotonic
+
+    import httpx
+    from genealogy_api import pipeline
+    from genealogy_api.models import SemanticUnit
+    from genealogy_api.semantic_store import SemanticStore
+    from genealogy_extraction.core import ExtractionRequest
+    from genealogy_extraction.qwen import QwenClient, QwenSettings, SemanticPool
+
+    doc, job = create(q)
+    pool = SemanticPool(
+        database=tmp_path / "unused",
+        endpoints=[dict(url="http://local.invalid", context_tokens=4096)],
+        window_max_chars=128,
+        max_calls=1,
+        checkpoint_ttl=0,
+    )
+    settings = q.settings.model_copy(
+        update={"qwen": QwenSettings(semantic_pool=pool), "nlp_extraction_mode": "semantic"}
+    )
+    calls = []
+
+    def handle(req):
+        if req.url.path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "mock"})
+        if req.url.path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1]})
+        assert req.url.path == "/v1/chat/completions"
+        calls.append(req.content)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "content": json.dumps(
+                                dict(
+                                    people=[[1, "Яков Давыдович Нестеров", "1890-01-05", None]],
+                                    parents=[],
+                                    marriages=[],
+                                    surname_changes=[],
+                                )
+                            )
+                        },
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(
+        pipeline,
+        "qwen_client",
+        lambda _: QwenClient(settings.qwen, transport=httpx.MockTransport(handle)),
+    )
+    body = "Яков Давыдович Нестеров родился 5 января 1890 года. Сведения из архива."
+
+    async def handler(ctx):
+        req = ExtractionRequest(
+            source_id="source",
+            document_id=doc["id"],
+            page_id=ctx.page_ids[0],
+            input_version_id="v1",
+            document_type="other",
+            text="\n\n".join([body] * 4),
+        )
+        store = SemanticStore(ctx, pool, monotonic() + 10)
+        result = await pipeline.bounded_extract_page(req, None, settings, semantic_store=store)
+        assert result.diagnostics.semantic_covered_chars == len(req.text)
+        assert len(result.facts) == 1
+        return HandlerResult(completed=True, stage="extraction")
+
+    for index in range(4):
+        old = deliveries(q)[0]
+        assert run(run_delivery(old, q.service, handler))
+        assert not run(run_delivery(old, q.service, handler))
+        state = q.client.get(f"/api/v1/jobs/{job['id']}").json()
+        assert state["attempt_count"] == 1 and state["status"] == (
+            "completed" if index == 3 else "queued"
+        )
+        assert "Нестеров" not in str(state) and "progress:" not in str(state)
+        assert state["semantic_progress"]["completed"] == index + 1
+        assert state["semantic_progress"]["restored"] == index
+        assert len(calls) == index + 1
+        if (
+            index == 0
+            and q.engine.dialect.name == "postgresql"
+            and os.getenv("GENEALOGY_TEST_RESTART_GATE")
+        ):
+            # External harness controls only disposable loopback test instances.
+            gate = Path(os.environ["GENEALOGY_TEST_RESTART_GATE"])
+            assert q.real_redis
+            with q.engine.connect() as conn:
+                stamp = conn.scalar(text("select pg_postmaster_start_time()"))
+            client = q.transport.connection
+            old = client.info("server")["run_id"]
+            client.connection_pool.disconnect()
+            gate.touch(exist_ok=False)
+            for _ in range(120):
+                if gate.with_suffix(".ready").is_file():
+                    break
+                time.sleep(0.5)
+            assert gate.with_suffix(".ready").is_file()
+            with q.engine.connect() as conn:
+                assert stamp != conn.scalar(text("select pg_postmaster_start_time()"))
+            assert old != client.info("server")["run_id"]
+            assert run(q.service.dispatch_once(q.transport)) == 1
+    with q.engine.begin() as c:
+        assert not c.scalar(select(func.count()).select_from(SemanticUnit))
+
+
+def test_semantic_crash_fences_old_owner_and_invalidates_changed_input(q):
+    from time import monotonic
+
+    from genealogy_api.semantic_store import SemanticStore
+    from genealogy_extraction.qwen import SemanticPool
+
+    _, job = create(q)
+    crashed = []
+    pool = SemanticPool(redis_env="NOT_READ", endpoints=[dict(url="http://local.invalid")])
+
+    async def handler(ctx):
+        store = SemanticStore(ctx, pool, monotonic() + 10)
+        assert await asyncio.to_thread(store.open, "version-a") == (None, [])
+        await asyncio.to_thread(
+            store.save, {"0": {"verified": 1}}, [[0, 5]], {"phase": "grounding", "completed": 1}
+        )
+        crashed.append(ctx)
+        raise LeaseLost()
+
+    assert not run(run_delivery(deliveries(q)[0], q.service, handler))
+    # Expire only after the old heartbeat has stopped. A stale writer then
+    # competes with the replacement attempt, not its own heartbeat task.
+    with q.engine.begin() as conn:
+        conn.execute(
+            ProcessingJob.__table__.update()
+            .where(ProcessingJob.id == job["id"])
+            .values(lease_expires_at=text("CURRENT_TIMESTAMP"))
+        )
+    assert run(q.service.recover()) == 1
+
+    async def late_write():
+        store = SemanticStore(crashed[0], pool, monotonic() + 10)
+        store.key = "version-a"
+        with pytest.raises(LeaseLost):
+            await asyncio.to_thread(store.save, {"0": {"verified": 0}}, None, {"completed": 0})
+
+    run(late_write())
+
+    async def resume(ctx):
+        store = SemanticStore(ctx, pool, monotonic() + 10)
+        assert await asyncio.to_thread(store.open, "version-a") == ([[0, 5]], [{"verified": 1}])
+        assert await asyncio.to_thread(store.open, "version-b") == (None, [])
+        return await success(ctx)
+
+    assert run(run_delivery(deliveries(q)[-1], q.service, resume))
+
+
+@pytest.mark.parametrize("running", [True, False])
+def test_semantic_cancellation_revokes_lease_and_delivery(q, running):
+    _, job = create(q)
+    token = run(q.service.claim(deliveries(q)[0]))[-1]
+    with q.engine.begin() as c:
+        c.execute(
+            ProcessingJob.__table__.update()
+            .where(ProcessingJob.id == job["id"])
+            .values(semantic_progress={"phase": "grounding", "completed": 2})
+        )
+    if not running:
+        assert run(q.service.continue_semantic(job["id"], token))
+    response = q.client.post(f"/api/v1/jobs/{job['id']}/cancel")
+    assert response.status_code == 200
+    assert response.json()["semantic_progress"]["phase"] == "cancelled"
+    assert not run(q.service.continue_semantic(job["id"], token))
+    assert not run(q.service.claim(deliveries(q)[0]))
+    assert not run(
+        q.service.finish(job["id"], token, result=HandlerResult(completed=True, stage="extraction"))
+    )
+
+
+def test_semantic_stall_guard_and_uncommitted_save(q):
+    from time import monotonic
+
+    from genealogy_api.semantic_store import SemanticStore
+    from genealogy_extraction.qwen import SemanticPool
+    from genealogy_extraction.semantic_resume import ContinueSemantic
+
+    _, job = create(q)
+    pool = SemanticPool(
+        redis_env="NOT_READ", endpoints=[dict(url="http://local.invalid")], max_stalled_cycles=1
+    )
+
+    async def stalled(ctx):
+        store = SemanticStore(ctx, pool, monotonic() + 10)
+        assert await asyncio.to_thread(store.open, "scope") == (None, [])
+
+        async def abort(session, data, now):
+            from genealogy_api.models import SemanticUnit
+
+            data["completed"] = 99
+            session.add(
+                SemanticUnit(
+                    job_id=ctx.job_id, fingerprint="scope", unit="0", payload={"verified": 1}
+                )
+            )
+            await session.flush()
+            raise RuntimeError("interrupted")
+
+        with pytest.raises(RuntimeError, match="interrupted"):
+            await asyncio.to_thread(store.transact, abort)
+        raise ContinueSemantic()
+
+    assert run(run_delivery(deliveries(q)[0], q.service, stalled))
+    state = q.client.get(f"/api/v1/jobs/{job['id']}").json()
+    assert (
+        state["semantic_progress"]["completed"] == 0 and state["semantic_progress"]["stalls"] == 1
+    )
+    from genealogy_api.models import SemanticUnit
+
+    with q.engine.begin() as conn:
+        assert not conn.scalar(select(func.count()).select_from(SemanticUnit))
+        conn.execute(JobOutbox.__table__.update().values(available_at=text("CURRENT_TIMESTAMP")))
+    assert not run(run_delivery(deliveries(q)[0], q.service, stalled))
+    state = q.client.get(f"/api/v1/jobs/{job['id']}").json()
+    assert state["attempt_count"] == 1
+    assert state["attempts"][0]["failure_code"] == "SEMANTIC_EXHAUSTED"

@@ -533,6 +533,12 @@ export class ApiClient {
       signal,
     });
   }
+  cancelSemantic(jobId: string, signal?: AbortSignal) {
+    return this.request<Job>('/jobs/' + encodeURIComponent(jobId) + '/cancel', {
+      method: 'POST',
+      signal,
+    });
+  }
   retryJob(jobId: string, signal?: AbortSignal) {
     return this.request<Job>('/jobs/' + encodeURIComponent(jobId) + '/retry', {
       method: 'POST',

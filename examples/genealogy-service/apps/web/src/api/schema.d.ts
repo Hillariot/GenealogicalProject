@@ -542,6 +542,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Semantic
+         * @description Остановить активный семантический анализ в доступном документе.
+         */
+        post: operations["cancel_semantic_api_v1_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/matches/index": {
         parameters: {
             query?: never;
@@ -808,6 +828,26 @@ export interface paths {
         };
         /** Relationships */
         get: operations["relationships_api_v1_relationships_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/relationships/graph/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Graph Snapshot
+         * @description One bounded read using the catalogue's ACL, freshness and review rules.
+         */
+        get: operations["graph_snapshot_api_v1_relationships_graph_snapshot_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1683,6 +1723,71 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** GraphList */
+        GraphList: {
+            /** Items */
+            items: components["schemas"]["GraphRelation"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Publication Threshold */
+            publication_threshold: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * GraphRelation
+         * @description Fields consumed by the tree, excluding the repeated run manifest.
+         */
+        GraphRelation: {
+            /** Confidence Percent */
+            confidence_percent: number | null;
+            /** Decision Version */
+            decision_version: number;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "parent_to_child" | "adoptive_parent_to_child" | "symmetric";
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Freshness
+             * @enum {string}
+             */
+            freshness: "current" | "stale";
+            /** Id */
+            id: string;
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            };
+            /** Reviewed Evidence Current */
+            reviewed_evidence_current: boolean | null;
+            /** Revision Id */
+            revision_id: string;
+            /** Source Endpoint */
+            source_endpoint: string;
+            /** Source Refs */
+            source_refs: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "confirmed" | "rejected";
+            /** Target Endpoint */
+            target_endpoint: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "parent" | "adoptive_parent" | "spouse" | "sibling";
+        };
         /**
          * Highlight
          * @description Absolute Python Unicode offsets in the cited text version, not HTML markup.
@@ -1807,6 +1912,7 @@ export interface components {
             processing_enabled: boolean;
             /** Rerun Requested */
             rerun_requested: boolean;
+            semantic_progress?: components["schemas"]["SemanticProgress"] | null;
             /** Stage */
             stage: string;
             /** Started At */
@@ -3228,6 +3334,84 @@ export interface components {
             source?: string | null;
             /** Value */
             value: string;
+        };
+        /** SemanticProgress */
+        SemanticProgress: {
+            /**
+             * Available
+             * @default 0
+             */
+            available: number;
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Candidates
+             * @default 0
+             */
+            candidates: number;
+            /**
+             * Chars
+             * @default 0
+             */
+            chars: number;
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
+            /**
+             * Covered
+             * @default 0
+             */
+            covered: number;
+            /**
+             * Cycles
+             * @default 0
+             */
+            cycles: number;
+            /**
+             * Facts
+             * @default 0
+             */
+            facts: number;
+            /**
+             * Links
+             * @default 0
+             */
+            links: number;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "segmentation" | "restoring" | "extraction" | "grounding" | "review" | "identity" | "projection" | "waiting" | "continuation" | "completed" | "partial" | "interrupted" | "cancelled";
+            /**
+             * Restored
+             * @default 0
+             */
+            restored: number;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /**
+             * Stalls
+             * @default 0
+             */
+            stalls: number;
+            /**
+             * Tokens
+             * @default 0
+             */
+            tokens: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** SessionRead */
         SessionRead: {
@@ -6261,6 +6445,73 @@ export interface operations {
             };
         };
     };
+    cancel_semantic_api_v1_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRead"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     index_api_v1_matches_index_post: {
         parameters: {
             query?: {
@@ -7137,6 +7388,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RelationList"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    graph_snapshot_api_v1_relationships_graph_snapshot_get: {
+        parameters: {
+            query?: {
+                participant_id?: string | null;
+                document_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphList"];
                 };
             };
             /** @description Unprocessable Entity */

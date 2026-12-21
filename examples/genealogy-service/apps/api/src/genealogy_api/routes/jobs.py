@@ -42,6 +42,12 @@ async def job_status(job_id: str, request: Request):
     return await service(request).get(job_id)
 
 
+@router.post("/jobs/{job_id}/cancel", response_model=JobRead)
+async def cancel_semantic(job_id: str, request: Request):
+    """Остановить активный семантический анализ в доступном документе."""
+    return await service(request).cancel_semantic(job_id)
+
+
 @router.post("/jobs/{job_id}/retry", response_model=JobRead, status_code=202)
 async def retry_job(job_id: str, request: Request):
     return await service(request).retry(job_id)

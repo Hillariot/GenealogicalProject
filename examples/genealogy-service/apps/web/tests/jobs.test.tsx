@@ -92,3 +92,36 @@ it('retains an error message and retries transient failures with bounded backoff
   });
   expect(fetch).toHaveBeenCalledTimes(4);
 });
+
+it('reports counts without claiming completion when the analysis is partial', () => {
+  render(
+    <JobFeedback
+      job={{
+        ...job,
+        status: 'failed',
+        semantic_progress: {
+          phase: 'partial',
+          completed: 2,
+          total: 2,
+          chars: 200,
+          covered: 200,
+          candidates: 6,
+          links: 2,
+          facts: 4,
+          restored: 1,
+          available: 1,
+          cycles: 2,
+          stalls: 0,
+          calls: 2,
+          tokens: 300,
+          seconds: 930,
+        },
+      }}
+    />,
+  );
+  const progress = screen.getByRole('status');
+  expect(progress).toHaveTextContent('Часть сведений требует проверки');
+  expect(progress).toHaveTextContent('Проверено фрагментов страницы 2 из 2');
+  expect(progress).toHaveTextContent('Покрыто символов 200 из 200');
+  expect(progress).not.toHaveTextContent('100%');
+});

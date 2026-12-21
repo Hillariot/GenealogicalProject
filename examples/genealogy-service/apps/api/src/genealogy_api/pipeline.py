@@ -20,6 +20,7 @@ from genealogy_extraction.qwen import (
 from genealogy_extraction.qwen_extraction import EXTRACTOR, PARTIAL_NOTICE, QwenExtractor
 from genealogy_extraction.records import link_continuations
 from genealogy_extraction.review_runtime import ReviewBudget, page_budget, review_weights
+from genealogy_extraction.semantic_resume import ContinueSemantic, SemanticExhausted
 from genealogy_ocr.api import OCRService, PageOutcome, PageRequest
 from genealogy_ocr.contracts import Profile
 from genealogy_ocr.local import LocalStorage
@@ -32,6 +33,7 @@ from genealogy_api.models import ProcessingJob
 from genealogy_api.ocr_process import run_process
 from genealogy_api.processing import (
     HandlerResult,
+    LeaseLost,
     PermanentProcessingError,
     TransientProcessingError,
 )
@@ -187,7 +189,13 @@ class CancellableNLPClient:
 
 
 async def bounded_extract_page(
-    request, previous, settings, review_budget=None, reuse_page=None, resume_from=None
+    request,
+    previous,
+    settings,
+    review_budget=None,
+    reuse_page=None,
+    resume_from=None,
+    semantic_store=None,
 ):
     from genealogy_extraction.compatibility import processing_fingerprint
 
@@ -207,6 +215,8 @@ async def bounded_extract_page(
         if settings.nlp_extraction_mode == "semantic"
         else {}
     )
+    if semantic_store:
+        options = {"semantic_store": semantic_store}
     try:
         result = await asyncio.wait_for(
             asyncio.to_thread(
@@ -228,6 +238,8 @@ async def bounded_extract_page(
         cancelled.set()
         if reuse_page is not None:
             reuse_page.cancelled.set()
+        if semantic_store and semantic_store.key:
+            raise ContinueSemantic() from None
         if checkpoint is None:
             outcome = "TimeoutError"
             raise
@@ -241,6 +253,8 @@ async def bounded_extract_page(
         raise
     finally:
         cancelled.set()
+        if semantic_store:
+            semantic_store.enabled = False
         logger.info("NLP page elapsed=%.3fs outcome=%s", monotonic() - started, outcome)
 
 
@@ -254,8 +268,11 @@ def extract_page(
     reuse_page=None,
     resume_from=None,
     checkpoint_observer=None,
+    semantic_store=None,
 ):
     provider = extraction_provider(settings)
+    if semantic_store:
+        provider.semantic_store = semantic_store
     if checkpoint_observer:
         provider.checkpoint_observer = lambda result: checkpoint_observer(
             finalize_extraction(request, previous, settings, result)
@@ -339,6 +356,7 @@ async def recognize_page(args, work, settings, page, catalog):
 
 
 async def process(context):
+    cycle_start = monotonic()
     if context.kind == "genealogy":
         from genealogy_api.relationship_pipeline import process as relationships
 
@@ -592,6 +610,20 @@ async def process(context):
                     saved = ExtractionResult.model_validate(existing["data"])
                     if saved.request != request:
                         raise IncompleteExtraction()
+                    if (
+                        settings.nlp_extraction_mode == "semantic"
+                        and settings.qwen.semantic_pool
+                        and existing["worker_attempt_id"] == context.attempt_id
+                        and incomplete_extraction(saved)
+                    ):
+                        # A terminal partial page was already published by this attempt.
+                        # Retrying another page cannot replace its immutable version.
+                        extraction_failed = extraction_failed or IncompleteExtraction()
+                        previous = saved
+                        document_reuse.remember(saved)
+                        if automatic_relationship_input(saved):
+                            extracted_ids.append(page_id)
+                        continue
                     if incomplete_extraction(saved):
                         resume_from = saved
                     else:
@@ -602,9 +634,22 @@ async def process(context):
                         continue
                 reuse_page = await document_reuse.page()
                 try:
+                    extra = {}
+                    if settings.nlp_extraction_mode == "semantic" and settings.qwen.semantic_pool:
+                        from genealogy_api.semantic_store import SemanticStore
+
+                        end = min(
+                            cycle_start + settings.processing_timeout_seconds * 0.93,
+                            monotonic() + settings.nlp_page_timeout_seconds * 0.97,
+                        )
+                        extra["semantic_store"] = SemanticStore(
+                            context, settings.qwen.semantic_pool, end
+                        )
                     extracted = await bounded_extract_page(
-                        request, previous, settings, allocation, reuse_page, resume_from
+                        request, previous, settings, allocation, reuse_page, resume_from, **extra
                     )
+                except (ContinueSemantic, SemanticExhausted, LeaseLost):
+                    raise
                 except Exception as exc:
                     # Publication/DB/fencing errors remain outside this boundary. A failed
                     # NLP page cannot erase or prevent other immutable page results.

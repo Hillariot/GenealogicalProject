@@ -24,7 +24,41 @@ class AttemptRead(BaseModel):
     failure_code: str | None
 
 
+class SemanticProgress(BaseModel):
+    # Explicit allowlist. No source, opaque key, operation id, prompt or endpoint URL.
+    phase: Literal[
+        "segmentation",
+        "restoring",
+        "extraction",
+        "grounding",
+        "review",
+        "identity",
+        "projection",
+        "waiting",
+        "continuation",
+        "completed",
+        "partial",
+        "interrupted",
+        "cancelled",
+    ]
+    completed: int = 0
+    total: int = 0
+    covered: int = 0
+    chars: int = 0
+    candidates: int = 0
+    facts: int = 0
+    links: int = 0
+    available: int = 0
+    seconds: float = 0
+    cycles: int = 0
+    restored: int = 0
+    calls: int = 0
+    tokens: int = 0
+    stalls: int = 0
+
+
 class JobRead(BaseModel):
+    semantic_progress: SemanticProgress | None = None
     pipeline_status: Literal["incomplete_module_c"] = "incomplete_module_c"
     id: str
     document_id: str
