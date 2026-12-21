@@ -142,7 +142,7 @@ class Window:
         # A short tail can depend on a much longer sentence introducing
         # the family. Carry the whole antecedent, never a partial name.
         if re.match(
-            r"\s*(?:их|его|е[её]|у них|у супругов|у этой пары|дата брака|они|он[а]?)\b",
+            r"\s*(?:их|его|е[её]|у них|у супругов|у этой пары|дата брака|они|он[а]?|запись относится к)\b",
             text[self.start : min(self.end, self.start + 768)],
             re.I,
         ):
@@ -390,11 +390,18 @@ def window_grounding(request, state, check_cancelled, lexicon=None):
     if state.end > len(request.text) or state.end - state.source_start > MAX_SOURCE_CHARS:
         raise QwenInvalidOutput("Invalid Semantic verification window")
     response = SemanticResponse.model_validate(state.candidates, strict=True)
-    recover = state.version == "2" and not state.legacy_projection
+    recover = state.version in {"2", "3"} and not state.legacy_projection
 
     def bind(data):
         return Grounding(
-            request, data, state.source_start, state.end, check_cancelled, lexicon, recover=recover
+            request,
+            data,
+            state.source_start,
+            state.end,
+            check_cancelled,
+            lexicon,
+            recover=recover,
+            records=recover and state.version == "3",
         )
 
     ground = bind(response)
@@ -803,7 +810,7 @@ class SemanticExtractor(QwenExtractor):
                 continue
             if state is None:
                 state = SemanticWindowState(
-                    version="2",
+                    version="3",
                     start=w.start,
                     end=w.end,
                     source_start=low,
@@ -992,7 +999,7 @@ class SemanticExtractor(QwenExtractor):
         stage(
             diagnostics,
             "grounding",
-            elapsed=0
+            elapsed=ground.verification_seconds
             if prepared
             else ground_seconds - ground.identity_seconds - ground.normalization_seconds,
             inputs=count,
@@ -1154,6 +1161,7 @@ class SemanticExtractor(QwenExtractor):
             {code: m for code, (m, _) in identities.items()},
             identity_issues + remaining,
         )
+        diagnostics.reason_counts = dict(Counter(diagnostics.reason_counts) + issues)
         return self.window_review(
             request, window, issues=issues, reason=pending, findings=findings, state=state
         )

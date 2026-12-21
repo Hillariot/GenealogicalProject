@@ -192,13 +192,13 @@ class Admission:
         except (httpx.HTTPError, ValueError):
             return False
 
-    def acquire(self, role, avoid, operation=None):
+    def acquire(self, role, avoid, operation=None, *, check_unit=None):
         ticket = uuid4().hex
         obtained = False
         unavailable = set()
         try:
             while True:
-                self.check()
+                (check_unit or self.check)()
                 claim = self.store.update(
                     "pool", lambda state: self._claim(state, ticket, role, avoid, operation)
                 )
@@ -267,6 +267,7 @@ class Admission:
                     slot["cost"] = 0.75 * slot.get("cost", sample) + 0.25 * sample
                 slot.update(
                     owner=None,
+                    probing=False,
                     dirty=uncertain,
                     until=time.time() + delay if delay else 0,
                 )
@@ -274,6 +275,10 @@ class Admission:
                 return True
             return False
 
+        # A late HTTP completion can relinquish only its own ticket. It
+        # cannot renew it, acquire a slot, or publish a stale job result.
+        if hasattr(self.store, "release_ticket"):
+            return self.store.release_ticket(host, ticket, finish)
         return self.store.update("pool", finish)
 
     def status(self):
@@ -289,7 +294,10 @@ class Admission:
                         and (bool(slot.get("owner")) or slot.get("until", 0) <= now)
                     ),
                     busy=int(bool(slot.get("owner")) and slot["until"] > now),
-                    quarantined=int(bool(slot.get("dirty")) and not slot.get("owner")),
+                    quarantined=int(
+                        bool(slot.get("dirty"))
+                        and (not slot.get("owner") or slot.get("until", 0) <= now)
+                    ),
                     cooling=int(not slot.get("owner") and slot.get("until", 0) > now),
                 )
                 for host in self.profiles

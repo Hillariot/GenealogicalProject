@@ -228,7 +228,7 @@ class Page:
     def extract(self, w):
         if self.text[w.start : w.end].isspace() and w.end - w.start <= MAX_SOURCE_CHARS:
             return SemanticWindowState(
-                version="2",
+                version="3",
                 start=w.start,
                 end=w.end,
                 source_start=w.start,
@@ -266,7 +266,7 @@ class Page:
         except QwenUnavailable:
             return "unavailable"
         return SemanticWindowState(
-            version="2",
+            version="3",
             start=w.start,
             end=w.end,
             source_start=low,
@@ -347,16 +347,13 @@ class Page:
             prepared = window_grounding(
                 self.request, state, self.pool.check_cancelled, self.lexicon
             )
-            stage(
-                self.stats,
-                "grounding",
-                elapsed=max(
-                    0,
-                    perf_counter()
-                    - started
-                    - prepared[0].identity_seconds
-                    - prepared[0].normalization_seconds,
-                ),
+            # Keep timing with the unit so it survives a worker restart.
+            prepared[0].verification_seconds = max(
+                0,
+                perf_counter()
+                - started
+                - prepared[0].identity_seconds
+                - prepared[0].normalization_seconds,
             )
             demand = sum(
                 reviewable(issue) and i not in state.checked for i, issue in enumerate(prepared[2])
@@ -464,7 +461,14 @@ class Page:
                     )
                 ):
                     self.yielding = True
-                if self.ledger and self.ordered and self.ordered[0] in self.states:
+                # Preserve the last calls for pending reviews. Otherwise let
+                # free endpoints work while the writer verifies the prefix.
+                if (
+                    self.ledger
+                    and self.remaining
+                    and self.pool.config.max_calls - self.pool.totals["generation_calls"]
+                    <= width + self.remaining
+                ):
                     self.ready(executor)
                 while room and self.todo and not self.yielding:
                     w = self.adapt(self.todo.popleft())
@@ -501,7 +505,7 @@ class Page:
                     raise ContinueSemantic()
                 self.ledger.write("identity")
                 result = self.snapshot()
-                self.ledger.write("projection")
+                self.ledger.write("projection", result=result)
                 return result
             result = self.snapshot()
             self.journal.save(
@@ -509,8 +513,14 @@ class Page:
             )
             return result
         except TimeoutError:
+            self.pool.stopped.set()
             self.pool.cancel()
             if self.ledger:
+                # The Worker closes its event loop after this delivery. Allow
+                # HTTP timeouts already in flight a short cleanup interval for
+                # ticket release. Never wait beyond the page's outer timeout.
+                if self.pending:
+                    wait(self.pending, timeout=1)
                 # A sibling may have returned a valid result while a different
                 # request timed out. Drain only completed futures, never late writes.
                 for future, (window, role) in list(self.pending.items()):
@@ -521,7 +531,6 @@ class Page:
                             self.finish(window, future.result())
                 self.ledger.write("waiting")
                 raise ContinueSemantic() from None
-            self.pool.stopped.set()
             for w in set(self.ordered) | set(self.todo) | {w for w, _ in self.pending.values()}:
                 if w not in self.states and w not in self.done:
                     self.done[w] = (

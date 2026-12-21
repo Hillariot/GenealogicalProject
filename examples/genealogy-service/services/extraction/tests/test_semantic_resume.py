@@ -163,3 +163,71 @@ def test_all_endpoints_recover_after_outage(tmp_path):
     result = worker.extract(sample(BIRTH))
     assert len(result.facts) == 1
     assert sum(m.get("recoveries", 0) for m in result.diagnostics.semantic_stages.values()) == 1
+
+
+def test_ledger_dispatches_ready_work_during_grounding(tmp_path, monkeypatch):
+    from threading import Event
+
+    from genealogy_extraction import semantic_scheduler
+
+    second = Event()
+    calls = []
+
+    def generate(_, body):
+        calls.append(body)
+        if len(calls) == 2:
+            second.set()
+        return completion(GOOD)
+
+    original = semantic_scheduler.window_grounding
+
+    def verify(*args):
+        assert second.wait(3)
+        return original(*args)
+
+    monkeypatch.setattr(semantic_scheduler, "window_grounding", verify)
+    cfg = config(tmp_path / "db", 1, window_max_chars=128)
+    worker = runtime(cfg, generate, tokenize=lambda _: 100)
+    worker.semantic_store = Memory(cfg)
+    body = BIRTH + " Сведения из архива."
+    worker.extract(sample(body + "\n\n" + body))
+    assert len(calls) == 2
+
+
+def test_unit_timeout_counts_wait_and_does_not_release_live_owner(tmp_path):
+    cfg = config(tmp_path / "db", 1, unit_seconds=0.05, deadline_seconds=10)
+    store = Memory(cfg)
+    admission = Admission(cfg, store, None, lambda: None)
+    host, ticket = admission.acquire("extract", set(), "first")
+    worker = runtime(cfg, lambda *_: pytest.fail("busy slot"))
+    worker.semantic_store = store
+    try:
+        with pytest.raises(ContinueSemantic):
+            worker.extract(sample(BIRTH))
+        metrics = store.update(store.key, lambda state: state["progress"]["metrics"])
+        assert metrics["generation_calls"] == 0 and 0.04 <= metrics["wait_seconds"] < 3
+        assert admission.status()[host]["busy"]
+    finally:
+        admission.release(host, ticket)
+
+
+def test_durable_timeout_drains_response_without_publishing_late_result(tmp_path):
+    import time
+
+    cfg = config(tmp_path / "db", 1, deadline_seconds=0.25)
+    store = Memory(cfg)
+
+    def slow(*_):
+        time.sleep(0.35)
+        return completion(GOOD)
+
+    worker = runtime(cfg, slow)
+    worker.semantic_store = store
+    with pytest.raises(ContinueSemantic):
+        worker.extract(sample(BIRTH))
+    data = store.update(store.key, lambda state: state)
+    assert not data["rows"]
+    assert data["progress"]["metrics"]["generation_calls"] == 1
+    slot = store.update("pool", lambda state: next(iter(state["slots"].values())))
+    assert not slot["owner"] and not slot["dirty"] and not slot["probing"]
+    assert "operation" not in slot and slot["until"] == 0

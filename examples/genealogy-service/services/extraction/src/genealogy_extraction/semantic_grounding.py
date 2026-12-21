@@ -533,6 +533,73 @@ class Statement:
         return frame
 
 
+# Parse complete assertions only. A parenthesized date qualifies the name,
+# but does not state that the event was a birth. Keep all original offsets.
+ANNOTATION = re.compile(r"(@\d+@) \((%\d+%)\)")
+REGISTERED = re.compile(
+    rf"(?:(?:из письма родственникам известно, что )?{DATE} зарегистрирован брак между "
+    rf"|(?:в семейной тетради )?под датой {DATE} отмечено венчание: ){PAIR}"
+)
+CERTIFICATE = re.compile(rf"выписка о браке от {DATE}: супругами стали {PAIR}")
+ORIGIN = re.compile(
+    rf"(?:в выписке о происхождении )?указаны родители: (?P<a>{NAME}) \(мать\) и (?P<b>{NAME}) \(отец\)"
+)
+FAMILY = re.compile(
+    rf"(?:из воспоминаний о семье: )?{PAIR} воспитывали своих родных детей: (?P<tail>.+)"
+)
+DESCENDANTS = re.compile(r"(?:их дети|запись относится к следующим их детям): (?P<tail>.+)")
+
+
+def record_statement(ground, s, resolve):
+    if s.certainty != "asserted" or not ANNOTATION.search(s.text):
+        return None
+    body = ANNOTATION.sub(r"\1", s.text.rstrip(".!"))
+    marriage = REGISTERED.fullmatch(body)
+    certificate = CERTIFICATE.fullmatch(body)
+    family = FAMILY.fullmatch(body)
+    children = DESCENDANTS.fullmatch(body)
+    match = (
+        marriage
+        or certificate
+        or family
+        or children
+        or ORIGIN.fullmatch(body)
+        or ROLES.fullmatch(body)
+    )
+    if not match:
+        return None
+    frame = Statement(s, start=s.start)
+    ids = []
+    for i, occurrence in enumerate(s.names):
+        code = resolve(str(i))
+        if code not in occurrence.complete or len(ground.people[code].name.split()) < 2:
+            return frame
+        ids.append(code)
+    if len(set(ids)) != len(ids):
+        return frame
+    for item in ANNOTATION.finditer(s.text):
+        code = ids[int(item[1][1:-1])]
+        value = s.dates[int(item[2][1:-1])][2]
+        if value.precision != "exact" or ground.people[code].born not in (None, value.value):
+            return frame
+    if marriage or certificate:
+        frame.wedding = tuple(ids)
+        if marriage:
+            frame.when = tag(marriage[1] or marriage[2], "%")
+    elif family or children:
+        items = SEPARATOR.split(match["tail"])
+        if not all(re.fullmatch(r"(?:и )?@\d+@", item.strip()) for item in items):
+            return frame
+        if family:
+            for child in ids[2:]:
+                ground.parents(child, ids[:2], s)
+        else:
+            frame.children = tuple(ids)
+    else:
+        frame.pair = tuple(ids)
+    return frame
+
+
 def valid_pair(pair):
     return pair and None not in pair and len(set(pair)) == 2
 
@@ -662,9 +729,19 @@ def link_children(ground, frames, i):
 
 class Grounding:
     def __init__(
-        self, request, response, start, end, check_cancelled, lexicon=None, *, recover=True
+        self,
+        request,
+        response,
+        start,
+        end,
+        check_cancelled,
+        lexicon=None,
+        *,
+        recover=True,
+        records=False,
     ):
         self.recover = recover
+        self.records = records
         self.text = request.text
         self.people = {row[0]: Candidate(*row) for row in response.people}
         self.repairs = {}
@@ -684,6 +761,7 @@ class Grounding:
         self.observed = set()
         self.ambiguous = set()
         self.birth_occurrences = defaultdict(dict)
+        self.qualifiers = defaultdict(set)
         self.namesakes = set()
         self.aliases = {}
         self.cores = defaultdict(set)
@@ -716,8 +794,10 @@ class Grounding:
                 _, _, frame = self.read(sentence, None, None, lookup, observe=False)
                 link_statements(self, [frame])
         for code, options in self.repeated.items():
-            if len(self.birth_occurrences[code]) > 1 or (
-                code in self.namesakes and len({anchor.start for anchor in options}) > 1
+            if (
+                len(self.qualifiers[code]) > 1
+                or len(self.birth_occurrences[code]) > 1
+                or (code in self.namesakes and len({anchor.start for anchor in options}) > 1)
             ):
                 self.ambiguous.add(code)
                 self.anchors.pop(code, None)
@@ -823,6 +903,13 @@ class Grounding:
         asserted = s.certainty == "asserted"
         bindings = {}
         births = []
+        if self.records and observe and asserted:
+            for item in ANNOTATION.finditer(s.text):
+                occurrence = s.names[int(item[1][1:-1])]
+                value = s.dates[int(item[2][1:-1])][2]
+                if value.precision == "exact":
+                    for code in occurrence.complete:
+                        self.qualifiers[code].add(value.value)
         for occurrence in s.names if observe else ():
             self.observed.update(occurrence.candidates)
             for code in occurrence.complete:
@@ -983,7 +1070,9 @@ class Grounding:
                 prior = self.people[code].name.rsplit(" ", 1)[0]
                 if asserted:
                     self.add_alias(code, f"{prior} {proof}", s.start, lookup)
-        frame = Statement.parse(s, resolve, births, surname)
+        frame = (record_statement(self, s, resolve) if self.records else None) or Statement.parse(
+            s, resolve, births, surname
+        )
         if wedding and couple:
             frame.wedding, frame.start = couple
             frame.when = date

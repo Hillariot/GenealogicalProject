@@ -86,6 +86,9 @@ class PoolClient:
         self.prompt_counts = {}
         self.attempts = []
         self.inflight = {}
+        self.waiting = {}
+        self.wait_seconds = 0.0
+        self.submitted = {}
         self.document = ""
 
     def admission_closed(self):
@@ -119,6 +122,7 @@ class PoolClient:
             repr((self.document, role, window, args, kwargs.get("wire_messages"))).encode()
         ).hexdigest()
         last = reason = None
+        submitted_before = False
         # Charge the parent Reviewer only after the combined page budget admits
         # this physical generation. Keep the client's review-mode preflight.
         reserve = kwargs.get("reserve")
@@ -139,8 +143,14 @@ class PoolClient:
                 previous.add(last)
                 if len(previous) == len(self.metrics):
                     previous = {last}
-            queued = time.perf_counter()
-            host, ticket = self.queue.acquire(role, previous, operation)
+            waiter = object()
+            with self.lock:
+                queued = self.waiting[waiter] = time.perf_counter()
+            try:
+                host, ticket = self.queue.acquire(role, previous, operation, check_unit=check_unit)
+            finally:
+                with self.lock:
+                    self.wait_seconds += time.perf_counter() - self.waiting.pop(waiter)
             profile = self.queue.profiles[host]
             started = time.perf_counter()
             metrics = self.metrics[host]
@@ -160,7 +170,6 @@ class PoolClient:
                 self.inflight[host] = (started, role, window, attempt + 1)
                 metrics["wait_seconds"] += started - queued
                 metrics[role + "_tasks"] += 1
-                metrics["retries"] += int(attempt > 0)
                 metrics["switches"] += int(last is not None and host != last)
                 last = host
                 self.active += 1
@@ -169,7 +178,7 @@ class PoolClient:
             def observe(
                 event, host=host, ticket=ticket, metrics=metrics, profile=profile, trace=trace
             ):
-                nonlocal sent
+                nonlocal sent, submitted_before
                 if "preflight_seconds" in event:
                     trace["preflight_seconds"] = event["preflight_seconds"]
                 path = event.get("path") or event.get("metadata_path")
@@ -194,7 +203,7 @@ class PoolClient:
                         trace["stage"] = name
                         trace["durations"][name] = event[key]
                 if event.get("generation_calls"):
-                    self.check_cancelled()
+                    check_unit()
                     self.queue.fence(host, ticket)
                 with self.lock:
                     if event.get("generation_calls"):
@@ -209,13 +218,17 @@ class PoolClient:
                         if reserve:
                             reserve()
                         metrics[role + "_calls"] += 1
+                        metrics["retries"] += int(submitted_before)
+                        submitted_before = True
                         if window:
                             metrics["source_chars"] += window[1] - window[0]
                         sent = True
+                        self.submitted[host] = time.perf_counter()
                         trace["generation"] = "submitted"
                         self.generating += 1
                         self.max_generating = max(self.max_generating, self.generating)
                     if "generation_seconds" in event:
+                        self.submitted.pop(host, None)
                         self.generating -= 1
                         trace["generation"] = (
                             "returned" if trace.get("http_status") == 200 else "failed"
@@ -262,8 +275,8 @@ class PoolClient:
                 raise
             except TimeoutError:
                 trace["outcome"] = "timeout"
-                failed = True
                 uncertain = sent and not trace.get("response_complete")
+                failed = uncertain
                 raise
             except QwenUnavailable as exc:
                 failed = True
@@ -295,6 +308,11 @@ class PoolClient:
                     if sent and attempt and trace["retry_reason"] == "invalid_output":
                         raise MalformedWindow("Repeated invalid generation") from None
                     raise
+            except Exception:
+                # Unknown client/transport failure after submission must never
+                # mark an unconfirmed physical slot clean.
+                failed = uncertain = sent and not trace.get("response_complete")
+                raise
             finally:
                 end_stage(trace, time.perf_counter())
                 if uncertain:
@@ -356,7 +374,9 @@ class PoolClient:
                 peak_allocated=self.peak,
                 utilization=busy / (len(self.metrics) * elapsed),
                 execution_seconds=busy,
-                generation_seconds=self.totals["generation_seconds"],
+                wait_seconds=self.wait_seconds + sum(now - t for t in self.waiting.values()),
+                generation_seconds=self.totals["generation_seconds"]
+                + sum(now - t for t in self.submitted.values()),
                 preflight_seconds=self.totals["preflight_seconds"],
                 seconds=elapsed,
                 reserved_tokens=self.totals["token_reservation"],

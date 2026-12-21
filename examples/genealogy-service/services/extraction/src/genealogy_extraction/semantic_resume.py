@@ -40,25 +40,40 @@ class Ledger:
         self.plan = set(page.todo) | set(page.states)
         self.counts = Counter()
         self.previous = {}
+        self.reasons = Counter()
+        self.window_reasons = {}
+        self.grounding_seconds = 0.0
         self.saved_seconds = 0
         saved, units = saved_plan
+        if units and not saved:
+            raise ValueError("Missing partition")
         if saved:
             self.plan = {Window(*bounds) for bounds in saved}
-            if list(missing_windows(page.text, [(w.start, w.end) for w in self.plan])):
+            if len(self.plan) != len(saved) or list(
+                missing_windows(page.text, [(w.start, w.end) for w in self.plan])
+            ):
                 raise ValueError("Incomplete partition")
+            seen = set()
             for body in units:
                 if "rejected" in body:
                     w = Window(*body["rejected"])
-                    if w not in self.plan:
+                    if w not in self.plan or w in seen:
                         raise ValueError("Invalid deferred window")
-                    page.done[w] = Projection.validate_python(body["output"])
+                    seen.add(w)
+                    output = Projection.validate_python(body["output"])
+                    if output[0].status == "completed" or output[1] or output[2]:
+                        raise ValueError("Invalid deferred projection")
+                    page.done[w] = output
                     continue
                 state = SemanticWindowState.model_validate(body["state"])
                 w = Window(state.start, state.end)
-                if w not in self.plan:
+                if w not in self.plan or w in seen:
                     raise ValueError("Invalid unit")
+                seen.add(w)
                 page.states[w] = state
                 if body.get("output"):
+                    if state.phase != "completed":
+                        raise ValueError("Unexpected projection for pending window")
                     page.done[w] = Projection.validate_python(body["output"])
             page.todo.clear()
             page.todo.extend(
@@ -69,7 +84,7 @@ class Ledger:
         self.restored = len(units)
         self.write("restoring" if units else "segmentation", plan=not saved)
 
-    def write(self, stage, w=None, plan=False, rejected=None):
+    def write(self, stage, w=None, plan=False, rejected=None, result=None):
         rows = {}
         if rejected:
             rows[str(rejected.start)] = dict(
@@ -91,7 +106,40 @@ class Ledger:
                     links=sum(f.predicate in ("parent", "spouse") for f, _ in output[2].values()),
                 )
                 if state.phase == "completed":
-                    values.update(completed=1, covered=window.end - window.start)
+                    review, people, _, stats = output
+                    stages = stats.semantic_stages or {}
+                    if (
+                        review.semantic_window != state
+                        or review.status != "completed"
+                        or len(review.context) != 1
+                        or (review.context[0].start, review.context[0].end)
+                        != (window.start, window.end)
+                        or not {"identity", "normalization", "grounding", "projection"}
+                        <= stages.keys()
+                        or stages["projection"].get("accepted") != len(output[2])
+                    ):
+                        raise ValueError("Incomplete Semantic projection")
+                    grounding = stages["grounding"]
+                    if grounding["inputs"] != sum(
+                        grounding[k] for k in ("accepted", "rejected", "ambiguous")
+                    ):
+                        raise ValueError("Incomplete grounding")
+                    self.reasons.subtract(self.window_reasons.get(window, {}))
+                    self.window_reasons[window] = stats.reason_counts
+                    self.reasons.update(stats.reason_counts)
+                    values.update(
+                        completed=1,
+                        covered=window.end - window.start,
+                        checked_people=values["candidates"],
+                        mentions=len(people),
+                        checked_claims=grounding["inputs"],
+                        mass_absent=int(
+                            grounding["inputs"] >= 10
+                            and stats.reason_counts.get("absent") == grounding["inputs"]
+                        ),
+                    )
+                    if w:
+                        self.grounding_seconds += grounding["seconds"]
             self.counts.subtract(self.previous.get(window, {}))
             self.previous[window] = values
             self.counts.update(values)
@@ -103,28 +151,39 @@ class Ledger:
                     else None,
                 )
         pool = self.page.pool
-        started = perf_counter()
         with pool.lock:
+            started = perf_counter()
             metrics = dict(
-                busy_seconds=sum(m["execution_seconds"] for m in pool.metrics.values()),
-                wait_seconds=sum(m["wait_seconds"] for m in pool.metrics.values()),
+                busy_seconds=sum(m["execution_seconds"] for m in pool.metrics.values())
+                + sum(started - v[0] for v in pool.inflight.values()),
+                wait_seconds=pool.wait_seconds + sum(started - t for t in pool.waiting.values()),
+                generation_calls=pool.totals["generation_calls"],
                 peak=pool.max_generating,
-                generation_seconds=pool.totals["generation_seconds"],
+                generation_seconds=pool.totals["generation_seconds"]
+                + sum(started - t for t in pool.submitted.values()),
                 prompt_tokens=pool.totals["prompt_tokens"],
                 completion_tokens=pool.totals["completion_tokens"],
                 preflight_seconds=pool.totals["preflight_seconds"],
                 errors=[m["errors"] for m in pool.metrics.values()],
                 retries=sum(m["retries"] for m in pool.metrics.values()),
                 checkpoint_seconds=self.saved_seconds,
-                grounding_seconds=self.page.stats.semantic_stages.get("grounding", {}).get(
-                    "seconds", 0
-                ),
+                grounding_seconds=self.grounding_seconds,
             )
         self.store.save(
             rows,
             [(item.start, item.end) for item in self.plan] if plan else None,
             dict(
                 self.counts,
+                final_mentions=len(result.mentions) if result else None,
+                final_facts=len(result.facts) if result else None,
+                final_links=sum(f.predicate in ("parent", "spouse") for f in result.facts)
+                if result
+                else None,
+                reason_counts=dict(+self.reasons),
+                checked_people=self.counts["checked_people"],
+                checked_claims=self.counts["checked_claims"],
+                mass_absent=self.counts["mass_absent"],
+                mentions=self.counts["mentions"],
                 metrics=metrics,
                 phase=stage,
                 total=len(self.plan),

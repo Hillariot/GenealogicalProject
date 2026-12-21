@@ -63,7 +63,7 @@ def document(size, seed):
     return text + " " * (size - len(text)), len(records)
 
 
-def run(size, n, delay, seed):
+def run(size, n, delay, seed, *, profile_memory=True, node_delays=None):
     text, count = document(size, seed)
     names = re.compile(r"(Иван Петрович [А-Я][а-я]+) родился")
     gold = set(names.findall(text))
@@ -77,7 +77,7 @@ def run(size, n, delay, seed):
         source = data["messages"][0]["content"].removeprefix(PROMPT)
         people = [[i + 1, name, "1900-07-01", None] for i, name in enumerate(names.findall(source))]
         answer = dict(people=people, parents=[], marriages=[], surname_changes=[])
-        time.sleep(delay)
+        time.sleep(node_delays[req.url.host] if node_delays else delay)
         return httpx.Response(
             200,
             json=dict(
@@ -109,12 +109,14 @@ def run(size, n, delay, seed):
             document_type="other",
             text=text,
         )
-        tracemalloc.start()
+        if profile_memory:
+            tracemalloc.start()
         start = time.perf_counter()
         result = provider.extract(req)
         elapsed = time.perf_counter() - start
-        peak = tracemalloc.get_traced_memory()[1]
-        tracemalloc.stop()
+        peak = tracemalloc.get_traced_memory()[1] if profile_memory else None
+        if profile_memory:
+            tracemalloc.stop()
         d = result.diagnostics
         assert {m.original_text for m in result.mentions} == gold and len(result.mentions) == len(
             result.facts
@@ -126,6 +128,7 @@ def run(size, n, delay, seed):
         return dict(
             size=size,
             nodes=n,
+            delays=node_delays or [delay] * n,
             seconds=elapsed,
             peak_python=peak,
             bytes_db=cfg.database.stat().st_size,
@@ -144,7 +147,32 @@ if __name__ == "__main__":
     )
     parser.add_argument("--nodes", type=int, default=4)
     parser.add_argument("--delay", type=float, default=0.01)
+    parser.add_argument(
+        "--node-delays", type=float, nargs="+", help="Seconds per mock endpoint, in order"
+    )
+    parser.add_argument(
+        "--no-tracemalloc",
+        action="store_true",
+        help="Measure scheduling without tracing Python allocations",
+    )
     parser.add_argument("--seed", type=int, default=33)
     args = parser.parse_args()
+    delays = None
+    if args.node_delays:
+        if len(args.node_delays) != args.nodes or min(args.node_delays) < 0:
+            parser.error("Provide one nonnegative delay per node")
+        delays = {f"node-{i}.invalid": d for i, d in enumerate(args.node_delays)}
     for size in args.sizes:
-        print(json.dumps(run(size, args.nodes, args.delay, args.seed)), flush=True)
+        print(
+            json.dumps(
+                run(
+                    size,
+                    args.nodes,
+                    args.delay,
+                    args.seed,
+                    profile_memory=not args.no_tracemalloc,
+                    node_delays=delays,
+                )
+            ),
+            flush=True,
+        )

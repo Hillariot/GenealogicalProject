@@ -154,7 +154,7 @@ class SemanticWindowState(Model):
     """Validated candidate data and decisions for deterministic verification and resume."""
 
     # Review indices are relative to the verification grammar of this window.
-    version: Literal["1", "2"] = "1"
+    version: Literal["1", "2", "3"] = "1"
     start: int = Field(ge=0)
     end: int = Field(gt=0)
     source_start: int = Field(ge=0)
