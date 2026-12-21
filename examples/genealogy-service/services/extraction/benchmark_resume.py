@@ -31,7 +31,7 @@ class LocalLedger(Store):
     def open(self, key):
         self.key = key
         plan = self.update(key, lambda record: record.get("plan", []))
-        rows = [self.update(key + str(start), lambda record: record.copy()) for start, _ in plan]
+        rows = [self.update(key + str(bounds[0]), lambda record: record.copy()) for bounds in plan]
         return plan, [r for r in rows if r]
 
     def save(self, rows, plan, progress):

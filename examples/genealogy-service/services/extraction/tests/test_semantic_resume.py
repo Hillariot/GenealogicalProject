@@ -36,6 +36,40 @@ def test_overlapping_context_is_not_source_coverage():
     assert covered_chars([(20, 40), (0, 15), (10, 22), (10, 11), (45, 60)]) == 55
 
 
+@pytest.mark.parametrize("failure", ["invalid", "truncated"])
+def test_recovery_children_cannot_cascade_after_restart(tmp_path, failure):
+    from genealogy_extraction.semantic_contract import PROMPT
+
+    cfg = config(tmp_path / "store", 1, max_calls=1, checkpoint_ttl=0)
+    request = sample("\n\n".join([BIRTH + " Сведения из архива." * 35] * 6))
+    calls = []
+
+    def generate(_, body):
+        calls.append(body["messages"][0]["content"].removeprefix(PROMPT))
+        return completion("bad", reason="length" if failure == "truncated" else "stop")
+
+    for _ in range(10):
+        worker = runtime(cfg, generate, tokenize=lambda _: 100)
+        worker.semantic_store = Memory(cfg)
+        try:
+            result = worker.extract(request)
+            break
+        except ContinueSemantic:
+            continue
+    else:
+        pytest.fail("No terminal checkpoint")
+    assert len(result.reviews) > 1
+    assert len(calls) == len(result.reviews) + 1
+    assert all(
+        r.termination_reason == ("generation_limit" if failure == "truncated" else "invalid_output")
+        for r in result.reviews
+    )
+    assert result.diagnostics.semantic_covered_chars == 0
+    assert all(r.status == "deferred" for r in result.reviews)
+    prior = list(calls)
+    assert worker.extract(request).reviews == result.reviews and calls == prior
+
+
 def test_resume_after_split_with_one_generation_per_delivery(tmp_path):
     cfg = config(tmp_path / "store", 1, max_calls=1, checkpoint_ttl=0)
     request = sample("\n\n".join([BIRTH] * 4))

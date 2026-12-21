@@ -48,7 +48,15 @@ class Ledger:
         if units and not saved:
             raise ValueError("Missing partition")
         if saved:
-            self.plan = {Window(*bounds) for bounds in saved}
+            self.plan = set()
+            for entry in saved:
+                start, end, *flags = entry
+                window = Window(start, end)
+                if flags == ["recovery_child"]:
+                    page.recovery_children.add(window)
+                elif flags:
+                    raise ValueError("Unknown Semantic window flag")
+                self.plan.add(window)
             if len(self.plan) != len(saved) or list(
                 missing_windows(page.text, [(w.start, w.end) for w in self.plan])
             ):
@@ -171,7 +179,14 @@ class Ledger:
             )
         self.store.save(
             rows,
-            [(item.start, item.end) for item in self.plan] if plan else None,
+            [
+                (item.start, item.end, "recovery_child")
+                if item in self.page.recovery_children
+                else (item.start, item.end)
+                for item in sorted(self.plan, key=lambda item: item.start)
+            ]
+            if plan
+            else None,
             dict(
                 self.counts,
                 final_mentions=len(result.mentions) if result else None,

@@ -4,6 +4,7 @@ import re
 from typing import Annotated, Literal
 
 from pydantic import Field, StrictInt, StringConstraints, model_validator
+from pydantic_core import PydanticCustomError
 
 from genealogy_extraction.core import Model
 from genealogy_extraction.evidence_values import temporal_value
@@ -72,14 +73,14 @@ class SemanticResponse(Model):
 
         people = set()
         for identifier, name, born, place in self.people:
-            if (
-                type(identifier) is not int
-                or identifier in people
-                or not clean(name)
-                or not date(born)
-                or (place is not None and not clean(place))
-            ):
-                raise ValueError("Invalid Semantic person")
+            if type(identifier) is not int or identifier <= 0:
+                raise PydanticCustomError("semantic_person_id", "Invalid person ID")
+            if identifier in people:
+                raise PydanticCustomError("semantic_duplicate_id", "Duplicate person ID")
+            if not date(born):
+                raise PydanticCustomError("semantic_birth_date", "Invalid birth date")
+            if not clean(name) or (place is not None and not clean(place)):
+                raise PydanticCustomError("semantic_person_text", "Invalid person text")
             people.add(identifier)
 
         for rows in (self.parents, self.marriages):
@@ -87,16 +88,18 @@ class SemanticResponse(Model):
                 if (
                     type(left) is not int
                     or type(right) is not int
-                    or left == right
                     or left not in people
                     or right not in people
-                    or (values and not date(values[0]))
                 ):
-                    raise ValueError("Invalid Semantic relation")
+                    raise PydanticCustomError("semantic_relation_id", "Unknown relation ID")
+                if left == right:
+                    raise PydanticCustomError("semantic_relation_self", "Relation refers to itself")
+                if values and not date(values[0]):
+                    raise PydanticCustomError("semantic_marriage_date", "Invalid marriage date")
 
         for identifier, surname in self.surname_changes:
             if type(identifier) is not int or identifier not in people or not clean(surname):
-                raise ValueError("Invalid Semantic surname")
+                raise PydanticCustomError("semantic_surname", "Invalid surname change")
         return self
 
 

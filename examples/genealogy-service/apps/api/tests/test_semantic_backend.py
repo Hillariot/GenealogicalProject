@@ -12,7 +12,8 @@ from genealogy_extraction.qwen_extraction import QwenExtractor
 from genealogy_extraction.semantic import MODE, SemanticExtractor
 
 
-def test_semantic_runs_through_backend_validation_and_fingerprint(monkeypatch):
+@pytest.mark.parametrize("unsupported", [False, True])
+def test_semantic_runs_through_backend_validation_and_fingerprint(monkeypatch, unsupported):
     def handle(request):
         if request.url.path == "/apply-template":
             return httpx.Response(200, json={"prompt": "recorded"})
@@ -29,7 +30,14 @@ def test_semantic_runs_through_backend_validation_and_fingerprint(monkeypatch):
                         "message": {
                             "content": json.dumps(
                                 {
-                                    "people": [[1, "Яков Давыдович Нестеров", "1890-01-05", None]],
+                                    "people": [
+                                        [1, "Яков Давыдович Нестеров", "1890-01-05", None],
+                                        *(
+                                            [[2, "Пётр Андреевич Тихов", "1860-01-01", None]]
+                                            if unsupported
+                                            else []
+                                        ),
+                                    ],
                                     "parents": [],
                                     "marriages": [],
                                     "surname_changes": [],
@@ -67,6 +75,8 @@ def test_semantic_runs_through_backend_validation_and_fingerprint(monkeypatch):
     ]
     assert pipeline.compatible_extraction(result.model_dump(), settings)
     assert not pipeline.compatible_extraction(result.model_dump(), default)
+    assert not pipeline.incomplete_extraction(result)
+    assert bool(result.diagnostics.reason_counts) == unsupported
 
 
 @pytest.fixture

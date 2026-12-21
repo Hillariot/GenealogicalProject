@@ -45,6 +45,9 @@ def test_failover(tmp_path, failure):
     )
     if isinstance(failure, int):
         assert first["http_status"] == failure
+    if failure == "schema":
+        assert first["schema_errors"]
+        assert all(set(error) == {"path", "code"} for error in first["schema_errors"])
     assert second["attempt"] == 2 and second["retry_reason"] == first["outcome"]
     assert second["outcome"] == "success"
     report = json.dumps(d.semantic_attempts, ensure_ascii=False)
@@ -65,20 +68,36 @@ def test_dirty_operation_cannot_escape_to_other_endpoint(tmp_path):
     assert len(calls) == 1
 
 
-def test_repeated_bad_json_splits_once(tmp_path):
+def test_repeated_bad_json_does_not_split(tmp_path):
     source = BIRTH + "\n\n" + BIRTH
+    prompts = []
 
     def generate(host, body):
-        text = body["messages"][0]["content"].removeprefix(PROMPT)
-        return completion("{" if text == source else GOOD)
+        prompts.append(body["messages"][0]["content"])
+        return completion("{")
 
     dresult = runtime(config(tmp_path / "db"), generate, tokenize=lambda _: 50).extract(
         sample(source)
     )
     d = dresult.diagnostics
-    assert d.semantic_covered_chars == len(source) and d.total_generation_calls == 4
-    assert d.termination_counts["repeated_invalid_output"] == 1
-    assert len(dresult.facts) == len(dresult.mentions) == 1
+    assert prompts[0] == PROMPT + source and prompts[1].startswith(prompts[0] + "\n")
+    assert d.semantic_covered_chars == 0 and d.total_generation_calls == 2
+    assert len(dresult.reviews) == 1 and dresult.reviews[0].termination_reason == "invalid_output"
+
+
+def test_schema_diagnostics_do_not_serialize_response_values(tmp_path):
+    private_name = "private source value"
+    answer = reply((1, private_name, "1900-07-01", None), parents=[[1, 2]])
+    result = runtime(config(tmp_path / "db", 1), lambda *_: completion(answer)).extract(
+        sample(BIRTH)
+    )
+    attempts = result.diagnostics.semantic_attempts
+    assert len(attempts) == 2
+    assert all(
+        t["schema_errors"] == [{"path": "$", "code": "semantic_relation_id"}] for t in attempts
+    )
+    assert private_name not in json.dumps(attempts)
+    assert not result.facts
 
 
 def test_bad_host_does_not_consume_retry_while_sibling_busy(tmp_path):
@@ -95,7 +114,9 @@ def test_bad_host_does_not_consume_retry_while_sibling_busy(tmp_path):
         return completion(GOOD)
 
     result = runtime(config(tmp_path / "db"), generate).extract(sample(BIRTH + "\n\n" + BIRTH))
-    assert len(calls) == 3 and calls[0] != calls[1] == calls[2]
+    assert len(calls) == 3 and calls[0] != calls[1] == calls[2], (
+        result.diagnostics.semantic_attempts
+    )
     assert len(result.facts) == 1
 
 
@@ -105,9 +126,7 @@ def test_exhaustion(tmp_path, limit):
         sample(BIRTH)
     )
     assert result.diagnostics.total_generation_calls == limit
-    assert result.reviews[0].termination_reason == (
-        "window_limit" if limit == 1 else "invalid_output"
-    )
+    assert result.reviews[0].termination_reason == "invalid_output"
 
 
 def test_deadline_partial(tmp_path):

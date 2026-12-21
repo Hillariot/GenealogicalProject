@@ -12,6 +12,8 @@ from genealogy_extraction.qwen import (
     QwenContextExceeded,
     QwenGenerationLimit,
     QwenInvalidOutput,
+    QwenJSONError,
+    QwenSchemaError,
     QwenSettings,
     QwenUnavailable,
 )
@@ -51,10 +53,6 @@ def end_stage(trace, now):
 
 class BudgetExceeded(QwenUnavailable):
     pass
-
-
-class MalformedWindow(QwenInvalidOutput):
-    """Multiple completed generations failed response validation."""
 
 
 class PoolClient:
@@ -117,12 +115,14 @@ class PoolClient:
 
         previous = set()
         callback = kwargs.pop("telemetry", None)
+        repair_invalid = kwargs.pop("repair_invalid", True)
         window = kwargs.pop("window", None)
         operation = sha256(
             repr((self.document, role, window, args, kwargs.get("wire_messages"))).encode()
         ).hexdigest()
         last = reason = None
         submitted_before = False
+        repair_error = None
         # Charge the parent Reviewer only after the combined page budget admits
         # this physical generation. Keep the client's review-mode preflight.
         reserve = kwargs.get("reserve")
@@ -139,6 +139,8 @@ class PoolClient:
                         self.totals["generation_calls"] >= self.config.max_calls
                         or self.totals["token_reservation"] >= self.config.max_tokens
                     ):
+                        if repair_error is not None:
+                            raise repair_error
                         raise BudgetExceeded("Semantic generation budget exhausted")
                 previous.add(last)
                 if len(previous) == len(self.metrics):
@@ -251,6 +253,20 @@ class PoolClient:
                     QwenSettings(**values, retries=0), transport=self.transport, telemetry=observe
                 )
                 client.drain_generation = True
+                if self.durable:
+                    # Never probe a revoked ticket while its request could
+                    # still be written after the probe. Fence at the wire.
+                    def generation_trace(event, info, host=host, ticket=ticket):
+                        if event.endswith(".send_request_headers.started"):
+                            check_unit()
+                            self.queue.fence(host, ticket, writing=True)
+                        elif (
+                            event.endswith(".receive_response_headers.complete")
+                            and info["return_value"][1] == 200
+                        ):
+                            self.queue.received(host, ticket)
+
+                    client.generation_trace = generation_trace
                 if self.config.metadata_ttl_seconds:
                     client.metadata_cache = self.metadata, self.config.metadata_ttl_seconds
                     client.prompt_cache = (
@@ -272,6 +288,8 @@ class PoolClient:
                 trace["outcome"] = "window_limit"
                 with self.lock:
                     metrics["budget_rejections"] += 1
+                if repair_error is not None:
+                    raise repair_error from None
                 raise
             except TimeoutError:
                 trace["outcome"] = "timeout"
@@ -289,6 +307,8 @@ class PoolClient:
                     raise
             except (QwenInvalidOutput, QwenContextExceeded) as exc:
                 trace.setdefault("exception", type(exc).__name__)
+                if isinstance(exc, QwenSchemaError):
+                    trace["schema_errors"] = list(exc.violations)
                 reason = trace["outcome"] = (
                     "context_limit"
                     if isinstance(exc, QwenContextExceeded)
@@ -298,17 +318,36 @@ class PoolClient:
                 )
                 with self.lock:
                     metrics["rejected"] += 1
+                if repair_error is not None and isinstance(exc, QwenContextExceeded):
+                    raise repair_error from None
                 if (
                     role != "extract"
                     or reason != "invalid_output"
-                    or trace.get("http_status", 0) >= 400
+                    or not isinstance(exc, (QwenJSONError, QwenSchemaError))
+                    or not sent
+                    or not trace.get("response_complete")
+                    or attempt
+                    or not self.config.retries
+                    or not repair_invalid
+                    or not kwargs.get("wire_messages")
                 ):
                     raise
-                if attempt == self.config.retries:
-                    if sent and attempt and trace["retry_reason"] == "invalid_output":
-                        raise MalformedWindow("Repeated invalid generation") from None
-                    raise
-            except Exception:
+                # Retry once with a different instruction. Never echo the
+                # invalid response, model-provided keys or source values.
+                repair_error = exc
+                *prefix, last_message = kwargs["wire_messages"]
+                guidance = (
+                    "Верни ровно один полный JSON-объект без Markdown."
+                    if isinstance(exc, QwenJSONError)
+                    else "Проверь схему перед ответом. Используй все четыре массива нужной длины строк. "
+                    "ID должны быть уникальными целыми числами, связи ссылаются только на существующие ID. "
+                    "Используй null для неизвестных дат. Не добавляй неподтверждённые связи."
+                )
+                kwargs["wire_messages"] = [
+                    *prefix,
+                    dict(last_message, content=last_message["content"].rstrip() + "\n" + guidance),
+                ]
+            except BaseException:
                 # Unknown client/transport failure after submission must never
                 # mark an unconfirmed physical slot clean.
                 failed = uncertain = sent and not trace.get("response_complete")

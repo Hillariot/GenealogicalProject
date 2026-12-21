@@ -255,6 +255,13 @@ async def bounded_extract_page(
         cancelled.set()
         if semantic_store:
             semantic_store.enabled = False
+            if outcome != "completed":
+                try:
+                    await semantic_store.close()
+                except Exception as error:
+                    # Preserve cancellation. The next admission rechecks the
+                    # durable job lease independently of this event loop.
+                    logger.warning("Semantic cleanup deferred (%s)", type(error).__name__)
         logger.info("NLP page elapsed=%.3fs outcome=%s", monotonic() - started, outcome)
 
 

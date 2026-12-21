@@ -748,6 +748,145 @@ def test_semantic_late_release_is_ticket_fenced(q):
     assert run(run_delivery(deliveries(q)[0], q.service, handler))
 
 
+@pytest.mark.parametrize("reason", ["cancel", "lost", "task", "inflight"])
+def test_semantic_small_job_recovers_cancelled_slots(q, reason, monkeypatch):
+    import json
+    from time import monotonic
+
+    import httpx
+    from genealogy_api import pipeline
+    from genealogy_api.semantic_store import SemanticStore
+    from genealogy_extraction.core import ExtractionRequest
+    from genealogy_extraction.qwen import QwenClient, QwenSettings, SemanticPool
+    from genealogy_extraction.semantic_queue import Admission
+
+    create(q)
+    large = deliveries(q)[0]
+    create(q)
+    (small,) = set(deliveries(q)) - {large}
+    pool = SemanticPool(
+        redis_env="NOT_READ",
+        endpoints=[dict(url=f"http://node{i}.invalid", timeout_seconds=300) for i in range(2)],
+        deadline_seconds=2,
+        window_max_chars=128,
+    )
+    settings = q.settings.model_copy(
+        update={"qwen": QwenSettings(semantic_pool=pool), "nlp_extraction_mode": "semantic"}
+    )
+    probes = set()
+    generated = []
+    pending = set()
+    drain = threading.Event()
+    both = threading.Event()
+    short = threading.Event()
+
+    def handle(req):
+        if req.url.path == "/slots":
+            probes.add(req.url.host)
+            busy = reason == "inflight" and req.url.host == "node0.invalid"
+            return httpx.Response(200, json=[{"is_processing": busy}])
+        if req.url.path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "short"})
+        if req.url.path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1]})
+        trace = req.extensions["trace"]
+        trace("http11.send_request_headers.started", {})
+        trace("http11.send_request_body.complete", {})
+        if not short.is_set():
+            if req.url.host == "node1.invalid":
+                trace(
+                    "http11.receive_response_headers.complete", {"return_value": (b"HTTP/1.1", 200)}
+                )
+            pending.add(req.url.host)
+            if len(pending) == 2:
+                both.set()
+            assert drain.wait(8)
+        else:
+            assert req.url.host in probes
+            generated.append(req.url.host)
+            trace("http11.receive_response_headers.complete", {"return_value": (b"HTTP/1.1", 200)})
+        answer = dict(people=[], parents=[], marriages=[], surname_changes=[])
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(answer)}}]
+            },
+        )
+
+    transport = httpx.MockTransport(handle)
+    monkeypatch.setattr(
+        pipeline, "qwen_client", lambda _: QwenClient(settings.qwen, transport=transport)
+    )
+
+    async def interrupted(ctx):
+        store = SemanticStore(ctx, pool, monotonic() + 10)
+        if reason == "inflight":
+            request = ExtractionRequest(
+                source_id="source",
+                document_id=ctx.document_id,
+                page_id=ctx.page_ids[0],
+                input_version_id="v1",
+                text=("Длинная запись о семье. " * 4 + "\n\n") * 100,
+            )
+            task = asyncio.create_task(
+                pipeline.bounded_extract_page(request, None, settings, semantic_store=store)
+            )
+            try:
+                assert await asyncio.to_thread(both.wait, 1.5)
+            finally:
+                task.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await task
+            raise LeaseLost()
+        await asyncio.to_thread(store.open, "large")
+        admission = Admission(pool, store, transport, lambda: None)
+        for operation in ("a", "b"):
+            await asyncio.to_thread(admission.acquire, "extract", set(), operation)
+        if reason == "cancel":
+            await q.service.cancel_semantic(ctx.job_id)
+        elif reason == "lost":
+            with q.engine.begin() as conn:
+                conn.execute(
+                    ProcessingJob.__table__.update()
+                    .where(ProcessingJob.id == ctx.job_id)
+                    .values(lease_expires_at=text("CURRENT_TIMESTAMP"))
+                )
+        else:
+            with monkeypatch.context() as patch:
+
+                def cancel(*args, **kwargs):
+                    raise asyncio.CancelledError
+
+                patch.setattr(pipeline, "extract_page", cancel)
+                with pytest.raises(asyncio.CancelledError):
+                    await pipeline.bounded_extract_page(None, None, settings, semantic_store=store)
+        raise LeaseLost()
+
+    async def next_job(ctx):
+        store = SemanticStore(ctx, pool, monotonic() + 5)
+        request = ExtractionRequest(
+            source_id="source",
+            document_id=ctx.document_id,
+            page_id=ctx.page_ids[0],
+            input_version_id="v1",
+            text="Короткая запись о семье.",
+        )
+        await pipeline.bounded_extract_page(request, None, settings, semantic_store=store)
+        return await success(ctx)
+
+    try:
+        assert not run(run_delivery(large, q.service, interrupted))
+        short.set()
+        assert run(run_delivery(small, q.service, next_job))
+    finally:
+        drain.set()
+    assert len(generated) == 1
+    if reason == "inflight":
+        assert generated == ["node1.invalid"]
+        assert probes == {"node1.invalid"}
+        assert len(pending) == 2
+
+
 def test_semantic_crash_fences_old_owner_and_invalidates_changed_input(q):
     from time import monotonic
 

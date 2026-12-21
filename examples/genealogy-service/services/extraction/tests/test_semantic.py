@@ -499,7 +499,8 @@ def test_independent_p0_documents(case_id):
         assert all(m["fp"] == m["fn"] == 0 for m in stage.values())
     assert run["genealogy"]["exact_relationship_evidence"] == run["genealogy"]["proposed"]
     if case_id == "neighbor-ledger":
-        assert run["status"] == "partial"
+        assert run["status"] == "complete"
+        assert run["evidence"]["unsupported_claims"]
         assert run["raw"]["categories"]["parents"]["fp"] == 1
         assert run["raw"]["categories"]["birth_dates"]["fp"] == 1
 

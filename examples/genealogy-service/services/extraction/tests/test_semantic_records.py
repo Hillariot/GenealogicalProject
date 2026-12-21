@@ -4,6 +4,7 @@ from collections import Counter
 
 import pytest
 from genealogy_extraction.core import SemanticWindowState
+from genealogy_extraction.qwen_extraction import PARTIAL_NOTICE
 from genealogy_extraction.semantic import window_grounding
 from test_semantic import completion, reply, sample
 from test_semantic_resume import Memory
@@ -21,11 +22,11 @@ FAMILY = (
 )
 
 
-def check(text, people=PEOPLE, **kwargs):
+def check(text, people=PEOPLE, *, version="3", **kwargs):
     prefix = "Другой абзац.\r\n\r\n"
     req = sample(prefix + text)
     state = SemanticWindowState(
-        version="3",
+        version=version,
         start=len(prefix),
         source_start=len(prefix),
         end=len(req.text),
@@ -77,8 +78,11 @@ def test_event_date_is_distinct_from_annotations(text):
         FAMILY.replace("их детям", "их приёмным детям"),
     ],
 )
-def test_no_implicit_birth_parent_or_wedding(text):
-    assert not check(text, parents=[[3, 1], [3, 2]], marriages=[[1, 2, "1922-01-03"]])
+@pytest.mark.parametrize("version", ["3", "4"])
+def test_no_implicit_birth_parent_or_wedding(text, version):
+    assert not check(
+        text, version=version, parents=[[3, 1], [3, 2]], marriages=[[1, 2, "1922-01-03"]]
+    )
 
 
 def test_mass_absence_regression_and_resume(tmp_path):
@@ -101,6 +105,8 @@ def test_mass_absence_regression_and_resume(tmp_path):
     assert stats["reason_counts"] == {"absent": 4}
     assert data["progress"]["checked_people"] == 3
     assert data["progress"]["reason_counts"] == {"absent": 4}
+    assert all(r.status == "completed" for r in result.reviews)
+    assert not any(note.startswith(PARTIAL_NOTICE) for note in result.limitations)
     restored = runtime(cfg, lambda *_: pytest.fail("repeated generation"))
     restored.semantic_store = Memory(cfg)
     assert restored.extract(sample(text)).facts == result.facts
@@ -110,6 +116,61 @@ def test_different_annotations_do_not_bind_one_namesake():
     text = FAMILY + "\n\n" + FAMILY.replace("1924-07-08", "1934-07-08")
     people = [*PEOPLE[:2], [3, PEOPLE[2][1], None, None]]
     assert not check(text, people, parents=[[3, 1], [3, 2]])
+
+
+@pytest.mark.parametrize("delimiter", ["\n", "\r\n"])
+def test_family_roles_lists_and_source_labels(delimiter):
+    child = [4, "Роман Львович Тихов", "1926-01-03", None]
+    people = [*PEOPLE, child]
+    text = delimiter.join(
+        [
+            f"{A} (отец) и {B} (мать).",
+            "Их родные дети:",
+            f"{C};",
+            f"{child[1]} ({child[2]}).",
+        ]
+    )
+    edges = {(c, "parent", p, None) for c in (3, 4) for p in (1, 2)}
+    assert check(text, people, version="4", parents=[[3, 1], [3, 2], [4, 1], [4, 2]]) == edges
+    with_label = text + " Все перечисленные даты в данном семейном списке являются датами рождения."
+    facts = check(with_label, people, version="4", parents=[[3, 1], [3, 2], [4, 1], [4, 2]])
+    assert facts == edges | {(i, "birth_date", None, date) for i, _, date, _ in people}
+    assert not check(
+        text.replace("Их родные дети", "Их приёмные дети"), people, version="4", parents=[[3, 1]]
+    )
+
+
+def test_spouses_with_birth_qualifiers_does_not_infer_wedding_date():
+    text = f"Супруги {A} и {B} совместно воспитывали своих родных детей: {C}."
+    assert check(text, version="4", parents=[[3, 1], [3, 2]], marriages=[[1, 2, "1922-01-03"]]) == {
+        (1, "spouse", 2, None),
+        (3, "parent", 1, None),
+        (3, "parent", 2, None),
+    }
+
+
+def test_second_marriage_does_not_assign_first_child_to_new_spouse():
+    husband = PEOPLE[0][1]
+    second = [4, "Татьяна Ивановна Самойлова", None, None]
+    text = (
+        f"Первый брак {husband} с {PEOPLE[1][1]} заключён 1922-01-03 и расторгнут 1930-01-01. "
+        f"Их общий сын {PEOPLE[2][1]} родился 1924-07-08. "
+        f"Второй брак Лев Андреевич зарегистрирован 1931-03-04 с {second[1]}."
+    )
+    facts = check(
+        text,
+        [*PEOPLE, second],
+        version="4",
+        parents=[[3, 1], [3, 2], [3, 4]],
+        marriages=[[1, 2, "1922-01-03"], [1, 4, "1931-03-04"]],
+    )
+    assert (3, "parent", 4, None) not in facts
+    assert {
+        (3, "parent", 1, None),
+        (3, "parent", 2, None),
+        (1, "marriage_date", 2, "1922-01-03"),
+        (1, "marriage_date", 4, "1931-03-04"),
+    } <= facts
 
 
 @pytest.mark.parametrize("count", [0, 10])

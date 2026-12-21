@@ -187,6 +187,10 @@ class QwenJSONError(QwenResponseError):
 class QwenSchemaError(QwenResponseError):
     """Parsed JSON does not conform to the response schema."""
 
+    def __init__(self, message, payload=None, *, violations=()):
+        super().__init__(message, payload)
+        self.violations = violations
+
 
 def _unique_object(pairs):
     result = {}
@@ -228,14 +232,23 @@ def _generated_response(content, response_type, emit):
             "predicate",
             "value",
             "related",
+            "schema_version",
+            "people",
+            "parents",
+            "marriages",
+            "surname_changes",
         }
         items = []
+        violations = []
         for error in exc.errors(include_input=False, include_context=False, include_url=False)[:4]:
             path = ".".join(
                 str(key) if isinstance(key, int) or key in fields else "?" for key in error["loc"]
             )
             items.append(f"{path or 'корень'} ({error['type']})")
-        raise QwenSchemaError("Нарушение схемы: " + ", ".join(items), data) from None
+            violations.append({"path": path or "$", "code": error["type"]})
+        raise QwenSchemaError(
+            "Нарушение схемы: " + ", ".join(items), data, violations=violations
+        ) from None
     finally:
         emit({"validation_seconds": perf_counter() - started})
 
@@ -285,6 +298,7 @@ class QwenClient:
     metadata_cache = None
     prompt_cache = None
     drain_generation = False
+    generation_trace = None
 
     def __init__(self, settings: QwenSettings, *, transport=None, telemetry=None):
         self.settings = settings
@@ -312,7 +326,9 @@ class QwenClient:
             self.telemetry({"path": path})
         limit = 4 * 1024 * 1024
         drain = self.drain_generation and path == "/v1/chat/completions"
-        with client.stream("POST", path, json=data) as response:
+        trace = self.generation_trace if drain else None
+        extensions = {"trace": trace} if trace else None
+        with client.stream("POST", path, json=data, extensions=extensions) as response:
             if self.telemetry:
                 self.telemetry({"http_status": response.status_code})
             response.raise_for_status()

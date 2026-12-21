@@ -390,7 +390,7 @@ def window_grounding(request, state, check_cancelled, lexicon=None):
     if state.end > len(request.text) or state.end - state.source_start > MAX_SOURCE_CHARS:
         raise QwenInvalidOutput("Invalid Semantic verification window")
     response = SemanticResponse.model_validate(state.candidates, strict=True)
-    recover = state.version in {"2", "3"} and not state.legacy_projection
+    recover = state.version in {"2", "3", "4"} and not state.legacy_projection
 
     def bind(data):
         return Grounding(
@@ -401,7 +401,8 @@ def window_grounding(request, state, check_cancelled, lexicon=None):
             check_cancelled,
             lexicon,
             recover=recover,
-            records=recover and state.version == "3",
+            records=recover and state.version in {"3", "4"},
+            family_records=recover and state.version == "4",
         )
 
     ground = bind(response)
@@ -715,6 +716,7 @@ class SemanticExtractor(QwenExtractor):
                 served.add(model)
 
         primary_calls = splits = 0
+        truncation_children = set()
         while windows:
             self.check_cancelled()
             w = windows.popleft()
@@ -756,6 +758,19 @@ class SemanticExtractor(QwenExtractor):
                 reason = "context_limit"
             except QwenUnavailable:
                 reason = "unavailable"
+            except (QwenJSONError, QwenSchemaError) as error:
+                reason = "invalid_output"
+                if diagnostics.semantic_attempts is None:
+                    diagnostics.semantic_attempts = []
+                diagnostics.semantic_attempts.append(
+                    dict(
+                        window=[w.start, w.end],
+                        role="extract",
+                        outcome=reason,
+                        exception=type(error).__name__,
+                        schema_errors=list(getattr(error, "violations", ())),
+                    )
+                )
             except QwenInvalidOutput:
                 reason = "invalid_output"
             primary_calls += events["generation_calls"]
@@ -785,10 +800,14 @@ class SemanticExtractor(QwenExtractor):
                 )
             if (
                 reason in {"source_size", "context_limit", "generation_limit"}
+                and (reason != "generation_limit" or w not in truncation_children)
                 and splits < MAX_WINDOWS - 1
                 and (parts := w.split(request.text))
             ):
                 splits += 1
+                if reason == "generation_limit" or w in truncation_children:
+                    truncation_children.discard(w)
+                    truncation_children.update(parts)
                 windows.extendleft(reversed(parts))
                 diagnostics.termination_counts[reason] = (
                     diagnostics.termination_counts.get(reason, 0) + 1
@@ -810,7 +829,7 @@ class SemanticExtractor(QwenExtractor):
                 continue
             if state is None:
                 state = SemanticWindowState(
-                    version="3",
+                    version="4",
                     start=w.start,
                     end=w.end,
                     source_start=low,
@@ -887,12 +906,14 @@ class SemanticExtractor(QwenExtractor):
                 key, value = issue.split("=", 1)
                 reason_counts[key] += int(value)
         diagnostics.reason_counts = dict(reason_counts)
-        if any(review.status != "completed" or review.issues for review in reviews.values()) or any(
+        if any(review.status != "completed" for review in reviews.values()) or any(
             missing_windows(request.text, reviews)
         ):
             limitations.append(
-                f"{PARTIAL_NOTICE}: окно или отдельное утверждение Semantic не подтверждено"
+                f"{PARTIAL_NOTICE}: обработка одного или нескольких окон не завершена"
             )
+        if any(review.issues for review in reviews.values()):
+            limitations.append("Semantic отклонил утверждения без достаточных доказательств.")
         aliases = reconcile(request, reviews, mentions, facts)
         if aliases:
             reviews = preserve_repeats(reviews, mentions, facts, aliases)

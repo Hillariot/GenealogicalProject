@@ -1,6 +1,5 @@
 """Parallel I/O, source-ordered allocation of scarce review calls, single-writer snapshots."""
 
-import re
 from collections import Counter, deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from copy import copy
@@ -14,6 +13,8 @@ from genealogy_extraction.qwen import (
     QwenContextExceeded,
     QwenGenerationLimit,
     QwenInvalidOutput,
+    QwenJSONError,
+    QwenSchemaError,
     QwenUnavailable,
 )
 from genealogy_extraction.review_runtime import ReviewBudget
@@ -27,7 +28,7 @@ from genealogy_extraction.semantic import (
 )
 from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
 from genealogy_extraction.semantic_grounding import SourceLexicon, paragraphs, sentences
-from genealogy_extraction.semantic_pool import BudgetExceeded, MalformedWindow, PoolClient
+from genealogy_extraction.semantic_pool import BudgetExceeded, PoolClient
 from genealogy_extraction.semantic_resume import ContinueSemantic, Ledger
 
 
@@ -66,8 +67,9 @@ def plan(text, windows, profiles, window_max_chars=None):
             if w is not None:
                 yield w
         return
-    # Preserve the v3 heuristic only for existing configurations.
-    target = min(MAX_SOURCE_CHARS, min(max(1024, 4 * (p.max_tokens - 512)) for p in profiles))
+    # A reply token limit does not measure source size. For an admissible
+    # source window let the endpoint's exact context check decide.
+    target = MAX_SOURCE_CHARS
     pending = deque(windows)
     while pending:
         w = pending.popleft()
@@ -75,6 +77,24 @@ def plan(text, windows, profiles, window_max_chars=None):
             pending.extendleft(reversed(parts))
         else:
             yield w
+
+
+def repair_partition(text, window):
+    """Make one smaller plan for a long response that fails validation."""
+    target = max(1600, (window.end - window.start + 3) // 4)
+    work = [window]
+    parts = []
+    while work:
+        part = work.pop()
+        if (
+            part.end - part.start > target
+            and (children := part.split(text))
+            and all(child.end - child.start >= 512 for child in children)
+        ):
+            work.extend(reversed(children))
+        else:
+            parts.append(part)
+    return parts if 1 < len(parts) <= 8 else []
 
 
 class Journal:
@@ -155,70 +175,18 @@ class Page:
         self.pending = {}
         self.done = {}
         self.splits = 0
+        self.recovery_children = set()
         self.ledger = Ledger(self, saved_plan) if self.pool.durable else None
         if self.ordered:
             self.lexicon = SourceLexicon.read(self.text)
         self.yielding = False
 
-    def adapt(self, w):
-        # Only split unsent work. Context overlap stays outside owned coordinates.
-        if not self.ledger or w.end - w.start < 512:
-            return w
-        # Do not shrink historical windows solely on a character/token proxy.
-        # Without measured pressure the tokenizer remains the authority.
-        if (
-            not self.pool.config.window_max_chars
-            and not self.pool.totals["completion_tokens"]
-            and not self.stats.termination_counts.get("generation_limit")
-        ):
-            return w
-        profiles = self.pool.config.endpoints
-        target = min(MAX_SOURCE_CHARS, min(p.context_tokens for p in profiles))
-        source = self.text[w.start : w.end]
-        density = len(re.findall(r"\b[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+|\b[12]\d{3}\b", source))
-        if density:
-            target = min(
-                target,
-                max(512, len(source) * min(p.max_tokens for p in profiles) // (32 * density)),
-            )
-        # Retain exact template/tokenize preflight; past usage only predicts packing.
-        with self.pool.lock:
-            for host, m in self.pool.metrics.items():
-                profile = self.pool.queue.profiles[host]
-                if m["completion_tokens"] and m["source_chars"]:
-                    rate = m["completion_tokens"] / max(0.001, m["generation_seconds"])
-                    capacity = min(
-                        profile.max_tokens,
-                        rate * min(profile.timeout_seconds, self.pool.config.unit_seconds),
-                    )
-                    target = min(
-                        target,
-                        max(512, int(m["source_chars"] * capacity * 0.9 / m["completion_tokens"])),
-                    )
-                if m["prompt_tokens"] and m["source_chars"]:
-                    target = min(
-                        target,
-                        max(
-                            512,
-                            int(
-                                m["source_chars"]
-                                * max(1, profile.context_tokens - profile.max_tokens)
-                                / m["prompt_tokens"]
-                            ),
-                        ),
-                    )
-        if self.stats.termination_counts.get("generation_limit"):
-            target = min(target, max(512, self.failed_size // 2))
-        if len(source) > target and (parts := w.split(self.text)):
-            self.partition(w, parts)
-            return self.adapt(self.todo.popleft())
-        return w
-
     def partition(self, w, parts):
-        self.splits += 1
+        self.splits += len(parts) - 1
         i = self.ordered.index(w)
-        self.ordered[i] = parts[0]
-        self.ordered.insert(i + 1, parts[1])
+        self.ordered.remove(w)
+        for offset, part in enumerate(parts):
+            self.ordered.insert(i + offset, part)
         self.todo.extendleft(reversed(parts))
         if self.ledger:
             self.ledger.plan.remove(w)
@@ -228,7 +196,7 @@ class Page:
     def extract(self, w):
         if self.text[w.start : w.end].isspace() and w.end - w.start <= MAX_SOURCE_CHARS:
             return SemanticWindowState(
-                version="3",
+                version="4",
                 start=w.start,
                 end=w.end,
                 source_start=w.start,
@@ -249,6 +217,7 @@ class Page:
                 window=[w.start, w.end],
                 retries=0,
                 wire_messages=[{"role": "user", "content": PROMPT + source}],
+                repair_invalid=w not in self.recovery_children,
                 max_output_tokens=None
                 if self.pool.config.window_max_chars or self.ledger
                 else 512 + len(source) // 4,
@@ -257,8 +226,8 @@ class Page:
             return "context_limit"
         except QwenGenerationLimit:
             return "generation_limit"
-        except MalformedWindow:
-            return "repeated_invalid_output"
+        except (QwenJSONError, QwenSchemaError):
+            return "invalid_response"
         except QwenInvalidOutput:
             return "invalid_output"
         except BudgetExceeded:
@@ -266,7 +235,7 @@ class Page:
         except QwenUnavailable:
             return "unavailable"
         return SemanticWindowState(
-            version="3",
+            version="4",
             start=w.start,
             end=w.end,
             source_start=low,
@@ -282,26 +251,43 @@ class Page:
             if self.ledger:
                 self.ledger.write("grounding", w)
             return
+        if value == "invalid_response":
+            if w not in self.recovery_children and (parts := repair_partition(self.text, w)):
+                self.recovery_children.update(parts)
+                self.stats.termination_counts["invalid_response_split"] = (
+                    self.stats.termination_counts.get("invalid_response_split", 0) + 1
+                )
+                self.partition(w, parts)
+                return
+            value = "invalid_output"
         if (
-            value in ("context_limit", "generation_limit", "source_size", "repeated_invalid_output")
+            value in ("context_limit", "generation_limit", "source_size")
+            and (value != "generation_limit" or w not in self.recovery_children)
             and (self.ledger or self.pool.totals["generation_calls"] < self.pool.config.max_calls)
             and (self.ledger or self.splits < self.pool.config.max_calls)
             and (parts := w.split(self.text))
         ):
             self.stats.termination_counts[value] = self.stats.termination_counts.get(value, 0) + 1
-            if value == "generation_limit":
-                self.failed_size = w.end - w.start
+            if value == "generation_limit" or w in self.recovery_children:
+                self.recovery_children.discard(w)
+                self.recovery_children.update(parts)
             self.partition(w, parts)
             return
         if self.ledger and value in ("window_limit", "unavailable"):
             self.yielding = True
-        if value == "repeated_invalid_output":
-            value = "invalid_output"
+        local = diagnostics()
+        if value == "invalid_output":
+            with self.pool.lock:
+                local.semantic_attempts = [
+                    trace
+                    for trace in self.pool.attempts
+                    if trace["window"] == [w.start, w.end] and trace["outcome"] == "invalid_output"
+                ]
         self.done[w] = (
             self.worker.window_review(self.request, w, reason=value),
             {},
             {},
-            diagnostics(),
+            local,
         )
 
         if self.ledger and value not in ("unavailable", "window_limit"):
@@ -380,6 +366,7 @@ class Page:
     def snapshot(self):
         people, facts, reviews = {}, {}, {}
         stats = self.stats.model_copy(deep=True)
+        prior_attempts = []
         for w in sorted(set(self.done) | set(self.states), key=lambda w: w.start):
             if w not in self.done:
                 state = self.states[w]
@@ -409,12 +396,16 @@ class Page:
                     **{k: v for k, v in entry.items() if k != "seconds"},
                 )
             stats.semantic_decisions.extend(local.semantic_decisions)
+            prior_attempts.extend(local.semantic_attempts or ())
             stats.accepted_changes += local.accepted_changes
             stats.rejected_changes += local.rejected_changes
             stats.termination_counts = dict(
                 Counter(stats.termination_counts) + Counter(local.termination_counts)
             )
         counters, served = self.pool.report(stats)
+        stats.semantic_attempts.extend(
+            trace for trace in prior_attempts if trace not in stats.semantic_attempts
+        )
         result = self.worker.result(
             self.request,
             people,
@@ -471,7 +462,7 @@ class Page:
                 ):
                     self.ready(executor)
                 while room and self.todo and not self.yielding:
-                    w = self.adapt(self.todo.popleft())
+                    w = self.todo.popleft()
                     self.pending[executor.submit(self.extract, w)] = (w, "extract")
                     room -= 1
                 self.ready(executor)

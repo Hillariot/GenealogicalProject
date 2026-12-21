@@ -2,14 +2,16 @@
 
 import asyncio
 from copy import deepcopy
+from hashlib import sha256
 from time import monotonic, time
+from uuid import uuid4
 
 from genealogy_extraction.semantic_queue import endpoint_id
 from genealogy_extraction.semantic_resume import SemanticExhausted
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from genealogy_api.models import SemanticAdmission, SemanticUnit
+from genealogy_api.models import ProcessingJob, SemanticAdmission, SemanticUnit
 from genealogy_api.processing import LeaseLost, TransientProcessingError
 from genealogy_api.repositories.queue import QueueRepository, aware
 
@@ -22,6 +24,8 @@ class SemanticStore:
         self.config = config
         self.key = None
         self.enabled = True
+        self.scope = uuid4().hex
+        self.drained = asyncio.Event()
         self.hosts = {endpoint_id(p) for p in config.endpoints}
 
     def seconds_left(self):
@@ -67,10 +71,82 @@ class SemanticStore:
                 raise LeaseLost()
             return result
 
-    async def _admission(self, session, change):
+    @staticmethod
+    def _quarantine(slot):
+        # Preserve the operation pin. Only an exclusive /slots probe can
+        # return the physical endpoint to the pool.
+        slot.update(owner=None, until=0, dirty=True, probing=False)
+        slot.pop("delivery", None)
+
+    async def close(self):
+        self.enabled = False
+
+        def detach(state):
+            pending = False
+            for slot in state.get("slots", {}).values():
+                delivery = slot.get("delivery", {})
+                if delivery.get("scope") != self.scope:
+                    continue
+                if slot.get("writing"):
+                    delivery["retired"] = True
+                    pending = True
+                else:
+                    self._quarantine(slot)
+            return pending
+
+        async with self.context.results.database.transaction() as session:
+            pending = await self._admission(session, detach)
+        if pending:
+            # Keep the transaction bridge alive briefly for responses
+            # already arriving while the delivery is being cancelled.
+            try:
+                await asyncio.wait_for(self.drained.wait(), timeout=1)
+            except TimeoutError:
+                pass
+
+    async def _admission(self, session, change, now=None):
         record = await session.get(SemanticAdmission, 1, with_for_update=True)
         state = deepcopy(record.state)
+        if now is not None:
+            # Read committed ownership without locking another job after
+            # admission (the normal lock order is job then admission).
+            foreign = [
+                s
+                for h, s in state.get("slots", {}).items()
+                if h in self.hosts
+                and s.get("owner")
+                and s.get("delivery")
+                and not s.get("writing")
+                and s["delivery"]["scope"] != self.scope
+            ]
+            if foreign:
+                live = {
+                    job: sha256(token.encode()).hexdigest()
+                    for job, token in await session.execute(
+                        select(ProcessingJob.id, ProcessingJob.lease_token).where(
+                            ProcessingJob.id.in_({s["delivery"]["job"] for s in foreign}),
+                            ProcessingJob.status == "running",
+                            ProcessingJob.lease_token.is_not(None),
+                            ProcessingJob.lease_expires_at > now,
+                        )
+                    )
+                }
+                for slot in foreign:
+                    prior = slot["delivery"]
+                    if prior.get("retired") or live.get(prior["job"]) != prior["lease"]:
+                        self._quarantine(slot)
         value = change(state)
+        for host, slot in state.get("slots", {}).items():
+            if not slot.get("owner"):
+                slot.pop("delivery", None)
+            elif now is not None and slot["owner"] != record.state.get("slots", {}).get(
+                host, {}
+            ).get("owner"):
+                slot["delivery"] = dict(
+                    job=self.context.job_id,
+                    scope=self.scope,
+                    lease=sha256(self.context.execution_token.encode()).hexdigest(),
+                )
         if state != record.state:
             record.state = state
         return value
@@ -79,7 +155,10 @@ class SemanticStore:
         # A delivery may have ended while HTTP was draining. Release is
         # fenced by Admission.release's live ticket, independently of job
         # ownership. Never give this path access to job or unit writes.
+        drained = False
+
         def guarded(state):
+            nonlocal drained
             slot = state.get("slots", {}).get(host, {})
             if (
                 host not in self.hosts
@@ -88,11 +167,19 @@ class SemanticStore:
                 or slot.get("until", 0) <= time()
             ):
                 return False
-            return finish({"slots": {host: slot}})
+            result = finish({"slots": {host: slot}})
+            drained = not self.enabled and not any(
+                item.get("writing") and item.get("delivery", {}).get("scope") == self.scope
+                for item in state.get("slots", {}).values()
+            )
+            return result
 
         async def release():
             async with self.context.results.database.transaction() as session:
-                return await self._admission(session, guarded)
+                result = await self._admission(session, guarded)
+            if drained:
+                self.drained.set()
+            return result
 
         return self._wait(release())
 
@@ -102,7 +189,7 @@ class SemanticStore:
             raise ValueError("Unexpected scheduler key")
 
         async def apply(session, data, now):
-            return await self._admission(session, change)
+            return await self._admission(session, change, now)
 
         return self.transact(apply)
 

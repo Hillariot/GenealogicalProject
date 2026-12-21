@@ -160,6 +160,7 @@ class Admission:
         slot = slots[host]
         # A crashed worker leaves a dirty slot. Lease expiry permits a probe only.
         probe = slot.get("dirty", False)
+        slot.pop("writing", None)
         slot.update(
             owner=ticket,
             until=now + max(10, 4 * self.profiles[host].timeout_seconds),
@@ -232,14 +233,30 @@ class Admission:
                     lambda state: state["queue"].pop(ticket, None) if "queue" in state else None,
                 )
 
-    def fence(self, host, ticket):
+    def fence(self, host, ticket, *, writing=None):
         def renew(state):
             slot = state.get("slots", {}).get(host, {})
             if slot.get("owner") != ticket or slot["until"] <= time.time():
                 raise QwenUnavailable("Lost endpoint lease")
+            if writing is not None:
+                slot["writing"] = writing
             slot["until"] = time.time() + max(10, 4 * self.profiles[host].timeout_seconds)
 
         self.store.update("pool", renew)
+
+    def received(self, host, ticket):
+        # An answer from the endpoint proves the request reached it.
+        # Finishing the local write alone does not establish that fact.
+        def finish(state):
+            slot = state.get("slots", {}).get(host, {})
+            if slot.get("owner") == ticket and slot.get("until", 0) > time.time():
+                slot["writing"] = False
+                return True
+            return False
+
+        if hasattr(self.store, "release_ticket"):
+            return self.store.release_ticket(host, ticket, finish)
+        return self.store.update("pool", finish)
 
     def release(self, host, ticket, failed=False, uncertain=False, *, verified=True):
         def finish(state):
@@ -267,6 +284,7 @@ class Admission:
                     slot["cost"] = 0.75 * slot.get("cost", sample) + 0.25 * sample
                 slot.update(
                     owner=None,
+                    writing=False,
                     probing=False,
                     dirty=uncertain,
                     until=time.time() + delay if delay else 0,
