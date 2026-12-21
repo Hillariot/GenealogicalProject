@@ -46,6 +46,7 @@ from genealogy_extraction.semantic_contract import (
     SemanticResponse,
     SemanticReviewBatch,
     SemanticReviewResponse,
+    salvage_relation_ids,
 )
 from genealogy_extraction.semantic_grounding import (
     Grounding,
@@ -725,6 +726,7 @@ class SemanticExtractor(QwenExtractor):
             low = w.context_start(request.text)
             result = None
             reason = None
+            schema_errors = []
             elapsed = perf_counter()
             events = Counter()
 
@@ -771,6 +773,11 @@ class SemanticExtractor(QwenExtractor):
                         schema_errors=list(getattr(error, "violations", ())),
                     )
                 )
+                if isinstance(error, QwenSchemaError):
+                    recovered = salvage_relation_ids(error.payload)
+                    if recovered is not None:
+                        result, schema_errors = recovered
+                        reason = None
             except QwenInvalidOutput:
                 reason = "invalid_output"
             primary_calls += events["generation_calls"]
@@ -835,6 +842,7 @@ class SemanticExtractor(QwenExtractor):
                     source_start=low,
                     phase="extracted",
                     candidates=result.model_dump(mode="json"),
+                    schema_errors=schema_errors,
                 )
                 if self.checkpoint_observer:
                     checkpoint(
@@ -1183,8 +1191,15 @@ class SemanticExtractor(QwenExtractor):
             identity_issues + remaining,
         )
         diagnostics.reason_counts = dict(Counter(diagnostics.reason_counts) + issues)
+        if state.schema_errors:
+            issues["semantic_relation_id"] += len(state.schema_errors)
         return self.window_review(
-            request, window, issues=issues, reason=pending, findings=findings, state=state
+            request,
+            window,
+            issues=issues,
+            reason=pending or ("invalid_output" if state.schema_errors else None),
+            findings=findings,
+            state=state,
         )
 
     @staticmethod

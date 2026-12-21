@@ -32,6 +32,58 @@ class Memory(Store):
         self.update(self.key, write)
 
 
+@pytest.mark.parametrize("field,row", [("parents", [1, 999]), ("marriages", [1, "02", None])])
+def test_partial_relation_projection_survives_explicit_retry(tmp_path, field, row):
+    from copy import deepcopy
+
+    cfg = config(tmp_path / "store", 1, retries=0)
+    request = sample(BIRTH)
+    bad = deepcopy(GOOD)
+    bad[field] = [row]
+    calls = []
+
+    def run(answer, epoch):
+        def generate(_, body):
+            calls.append(body["messages"][0]["content"])
+            return completion(answer)
+
+        worker = runtime(cfg, generate)
+        worker.semantic_store = Memory(cfg)
+        worker.semantic_store.retry_epoch = epoch
+        return worker.extract(request)
+
+    first = run(bad, 0)
+    assert len(first.facts) == 1
+    assert first.reviews[0].status == "partial"
+    assert first.diagnostics.semantic_covered_chars == 0
+    assert run(GOOD, 0).facts == first.facts
+    assert len(calls) == 1
+    second = run(bad, 1)
+    assert second.facts == first.facts
+    assert second.reviews[0].status == "partial"
+    assert f"{field}.0.1" in calls[-1]
+    assert run(GOOD, 1).facts == first.facts
+    assert len(calls) == 2
+    final = run(GOOD, 2)
+    assert final.facts == first.facts
+    assert final.diagnostics.semantic_covered_chars == len(request.text)
+    assert len(calls) == 3
+
+
+def test_relation_id_recovery_is_exact_and_requires_unique_people():
+    from genealogy_extraction.semantic_contract import salvage_relation_ids
+    from test_semantic import reply
+
+    valid = reply([1, "First", None, None], [2, "Second", None, None], parents=[[1, "2"]])
+    recovered, failures = salvage_relation_ids(valid)
+    assert recovered.parents == [[1, 2]] and not failures
+    for unknown in (True, 2.0, "02", "Second", " 2", 3, None):
+        invalid = dict(valid, parents=[[1, unknown]])
+        recovered, failures = salvage_relation_ids(invalid)
+        assert not recovered.parents and failures == ["parents.0.1"]
+    assert salvage_relation_ids(dict(valid, people=[valid["people"][0]] * 2)) is None
+
+
 def test_overlapping_context_is_not_source_coverage():
     assert covered_chars([(20, 40), (0, 15), (10, 22), (10, 11), (45, 60)]) == 55
 

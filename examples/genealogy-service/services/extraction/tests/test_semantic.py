@@ -170,7 +170,12 @@ def test_fabricated_participation_and_wrong_event_dates_are_rejected():
 def test_invalid_wire_is_diagnosed_without_unverified_output(payload, finish, issue):
     provider, calls = extractor(lambda _: completion(payload, finish))
     result = provider.extract(sample(f"{PEOPLE[0]}."))
-    assert not result.mentions and not result.facts
+    assert not result.facts
+    if isinstance(payload, dict) and payload.get("parents"):
+        assert len(result.mentions) == 1
+        assert result.reviews[0].status == "partial"
+    else:
+        assert not result.mentions
     assert result.reviews[0].termination_reason == issue
     assert len(calls) == 1
 

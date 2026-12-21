@@ -721,7 +721,7 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
         return q.client.post(f"/api/v1/jobs/{job['id']}/retry")
 
     assert not run(run_delivery(deliveries(q)[-1], q.service, handler))
-    assert len(posts) == 6 and len(results[0].facts) == 3
+    assert len(posts) == 6 and len(results[0].facts) == 4
     assert results[0].diagnostics.semantic_covered_chars == 3902
     assert results[0].reviews[-1].termination_reason == "invalid_output"
     assert results[0].diagnostics.semantic_attempts[-1]["schema_errors"] == [

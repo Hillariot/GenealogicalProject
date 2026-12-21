@@ -104,10 +104,76 @@ class SemanticResponse(Model):
                 if values and not date(values[0]):
                     raise PydanticCustomError("semantic_marriage_date", "Invalid marriage date")
 
-        for identifier, surname in self.surname_changes:
-            if type(identifier) is not int or identifier not in people or not clean(surname):
+        for index, (identifier, surname) in enumerate(self.surname_changes):
+            if type(identifier) is not int or identifier not in people:
+                raise ValidationError.from_exception_data(
+                    type(self).__name__,
+                    [
+                        dict(
+                            type=PydanticCustomError("semantic_relation_id", "Unknown relation ID"),
+                            loc=("surname_changes", index, 0),
+                            input=None,
+                        )
+                    ],
+                )
+            if not clean(surname):
                 raise PydanticCustomError("semantic_surname", "Invalid surname change")
         return self
+
+
+def salvage_relation_ids(payload):
+    """Retain strictly valid rows, without inferring an identity from a name."""
+    if not isinstance(payload, dict):
+        return None
+    fields = {"parents": (2, 500), "marriages": (3, 250), "surname_changes": (2, 250)}
+    for field, (_, maximum) in fields.items():
+        if not isinstance(payload.get(field), list) or len(payload[field]) > maximum:
+            return None
+    base = dict(payload, **{field: [] for field in fields})
+    try:
+        people = SemanticResponse.model_validate(base, strict=True).people
+    except ValidationError:
+        return None
+    ids = {person[0] for person in people}
+    decimal_ids = {str(identifier): identifier for identifier in ids}
+    failures = []
+    for field, (size, _) in fields.items():
+        for index, row in enumerate(payload[field]):
+            if not isinstance(row, list) or len(row) != size:
+                # This recovery is specifically for relation references.
+                return None
+            row = row.copy()
+            bad = False
+            for position in range(1 if field == "surname_changes" else 2):
+                identifier = row[position]
+                if isinstance(identifier, str) and identifier in decimal_ids:
+                    row[position] = decimal_ids[identifier]
+                elif type(identifier) is not int or identifier not in ids:
+                    failures.append(f"{field}.{index}.{position}")
+                    bad = True
+            if not bad:
+                base[field].append(row)
+    try:
+        return SemanticResponse.model_validate(base, strict=True), failures
+    except ValidationError:
+        return None
+
+
+def relation_error_guidance(violations):
+    paths = [
+        item["path"]
+        for item in violations
+        if item.get("code") == "semantic_relation_id"
+        and re.fullmatch(
+            r"(parents|marriages|surname_changes)\.[0-9]{1,3}\.[01]", item.get("path", "")
+        )
+    ]
+    return (
+        "\nИсправь semantic_relation_id в " + ", ".join(paths[:4]) + ". "
+        "Укажи существующие целочисленные ID из people. Верни полный объект."
+        if paths
+        else ""
+    )
 
 
 class SemanticReviewResponse(Model):

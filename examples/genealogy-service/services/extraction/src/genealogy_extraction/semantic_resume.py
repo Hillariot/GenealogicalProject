@@ -55,6 +55,7 @@ class Ledger:
         page.splits = getattr(self.store, "splits", 0)
         self.retry_windows = set()
         self.reprocessing = set()
+        self.retry_errors = {}
         saved, units = saved_plan
         if units and not saved:
             raise ValueError("Missing partition")
@@ -82,19 +83,47 @@ class Ledger:
                     seen.add(w)
                     output = Projection.validate_python(body["output"])
                     review = output[0]
+                    state = review.semantic_window
                     if (
                         review.status == "completed"
-                        or review.semantic_window is not None
                         or len(review.context) != 1
                         or (review.context[0].start, review.context[0].end) != (w.start, w.end)
-                        or output[1]
-                        or output[2]
+                        or (
+                            state is None
+                            and (output[1] or output[2])
+                            or state is not None
+                            and (
+                                review.status != "partial"
+                                or state.phase != "completed"
+                                or not state.schema_errors
+                                or (state.start, state.end) != (w.start, w.end)
+                                or (output[3].semantic_stages or {})
+                                .get("projection", {})
+                                .get("accepted")
+                                != len(output[2])
+                            )
+                        )
                     ):
                         raise ValueError("Invalid deferred projection")
+                    self.count_partial(w, output)
                     if review.termination_reason in RETRYABLE_REJECTIONS:
                         self.retry_windows.add(w)
+                        self.retry_errors[w] = (
+                            [
+                                dict(code="semantic_relation_id", path=path)
+                                for path in state.schema_errors
+                            ]
+                            if state
+                            else [
+                                error
+                                for trace in output[3].semantic_attempts or []
+                                for error in trace.get("schema_errors", [])
+                            ]
+                        )
                         if body.get("retry_epoch", 0) < self.retry_epoch:
                             self.reprocessing.add(w)
+                            if state:
+                                page.prior_partial[w] = output
                             continue
                     page.done[w] = output
                     continue
@@ -120,9 +149,26 @@ class Ledger:
         )
         self.write("restoring" if units else "segmentation", plan=not saved)
 
+    def count_partial(self, window, output):
+        state = output[0].semantic_window
+        if state is None:
+            return
+        values = Counter(
+            extracted=1,
+            checked=len(state.checked),
+            candidates=len(state.candidates["people"]),
+            mentions=len(output[1]),
+            facts=len(output[2]),
+            links=sum(f.predicate in ("parent", "spouse") for f, _ in output[2].values()),
+        )
+        self.counts.subtract(self.previous.get(window, {}))
+        self.previous[window] = values
+        self.counts.update(values)
+
     def write(self, stage, w=None, plan=False, rejected=None, result=None):
         rows = {}
         if rejected:
+            self.count_partial(rejected, self.page.done[rejected])
             rows[str(rejected.start)] = dict(
                 rejected=[rejected.start, rejected.end],
                 output=Projection.dump_python(self.page.done[rejected], mode="json"),

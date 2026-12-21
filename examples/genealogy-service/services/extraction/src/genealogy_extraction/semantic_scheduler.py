@@ -26,7 +26,12 @@ from genealogy_extraction.semantic import (
     stage,
     window_grounding,
 )
-from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
+from genealogy_extraction.semantic_contract import (
+    PROMPT,
+    SemanticResponse,
+    relation_error_guidance,
+    salvage_relation_ids,
+)
 from genealogy_extraction.semantic_grounding import SourceLexicon, paragraphs, sentences
 from genealogy_extraction.semantic_pool import BudgetExceeded, PoolClient
 from genealogy_extraction.semantic_resume import ContinueSemantic, Ledger, SemanticExhausted
@@ -115,6 +120,8 @@ class Journal:
         for revision in (
             "5f8478e5075e51752184ae416c80bb056199d315ab8daab34e816f77180705bc",
             "9f1bb8a1b527e984e833d90531d5abfaa9353ba3b29d22de868320e4c3e50ab3",
+            "854be10b63fd97e8a856b1529449fd7b8b26ca2dd278bb560b170e81315d3abe",
+            "0c58fd322a65ca40fa8f09d86b32b8141206c75e943cc4e875909bea21e684c4",
         ):
             previous = digest.copy()
             previous.update(revision.encode())
@@ -188,6 +195,7 @@ class Page:
         self.ordered = deque(sorted([*self.todo, *self.states], key=lambda w: w.start))
         self.pending = {}
         self.done = {}
+        self.prior_partial = {}
         self.splits = 0
         self.recovery_children = set()
         self.ledger = Ledger(self, saved_plan) if self.pool.durable else None
@@ -233,6 +241,8 @@ class Page:
                 "Каждая связь должна использовать только ID из people. "
                 "Не добавляй неподтверждённые отношения или отсутствующих людей."
             )
+            prompt += relation_error_guidance(self.ledger.retry_errors.get(w, []))
+        failures = []
         try:
             answer = self.pool.complete(
                 "",
@@ -250,8 +260,13 @@ class Page:
             return "context_limit"
         except QwenGenerationLimit:
             return "generation_limit"
-        except (QwenJSONError, QwenSchemaError):
+        except QwenJSONError:
             return "invalid_response"
+        except QwenSchemaError as exc:
+            recovered = salvage_relation_ids(exc.payload)
+            if recovered is None:
+                return "invalid_response"
+            answer, failures = recovered
         except QwenInvalidOutput:
             return "invalid_output"
         except BudgetExceeded:
@@ -265,14 +280,24 @@ class Page:
             source_start=low,
             phase="extracted",
             candidates=answer.model_dump(mode="json"),
+            schema_errors=failures,
         )
 
     def extracted(self, w, value):
         ok = isinstance(value, SemanticWindowState)
         stage(self.stats, "primary", inputs=1, accepted=int(ok), rejected=int(not ok))
         if ok:
+            if (
+                value.schema_errors
+                and w not in self.recovery_children
+                and not (self.ledger and w in self.ledger.reprocessing)
+                and (parts := repair_partition(self.text, w))
+            ):
+                self.recovery_children.update(parts)
+                self.partition(w, parts)
+                return
             self.states[w] = value
-            if self.ledger:
+            if self.ledger and w not in self.prior_partial:
                 self.ledger.write("grounding", w)
             return
         if value == "invalid_response":
@@ -312,14 +337,21 @@ class Page:
                     for trace in self.pool.attempts
                     if trace["window"] == [w.start, w.end] and trace["outcome"] == "invalid_output"
                 ]
-        self.done[w] = (
+        output = (
             self.worker.window_review(self.request, w, reason=value),
             {},
             {},
             local,
         )
-
+        if prior := self.prior_partial.get(w):
+            output = (*prior[:3], prior[3].model_copy(deep=True))
+            output[3].semantic_attempts = [
+                *(output[3].semantic_attempts or []),
+                *(local.semantic_attempts or []),
+            ]
+        self.done[w] = output
         if self.ledger and value not in ("unavailable", "window_limit"):
+            self.prior_partial.pop(w, None)
             self.ledger.write("extraction", rejected=w)
 
     def project(self, w, state, prepared, limit):
@@ -387,17 +419,41 @@ class Page:
                 self.finish(w, self.project(w, state, prepared, 0))
 
     def finish(self, w, output):
+        state = output[0].semantic_window
+        if state.schema_errors:
+            with self.pool.lock:
+                output[3].semantic_attempts = [
+                    trace
+                    for trace in self.pool.attempts
+                    if trace["window"] == [w.start, w.end] and trace["outcome"] == "invalid_output"
+                ]
+        if prior := self.prior_partial.get(w):
+            if state.phase != "completed":
+                if output[0].termination_reason != "review_cancelled":
+                    self.yielding = True
+                return
+            # A correction cannot erase a previously source-confirmed claim.
+            if any(output[i].get(key) != value for i in (1, 2) for key, value in prior[i].items()):
+                output = prior
+                state = output[0].semantic_window
+                output[3].termination_counts["retry_omitted_confirmed"] = 1
+            self.prior_partial.pop(w)
         self.done[w] = output
-        self.states[w] = output[0].semantic_window
+        self.states[w] = state
         if self.ledger:
-            self.ledger.write("review" if self.states[w].phase != "completed" else "extraction", w)
+            if state.phase == "completed" and output[0].status == "partial":
+                del self.states[w]
+                self.ledger.write("extraction", rejected=w)
+            else:
+                self.ledger.write("review" if state.phase != "completed" else "extraction", w)
 
     def snapshot(self):
         people, facts, reviews = {}, {}, {}
         stats = self.stats.model_copy(deep=True)
         prior_attempts = []
-        for w in sorted(set(self.done) | set(self.states), key=lambda w: w.start):
-            if w not in self.done:
+        available = self.prior_partial | self.done
+        for w in sorted(set(available) | set(self.states), key=lambda w: w.start):
+            if w not in available:
                 state = self.states[w]
                 if state.phase == "completed":
                     # An earlier hole can temporarily block re-projection on resume.
@@ -411,7 +467,7 @@ class Page:
                     else "grounding_cancelled",
                 )
                 continue
-            review, anchors, claims, local = self.done[w]
+            review, anchors, claims, local = available[w]
             reviews[w.start, w.end] = review
             for key, entry in anchors.items():
                 people.setdefault(key, entry)

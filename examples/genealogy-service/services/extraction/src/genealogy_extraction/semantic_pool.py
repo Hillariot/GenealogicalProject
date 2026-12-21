@@ -18,6 +18,7 @@ from genealogy_extraction.qwen import (
     QwenUnavailable,
 )
 from genealogy_extraction.review_runtime import ReviewLimitReached
+from genealogy_extraction.semantic_contract import relation_error_guidance
 from genealogy_extraction.semantic_queue import Admission, Store
 
 ADDITIVE = {
@@ -343,6 +344,8 @@ class PoolClient:
                     "ID должны быть уникальными целыми числами, связи ссылаются только на существующие ID. "
                     "Используй null для неизвестных дат. Не добавляй неподтверждённые связи."
                 )
+                if isinstance(exc, QwenSchemaError):
+                    guidance += relation_error_guidance(exc.violations)
                 kwargs["wire_messages"] = [
                     *prefix,
                     dict(last_message, content=last_message["content"].rstrip() + "\n" + guidance),

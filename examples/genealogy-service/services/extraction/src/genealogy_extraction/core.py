@@ -163,12 +163,15 @@ class SemanticWindowState(Model):
     checked: list[int] = Field(default_factory=list)
     corrected: list[int] = Field(default_factory=list)
     legacy_projection: bool = False
+    schema_errors: list[str] = Field(default_factory=list)
 
     @model_serializer(mode="wrap")
     def omit_default_projection(self, handler):
         data = handler(self)
         if not self.legacy_projection:
             data.pop("legacy_projection", None)
+        if not self.schema_errors:
+            data.pop("schema_errors", None)
         return data
 
     @model_validator(mode="after")
@@ -423,7 +426,8 @@ class ExtractionResult(Model):
                     len(review.context) != 1
                     or (window.start, window.end)
                     != (review.context[0].start, review.context[0].end)
-                    or (review.status == "completed") != (window.phase == "completed")
+                    or (review.status == "completed")
+                    != (window.phase == "completed" and not window.schema_errors)
                 ):
                     raise ValueError("Semantic checkpoint differs from its review context")
             # Reuse the artifact validator, including dependencies and exact source spans.
