@@ -51,6 +51,12 @@ class OpenListBackendAdapter:
             raise invalid("Record belongs to a different external page")
         if request.revision_id is not None and record.revision_id != request.revision_id:
             raise invalid("Record belongs to a different external revision")
+        if request.snapshot_id is not None and (
+            not record.provenance_details
+            or not record.provenance_details.snapshot
+            or record.provenance_details.snapshot.snapshot_id != request.snapshot_id
+        ):
+            raise invalid("Record belongs to a different archive snapshot")
         return record
 
     def _extract(self, record):
@@ -113,7 +119,11 @@ class OpenListBackendAdapter:
                     record_calls += 1
                     async with asyncio.timeout_at(deadline):
                         record = await self._read(
-                            OpenListRecordRequest(page_id=candidate.source.page_id)
+                            OpenListRecordRequest(
+                                page_id=candidate.source.page_id,
+                                revision_id=candidate.revision_id,
+                                snapshot_id=candidate.snapshot_id,
+                            )
                         )
                     stage = "extraction"
                     extraction = self._extract(record)

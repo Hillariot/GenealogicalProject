@@ -66,10 +66,18 @@ class OpenListReference(Model):
 
 class OpenListHit(Model):
     source: OpenListReference
+    revision_id: PageID | None = None
+    snapshot_id: Label | None = None
     # Plain text, never trusted HTML. A snippet is not an identity decision.
     snippet: str | None = Field(default=None, max_length=10000)
     review_required: Literal[True] = True
     limitations: tuple[Label, ...] = ()
+
+    @model_validator(mode="after")
+    def pinned_snapshot(self):
+        if self.snapshot_id is not None and self.revision_id is None:
+            raise ValueError("An archival hit must pin its revision")
+        return self
 
 
 class OpenListSearchResult(Model):
@@ -96,6 +104,7 @@ class OpenListRecordRequest(Model):
     page_id: PageID | None = None
     revision_id: PageID | None = None
     title: Label | None = None
+    snapshot_id: Label | None = None
 
     @model_validator(mode="after")
     def single_page(self):
@@ -103,6 +112,8 @@ class OpenListRecordRequest(Model):
             raise ValueError("Select exactly one page ID or title")
         if self.title is not None and any(c in self.title for c in "|\x00\r\n"):
             raise ValueError("Expected a single valid page title")
+        if self.snapshot_id is not None and self.revision_id is None:
+            raise ValueError("Select an exact revision for a snapshot read")
         return self
 
 

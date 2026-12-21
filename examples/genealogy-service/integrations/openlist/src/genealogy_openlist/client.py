@@ -354,6 +354,8 @@ class MediaWikiClient:
 
     async def get_record(self, request: OpenListRecordRequest) -> OpenListRecord:
         request = OpenListRecordRequest.model_validate(request.model_dump())
+        if request.snapshot_id is not None:
+            raise failure("unsupported_query", "An archive snapshot cannot be read from MediaWiki")
         return await self._run(lambda: self._get_record(request))
 
     async def get_page(self, *, page_id=None, title=None, revision_id=None) -> OpenListRecord:
