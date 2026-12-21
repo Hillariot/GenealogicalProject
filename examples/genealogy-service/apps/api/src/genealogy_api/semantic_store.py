@@ -2,7 +2,7 @@
 
 import asyncio
 from copy import deepcopy
-from time import monotonic
+from time import monotonic, time
 
 from genealogy_extraction.semantic_queue import endpoint_id
 from genealogy_extraction.semantic_resume import SemanticExhausted
@@ -30,7 +30,14 @@ class SemanticStore:
     def transact(self, action):
         if not self.enabled:
             raise LeaseLost()
-        future = asyncio.run_coroutine_threadsafe(self.execute(action), self.loop)
+        return self._wait(self.execute(action))
+
+    def _wait(self, coroutine):
+        try:
+            future = asyncio.run_coroutine_threadsafe(coroutine, self.loop)
+        except RuntimeError as error:
+            coroutine.close()
+            raise LeaseLost() from error
         try:
             return future.result(timeout=15)
         except (TimeoutError, SQLAlchemyError) as error:
@@ -60,18 +67,42 @@ class SemanticStore:
                 raise LeaseLost()
             return result
 
+    async def _admission(self, session, change):
+        record = await session.get(SemanticAdmission, 1, with_for_update=True)
+        state = deepcopy(record.state)
+        value = change(state)
+        if state != record.state:
+            record.state = state
+        return value
+
+    def release_ticket(self, host, ticket, finish):
+        # A delivery may have ended while HTTP was draining. Release is
+        # fenced by Admission.release's live ticket, independently of job
+        # ownership. Never give this path access to job or unit writes.
+        def guarded(state):
+            slot = state.get("slots", {}).get(host, {})
+            if (
+                host not in self.hosts
+                or not ticket
+                or slot.get("owner") != ticket
+                or slot.get("until", 0) <= time()
+            ):
+                return False
+            return finish({"slots": {host: slot}})
+
+        async def release():
+            async with self.context.results.database.transaction() as session:
+                return await self._admission(session, guarded)
+
+        return self._wait(release())
+
     def update(self, key, change, ttl=0):
         # A Redis flush must never turn an uncertain generation into a free slot.
         if key != "pool" or ttl:
             raise ValueError("Unexpected scheduler key")
 
         async def apply(session, data, now):
-            record = await session.get(SemanticAdmission, 1, with_for_update=True)
-            state = deepcopy(record.state)
-            value = change(state)
-            if state != record.state:
-                record.state = state
-            return value
+            return await self._admission(session, change)
 
         return self.transact(apply)
 
@@ -101,6 +132,15 @@ class SemanticStore:
                     "stalls",
                     "baseline",
                     "checked",
+                    "checked_people",
+                    "checked_claims",
+                    "mass_absent",
+                    "reason_counts",
+                    "mentions",
+                    "final_mentions",
+                    "final_facts",
+                    "final_links",
+                    "restored",
                 ):
                     data.pop(name, None)
                 data["key"] = key
@@ -161,7 +201,11 @@ class SemanticStore:
             admission = await session.get(SemanticAdmission, 1)
             slots = admission.state.get("slots", {})
             data["available"] = sum(
-                not (slot.get("failures") or (slot.get("dirty") and not slot.get("owner")))
+                not (
+                    slot.get("dirty")
+                    or slot.get("owner")
+                    or slot.get("until", 0) > aware(now).timestamp()
+                )
                 for host in self.hosts
                 for slot in [slots.get(host, {})]
             )

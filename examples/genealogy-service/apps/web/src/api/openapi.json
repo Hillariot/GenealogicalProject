@@ -6428,6 +6428,37 @@
         "title": "SearchVariant",
         "type": "object"
       },
+      "SemanticMetrics": {
+        "properties": {
+          "busy_seconds": {
+            "default": 0,
+            "title": "Busy Seconds",
+            "type": "number"
+          },
+          "generation_calls": {
+            "default": 0,
+            "title": "Generation Calls",
+            "type": "integer"
+          },
+          "generation_seconds": {
+            "default": 0,
+            "title": "Generation Seconds",
+            "type": "number"
+          },
+          "retries": {
+            "default": 0,
+            "title": "Retries",
+            "type": "integer"
+          },
+          "wait_seconds": {
+            "default": 0,
+            "title": "Wait Seconds",
+            "type": "number"
+          }
+        },
+        "title": "SemanticMetrics",
+        "type": "object"
+      },
       "SemanticProgress": {
         "properties": {
           "available": {
@@ -6450,6 +6481,16 @@
             "title": "Chars",
             "type": "integer"
           },
+          "checked_claims": {
+            "default": 0,
+            "title": "Checked Claims",
+            "type": "integer"
+          },
+          "checked_people": {
+            "default": 0,
+            "title": "Checked People",
+            "type": "integer"
+          },
           "completed": {
             "default": 0,
             "title": "Completed",
@@ -6470,10 +6511,63 @@
             "title": "Facts",
             "type": "integer"
           },
+          "final_facts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Facts"
+          },
+          "final_links": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Links"
+          },
+          "final_mentions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Mentions"
+          },
           "links": {
             "default": 0,
             "title": "Links",
             "type": "integer"
+          },
+          "mass_absent": {
+            "default": 0,
+            "title": "Mass Absent",
+            "type": "integer"
+          },
+          "mentions": {
+            "default": 0,
+            "title": "Mentions",
+            "type": "integer"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanticMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "phase": {
             "enum": [
@@ -6493,6 +6587,16 @@
             ],
             "title": "Phase",
             "type": "string"
+          },
+          "reason_counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanticReasons"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "restored": {
             "default": 0,
@@ -6524,6 +6628,37 @@
           "phase"
         ],
         "title": "SemanticProgress",
+        "type": "object"
+      },
+      "SemanticReasons": {
+        "properties": {
+          "absent": {
+            "default": 0,
+            "title": "Absent",
+            "type": "integer"
+          },
+          "ambiguous": {
+            "default": 0,
+            "title": "Ambiguous",
+            "type": "integer"
+          },
+          "contradiction": {
+            "default": 0,
+            "title": "Contradiction",
+            "type": "integer"
+          },
+          "identity_absent": {
+            "default": 0,
+            "title": "Identity Absent",
+            "type": "integer"
+          },
+          "identity_ambiguous": {
+            "default": 0,
+            "title": "Identity Ambiguous",
+            "type": "integer"
+          }
+        },
+        "title": "SemanticReasons",
         "type": "object"
       },
       "SessionRead": {

@@ -3335,6 +3335,34 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** SemanticMetrics */
+        SemanticMetrics: {
+            /**
+             * Busy Seconds
+             * @default 0
+             */
+            busy_seconds: number;
+            /**
+             * Generation Calls
+             * @default 0
+             */
+            generation_calls: number;
+            /**
+             * Generation Seconds
+             * @default 0
+             */
+            generation_seconds: number;
+            /**
+             * Retries
+             * @default 0
+             */
+            retries: number;
+            /**
+             * Wait Seconds
+             * @default 0
+             */
+            wait_seconds: number;
+        };
         /** SemanticProgress */
         SemanticProgress: {
             /**
@@ -3358,6 +3386,16 @@ export interface components {
              */
             chars: number;
             /**
+             * Checked Claims
+             * @default 0
+             */
+            checked_claims: number;
+            /**
+             * Checked People
+             * @default 0
+             */
+            checked_people: number;
+            /**
              * Completed
              * @default 0
              */
@@ -3377,16 +3415,34 @@ export interface components {
              * @default 0
              */
             facts: number;
+            /** Final Facts */
+            final_facts?: number | null;
+            /** Final Links */
+            final_links?: number | null;
+            /** Final Mentions */
+            final_mentions?: number | null;
             /**
              * Links
              * @default 0
              */
             links: number;
             /**
+             * Mass Absent
+             * @default 0
+             */
+            mass_absent: number;
+            /**
+             * Mentions
+             * @default 0
+             */
+            mentions: number;
+            metrics?: components["schemas"]["SemanticMetrics"] | null;
+            /**
              * Phase
              * @enum {string}
              */
             phase: "segmentation" | "restoring" | "extraction" | "grounding" | "review" | "identity" | "projection" | "waiting" | "continuation" | "completed" | "partial" | "interrupted" | "cancelled";
+            reason_counts?: components["schemas"]["SemanticReasons"] | null;
             /**
              * Restored
              * @default 0
@@ -3412,6 +3468,34 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /** SemanticReasons */
+        SemanticReasons: {
+            /**
+             * Absent
+             * @default 0
+             */
+            absent: number;
+            /**
+             * Ambiguous
+             * @default 0
+             */
+            ambiguous: number;
+            /**
+             * Contradiction
+             * @default 0
+             */
+            contradiction: number;
+            /**
+             * Identity Absent
+             * @default 0
+             */
+            identity_absent: number;
+            /**
+             * Identity Ambiguous
+             * @default 0
+             */
+            identity_ambiguous: number;
         };
         /** SessionRead */
         SessionRead: {

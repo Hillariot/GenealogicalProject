@@ -106,6 +106,27 @@ it('reports counts without claiming completion when the analysis is partial', ()
           chars: 200,
           covered: 200,
           candidates: 6,
+          checked_people: 6,
+          checked_claims: 17,
+          final_mentions: 4,
+          final_facts: 3,
+          final_links: 2,
+          mentions: 5,
+          mass_absent: 1,
+          reason_counts: {
+            absent: 13,
+            ambiguous: 0,
+            contradiction: 0,
+            identity_absent: 1,
+            identity_ambiguous: 0,
+          },
+          metrics: {
+            generation_calls: 2,
+            generation_seconds: 90,
+            busy_seconds: 94,
+            wait_seconds: 2,
+            retries: 1,
+          },
           links: 2,
           facts: 4,
           restored: 1,
@@ -123,5 +144,9 @@ it('reports counts without claiming completion when the analysis is partial', ()
   expect(progress).toHaveTextContent('Часть сведений требует проверки');
   expect(progress).toHaveTextContent('Проверено фрагментов страницы 2 из 2');
   expect(progress).toHaveTextContent('Покрыто символов 200 из 200');
+  expect(progress).toHaveTextContent('Без доказательств 13');
+  expect(progress).toHaveTextContent('После объединения на странице — упоминаний 4, фактов 3');
+  expect(progress).toHaveTextContent('Проверьте формат записей');
+  expect(progress).toHaveTextContent('Повторных попыток генерации 1');
   expect(progress).not.toHaveTextContent('100%');
 });

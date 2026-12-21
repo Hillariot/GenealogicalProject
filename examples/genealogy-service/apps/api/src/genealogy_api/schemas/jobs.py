@@ -24,6 +24,22 @@ class AttemptRead(BaseModel):
     failure_code: str | None
 
 
+class SemanticMetrics(BaseModel):
+    busy_seconds: float = 0
+    wait_seconds: float = 0
+    generation_seconds: float = 0
+    generation_calls: int = 0
+    retries: int = 0
+
+
+class SemanticReasons(BaseModel):
+    absent: int = 0
+    ambiguous: int = 0
+    contradiction: int = 0
+    identity_absent: int = 0
+    identity_ambiguous: int = 0
+
+
 class SemanticProgress(BaseModel):
     # Explicit allowlist. No source, opaque key, operation id, prompt or endpoint URL.
     phase: Literal[
@@ -46,6 +62,15 @@ class SemanticProgress(BaseModel):
     covered: int = 0
     chars: int = 0
     candidates: int = 0
+    checked_people: int = 0
+    checked_claims: int = 0
+    mass_absent: int = 0
+    mentions: int = 0
+    final_mentions: int | None = None
+    final_facts: int | None = None
+    final_links: int | None = None
+    reason_counts: SemanticReasons | None = None
+    metrics: SemanticMetrics | None = None
     facts: int = 0
     links: int = 0
     available: int = 0

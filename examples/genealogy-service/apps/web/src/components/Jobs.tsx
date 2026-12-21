@@ -90,13 +90,44 @@ function SemanticStatus({ job }: { job: Job }) {
         {p.chars}
       </p>
       <small>
-        Кандидатов {p.candidates} · Подтверждено в окнах до объединения повторов — фактов {p.facts},
-        связей {p.links}
+        Кандидатов в персоны {p.candidates} · Проверено {p.checked_people} · Упоминаний {p.mentions}
       </small>
       <small>
-        Доступно узлов {p.available} · Восстановлено фрагментов {p.restored} · Цикл {p.cycles} ·
-        Прошло {Math.floor(p.seconds)} с
+        Проверено утверждений {p.checked_claims} · Подтверждено в окнах до объединения повторов —
+        фактов {p.facts}, связей {p.links}
       </small>
+      {p.final_mentions != null && (
+        <small>
+          После объединения на странице — упоминаний {p.final_mentions}, фактов {p.final_facts},
+          связей {p.final_links}
+        </small>
+      )}
+      <small>
+        Свободно слотов по журналу {p.available} · Восстановлено фрагментов {p.restored} · Цикл{' '}
+        {p.cycles} · Циклов без прогресса подряд {p.stalls} · Прошло {Math.floor(p.seconds)} с
+      </small>
+      {p.reason_counts && (
+        <small>
+          Без доказательств {p.reason_counts.absent} · Неоднозначно {p.reason_counts.ambiguous} ·
+          Противоречий {p.reason_counts.contradiction} · Не найдено персон{' '}
+          {p.reason_counts.identity_absent} · Неоднозначных персон{' '}
+          {p.reason_counts.identity_ambiguous}
+        </small>
+      )}
+      {p.mass_absent > 0 && (
+        <strong>
+          Фрагментов без подтверждений при 10 и более утверждениях — {p.mass_absent}. Проверьте
+          формат записей.
+        </strong>
+      )}
+      {p.metrics && (
+        <small>
+          За цикл суммарно по узлам · Занято {p.metrics.busy_seconds.toFixed(1)} с · Ожидание заявок{' '}
+          {p.metrics.wait_seconds.toFixed(1)} с · Генераций {p.metrics.generation_calls} за{' '}
+          {p.metrics.generation_seconds.toFixed(1)} с · Повторных попыток генерации{' '}
+          {p.metrics.retries}
+        </small>
+      )}
     </div>
   );
 }

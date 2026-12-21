@@ -686,6 +686,10 @@ def test_semantic_cycle_retains_projection_and_attempt(q, monkeypatch, tmp_path)
         assert "Нестеров" not in str(state) and "progress:" not in str(state)
         assert state["semantic_progress"]["completed"] == index + 1
         assert state["semantic_progress"]["restored"] == index
+        assert state["semantic_progress"]["checked_people"] == index + 1
+        assert state["semantic_progress"]["checked_claims"] == index + 1
+        assert state["semantic_progress"]["metrics"]["generation_calls"] == 1
+        assert state["semantic_progress"]["final_facts"] == (1 if index == 3 else None)
         assert len(calls) == index + 1
         if (
             index == 0
@@ -712,6 +716,36 @@ def test_semantic_cycle_retains_projection_and_attempt(q, monkeypatch, tmp_path)
             assert run(q.service.dispatch_once(q.transport)) == 1
     with q.engine.begin() as c:
         assert not c.scalar(select(func.count()).select_from(SemanticUnit))
+
+
+def test_semantic_late_release_is_ticket_fenced(q):
+    from time import monotonic
+
+    from genealogy_api.semantic_store import SemanticStore
+    from genealogy_extraction.qwen import SemanticPool
+    from genealogy_extraction.semantic_queue import Admission
+
+    create(q)
+    pool = SemanticPool(redis_env="NOT_READ", endpoints=[dict(url="http://local.invalid")])
+
+    async def handler(ctx):
+        store = SemanticStore(ctx, pool, monotonic() + 10)
+        queue = Admission(pool, store, None, lambda: None)
+        host, first = await asyncio.to_thread(queue.acquire, "extract", set(), "first")
+        store.enabled = False
+        with pytest.raises(LeaseLost):
+            await asyncio.to_thread(store.open, "stale")
+        assert await asyncio.to_thread(queue.release, host, first)
+        current = SemanticStore(ctx, pool, monotonic() + 10)
+        new = Admission(pool, current, None, lambda: None)
+        _, second = await asyncio.to_thread(new.acquire, "extract", set(), "second")
+        assert not await asyncio.to_thread(queue.release, host, first)
+        assert (await asyncio.to_thread(new.status))[host]["busy"]
+        assert await asyncio.to_thread(new.release, host, second, True, True)
+        assert (await asyncio.to_thread(new.status))[host]["quarantined"]
+        return await success(ctx)
+
+    assert run(run_delivery(deliveries(q)[0], q.service, handler))
 
 
 def test_semantic_crash_fences_old_owner_and_invalidates_changed_input(q):
