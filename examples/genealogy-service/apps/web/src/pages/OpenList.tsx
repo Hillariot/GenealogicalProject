@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { parseOpenListLookup } from '../api/openlist';
-import type { OpenListQuery, OpenListRecordKey, OpenListRecordLookup } from '../api/openlist';
+import type {
+  OpenListCard,
+  OpenListQuery,
+  OpenListRecordKey,
+  OpenListRecordLookup,
+} from '../api/openlist';
 import { useAuth } from '../auth/AuthProvider';
 import { ErrorBox } from '../components/common';
 import { ExternalRecord, LocalRecord, OpenListRelevance } from '../components/OpenListRecord';
@@ -71,6 +76,9 @@ function Candidates({
                     inspect({
                       page_id: record.source.page_id,
                       revision_id: record.revision_id,
+                      ...(record.provenance_details?.snapshot
+                        ? { snapshot_id: record.provenance_details.snapshot.snapshot_id }
+                        : {}),
                     })
                   }
                 >
@@ -120,16 +128,63 @@ function LocalChoices({ query, choose }: { query: string; choose: (id: string) =
   );
 }
 
+function CurrentRevision({
+  card,
+  inspect,
+}: {
+  card: OpenListCard;
+  inspect: (key: OpenListRecordKey) => void;
+}) {
+  const [run, setRun] = useState(0);
+  const current = useRequest(String(run), (signal) =>
+    run ? api.openListCard({ page_id: card.record.source.page_id }, signal) : Promise.resolve(null),
+  );
+  const live = current.data?.record;
+  const verified = live?.provenance_details?.mode === 'live';
+  const matches =
+    verified &&
+    live.revision_id === card.record.revision_id &&
+    live.content_sha256 === card.record.content_sha256;
+  return (
+    <div className="relation-card">
+      <button type="button" onClick={() => setRun((value) => value + 1)}>
+        Проверить текущую редакцию
+      </button>
+      {run > 0 && current.loading && <p role="status">Проверяем редакцию источника…</p>}
+      {current.error && <ErrorBox message={current.error} retry={current.retry} />}
+      {live && !verified && (
+        <p className="warning">
+          Актуальная редакция источника не подтверждена. Используется архивный снимок.
+        </p>
+      )}
+      {matches && <p role="status">Текущая редакция и SHA-256 совпадают с архивной.</p>}
+      {verified && !matches && (
+        <>
+          <p className="warning">Текущая редакция источника отличается ({live.revision_id}).</p>
+          <button
+            type="button"
+            onClick={() => inspect({ page_id: live.source.page_id, revision_id: live.revision_id })}
+          >
+            Открыть текущую редакцию для сравнения
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Comparison({
   local,
   reference,
   version,
   saved,
+  inspect,
 }: {
   local?: MentionCard;
   reference: OpenListRecordLookup;
   version: number;
   saved: () => void;
+  inspect: (key: OpenListRecordKey) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -151,13 +206,23 @@ function Comparison({
           {loading && <p role="status">Загружаем редакцию карточки…</p>}
           {error && <ErrorBox message={error} retry={retry} />}
           {data && <ExternalRecord card={data} />}
+          {data?.record.provenance_details?.snapshot && (
+            <CurrentRevision card={data} inspect={inspect} />
+          )}
         </article>
       </div>
       {local && data?.classification === 'person' && (
         <ReviewActions
           key={local.mention_id + ':' + data.record.source.page_id + ':' + data.record.revision_id}
           local={local}
-          source={{ page_id: data.record.source.page_id, revision_id: data.record.revision_id }}
+          source={{
+            page_id: data.record.source.page_id,
+            revision_id: data.record.revision_id,
+            ...(data.record.provenance_details?.snapshot
+              ? { snapshot_id: data.record.provenance_details.snapshot.snapshot_id }
+              : {}),
+          }}
+          contentSha256={data.record.content_sha256}
           version={version}
           saved={saved}
         />
@@ -296,6 +361,7 @@ export function OpenListWorkspace() {
           reference={reference}
           version={version}
           saved={() => setVersion((value) => value + 1)}
+          inspect={setReference}
         />
       )}
       {query && <Candidates query={query} run={run} inspect={setReference} />}

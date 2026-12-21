@@ -97,10 +97,19 @@ class OpenListImportService:
         return review, local
 
     async def current_card(self, review):
-        # Request the current revision. Reading the previously approved revision
-        # alone would miss an upstream edit after the identity review.
-        card = await self.load_record(OpenListRecordRequest(page_id=review.external_page_id))
+        # Live decisions require a current-revision check. Archive decisions
+        # pin the immutable snapshot and may be imported as historical evidence.
+        criteria = OpenListRecordRequest(
+            page_id=review.external_page_id,
+            revision_id=review.revision_id if review.snapshot_id else None,
+            snapshot_id=review.snapshot_id,
+        )
+        card = await self.load_record(criteria)
         record = card.record
+        details = record.provenance_details
+        snapshot = details.snapshot if details else None
+        if (snapshot.snapshot_id if snapshot else None) != review.snapshot_id:
+            raise ServiceError(503, "Reviewed Open List source could not be verified")
         if (
             card.classification != "person"
             or record.source.source_id != review.source_id

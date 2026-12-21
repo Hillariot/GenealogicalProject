@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Protocol
 
 from genealogy_openlist.adapter import OpenListBackendAdapter
@@ -9,7 +9,7 @@ from genealogy_openlist.client import MediaWikiClient
 from genealogy_openlist.config import OpenListClientConfig
 from genealogy_openlist.contracts import OpenListAdapterError
 from genealogy_openlist.extraction import OpenListRecordExtractor
-from genealogy_openlist.extraction_profile import ExtractionProfile
+from genealogy_openlist.hybrid import HybridOpenListAdapter
 from genealogy_openlist.person_models import PersonSearchConfig
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
@@ -70,36 +70,42 @@ class ManagedOpenListProvider(BackendOpenListProvider):
 @asynccontextmanager
 async def configure_openlist(
     settings: Settings,
-) -> AsyncIterator[tuple[ManagedOpenListProvider, OpenListBackendAdapter] | None]:
+) -> AsyncIterator[tuple[BackendOpenListProvider, OpenListBackendAdapter] | None]:
     if not settings.openlist_enabled:
         yield None
         return
 
     timeout = settings.openlist_operation_timeout_seconds
-    config = OpenListClientConfig(
-        api_url=settings.openlist_api_url,
-        user_agent=settings.openlist_user_agent,
-        request_timeout_seconds=settings.openlist_request_timeout_seconds,
-        operation_timeout_seconds=timeout,
-        requests_per_second=settings.openlist_requests_per_second,
-        max_retries=settings.openlist_max_retries,
-    )
-    profile = ExtractionProfile()
-    profile.field_aliases.update(
-        {
-            label: "alternative_name"
-            for label in (
-                "другие имена",
-                "варианты имени",
-                "варианты фио",
-                "варианты написания",
+    async with AsyncExitStack() as stack:
+        mode = settings.openlist_source_mode
+        if mode != "local":
+            config = OpenListClientConfig(
+                api_url=settings.openlist_api_url,
+                user_agent=settings.openlist_user_agent,
+                request_timeout_seconds=settings.openlist_request_timeout_seconds,
+                operation_timeout_seconds=timeout,
+                requests_per_second=settings.openlist_requests_per_second,
+                max_retries=settings.openlist_max_retries,
             )
-        }
-    )
-    async with MediaWikiClient(config) as client:
+            remote = await stack.enter_async_context(MediaWikiClient(config))
+        if mode == "remote":
+            provider = remote
+            legacy = ManagedOpenListProvider(remote)
+        else:
+            from genealogy_openlist.local_index import LocalIndex, LocalOpenListAdapter
+
+            local = LocalOpenListAdapter(
+                LocalIndex(
+                    settings.openlist_local_dsn.get_secret_value(),
+                    schema=settings.openlist_local_schema,
+                    timeout_seconds=timeout,
+                )
+            )
+            provider = local if mode == "local" else HybridOpenListAdapter(local, remote)
+            legacy = BackendOpenListProvider(provider)
         adapter = OpenListBackendAdapter(
-            client,
-            extractor=OpenListRecordExtractor(profile=profile),
+            provider,
+            extractor=OpenListRecordExtractor(),
             config=BackendAdapterConfig(
                 max_record_calls=settings.openlist_max_record_calls,
                 operation_timeout_seconds=timeout,
@@ -109,4 +115,4 @@ async def configure_openlist(
                 operation_timeout_seconds=timeout,
             ),
         )
-        yield ManagedOpenListProvider(client), adapter
+        yield legacy, adapter

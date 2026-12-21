@@ -503,6 +503,7 @@ class OpenListReview(Identity, Created, Base):
     source_title: Mapped[str] = mapped_column(Text)
     source_url: Mapped[str] = mapped_column(Text)
     revision_id: Mapped[int] = mapped_column(BigInteger)
+    snapshot_id: Mapped[str | None] = mapped_column(Text)
     content_sha256: Mapped[str] = mapped_column(String(64))
     reviewer_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     reviewer_login: Mapped[str] = mapped_column(Text)

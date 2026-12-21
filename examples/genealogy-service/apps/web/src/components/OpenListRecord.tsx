@@ -206,6 +206,12 @@ export function ExternalRecord({ card, brief = false }: { card: OpenListCard; br
         {' · Редакция '}
         {card.record.revision_id}
       </p>
+      {card.record.provenance_details?.snapshot && (
+        <p className="warning">
+          Архивный снимок от {card.record.provenance_details.snapshot.captured_at.slice(0, 10)}.
+          Данные могут быть устаревшими.
+        </p>
+      )}
       <Facts facts={card.record.assertions} brief={brief} />
       {!brief && (
         <>

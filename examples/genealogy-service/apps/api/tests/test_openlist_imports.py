@@ -48,6 +48,7 @@ def test_migration_upgrades_b052_and_preserves_confirmed_review(empty_store):
             == ScriptDirectory.from_config(cfg).get_current_head()
         )
         assert connection.scalar(text("SELECT status FROM openlist_reviews")) == "confirmed"
+        assert connection.scalar(text("SELECT snapshot_id FROM openlist_reviews")) is None
         assert {
             fk["referred_table"] for fk in inspect(connection).get_foreign_keys("openlist_imports")
         } == {"openlist_reviews", "users"}

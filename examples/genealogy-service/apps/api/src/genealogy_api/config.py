@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     max_concurrent_password_checks: int = Field(default=2, ge=1, le=8)
 
     openlist_enabled: bool = False
+    openlist_source_mode: Literal["remote", "local", "hybrid"] = "remote"
+    openlist_local_dsn: SecretStr | None = None
+    openlist_local_schema: str = Field(
+        default="openlist_index", pattern=r"^openlist_[a-z0-9_]{1,48}$"
+    )
     openlist_api_url: str = "https://ru.openlist.wiki/api.php"
     openlist_user_agent: str | None = None
     openlist_request_timeout_seconds: float = Field(default=8, gt=0, le=300)
@@ -157,8 +162,18 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_openlist_configuration(self):
-        if self.openlist_enabled and not self.openlist_user_agent:
+        if (
+            self.openlist_enabled
+            and self.openlist_source_mode != "local"
+            and not self.openlist_user_agent
+        ):
             raise ValueError("OPENLIST_USER_AGENT is required when Open List is enabled")
+        if (
+            self.openlist_enabled
+            and self.openlist_source_mode != "remote"
+            and not self.openlist_local_dsn
+        ):
+            raise ValueError("OPENLIST_LOCAL_DSN is required for local or hybrid Open List")
         return self
 
     @model_validator(mode="after")

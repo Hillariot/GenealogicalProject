@@ -2517,6 +2517,8 @@ export interface components {
             page_id?: number | null;
             /** Revision Id */
             revision_id?: number | null;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
             /** Title */
             title?: string | null;
         };
@@ -2581,6 +2583,8 @@ export interface components {
             revision_id: number;
             /** Sequence */
             sequence: number;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
             /** Source Id */
             source_id: string;
             /** Source Title */
@@ -2595,6 +2599,8 @@ export interface components {
         };
         /** OpenListReviewRequest */
         OpenListReviewRequest: {
+            /** Content Sha256 */
+            content_sha256?: string | null;
             /** External Page Id */
             external_page_id: number;
             /** Local Record Id */
@@ -2610,6 +2616,8 @@ export interface components {
             request_id: string;
             /** Revision Id */
             revision_id: number;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
             /**
              * Status
              * @enum {string}
@@ -2714,6 +2722,10 @@ export interface components {
              * @constant
              */
             review_required: true;
+            /** Revision Id */
+            revision_id?: number | null;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
             /** Snippet */
             snippet?: string | null;
             source: components["schemas"]["OpenListReference"];

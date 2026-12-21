@@ -15,7 +15,7 @@ from genealogy_api.models import (
 )
 from genealogy_api.services.search_index import SearchIndexService, refresh_page
 from sqlalchemy import func, select, text, update
-from test_database import config
+from test_database import config, head_revision
 from test_database import empty_store as empty_store
 from test_database import store as store
 from test_matches import matching as matching
@@ -54,10 +54,10 @@ def test_upgrade_from_previous_head_preserves_data(empty_store):
         cfg = config()
         cfg.attributes["connection"] = c
         command.upgrade(cfg, "0007_ocr03_page_scope")
-        c.execute(Document.__table__.insert().values(id="keep", kind="other", title="Keep"))
+        c.execute(text("INSERT INTO documents (id,kind,title) VALUES ('keep','other','Keep')"))
         command.upgrade(cfg, "head")
         assert c.scalar(text("SELECT title FROM documents WHERE id='keep'")) == "Keep"
-        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0015_nlp_reuse_scope"
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == head_revision()
         indices = (
             c.execute(
                 text(

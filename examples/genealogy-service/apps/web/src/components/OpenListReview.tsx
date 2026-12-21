@@ -21,11 +21,13 @@ const actions = [
 export function ReviewActions({
   local,
   source,
+  contentSha256,
   version,
   saved,
 }: {
   local: MentionCard;
   source: OpenListRecordKey;
+  contentSha256: string;
   version: number;
   saved: () => void;
 }) {
@@ -46,6 +48,8 @@ export function ReviewActions({
       local_record_id: local.record_id,
       external_page_id: source.page_id,
       revision_id: source.revision_id,
+      snapshot_id: source.snapshot_id ?? null,
+      content_sha256: contentSha256,
       previous_id: latest?.id ?? null,
       status,
     };
@@ -91,6 +95,7 @@ export function ReviewActions({
               !local.record_id ||
               (latest?.status === status &&
                 latest.revision_id === source.revision_id &&
+                (latest.snapshot_id ?? undefined) === source.snapshot_id &&
                 latest.local_record_id === local.record_id)
             }
             onClick={() => void decide(status)}
@@ -103,6 +108,7 @@ export function ReviewActions({
       {notice && <p role="status">Решение сохранено. {notice}.</p>}
       {latest?.status === 'confirmed' &&
         latest.revision_id === source.revision_id &&
+        (latest.snapshot_id ?? undefined) === source.snapshot_id &&
         latest.local_record_id === local.record_id &&
         local.current && <OpenListImportPanel key={latest.id} reviewId={latest.id} />}
     </div>
@@ -145,6 +151,7 @@ export function OpenListHistory({
               inspect({
                 page_id: row.external_page_id,
                 revision_id: row.revision_id,
+                ...(row.snapshot_id ? { snapshot_id: row.snapshot_id } : {}),
               })
             }
           >

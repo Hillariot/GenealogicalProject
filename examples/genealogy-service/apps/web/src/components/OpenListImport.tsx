@@ -53,6 +53,13 @@ function Selection({ plan }: { plan: OpenListImportPreview }) {
         {' · Редакция '}
         {provenance.revision_id}
       </p>
+      {provenance.provenance_details?.snapshot && (
+        <p className="warning">
+          Импортируется проверенная архивная редакция из снимка от{' '}
+          {provenance.provenance_details.snapshot.captured_at.slice(0, 10)}. Данные могут быть
+          устаревшими.
+        </p>
+      )}
       <OpenListAttribution data={provenance} />
       {items.length === 0 ? (
         <p>В редакции нет сведений для импорта.</p>

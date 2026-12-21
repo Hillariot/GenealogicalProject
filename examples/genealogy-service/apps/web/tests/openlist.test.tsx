@@ -238,3 +238,68 @@ it('opens a known title without search and pins the returned revision for compar
   await waitFor(() => expect(save).toHaveBeenCalledOnce());
   expect(save.mock.calls[0][0]).toMatchObject({ external_page_id: 42, revision_id: 7 });
 });
+
+it('retains the archived comparison after checking a different live revision', async () => {
+  const archived: OpenListCard = {
+    ...card,
+    record: {
+      ...card.record,
+      revision_id: 6,
+      provenance_details: {
+        mode: 'snapshot',
+        revision_url: 'https://ru.openlist.wiki/index.php?curid=42&oldid=6',
+        license_status: 'unverified_snapshot',
+        transformations: [],
+        snapshot: {
+          snapshot_id: 'archive-one',
+          captured_at: '2023-03-01T00:00:00Z',
+          archive_sha256: 'a'.repeat(64),
+        },
+      },
+    },
+  };
+  const live: OpenListCard = {
+    ...card,
+    record: {
+      ...card.record,
+      content_sha256: 'b'.repeat(64),
+      provenance_details: {
+        mode: 'live',
+        revision_url: 'https://ru.openlist.wiki/index.php?curid=42&oldid=7',
+        license_status: 'site_text_terms',
+        transformations: [],
+      },
+    },
+  };
+  vi.spyOn(api, 'mention').mockResolvedValue(local);
+  const lookup = vi
+    .spyOn(api, 'openListCard')
+    .mockResolvedValueOnce(archived)
+    .mockResolvedValueOnce(live);
+  vi.spyOn(api, 'openListDecisions').mockResolvedValue({ items: [], has_more: false });
+  const save = vi
+    .spyOn(api, 'decideOpenList')
+    .mockResolvedValue({ status: 'confirmed' } as OpenListDecision);
+  render(
+    <MemoryRouter initialEntries={['/persons/openlist?mention=local-1']}>
+      <OpenListWorkspace />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByLabelText('URL, название или page_id'), { target: { value: '42' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить карточку' }));
+  expect(await screen.findByText(/Архивный снимок от 2023-03-01/)).toBeVisible();
+  expect(lookup).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить текущую редакцию' }));
+  expect(await screen.findByText(/Текущая редакция источника отличается/)).toBeVisible();
+  expect(lookup.mock.calls[1][0]).toEqual({ page_id: 42 });
+  const confirm = screen.getByRole('button', { name: 'Подтвердить совпадение' });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(confirm);
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0][0]).toMatchObject({
+    external_page_id: 42,
+    revision_id: 6,
+    snapshot_id: 'archive-one',
+    content_sha256: archived.record.content_sha256,
+  });
+});

@@ -4174,6 +4174,19 @@
             ],
             "title": "Revision Id"
           },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
           "title": {
             "anyOf": [
               {
@@ -4310,6 +4323,17 @@
             "title": "Sequence",
             "type": "integer"
           },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
           "source_id": {
             "title": "Source Id",
             "type": "string"
@@ -4355,6 +4379,18 @@
       "OpenListReviewRequest": {
         "additionalProperties": false,
         "properties": {
+          "content_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Sha256"
+          },
           "external_page_id": {
             "exclusiveMinimum": 0.0,
             "maximum": 9007199254740991.0,
@@ -4395,6 +4431,19 @@
             "maximum": 9007199254740991.0,
             "title": "Revision Id",
             "type": "integer"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
           },
           "status": {
             "enum": [
@@ -4670,6 +4719,31 @@
             "default": true,
             "title": "Review Required",
             "type": "boolean"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
           },
           "snippet": {
             "anyOf": [

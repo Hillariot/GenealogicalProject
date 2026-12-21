@@ -4,7 +4,7 @@ import pytest
 from alembic import command
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
-from test_database import config
+from test_database import config, head_revision
 from test_database import empty_store as empty_store
 
 
@@ -77,10 +77,7 @@ def test_upgrade_retains_shared_documents_jobs_attempts_and_indexes(empty_store)
             "ix_documents_owner_created",
             "ix_documents_visibility_created",
         } <= indexes
-        assert (
-            connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0015_nlp_reuse_scope"
-        )
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == head_revision()
         if engine.dialect.name == "sqlite":
             assert connection.exec_driver_sql("PRAGMA foreign_key_check").all() == []
 

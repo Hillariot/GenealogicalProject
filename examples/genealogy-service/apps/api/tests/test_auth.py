@@ -8,6 +8,7 @@ from genealogy_api.models import AuthSession, User
 from genealogy_api.services.auth import digest
 from sqlalchemy import func, select, text, update
 from test_database import empty_store as empty_store
+from test_database import head_revision
 from test_database import store as store
 from test_uploads import api as api
 from test_uploads import upload
@@ -245,7 +246,7 @@ def test_migration_from_0003_preserves_existing_users_and_results(empty_store):
         assert c.scalar(select(ArtifactPayload.payload)) == {"retained": "unchanged"}
         assert c.scalar(select(ArtifactVersion.id)) == "legacy-result"
         assert c.scalar(select(func.count()).select_from(AuthSession)) == 0
-        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0015_nlp_reuse_scope"
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == head_revision()
 
 
 def test_database_errors_are_safe_and_unknown_paths_are_not_logged(api, monkeypatch, caplog):

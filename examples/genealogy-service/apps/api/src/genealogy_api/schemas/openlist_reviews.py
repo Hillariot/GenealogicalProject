@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ReviewStatus = Literal["confirmed", "rejected", "undecided"]
 LocalID = Annotated[str, Field(min_length=1, max_length=200)]
@@ -17,7 +17,15 @@ class OpenListReviewRequest(BaseModel):
     local_record_id: LocalID
     external_page_id: ExternalID
     revision_id: ExternalID
+    snapshot_id: Annotated[str, Field(min_length=1, max_length=512)] | None = None
+    content_sha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")] | None = None
     status: ReviewStatus
+
+    @model_validator(mode="after")
+    def archived_review(self):
+        if self.snapshot_id is not None and self.content_sha256 is None:
+            raise ValueError("An archived decision must pin the reviewed content SHA-256")
+        return self
 
 
 class OpenListReviewRead(BaseModel):
@@ -31,6 +39,7 @@ class OpenListReviewRead(BaseModel):
     source_title: str
     source_url: str
     revision_id: int
+    snapshot_id: str | None = None
     content_sha256: str
     reviewer_id: str
     reviewer_login: str

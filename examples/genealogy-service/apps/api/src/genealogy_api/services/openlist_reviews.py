@@ -50,6 +50,7 @@ class OpenListReviewService:
             row.local_record_id,
             row.external_page_id,
             row.revision_id,
+            row.snapshot_id,
             row.status,
             row.previous_id,
         ) != (
@@ -57,10 +58,13 @@ class OpenListReviewService:
             body.local_record_id,
             body.external_page_id,
             body.revision_id,
+            body.snapshot_id,
             body.status,
             str(body.previous_id) if body.previous_id else None,
         ):
             raise ServiceError(409, "Decision request ID is already in use")
+        if body.content_sha256 is not None and row.content_sha256 != body.content_sha256:
+            raise ServiceError(409, "Decision request has different source content")
         return OpenListReviewRead.model_validate(row)
 
     async def decide(
@@ -78,20 +82,31 @@ class OpenListReviewService:
             if local.id != body.local_record_id:
                 raise ServiceError(409, "Local mention has changed; reopen the comparison")
             known = await session.scalar(
-                pair.where(OpenListReview.revision_id == body.revision_id)
+                pair.where(
+                    OpenListReview.revision_id == body.revision_id,
+                    OpenListReview.snapshot_id == body.snapshot_id,
+                )
                 .order_by(OpenListReview.sequence.desc())
                 .limit(1)
             )
         # Never hold local DB locks during an external HTTP read.
         if known is None:
             card = await load_record(
-                OpenListRecordRequest(page_id=body.external_page_id, revision_id=body.revision_id)
+                OpenListRecordRequest(
+                    page_id=body.external_page_id,
+                    revision_id=body.revision_id,
+                    snapshot_id=body.snapshot_id,
+                )
             )
             if card.classification != "person":
                 raise ServiceError(
                     422, "Open List revision does not describe an identifiable subject"
                 )
             record = card.record
+            details = record.provenance_details
+            snapshot = details.snapshot if details else None
+            if (snapshot.snapshot_id if snapshot else None) != body.snapshot_id:
+                raise ServiceError(409, "Source mode changed; review the exact archived snapshot")
             source = {
                 "source_id": record.source.source_id,
                 "source_title": record.source.title,
@@ -103,6 +118,8 @@ class OpenListReviewService:
                 name: getattr(known, name)
                 for name in ("source_id", "source_title", "source_url", "content_sha256")
             }
+        if body.content_sha256 is not None and source["content_sha256"] != body.content_sha256:
+            raise ServiceError(409, "Open List content changed; reopen the comparison")
 
         try:
             async with self.database.transaction() as session:
@@ -134,6 +151,7 @@ class OpenListReviewService:
                     document_id=local.document_id,
                     external_page_id=body.external_page_id,
                     revision_id=body.revision_id,
+                    snapshot_id=body.snapshot_id,
                     reviewer_id=reviewer.id,
                     reviewer_login=reviewer.login,
                     status=body.status,

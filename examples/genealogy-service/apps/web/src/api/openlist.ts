@@ -10,10 +10,10 @@ export type OpenListDecisionRequest = Schemas['OpenListReviewRequest'];
 export type OpenListImportPreview = Schemas['OpenListImportPreview'];
 export type OpenListImportConfirm = Schemas['OpenListImportConfirm'];
 export type OpenListImportRead = Schemas['OpenListImportRead'];
-export type OpenListRecordKey = { page_id: number; revision_id: number };
+export type OpenListRecordKey = { page_id: number; revision_id: number; snapshot_id?: string };
 export type OpenListRecordLookup = (
   { page_id: number; title?: never } | { title: string; page_id?: never }
-) & { revision_id?: number };
+) & { revision_id?: number; snapshot_id?: string };
 
 function lookupId(value: string): number {
   const identifier = Number(value);

@@ -13,6 +13,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from genealogy_api.config import Settings
 from genealogy_api.database import Database
 from genealogy_api.models import (
@@ -39,6 +40,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def config():
     return Config(str(ROOT / "alembic.ini"))
+
+
+def head_revision():
+    return ScriptDirectory.from_config(config()).get_current_head()
 
 
 def migrate(engine):
@@ -463,10 +468,7 @@ def test_migration_empty_upgrade_repeat_and_metadata(empty_store):
         )
     migrate(engine)
     with engine.connect() as connection:
-        assert (
-            connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0017_semantic_units"
-        )
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == head_revision()
         assert (
             connection.scalar(text("SELECT title FROM documents WHERE id='preserved'")) == "Retain"
         )
