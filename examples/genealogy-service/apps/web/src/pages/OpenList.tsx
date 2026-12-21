@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
-import type { OpenListQuery, OpenListRecordKey } from '../api/openlist';
+import { parseOpenListLookup } from '../api/openlist';
+import type { OpenListQuery, OpenListRecordKey, OpenListRecordLookup } from '../api/openlist';
 import { useAuth } from '../auth/AuthProvider';
 import { ErrorBox } from '../components/common';
 import { ExternalRecord, LocalRecord, OpenListRelevance } from '../components/OpenListRecord';
@@ -123,7 +124,7 @@ function Comparison({
   saved,
 }: {
   local?: MentionCard;
-  reference: OpenListRecordKey;
+  reference: OpenListRecordLookup;
   version: number;
   saved: () => void;
 }) {
@@ -151,9 +152,9 @@ function Comparison({
       </div>
       {local && data?.classification === 'person' && (
         <ReviewActions
-          key={local.mention_id + ':' + reference.revision_id}
+          key={local.mention_id + ':' + data.record.source.page_id + ':' + data.record.revision_id}
           local={local}
-          source={reference}
+          source={{ page_id: data.record.source.page_id, revision_id: data.record.revision_id }}
           version={version}
           saved={saved}
         />
@@ -171,7 +172,9 @@ export function OpenListWorkspace() {
   const [query, setQuery] = useState<OpenListQuery>();
   const [run, setRun] = useState(0);
   const [choice, setChoice] = useState('');
-  const [reference, setReference] = useState<OpenListRecordKey>();
+  const [reference, setReference] = useState<OpenListRecordLookup>();
+  const [lookupError, setLookupError] = useState('');
+  const [recordRun, setRecordRun] = useState(0);
   const [version, setVersion] = useState(0);
 
   function choose(id: string) {
@@ -184,6 +187,51 @@ export function OpenListWorkspace() {
         ← Генеалогический поиск
       </Link>
       <h1>Открытый список</h1>
+      <section className="panel relation-card">
+        <h2>Открыть известную карточку</h2>
+        <p>
+          <a
+            href="https://ru.openlist.wiki/Special:OlSearch?olsearch-advform=1"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Расширенный поиск на официальном сайте
+          </a>
+        </p>
+        <form
+          className="relation-filters"
+          aria-label="Открыть карточку"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            try {
+              setReference(
+                parseOpenListLookup(
+                  String(values.get('record') || ''),
+                  String(values.get('revision') || ''),
+                ),
+              );
+              setLookupError('');
+              setRecordRun((value) => value + 1);
+            } catch (error) {
+              setLookupError(error instanceof Error ? error.message : 'Некорректная ссылка.');
+            }
+          }}
+        >
+          <label>
+            URL, название или page_id
+            <input name="record" required maxLength={2048} />
+          </label>
+          <label>
+            ID редакции (необязательно)
+            <input name="revision" inputMode="numeric" maxLength={16} />
+          </label>
+          <button type="submit" className="primary">
+            Загрузить карточку
+          </button>
+        </form>
+        {lookupError && <p role="alert">{lookupError}</p>}
+      </section>
       <form
         className="panel relation-filters"
         aria-label="Поиск в «Открытом списке»"
@@ -240,7 +288,7 @@ export function OpenListWorkspace() {
       </section>
       {reference && (
         <Comparison
-          key={reference.page_id + ':' + reference.revision_id}
+          key={JSON.stringify(reference) + ':' + recordRun}
           local={local.data ?? undefined}
           reference={reference}
           version={version}

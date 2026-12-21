@@ -3,10 +3,43 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '../src/api/client';
 import type { OpenListCard, OpenListDecision, OpenListSearch } from '../src/api/openlist';
+import { parseOpenListLookup } from '../src/api/openlist';
 import type { MentionCard } from '../src/api/types';
 import { OpenListWorkspace } from '../src/pages/OpenList';
 
 afterEach(() => vi.restoreAllMocks());
+
+it.each([
+  ['https://ru.openlist.wiki/Иванов_Иван', '', { title: 'Иванов Иван' }],
+  [
+    'https://ru.openlist.wiki/index.php?title=Иванов_Иван&oldid=7',
+    '',
+    { title: 'Иванов Иван', revision_id: 7 },
+  ],
+  ['https://ru.openlist.wiki/?curid=42&oldid=7', '', { page_id: 42, revision_id: 7 }],
+  ['42', '7', { page_id: 42, revision_id: 7 }],
+  ['Иванов Иван', '', { title: 'Иванов Иван' }],
+])('normalizes known card %s', (value, revision, expected) => {
+  expect(parseOpenListLookup(value, revision)).toEqual(expected);
+});
+
+it.each([
+  'http://ru.openlist.wiki/Name',
+  'https://ru.openlist.wiki.evil.invalid/Name',
+  'https://user@ru.openlist.wiki/Name',
+  'https://@ru.openlist.wiki/Name',
+  'https://ru.openlist.wiki:444/Name',
+  'https://ru.openlist.wiki/Special:OlSearch',
+  'https://ru.openlist.wiki/Служебная:OlSearch',
+  'https://ru.openlist.wiki/api.php',
+  'https://ru.openlist.wiki/?oldid=7',
+  'https://ru.openlist.wiki/?curid=42&curid=43',
+  'https://ru.openlist.wiki/Name?title=Other',
+  'https://ru.openlist.wiki/Name?action=edit',
+  'https://ru.openlist.wiki/%FF',
+])('rejects unsafe or ambiguous lookup %s', (value) => {
+  expect(() => parseOpenListLookup(value)).toThrow();
+});
 
 const card: OpenListCard = {
   fields: [],
@@ -177,4 +210,31 @@ it('opens the exact external revision, compares it with the local mention and sa
   expect(history.mock.calls.some(([mention, , page]) => mention === 'local-1' && page === 42)).toBe(
     true,
   );
+});
+
+it('opens a known title without search and pins the returned revision for comparison', async () => {
+  vi.spyOn(api, 'mention').mockResolvedValue(local);
+  const search = vi.spyOn(api, 'openListSearch');
+  const source = vi.spyOn(api, 'openListCard').mockResolvedValue(card);
+  vi.spyOn(api, 'openListDecisions').mockResolvedValue({ items: [], has_more: false });
+  const save = vi
+    .spyOn(api, 'decideOpenList')
+    .mockResolvedValue({ status: 'confirmed' } as OpenListDecision);
+  render(
+    <MemoryRouter initialEntries={['/persons/openlist?mention=local-1']}>
+      <OpenListWorkspace />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByLabelText('URL, название или page_id'), {
+    target: { value: 'https://ru.openlist.wiki/Иванов_Иван' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить карточку' }));
+  expect(await screen.findByText('Иван Иванов из метрической книги')).toBeVisible();
+  expect(source.mock.calls[0][0]).toEqual({ title: 'Иванов Иван' });
+  expect(search).not.toHaveBeenCalled();
+  const confirm = await screen.findByRole('button', { name: 'Подтвердить совпадение' });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(confirm);
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0][0]).toMatchObject({ external_page_id: 42, revision_id: 7 });
 });

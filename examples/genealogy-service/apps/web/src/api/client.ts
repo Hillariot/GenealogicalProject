@@ -10,7 +10,7 @@ import type {
   OpenListImportPreview,
   OpenListImportRead,
   OpenListQuery,
-  OpenListRecordKey,
+  OpenListRecordLookup,
   OpenListSearch,
 } from './openlist';
 import type {
@@ -348,7 +348,7 @@ export class ApiClient {
       body: JSON.stringify(body),
     });
   }
-  openListCard(key: OpenListRecordKey, signal?: AbortSignal) {
+  openListCard(key: OpenListRecordLookup, signal?: AbortSignal) {
     return this.request<OpenListCard>('/openlist/records', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
