@@ -9,8 +9,9 @@ import { PersonPicker } from '../persons/PersonPicker';
 import { CatalogueEmpty } from '../persons/CatalogueEmpty';
 import { personName, factValues, basicInfo } from '../persons/catalogue';
 import { useRequest } from '../persons/useRequest';
-import { loadTreeSnapshot } from '../tree/load';
-import { buildGraph, graphWindow, statusLabels, typeLabels } from '../tree/graph';
+import { fold, openBranches, reveal, scope, type Mode, type Direction } from '../tree/view';
+import { overviewSnapshot, loadTreeSnapshot } from '../tree/load';
+import { buildGraph, statusLabels, typeLabels } from '../tree/graph';
 import { participantLabel } from '../relationships/presentation';
 import { TreeCanvas } from '../tree/TreeCanvas';
 
@@ -18,7 +19,14 @@ export function TreePage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const documentId = params.get('document_id') || '';
-  const participantId = params.get('participant_id') || '';
+  const [mode, setMode] = useState<Mode>('family');
+  const overview = mode === 'overview';
+  const [up, setUp] = useState(0),
+    [down, setDown] = useState(0);
+  const [folds, setFolds] = useState(() => openBranches());
+  const [cancelled, setCancelled] = useState(false);
+  const participantId = overview ? '' : params.get('participant_id') || '';
+  const root = participantId ? 'n:' + participantId : '';
   const [reload, setReload] = useState(0);
   const [cleared, setCleared] = useState(false);
   const [proposed, setProposed] = useState(true);
@@ -29,9 +37,9 @@ export function TreePage() {
   const [search, setSearch] = useState('');
   const [edgeId, setEdgeId] = useState<string | null>(null);
   const first = useRequest(
-    JSON.stringify([participantId, documentId, cleared, reload]),
+    JSON.stringify([participantId, documentId, cleared, reload, overview]),
     (signal) =>
-      participantId || cleared
+      participantId || cleared || overview
         ? Promise.resolve(null)
         : documentId
           ? api.personCatalogue(
@@ -51,22 +59,37 @@ export function TreePage() {
     person.data || (knownChoice?.mention_id === participantId ? knownChoice : null);
   useEffect(() => {
     const candidate = first.data?.items.find((row) => !!row.mention_id?.trim());
-    if (!participantId && !cleared && candidate) {
+    if (!overview && !participantId && !cleared && candidate) {
       const next = new URLSearchParams(params);
       next.set('participant_id', candidate.mention_id);
       setParams(next, { replace: true });
     }
-  }, [first.data, participantId, cleared, params, setParams]);
+  }, [first.data, participantId, cleared, params, setParams, overview]);
   useEffect(() => {
     setSelected(participantId ? 'n:' + participantId : null);
     setEdgeId(null);
     setSearch('');
     setFocusRequest(0);
-  }, [participantId]);
+    setFolds(openBranches(root));
+    setCancelled(false);
+  }, [participantId, documentId, overview]);
   const tree = useRequest(
-    JSON.stringify([participantId, documentId, reload, person.data?.mention_id]),
+    JSON.stringify([
+      participantId,
+      documentId,
+      reload,
+      person.data?.mention_id,
+      overview,
+      cancelled,
+    ]),
     (signal) =>
-      person.data ? loadTreeSnapshot(documentId, signal, participantId) : Promise.resolve(null),
+      cancelled
+        ? Promise.resolve(null)
+        : overview
+          ? overviewSnapshot(documentId, signal)
+          : person.data
+            ? loadTreeSnapshot(documentId, signal, participantId)
+            : Promise.resolve(null),
   );
   const selectedId = selected?.startsWith('n:') ? selected.slice(2) : '';
   const detail = useRequest(JSON.stringify([selectedId, participantId, reload]), (signal) =>
@@ -74,16 +97,26 @@ export function TreePage() {
       ? api.mention(selectedId, signal)
       : Promise.resolve(null),
   );
-  const unnamed = [
-    ...new Set(
-      (tree.data?.rows || []).flatMap((row) => [
-        ...(participantLabel(row, 'source') === 'Имя не указано' ? [row.source_endpoint] : []),
-        ...(participantLabel(row, 'target') === 'Имя не указано' ? [row.target_endpoint] : []),
-      ]),
-    ),
-  ]
-    .filter((id) => id?.trim() && id !== participantId)
-    .sort();
+  const unnamed = useMemo(
+    () =>
+      overview
+        ? []
+        : [
+            ...new Set(
+              (tree.data?.rows || []).flatMap((row) => [
+                ...(participantLabel(row, 'source') === 'Имя не указано'
+                  ? [row.source_endpoint]
+                  : []),
+                ...(participantLabel(row, 'target') === 'Имя не указано'
+                  ? [row.target_endpoint]
+                  : []),
+              ]),
+            ),
+          ]
+            .filter((id) => id?.trim() && id !== participantId)
+            .sort(),
+    [tree.data, overview, participantId],
+  );
   const names = useRequest(JSON.stringify([unnamed, reload]), async (signal) => {
     const people: MentionCard[] = [];
     let failed = false;
@@ -107,13 +140,66 @@ export function TreePage() {
         lowConfidence: low,
         threshold: tree.data?.publicationThreshold,
         center: person.data || undefined,
-        detail: detail.data || undefined,
-        people: names.data?.people,
+        overview,
+        people: tree.data?.people || names.data?.people,
       }),
-    [tree.data, proposed, rejected, low, person.data, detail.data, names.data],
+    [tree.data, proposed, rejected, low, person.data, overview, names.data],
   );
-  const visible = useMemo(() => graphWindow(graph, selected), [graph, selected]);
-  const selection = graph.nodes.find((node) => node.id === selected);
+  const scoped = useMemo(() => scope(graph, root, mode, up, down), [graph, root, mode, up, down]);
+  const visible = useMemo(() => fold(scoped, folds), [scoped, folds]);
+  const index = useMemo(
+    () => new Map(graph.nodes.map((node, i) => [node.id, { node, number: i + 1 }])),
+    [graph],
+  );
+  const found = useMemo(() => {
+    const ids = new Set(
+      (tree.data?.rows ?? [])
+        .flatMap((r) => [r.source_endpoint, r.target_endpoint])
+        .filter((id) => id?.trim()),
+    );
+    for (const n of graph.nodes) if (n.endpoint) ids.add(n.endpoint);
+    return ids.size;
+  }, [tree.data, graph]);
+  const shown = visible.nodes.filter((n) => !n.missing).length;
+  const original = selected ? index.get(selected)?.node : undefined;
+  const selection =
+    original && detail.data && detail.data.mention_id === original.endpoint
+      ? {
+          ...original,
+          label: personName(detail.data),
+          dates: factValues(detail.data, ['birth_date', 'death_date']),
+          places: factValues(detail.data, ['birth_place', 'residence', 'occupation', 'estate']),
+          summary: factValues(detail.data, [
+            'birth_date',
+            'death_date',
+            'birth_place',
+            'residence',
+          ]),
+        }
+      : original;
+  function toggle(dir: Direction) {
+    if (!selected) return;
+    if (folds.solo) {
+      const next = openBranches(selected);
+      next[dir === 'up' ? 'down' : 'up'].add(selected);
+      setFolds(next);
+      return;
+    }
+    const set = new Set(folds[dir]);
+    if (set.has(selected)) set.delete(selected);
+    else set.add(selected);
+    setFolds({ ...folds, anchor: selected, solo: undefined, [dir]: set });
+  }
+  function changeMode(next: Mode) {
+    if (!overview && next !== 'overview' && root && root !== selected)
+      setFocusRequest((n) => n + 1);
+    setMode(next);
+    setFolds(openBranches(root));
+    setSelected(root || null);
+    setEdgeId(null);
+    setCancelled(false);
+  }
+
   const selectedPerson = selectedId === participantId ? person.data : detail.data;
   const matches = graph.nodes.filter((node) =>
     (node.label + ' ' + (node.summary || ''))
@@ -130,6 +216,8 @@ export function TreePage() {
     new URLSearchParams({ ...(participantId ? { participant_id: participantId } : {}) }) +
     '#manual-relationship';
   function choose(value: MentionCard | null) {
+    if (overview) setMode('family');
+    setCancelled(false);
     setCleared(!value);
     const next = new URLSearchParams(params);
     if (value) next.set('participant_id', value.mention_id);
@@ -137,15 +225,18 @@ export function TreePage() {
     if (value && documentId && value.document_id !== documentId) next.delete('document_id');
     setParams(next);
   }
-  function select(id: string) {
+  function select(id: string, focus = true) {
+    if (!scoped.nodes.some((n) => n.id === id)) changeMode('family');
+    else if (!visible.nodes.some((n) => n.id === id)) setFolds(reveal(scoped, folds, id));
     setSelected(id);
     setEdgeId(null);
-    setFocusRequest((value) => value + 1);
+    if (focus) setFocusRequest((value) => value + 1);
   }
   function refresh() {
+    setCancelled(false);
     setReload((value) => value + 1);
   }
-  const busy = first.loading || person.loading || (!!person.data && tree.loading);
+  const busy = first.loading || person.loading || ((overview || !!person.data) && tree.loading);
   return (
     <>
       <header className="page-heading">
@@ -176,6 +267,59 @@ export function TreePage() {
             }}
           />
         )}
+        <div className="tree-modes">
+          <label>
+            Показать
+            <select value={mode} onChange={(e) => changeMode(e.target.value as Mode)}>
+              <option value="family">Вся связанная семья</option>
+              <option value="up">Только предки</option>
+              <option value="down">Только потомки</option>
+              <option value="both">Предки и потомки</option>
+              <option value="overview">Обзор всех записей</option>
+            </select>
+          </label>
+          {(mode === 'up' || mode === 'both') && (
+            <label>
+              Поколений предков
+              <input
+                type="number"
+                min={0}
+                value={up || ''}
+                placeholder="Все"
+                onChange={(e) => {
+                  setUp(Math.max(0, Math.floor(+e.target.value)));
+                  changeMode(mode);
+                }}
+              />
+            </label>
+          )}
+          {(mode === 'down' || mode === 'both') && (
+            <label>
+              Поколений потомков
+              <input
+                type="number"
+                min={0}
+                value={down || ''}
+                placeholder="Все"
+                onChange={(e) => {
+                  setDown(Math.max(0, Math.floor(+e.target.value)));
+                  changeMode(mode);
+                }}
+              />
+            </label>
+          )}
+          <button
+            onClick={() => {
+              setUp(0);
+              setDown(0);
+              changeMode(overview || !root ? 'overview' : 'family');
+              setProposed(true);
+              setLow(true);
+            }}
+          >
+            Без ограничения глубины
+          </button>
+        </div>
         <details className="tree-options">
           <summary>Дополнительные параметры</summary>
           <label className="checkbox-row">
@@ -221,11 +365,18 @@ export function TreePage() {
         <span className="tree-key proposed">Предположение — пунктир</span>
         <span className="tree-key rejected">Отклонено — точки</span>
         <span>
-          «!» — противоречия или замечания к структуре; подпись указывает устаревшие сведения.
-          Стрелка ведёт от родителя к ребёнку.
+          Фиолетовые линии соединяют супругов. Синие рамки отмечают предков, зелёные — потомков. «!»
+          — противоречия или замечания к структуре; подпись указывает устаревшие сведения. Стрелка
+          ведёт от родителя к ребёнку.
         </span>
       </div>
       {busy && <p role="status">Загружаем дерево…</p>}
+      {busy && tree.loading && (overview || person.data) && (
+        <button onClick={() => setCancelled(true)}>Отменить загрузку</button>
+      )}
+      {cancelled && (
+        <p role="status">Загрузка остановлена. Нажмите «Обновить дерево», чтобы повторить.</p>
+      )}
       {first.error && <ErrorBox message={first.error} retry={first.retry} />}
       {person.error && (
         <>
@@ -244,7 +395,7 @@ export function TreePage() {
         </p>
       )}
       {tree.error && <ErrorBox message={tree.error} retry={tree.retry} />}
-      {!participantId && first.data?.total === 0 && documentId && (
+      {!overview && !participantId && first.data?.total === 0 && documentId && (
         <div className="panel relation-card">
           <h2>По этому документу доступные записи о людях не найдены</h2>
           <p>
@@ -254,7 +405,7 @@ export function TreePage() {
           <Link to="/persons">Открыть каталог персон</Link>
         </div>
       )}
-      {!participantId && first.data?.total === 0 && !documentId && (
+      {!overview && !participantId && first.data?.total === 0 && !documentId && (
         <CatalogueEmpty
           filtered={false}
           offset={0}
@@ -264,24 +415,27 @@ export function TreePage() {
           refresh={refresh}
         />
       )}
-      {!participantId && cleared && (
+      {!overview && !participantId && cleared && (
         <p role="status">Выберите человека из списка, чтобы построить дерево.</p>
       )}
-      {person.data && tree.data && (
+      {(person.data || overview) && tree.data && (
         <>
-          <h2 className="tree-title">Дерево: {personName(person.data)}</h2>
+          <h2 className="tree-title">
+            {person.data ? 'Дерево: ' + personName(person.data) : 'Обзор всех записей'}
+          </h2>
           <p role="status">
-            Людей: {graph.nodes.length}; связей: {graph.edges.length}.{' '}
+            Найдено людей: {found} · Показано: {shown} · Скрыто: {found - shown} · Связей:{' '}
+            {visible.edges.length} из {tree.data.rows.length}.
             {tree.data.rows.length > graph.edges.length &&
-              `Скрыто настройками: ${tree.data.rows.length - graph.edges.length}.`}
-            {graph.nodes.length > visible.nodes.length &&
-              ` В видимой области: ${visible.nodes.length} людей и ${visible.edges.length} связей. Остальные сохранены: выберите человека в списке, чтобы увидеть его окружение.`}
+              ' Часть связей скрыта дополнительными параметрами.'}
+            {scoped.nodes.length < graph.nodes.length &&
+              ' Включено ограничение по поколению или направлению.'}
+            {(folds.solo || folds.up.size > 0 || folds.down.size > 0) && ' Есть свёрнутые ветви.'}
           </p>
-          {graph.nodes.length > 40 && (
+          {graph.nodes.length > 40 && !overview && (
             <p className="muted">
-              Большое дерево открыто у центральной персоны. Для общего обзора нажмите «Вписать
-              дерево»; при мелком масштабе подписи скрываются. Найти человека и перейти к его связям
-              можно в списке.
+              Большое дерево открыто у центральной персоны. Нажмите «Вписать дерево» для обзора или
+              найдите запись по имени.
             </p>
           )}
           {!!graph.conflicts && (
@@ -296,7 +450,10 @@ export function TreePage() {
               узлами.
             </p>
           )}
-          {!graph.edges.length && (
+          {overview && !graph.edges.length && (
+            <p>В обзоре нет видимых связей. Проверьте дополнительные параметры.</p>
+          )}
+          {!overview && !graph.edges.length && (
             <div className="panel relation-card">
               <h2>
                 {tree.data.rows.length
@@ -324,9 +481,12 @@ export function TreePage() {
             <TreeCanvas
               graph={visible}
               selected={selection?.id || null}
-              central={'n:' + participantId}
+              central={root}
+              detail={selection}
+              folds={folds}
+              edgeId={edgeId}
               focusRequest={focusRequest}
-              onSelect={select}
+              onSelect={(id) => select(id, false)}
               onEdge={setEdgeId}
             />
             <aside className="panel tree-selection" aria-label="Участники дерева">
@@ -343,6 +503,7 @@ export function TreePage() {
               <label>
                 Выбрать участника
                 <select
+                  aria-label="Выбрать участника"
                   size={7}
                   value={selection?.id || ''}
                   onChange={(event) => select(event.target.value)}
@@ -355,7 +516,7 @@ export function TreePage() {
                       {node.label}
                       {node.central ? ' · в центре дерева' : ''}
                       {node.summary ? ' · ' + node.summary : ''} · запись{' '}
-                      {graph.nodes.indexOf(node) + 1}
+                      {index.get(node.id)!.number}
                     </option>
                   ))}
                 </select>
@@ -366,6 +527,31 @@ export function TreePage() {
                   через выбор над деревом.
                 </p>
               )}
+              <div className="relation-actions">
+                {selected && selection && (
+                  <>
+                    {(['up', 'down'] as const).map((dir) => (
+                      <button
+                        key={dir}
+                        disabled={
+                          !folds[dir].has(selected) &&
+                          !incident.some(
+                            (e) => e.directed && (dir === 'up' ? e.target : e.source) === selected,
+                          )
+                        }
+                        onClick={() => toggle(dir)}
+                      >
+                        {folds.solo || folds[dir].has(selected) ? 'Развернуть' : 'Свернуть'}{' '}
+                        {dir === 'up' ? 'предков' : 'потомков'}
+                      </button>
+                    ))}
+                    <button onClick={() => setFolds({ ...openBranches(selected), solo: selected })}>
+                      Свернуть всё
+                    </button>
+                  </>
+                )}
+                <button onClick={() => setFolds(openBranches(root))}>Развернуть всё</button>
+              </div>
               {selection && (
                 <section aria-label="Выбранный участник">
                   <h3>{selection.label}</h3>
@@ -396,6 +582,11 @@ export function TreePage() {
                     <button onClick={() => setFocusRequest((value) => value + 1)}>
                       Центрировать на участнике
                     </button>
+                    {selectedPerson?.document_id && (
+                      <Link to={'/documents/' + encodeURIComponent(selectedPerson.document_id)}>
+                        К документу
+                      </Link>
+                    )}
                     {selection.endpoint && (
                       <Link to={'/mentions/' + encodeURIComponent(selection.endpoint)}>
                         Открыть карточку
@@ -424,10 +615,8 @@ export function TreePage() {
                           }
                         >
                           {
-                            graph.nodes.find(
-                              (node) =>
-                                node.id === (edge.source === selected ? edge.target : edge.source),
-                            )?.label
+                            index.get(edge.source === selected ? edge.target : edge.source)?.node
+                              .label
                           }
                         </button>
                       </li>
@@ -437,6 +626,10 @@ export function TreePage() {
               )}
               {selectedEdge && relation && (
                 <section className="tree-edge-detail" aria-label="Выбранная связь">
+                  <p>
+                    {index.get(selectedEdge.source)?.node.label} {selectedEdge.directed ? '→' : '↔'}{' '}
+                    {index.get(selectedEdge.target)?.node.label}
+                  </p>
                   <h3>{typeLabels[selectedEdge.type] || selectedEdge.type}</h3>
                   <p>{statusLabels[selectedEdge.status]}</p>
                   {selectedEdge.contradictory && <p className="warning">Есть противоречия</p>}

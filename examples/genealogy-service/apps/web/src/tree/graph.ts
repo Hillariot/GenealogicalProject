@@ -1,3 +1,4 @@
+import { layout, type Point } from './layout';
 import type { Relation } from '../api/types';
 
 import type { MentionCard } from '../api/types';
@@ -16,6 +17,8 @@ export type TreeNode = {
   label: string;
   missing: boolean;
   summary?: string;
+  dates?: string;
+  places?: string;
   central?: boolean;
   x: number;
   y: number;
@@ -32,6 +35,7 @@ export type TreeEdge = {
   directed: boolean;
   conflict: boolean;
   contradictory: boolean;
+  path?: Point[];
   confidence: number | null;
 };
 export type TreeGraph = {
@@ -48,13 +52,14 @@ export type TreeOptions = {
   center?: MentionCard;
   detail?: MentionCard;
   people?: MentionCard[];
+  overview?: boolean;
 };
 // This is a display projection only. Identity, direction and parallel hypotheses are preserved.
 export function buildGraph(rows: Relation[], options: TreeOptions): TreeGraph {
   const nodes = new Map<string, TreeNode>();
   const edges: TreeEdge[] = [];
   const seen = new Set<string>();
-  for (const row of rows) {
+  for (const row of [...rows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
     if (
       seen.has(row.id) ||
       (row.status === 'proposed' &&
@@ -104,11 +109,17 @@ export function buildGraph(rows: Relation[], options: TreeOptions): TreeGraph {
     });
   }
 
-  for (const person of [...(options.people || []), options.center, options.detail]) {
+  for (const person of [
+    ...[...(options.people || [])].sort((a, b) =>
+      a.mention_id < b.mention_id ? -1 : a.mention_id > b.mention_id ? 1 : 0,
+    ),
+    options.center,
+    options.detail,
+  ]) {
     if (!person) continue;
     const id = 'n:' + person.mention_id;
     let node = nodes.get(id);
-    if (!node && person === options.center) {
+    if (!node && (options.overview || person === options.center)) {
       node = {
         id,
         endpoint: person.mention_id,
@@ -122,6 +133,8 @@ export function buildGraph(rows: Relation[], options: TreeOptions): TreeGraph {
     }
     if (node) {
       node.label = personName(person);
+      node.dates = factValues(person, ['birth_date', 'death_date']);
+      node.places = factValues(person, ['birth_place', 'residence', 'occupation', 'estate']);
       node.summary = factValues(person, ['birth_date', 'death_date', 'birth_place', 'residence']);
       node.central = person.mention_id === options.center?.mention_id;
     }
@@ -209,62 +222,8 @@ export function buildGraph(rows: Relation[], options: TreeOptions): TreeGraph {
       levels[next] = Math.max(levels[next], levels[queue[cursor]] + 1);
       if (--indegree[next] === 0) queue.push(next);
     }
-  const groups = new Map<string, TreeNode[]>();
-  for (const node of nodes.values()) {
-    const group = root(node.id);
-    node.level = levels[component.get(group)!];
-    const members = groups.get(group) || [];
-    members.push(node);
-    groups.set(group, members);
-  }
-  const columns = new Map<number, number>();
-  for (const members of groups.values()) {
-    for (const node of members) {
-      const column = columns.get(node.level) || 0;
-      node.x = column * 220;
-      node.y = node.level * 210;
-      columns.set(node.level, column + 1);
-    }
-  }
-  for (const node of nodes.values()) node.x -= ((columns.get(node.level) || 1) - 1) * 110;
-  // Place each family above its children, working from leaves toward ancestors.
-  // Minimum spacing keeps unrelated people distinct without long diagonal fans.
-  const children = new Map<string, TreeNode[]>();
-  for (const edge of edges) {
-    const parent = nodes.get(edge.source)!,
-      child = nodes.get(edge.target)!;
-    if (!edge.directed || edge.status === 'rejected' || child.level <= parent.level) continue;
-    const group = root(parent.id);
-    const list = children.get(group) || [];
-    list.push(child);
-    children.set(group, list);
-  }
-  const bands = new Map<number, { members: TreeNode[]; children: TreeNode[] }[]>();
-  for (const [id, members] of groups) {
-    const band = bands.get(members[0].level) || [];
-    band.push({ members, children: children.get(id) || [] });
-    bands.set(members[0].level, band);
-  }
-  for (const level of [...bands.keys()].sort((a, b) => b - a)) {
-    const families = bands
-      .get(level)!
-      .map((group) => {
-        const anchors = group.children.length ? group.children : group.members;
-        return {
-          ...group,
-          center: anchors.reduce((sum, node) => sum + node.x, 0) / anchors.length,
-        };
-      })
-      .sort((a, b) => a.center - b.center);
-    let end = -Infinity;
-    for (const family of families) {
-      const left = Math.max(end + 220, family.center - (family.members.length - 1) * 110);
-      family.members.forEach((node, index) => {
-        node.x = left + index * 220;
-      });
-      end = left + (family.members.length - 1) * 220;
-    }
-  }
+  for (const node of nodes.values()) node.level = levels[component.get(root(node.id))!];
+  layout(nodes, edges);
   for (const edge of edges)
     edge.conflict =
       edge.directed &&

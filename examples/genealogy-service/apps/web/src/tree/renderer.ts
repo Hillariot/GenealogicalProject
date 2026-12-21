@@ -118,16 +118,14 @@ export function createTreeRenderer(
   const cy = cytoscape({
     container,
     elements: [],
-    style: treeStyle,
+    headless: true,
+    styleEnabled: false,
     layout: { name: 'preset' },
-    minZoom: 0.002,
+    minZoom: 0.00005,
     maxZoom: 3,
     boxSelectionEnabled: false,
     autoungrabify: true,
     selectionType: 'single',
-    hideEdgesOnViewport: false,
-    textureOnViewport: true,
-    pixelRatio: 1,
   });
   cy.on('tap', 'node', (event) => select(event.target.id()));
   cy.on('tap', 'edge', (event) => selectEdge(event.target.data('relationId')));

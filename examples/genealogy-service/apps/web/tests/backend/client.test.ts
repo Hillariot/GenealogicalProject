@@ -176,7 +176,14 @@ it('uses real FastAPI/OpenAPI, both roles, multipart upload, catalogue, page add
   expect((await viewer.job(queued.id)).pipeline_status).toBe('incomplete_module_c');
   const bad = payload();
   bad.set('file', new File(['not an image'], 'bad.pdf', { type: 'application/pdf' }));
-  await expect(researcher.upload(bad)).rejects.toMatchObject({ status: 415 });
+  // PDFs are supported now. Distinguish invalid PDF content from an unsupported format.
+  await expect(researcher.upload(bad)).rejects.toMatchObject({ status: 422 });
+  const unsupported = payload();
+  unsupported.set(
+    'file',
+    new File(['not an image'], 'bad.bin', { type: 'application/octet-stream' }),
+  );
+  await expect(researcher.upload(unsupported)).rejects.toMatchObject({ status: 415 });
   await viewer.logout();
   await expect(viewer.me()).rejects.toMatchObject({ status: 401 });
 });

@@ -339,3 +339,31 @@ it('keeps the selected occurrence visible while its refresh is pending and the p
   expect(router.state.location.search).toBe('?participant_id=m2');
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
 });
+
+it('keeps the selected viewport during folds, reveals search hits and restores a hidden root', async () => {
+  vi.mocked(api.relationships).mockResolvedValue(
+    page([
+      relation('r1', 'm1', 'm2', { status: 'confirmed' }),
+      relation('r2', 'm2', 'm3', { status: 'confirmed' }),
+    ]),
+  );
+  mount('/tree?participant_id=m1');
+  await ready();
+  const cy = captured.engine!;
+  cy.zoom(0.74);
+  cy.pan({ x: 57, y: 82 });
+  fireEvent.click(screen.getByRole('button', { name: 'Свернуть потомков' }));
+  expect(cy.nodes()).toHaveLength(1);
+  expect(cy.zoom()).toBeCloseTo(0.74);
+  expect(cy.pan()).toEqual({ x: 57, y: 82 });
+  fireEvent.change(screen.getByLabelText('Выбрать участника'), { target: { value: 'n:m3' } });
+  expect(cy.nodes()).toHaveLength(3);
+  expect(cy.zoom()).toBe(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Свернуть всё' }));
+  expect(cy.nodes()).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'К центральной персоне' }));
+  expect(cy.nodes()).toHaveLength(3);
+  expect(cy.getElementById('n:m1').selected()).toBe(true);
+  expect(cy.getElementById('n:m1').renderedPosition()).toEqual({ x: 0.5, y: 0.5 });
+  expect(api.relationships).toHaveBeenCalledTimes(1);
+});

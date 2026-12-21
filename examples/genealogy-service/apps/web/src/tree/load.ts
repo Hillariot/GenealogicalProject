@@ -1,7 +1,11 @@
 import { api, ApiError } from '../api/client';
-import type { Relation } from '../api/types';
+import type { MentionCard, Relation } from '../api/types';
 
-export type TreeSnapshot = { rows: Relation[]; publicationThreshold: number };
+export type TreeSnapshot = {
+  people?: MentionCard[];
+  rows: Relation[];
+  publicationThreshold: number;
+};
 // Existing read APIs only: retain weak, rejected and stale edges for optional display.
 async function loadCatalogue(
   documentId: string,
@@ -41,6 +45,7 @@ async function loadCatalogue(
     threshold = page.publication_threshold;
     if (
       page.offset !== offset ||
+      offset + page.items.length > page.total ||
       page.total < 0 ||
       page.total > 1000 ||
       (!page.items.length && offset < page.total)
@@ -93,9 +98,17 @@ export async function loadTreeSnapshot(
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 422 || !participantId) throw error;
   }
-  // Existing participant filter bypasses the global read cap. Bound concurrent reads;
+  return loadParticipants(documentId, signal, [participantId]);
+}
+
+async function loadParticipants(
+  documentId: string,
+  signal: AbortSignal,
+  starts: string[],
+): Promise<TreeSnapshot> {
+  // Every participant query retains the same permissions, document and page checks.
   // retain all parallel hypotheses and marriages, with explicit errors instead of truncation.
-  const pending = [participantId],
+  const pending = [...new Set(starts)],
     seen = new Set(pending),
     rows = new Map<string, Relation>();
   let threshold: number | undefined;
@@ -128,10 +141,10 @@ export async function loadTreeSnapshot(
         for (const id of [row.source_endpoint, row.target_endpoint])
           if (id?.trim() && !seen.has(id)) {
             seen.add(id);
-            if (seen.size > 1000)
+            if (seen.size > 5000)
               throw new ApiError(
                 422,
-                'В связанном дереве более 1000 человек. Ограничьте его документом.',
+                'В связанном дереве более 5000 человек. Ограничьте его документом.',
               );
             pending.push(id);
           }
@@ -147,4 +160,47 @@ export async function loadTree(
   participantId = '',
 ): Promise<Relation[]> {
   return (await loadTreeSnapshot(documentId, signal, participantId)).rows;
+}
+
+// The same scoped catalogue also includes occurrences without relationships.
+export async function overviewSnapshot(
+  documentId: string,
+  signal: AbortSignal,
+): Promise<TreeSnapshot> {
+  const people = new Map<string, MentionCard>();
+  let total: number | undefined;
+  do {
+    signal.throwIfAborted();
+    const query = new URLSearchParams({ limit: '100', offset: String(people.size) });
+    if (documentId) query.set('document_id', documentId);
+    const page = await api.personCatalogue(query, signal);
+    if (page.total > 5000)
+      throw new ApiError(
+        422,
+        'В каталоге ' +
+          page.total +
+          ' записей. Для обзора доступно до 5000. Выберите документ или человека.',
+      );
+    if (
+      (total !== undefined && total !== page.total) ||
+      page.offset !== people.size ||
+      people.size + page.items.length > page.total ||
+      (!page.items.length && people.size < page.total)
+    )
+      throw new ApiError(409, 'Каталог изменился. Обновите дерево.');
+    total = page.total;
+    for (const person of page.items) {
+      if (people.has(person.mention_id))
+        throw new ApiError(409, 'Страницы каталога пересекаются. Обновите дерево.');
+      people.set(person.mention_id, person);
+    }
+  } while (people.size < total);
+  let snapshot: TreeSnapshot;
+  try {
+    snapshot = await loadCatalogue(documentId, signal);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 422 || !people.size) throw error;
+    snapshot = await loadParticipants(documentId, signal, [...people.keys()]);
+  }
+  return { ...snapshot, people: [...people.values()] };
 }

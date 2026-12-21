@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Core } from 'cytoscape';
-import type { TreeGraph } from './graph';
+import { fit, mountPlot, zoomAt } from './paint';
+import type { Folds } from './view';
+import type { TreeGraph, TreeNode } from './graph';
 import { createTreeRenderer, graphElements } from './renderer';
 
 export function TreeCanvas({
@@ -8,6 +10,9 @@ export function TreeCanvas({
   selected,
   central,
   focusRequest,
+  folds,
+  detail,
+  edgeId,
   onSelect,
   onEdge,
 }: {
@@ -15,14 +20,21 @@ export function TreeCanvas({
   selected: string | null;
   central: string;
   focusRequest: number;
+  folds?: Folds;
+  detail?: TreeNode;
+  edgeId?: string | null;
   onSelect: (id: string) => void;
   onEdge: (id: string) => void;
 }) {
+  const mini = useRef<HTMLCanvasElement>(null);
+  const plot = useRef<ReturnType<typeof mountPlot> | null>(null);
+  const home = useRef<{ zoom: number; pan: { x: number; y: number } } | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const engine = useRef<Core | null>(null);
   const callbacks = useRef({ onSelect, onEdge });
   const [error, setError] = useState('');
   const initialized = useRef(false);
+  const pendingCenter = useRef(false);
   useEffect(() => {
     callbacks.current = { onSelect, onEdge };
   }, [onSelect, onEdge]);
@@ -35,6 +47,7 @@ export function TreeCanvas({
         (id) => callbacks.current.onEdge(id),
       );
       engine.current = cy;
+      if (cy.container()) plot.current = mountPlot(cy, container.current!, mini.current!);
       if (typeof ResizeObserver !== 'undefined') {
         let previous = { width: cy.width(), height: cy.height() };
         observer = new ResizeObserver(() => {
@@ -55,6 +68,8 @@ export function TreeCanvas({
     }
     return () => {
       observer?.disconnect();
+      plot.current?.destroy();
+      plot.current = null;
       engine.current?.destroy();
       engine.current = null;
       initialized.current = false;
@@ -62,49 +77,63 @@ export function TreeCanvas({
   }, []);
   useEffect(() => {
     initialized.current = false;
+    pendingCenter.current = false;
   }, [central]);
   useEffect(() => {
     const cy = engine.current;
     if (!cy) return;
     // Keep the viewport during display filters and name enrichment; a new tree fits once.
     cy.batch(() => {
-      cy.elements().remove();
-      cy.add(graphElements(graph));
+      const keep = new Set([...graph.nodes, ...graph.edges].map((e) => e.id));
+      cy.elements()
+        .filter((e) => !keep.has(e.id()))
+        .remove();
+      cy.add(graphElements(graph).filter((e) => !cy.hasElementWithId(e.data.id)));
+      for (const node of graph.nodes) {
+        const element = cy.getElementById(node.id);
+        if (element.position('x') !== node.x || element.position('y') !== node.y)
+          element.position({ x: node.x, y: node.y });
+      }
     });
+    if (pendingCenter.current && cy.hasElementWithId(central)) {
+      pendingCenter.current = false;
+      center(central);
+    }
     if (!initialized.current && graph.nodes.length) {
       if (graph.nodes.length > 40 && cy.getElementById(central).length) {
-        cy.zoom(1);
-        cy.center(cy.getElementById(central));
-      } else cy.fit(undefined, 35);
+        center(central);
+      } else fit(cy, graph);
+      home.current = { pan: { ...cy.pan() }, zoom: cy.zoom() };
       initialized.current = true;
     }
   }, [graph, central]);
   useEffect(() => {
     const cy = engine.current;
     if (!cy) return;
-    cy.elements().removeClass('tree-muted');
+    plot.current?.update(graph, selected, folds, detail, edgeId);
     cy.nodes().unselect();
     if (selected) {
       const node = cy.getElementById(selected);
       node.select();
     }
-  }, [graph, selected]);
+  }, [graph, selected, folds, detail, edgeId]);
   useEffect(() => {
     const cy = engine.current;
     if (!cy || !selected || !focusRequest) return;
     const node = cy.getElementById(selected);
     if (node.length) {
-      cy.zoom(1);
-      cy.center(node);
+      center(selected);
     }
   }, [focusRequest]);
   function zoom(factor: number) {
     const cy = engine.current;
-    if (cy)
-      cy.zoom({
-        level: Math.max(cy.minZoom(), Math.min(cy.maxZoom(), cy.zoom() * factor)),
-        renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
-      });
+    if (cy) zoomAt(cy, { x: cy.width() / 2, y: cy.height() / 2 }, factor);
+  }
+  function center(id: string) {
+    const cy = engine.current;
+    if (!cy || !cy.hasElementWithId(id)) return;
+    const p = cy.getElementById(id).position();
+    cy.viewport({ zoom: 1, pan: { x: cy.width() / 2 - p.x, y: cy.height() / 2 - p.y } });
   }
   return (
     <section className="tree-stage" aria-label="Графическое дерево">
@@ -115,14 +144,44 @@ export function TreeCanvas({
         <button onClick={() => zoom(1 / 1.4)} aria-label="Уменьшить дерево">
           −
         </button>
-        <button onClick={() => engine.current?.fit(undefined, 35)}>Вписать дерево</button>
+        <button onClick={() => engine.current && fit(engine.current, graph)}>Вписать дерево</button>
         <button
           onClick={() => {
             const cy = engine.current;
+            if (cy) zoom(1 / cy.zoom());
+          }}
+        >
+          100%
+        </button>
+        <button
+          onClick={() => {
+            if (home.current) engine.current?.viewport(home.current);
+          }}
+        >
+          К началу
+        </button>
+        <button
+          onClick={async () => {
+            try {
+              if (document.fullscreenElement) await document.exitFullscreen();
+              else
+                await (container.current!.closest('.tree-layout') ??
+                  container.current!.closest('.tree-stage'))!.requestFullscreen();
+            } catch {
+              setError('Полноэкранный режим недоступен в этом браузере.');
+            }
+          }}
+        >
+          Во весь экран
+        </button>
+        <button
+          disabled={!central}
+          onClick={() => {
+            const cy = engine.current;
             if (cy) {
+              pendingCenter.current = !cy.hasElementWithId(central);
               onSelect(central);
-              cy.zoom(1);
-              cy.center(cy.getElementById(central));
+              if (!pendingCenter.current) center(central);
             }
           }}
         >
@@ -153,37 +212,46 @@ export function TreeCanvas({
           ↑
         </button>
       </div>
-      <div
-        ref={container}
-        tabIndex={0}
-        onKeyDown={(event) => {
-          const cy = engine.current;
-          if (!cy) return;
-          const delta: Record<string, { x: number; y: number }> = {
-            ArrowRight: { x: 100, y: 0 },
-            ArrowLeft: { x: -100, y: 0 },
-            ArrowDown: { x: 0, y: 100 },
-            ArrowUp: { x: 0, y: -100 },
-          };
-          if (delta[event.key]) {
-            event.preventDefault();
-            cy.panBy(delta[event.key]);
-          } else if (event.key === '+' || event.key === '=') {
-            event.preventDefault();
-            zoom(1.4);
-          } else if (event.key === '-') {
-            event.preventDefault();
-            zoom(1 / 1.4);
-          } else if (event.key === 'Home') {
-            event.preventDefault();
-            cy.fit(undefined, 35);
-          }
-        }}
-        className="tree-canvas"
-        role="img"
-        aria-label={`Генеалогический граф: ${graph.nodes.length} участников, ${graph.edges.length} связей`}
-        aria-describedby="tree-help"
-      />
+      <div className="tree-plot">
+        <div
+          ref={container}
+          tabIndex={0}
+          onKeyDown={(event) => {
+            const cy = engine.current;
+            if (!cy) return;
+            const delta: Record<string, { x: number; y: number }> = {
+              ArrowRight: { x: 100, y: 0 },
+              ArrowLeft: { x: -100, y: 0 },
+              ArrowDown: { x: 0, y: 100 },
+              ArrowUp: { x: 0, y: -100 },
+            };
+            if (delta[event.key]) {
+              event.preventDefault();
+              cy.panBy(delta[event.key]);
+            } else if (event.key === '+' || event.key === '=') {
+              event.preventDefault();
+              zoom(1.4);
+            } else if (event.key === '-') {
+              event.preventDefault();
+              zoom(1 / 1.4);
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              fit(cy, graph);
+            }
+          }}
+          className="tree-canvas"
+          role="img"
+          aria-label={`Генеалогический граф: ${graph.nodes.length} участников, ${graph.edges.length} связей`}
+          aria-describedby="tree-help"
+        />
+        <canvas
+          className="tree-mini"
+          ref={mini}
+          width={280}
+          height={156}
+          aria-label="Мини-карта дерева"
+        />
+      </div>
       {error && <p role="alert">{error}</p>}
       <p id="tree-help" className="muted">
         Клавиатура: стрелки — перемещение, +/− — масштаб, Home — вписать дерево. Колесо мыши или

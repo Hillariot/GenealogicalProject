@@ -24,6 +24,8 @@ const env = {
   PYTHONPATH: [
     resolve(web, '../api/src'),
     resolve(web, '../../services/genealogy/src'),
+    resolve(web, '../../services/search/src'),
+    resolve(web, '../../integrations/openlist/src'),
     resolve(web, '../../services/extraction/src'),
     resolve(web, '../../services/recognition/src'),
     process.env.PYTHONPATH,
@@ -53,7 +55,7 @@ function runFixture(...args) {
     timeout: 90000,
     encoding: 'utf8',
   });
-  assert.equal(result.status, 0, 'Disposable fixture operation failed');
+  assert.equal(result.status, 0, 'Disposable fixture operation failed ' + result.stderr);
 }
 async function available(url) {
   for (let n = 0; n < 300; n++) {
@@ -68,6 +70,10 @@ try {
   const origin = await new Promise((done, reject) => {
     const timeout = setTimeout(() => reject(new Error('API fixture startup failed')), 90000);
     api.on('error', reject);
+    api.once('exit', () => {
+      clearTimeout(timeout);
+      reject(new Error('Fixture stopped'));
+    });
     createInterface({ input: api.stdout }).on('line', (line) => {
       try {
         const value = JSON.parse(line);
@@ -126,7 +132,7 @@ try {
   async function login(target, role = 'researcher') {
     await target.getByLabel('Логин').fill('web-test-' + role);
     await target.getByLabel('Пароль').fill(password);
-    await target.getByRole('button', { name: 'Войти в пространство →' }).click();
+    await target.getByRole('button', { name: 'Войти в пространство' }).click();
     await target.getByRole('heading', { name: 'Архив документов' }).waitFor();
   }
 
@@ -160,11 +166,69 @@ try {
   await page.getByRole('link', { name: /Генеалогическое дерево/ }).click();
   await page.getByRole('img', { name: /Генеалогический граф/ }).waitFor();
 
-  const person = await page.getByLabel('Относительно кого построить дерево').inputValue();
+  const person = await page
+    .getByLabel('Относительно кого построить дерево', { exact: true })
+    .inputValue();
   assert(person, 'An accessible occurrence must be selected automatically');
   await page.getByRole('button', { name: 'Увеличить дерево' }).click();
   await page.getByRole('button', { name: 'К центральной персоне' }).click();
   assert((await page.locator('.tree-canvas canvas').count()) > 0);
+  const modes = page.locator('.tree-modes select');
+  const graph = page.getByRole('img', { name: /Генеалогический граф/ });
+  for (const mode of ['up', 'down', 'both', 'family', 'overview']) {
+    await modes.selectOption(mode);
+    await graph.waitFor();
+  }
+  await page.getByRole('button', { name: 'Без ограничения глубины' }).click();
+  await page.locator('.tree-mini').click();
+  await page.getByRole('button', { name: 'Во весь экран' }).click();
+  await page.waitForFunction(() => !!document.fullscreenElement);
+  await page.getByRole('button', { name: 'Во весь экран' }).click();
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await modes.selectOption('family');
+  await graph.waitFor();
+  const picker = page.getByLabel('Относительно кого построить дерево', { exact: true });
+  const alternate = await picker
+    .locator('option')
+    .evaluateAll((options) => options.find((o) => o.value && !o.selected)?.value);
+  assert(alternate);
+  await picker.selectOption(alternate);
+  await graph.waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('participant_id'), alternate);
+  await picker.selectOption(person);
+  await graph.waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('participant_id'), person);
+  const plot = page.locator('.tree-canvas canvas');
+  await plot.scrollIntoViewIfNeeded();
+  const box = await plot.boundingBox();
+  const pixels = () => plot.evaluate((canvas) => canvas.toDataURL());
+  const before = await pixels();
+  await page.mouse.move(box.x + 80, box.y + 55);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 148, box.y + 100, { steps: 5 });
+  await page.mouse.up();
+  await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+  const dragged = await pixels();
+  assert(dragged !== before);
+  await page.mouse.wheel(0, -130);
+  await page.evaluate(
+    () =>
+      new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))),
+      ),
+  );
+  assert((await pixels()) !== dragged);
+  checks.push('root change, drag and mouse wheel change the painted canvas');
+  await page.getByRole('button', { name: 'Свернуть всё' }).click();
+  await page.getByRole('img', { name: /1 участников, 0 связей/ }).waitFor();
+  await page.getByRole('button', { name: 'Развернуть всё' }).click();
+  await page.getByRole('link', { name: 'К документу', exact: true }).click();
+  await page.getByRole('heading', { name: 'A-03.3 проверка дерева' }).waitFor();
+  await page.goBack();
+  await graph.waitFor();
+  checks.push('modes, overview, fit, minimap, fullscreen, collapse all, expand all, document');
   await page.getByRole('link', { name: 'Открыть карточку' }).click();
   await page.getByRole('heading', { name: 'Упоминание в документе', exact: true }).waitFor();
   checks.push('real FastAPI, automatic occurrence choice, canvas and existing person card');
@@ -177,7 +241,10 @@ try {
     .waitFor();
   await page.getByRole('button', { name: 'Обновить дерево', exact: true }).click();
   await page.getByRole('img', { name: /Генеалогический граф/ }).waitFor();
-  assert.equal(await page.getByLabel('Относительно кого построить дерево').inputValue(), person);
+  assert.equal(
+    await page.getByLabel('Относительно кого построить дерево', { exact: true }).inputValue(),
+    person,
+  );
   checks.push('authoritative review status and preserved selection after refresh');
 
   await page.goto(base + '/documents/new');
@@ -199,19 +266,21 @@ try {
   await page.goto(base + '/tree?' + new URLSearchParams({ document_id: largeDocument }));
   await page.getByLabel('Поиск по имени или фамилии', { exact: true }).fill('Тестов');
   await page
-    .getByLabel('Относительно кого построить дерево')
+    .getByLabel('Относительно кого построить дерево', { exact: true })
     .locator('option')
     .filter({ hasText: 'Тестов' })
     .first()
     .waitFor({ state: 'attached' });
   const largeChoice = await page
-    .getByLabel('Относительно кого построить дерево')
+    .getByLabel('Относительно кого построить дерево', { exact: true })
     .locator('option')
     .filter({ hasText: 'Тестов' })
     .first()
     .getAttribute('value');
   const started = Date.now();
-  await page.getByLabel('Относительно кого построить дерево').selectOption(largeChoice);
+  await page
+    .getByLabel('Относительно кого построить дерево', { exact: true })
+    .selectOption(largeChoice);
   await page
     .getByRole('img', { name: 'Генеалогический граф: 1000 участников, 999 связей', exact: true })
     .waitFor({ timeout: 120000 });
@@ -221,6 +290,18 @@ try {
     1001,
   );
   await page.getByLabel('Выбрать участника', { exact: true }).selectOption({ index: 601 });
+  const list = page.getByLabel('Выбрать участника', { exact: true });
+  const choice = await list.inputValue();
+  const name = (await list.locator('option:checked').innerText()).split(' · ')[0];
+  await page.getByRole('button', { name: 'Свернуть всё' }).click();
+  await page.getByRole('img', { name: /1 участников, 0 связей/ }).waitFor();
+  await page.getByLabel('Найти в этом дереве').fill('Тестов');
+  await list.selectOption({ index: 1 });
+  await page.getByLabel('Найти в этом дереве').fill(name);
+  await list.selectOption(choice);
+  assert.equal(await list.inputValue(), choice);
+  await page.getByRole('img', { name: /1000 участников, 999 связей/ }).waitFor();
+  await page.getByLabel('Найти в этом дереве').fill('');
   await page.getByRole('button', { name: 'Центрировать на участнике', exact: true }).click();
   await page.getByRole('button', { name: 'Переместить дерево влево', exact: true }).click();
   const out = resolve(
@@ -237,6 +318,8 @@ try {
     await page.getByRole('img', { name: /Генеалогический граф/ }).press('Home');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const name = 'tree-1000-' + width + '.png';
+    await page.locator('.tree-canvas').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('.tree-canvas canvas')?.width > 1);
     await page.screenshot({ path: resolve(out, name) });
     screenshots.push(name);
   }

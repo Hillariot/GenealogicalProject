@@ -355,7 +355,7 @@ it('restores a cookie session, follows the OCR arrow, cancels and confirms delet
     }),
   );
   await screen.findByRole('heading', { name: 'FIX-02 временный документ' });
-  await screen.findByText('Для этой страницы пока нет OCR');
+  await screen.findByText('Для этой страницы пока нет распознанного текста');
   await userEvent.click(screen.getByRole('link', { name: '← В каталог' }));
   await userEvent.click(
     await screen.findByRole('button', { name: 'Удалить: FIX-02 временный документ' }),
