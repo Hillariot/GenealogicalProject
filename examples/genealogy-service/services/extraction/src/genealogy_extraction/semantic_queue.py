@@ -144,7 +144,16 @@ class Admission:
                 for key, other in queue.items()
             ):
                 continue
-            choices.append((host in avoid, slot.get("last", 0), host))
+            # After backoff a single ordinary request probes the half-open host.
+            choices.append(
+                (
+                    host in avoid,
+                    not bool(slot.get("failures")),
+                    slot.get("cost", 0),
+                    slot.get("last", 0),
+                    host,
+                )
+            )
         if not choices:
             return None
         *_, host = min(choices)
@@ -155,6 +164,7 @@ class Admission:
             owner=ticket,
             until=now + max(10, 4 * self.profiles[host].timeout_seconds),
             dirty=True,
+            probing=probe,
             last=now,
         )
         if operation and not probe:
@@ -231,16 +241,34 @@ class Admission:
 
         self.store.update("pool", renew)
 
-    def release(self, host, ticket, failed=False, uncertain=False):
+    def release(self, host, ticket, failed=False, uncertain=False, *, verified=True):
         def finish(state):
             slot = state.get("slots", {}).get(host, {})
             if slot.get("owner") == ticket and slot["until"] > time.time():
                 if not uncertain:
                     slot.pop("operation", None)
+                delay = 0
+                if failed:
+                    failures = slot.get("failures", 0) + 1
+                    slot["failures"] = failures
+                    delay = max(
+                        self.config.cooldown_seconds,
+                        min(
+                            self.config.max_backoff_seconds,
+                            self.config.cooldown_seconds * 2 ** min(16, failures - 1),
+                        ),
+                    )
+                    slot["opens"] = slot.get("opens", 0) + 1
+                elif verified and not slot.get("probing"):
+                    if slot.get("failures"):
+                        slot["recoveries"] = slot.get("recoveries", 0) + 1
+                    slot["failures"] = 0
+                    sample = max(0, time.time() - slot["last"])
+                    slot["cost"] = 0.75 * slot.get("cost", sample) + 0.25 * sample
                 slot.update(
                     owner=None,
                     dirty=uncertain,
-                    until=time.time() + self.config.cooldown_seconds if failed else 0,
+                    until=time.time() + delay if delay else 0,
                 )
 
                 return True
@@ -253,6 +281,13 @@ class Admission:
             now = time.time()
             return {
                 host: dict(
+                    failures=slot.get("failures", 0),
+                    opens=slot.get("opens", 0),
+                    recoveries=slot.get("recoveries", 0),
+                    half_open=int(
+                        bool(slot.get("failures"))
+                        and (bool(slot.get("owner")) or slot.get("until", 0) <= now)
+                    ),
                     busy=int(bool(slot.get("owner")) and slot["until"] > now),
                     quarantined=int(bool(slot.get("dirty")) and not slot.get("owner")),
                     cooling=int(not slot.get("owner") and slot.get("until", 0) > now),

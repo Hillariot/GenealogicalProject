@@ -4,6 +4,7 @@ import json
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from time import perf_counter, sleep
@@ -96,6 +97,12 @@ class SemanticPool(BaseModel):
     retries: int = Field(default=1, ge=0, le=3)
     cooldown_seconds: float = Field(default=2, gt=0, le=300)
     metadata_ttl_seconds: float = Field(default=0, ge=0, le=60)
+    max_job_calls: int = Field(default=4096, ge=1)
+    max_job_tokens: int = Field(default=32000000, ge=1)
+    max_cycles: int = Field(default=512, ge=1)
+    max_stalled_cycles: int = Field(default=5, ge=1)
+    max_backoff_seconds: float = Field(default=120, gt=0)
+    unit_seconds: float = Field(default=600, gt=0)
     checkpoint_ttl: int = Field(default=3600, ge=0, le=86400)
 
     @model_validator(mode="after")
@@ -276,6 +283,7 @@ def _local_tokenizer(path):
 
 class QwenClient:
     metadata_cache = None
+    prompt_cache = None
     drain_generation = False
 
     def __init__(self, settings: QwenSettings, *, transport=None, telemetry=None):
@@ -376,6 +384,23 @@ class QwenClient:
         if self.metadata_cache is not None:
             cache[settings.url] = perf_counter() + ttl, limit
         return limit
+
+    def _count_prompt(self, post, template):
+        if self.prompt_cache is None:
+            return self._prompt_tokens(post, template)
+        # One digest per endpoint in this page only. The client always performs
+        # context admission even on a hit, and never caches estimated counts.
+        cache, ttl, profile = self.prompt_cache
+        key = sha256(profile + _wire_json(template).encode()).digest()
+        entry = cache.get(self.settings.url)
+        if entry and entry[0] == key and perf_counter() < entry[1]:
+            if self.telemetry:
+                self.telemetry({"tokenization_hits": 1})
+            return entry[2]
+        answer = self._prompt_tokens(post, template)
+        if not answer[1]:
+            cache[self.settings.url] = (key, perf_counter() + ttl, answer)
+        return answer
 
     def _prompt_tokens(self, post, template):
         settings = self.settings
@@ -569,7 +594,7 @@ class QwenClient:
                         if not preflight_done:
                             preflight_started = perf_counter()
                             context_limit = self._context_limit(client)
-                            count, estimated, tokenizer_limit = self._prompt_tokens(post, template)
+                            count, estimated, tokenizer_limit = self._count_prompt(post, template)
                             context_limit = min(context_limit, tokenizer_limit)
                             emit(
                                 {

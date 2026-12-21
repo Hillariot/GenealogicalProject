@@ -1,5 +1,6 @@
 """Parallel I/O, source-ordered allocation of scarce review calls, single-writer snapshots."""
 
+import re
 from collections import Counter, deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from copy import copy
@@ -27,6 +28,7 @@ from genealogy_extraction.semantic import (
 from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
 from genealogy_extraction.semantic_grounding import SourceLexicon, paragraphs, sentences
 from genealogy_extraction.semantic_pool import BudgetExceeded, MalformedWindow, PoolClient
+from genealogy_extraction.semantic_resume import ContinueSemantic, Ledger
 
 
 def diagnostics():
@@ -37,6 +39,11 @@ def plan(text, windows, profiles, window_max_chars=None):
     if window_max_chars is not None:
         for w in windows:
             while w.end - w.context_start(text) > window_max_chars:
+                if text[w.start : w.end].isspace():
+                    for start in range(w.start, w.end, window_max_chars):
+                        yield Window(start, min(start + window_max_chars, w.end))
+                    w = None
+                    break
                 # Pack whole paragraphs first. Use a sentence boundary when
                 # even the first paragraph would exceed the target.
                 limit = w.context_start(text) + window_max_chars
@@ -56,7 +63,8 @@ def plan(text, windows, profiles, window_max_chars=None):
                     break
                 yield Window(w.start, at)
                 w = Window(at, w.end)
-            yield w
+            if w is not None:
+                yield w
         return
     # Preserve the v3 heuristic only for existing configurations.
     target = min(MAX_SOURCE_CHARS, min(max(1024, 4 * (p.max_tokens - 512)) for p in profiles))
@@ -114,7 +122,7 @@ class Page:
         self.request = request
         self.text = request.text
         self.stats = diagnostics()
-        self.lexicon = SourceLexicon.read(self.text)
+        self.lexicon = None
         self.budget = ReviewBudget(
             min(2, self.pool.settings.review_max_calls), parent=provider.review_budget
         )
@@ -127,21 +135,108 @@ class Page:
             _, _, reviews, _ = provider.checkpoint(request, saved)
             restored = [r.semantic_window for r in reviews.values()]
         self.states = {Window(s.start, s.end): s for s in restored}
-        for state in self.journal.load():
+        for state in [] if self.pool.durable else self.journal.load():
             w = Window(state.start, state.end)
             old = self.states.get(w)
             if not old or (old.phase != "completed" and len(state.checked) >= len(old.checked)):
                 self.states[w] = state
+        saved_plan = self.pool.durable.open(self.journal.key) if self.pool.durable else (None, [])
         holes = missing_windows(self.text, [(w.start, w.end) for w in self.states])
-        self.todo = deque(
-            plan(self.text, holes, self.pool.config.endpoints, self.pool.config.window_max_chars)
+        self.todo = (
+            deque()
+            if saved_plan[0]
+            else deque(
+                plan(
+                    self.text, holes, self.pool.config.endpoints, self.pool.config.window_max_chars
+                )
+            )
         )
         self.ordered = deque(sorted([*self.todo, *self.states], key=lambda w: w.start))
         self.pending = {}
         self.done = {}
         self.splits = 0
+        self.ledger = Ledger(self, saved_plan) if self.pool.durable else None
+        if self.ordered:
+            self.lexicon = SourceLexicon.read(self.text)
+        self.yielding = False
+
+    def adapt(self, w):
+        # Only split unsent work. Context overlap stays outside owned coordinates.
+        if not self.ledger or w.end - w.start < 512:
+            return w
+        # Do not shrink historical windows solely on a character/token proxy.
+        # Without measured pressure the tokenizer remains the authority.
+        if (
+            not self.pool.config.window_max_chars
+            and not self.pool.totals["completion_tokens"]
+            and not self.stats.termination_counts.get("generation_limit")
+        ):
+            return w
+        profiles = self.pool.config.endpoints
+        target = min(MAX_SOURCE_CHARS, min(p.context_tokens for p in profiles))
+        source = self.text[w.start : w.end]
+        density = len(re.findall(r"\b[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+|\b[12]\d{3}\b", source))
+        if density:
+            target = min(
+                target,
+                max(512, len(source) * min(p.max_tokens for p in profiles) // (32 * density)),
+            )
+        # Retain exact template/tokenize preflight; past usage only predicts packing.
+        with self.pool.lock:
+            for host, m in self.pool.metrics.items():
+                profile = self.pool.queue.profiles[host]
+                if m["completion_tokens"] and m["source_chars"]:
+                    rate = m["completion_tokens"] / max(0.001, m["generation_seconds"])
+                    capacity = min(
+                        profile.max_tokens,
+                        rate * min(profile.timeout_seconds, self.pool.config.unit_seconds),
+                    )
+                    target = min(
+                        target,
+                        max(512, int(m["source_chars"] * capacity * 0.9 / m["completion_tokens"])),
+                    )
+                if m["prompt_tokens"] and m["source_chars"]:
+                    target = min(
+                        target,
+                        max(
+                            512,
+                            int(
+                                m["source_chars"]
+                                * max(1, profile.context_tokens - profile.max_tokens)
+                                / m["prompt_tokens"]
+                            ),
+                        ),
+                    )
+        if self.stats.termination_counts.get("generation_limit"):
+            target = min(target, max(512, self.failed_size // 2))
+        if len(source) > target and (parts := w.split(self.text)):
+            self.partition(w, parts)
+            return self.adapt(self.todo.popleft())
+        return w
+
+    def partition(self, w, parts):
+        self.splits += 1
+        i = self.ordered.index(w)
+        self.ordered[i] = parts[0]
+        self.ordered.insert(i + 1, parts[1])
+        self.todo.extendleft(reversed(parts))
+        if self.ledger:
+            self.ledger.plan.remove(w)
+            self.ledger.plan.update(parts)
+            self.ledger.write("extraction", plan=True)
 
     def extract(self, w):
+        if self.text[w.start : w.end].isspace() and w.end - w.start <= MAX_SOURCE_CHARS:
+            return SemanticWindowState(
+                version="2",
+                start=w.start,
+                end=w.end,
+                source_start=w.start,
+                phase="extracted",
+                candidates=SemanticResponse(
+                    people=[], parents=[], marriages=[], surname_changes=[]
+                ).model_dump(mode="json"),
+            )
         low = w.context_start(self.text)
         source = self.text[low : w.end]
         if len(source) > MAX_SOURCE_CHARS:
@@ -155,7 +250,7 @@ class Page:
                 retries=0,
                 wire_messages=[{"role": "user", "content": PROMPT + source}],
                 max_output_tokens=None
-                if self.pool.config.window_max_chars
+                if self.pool.config.window_max_chars or self.ledger
                 else 512 + len(source) // 4,
             )
         except QwenContextExceeded:
@@ -184,20 +279,22 @@ class Page:
         stage(self.stats, "primary", inputs=1, accepted=int(ok), rejected=int(not ok))
         if ok:
             self.states[w] = value
+            if self.ledger:
+                self.ledger.write("grounding", w)
             return
         if (
             value in ("context_limit", "generation_limit", "source_size", "repeated_invalid_output")
-            and self.pool.totals["generation_calls"] < self.pool.config.max_calls
-            and self.splits < self.pool.config.max_calls
+            and (self.ledger or self.pool.totals["generation_calls"] < self.pool.config.max_calls)
+            and (self.ledger or self.splits < self.pool.config.max_calls)
             and (parts := w.split(self.text))
         ):
-            self.splits += 1
             self.stats.termination_counts[value] = self.stats.termination_counts.get(value, 0) + 1
-            i = self.ordered.index(w)
-            self.ordered[i] = parts[0]
-            self.ordered.insert(i + 1, parts[1])
-            self.todo.extendleft(reversed(parts))
+            if value == "generation_limit":
+                self.failed_size = w.end - w.start
+            self.partition(w, parts)
             return
+        if self.ledger and value in ("window_limit", "unavailable"):
+            self.yielding = True
         if value == "repeated_invalid_output":
             value = "invalid_output"
         self.done[w] = (
@@ -206,6 +303,9 @@ class Page:
             {},
             diagnostics(),
         )
+
+        if self.ledger and value not in ("unavailable", "window_limit"):
+            self.ledger.write("extraction", rejected=w)
 
     def project(self, w, state, prepared, limit):
         people, facts, local = {}, {}, diagnostics()
@@ -277,6 +377,8 @@ class Page:
     def finish(self, w, output):
         self.done[w] = output
         self.states[w] = output[0].semantic_window
+        if self.ledger:
+            self.ledger.write("review" if self.states[w].phase != "completed" else "extraction", w)
 
     def snapshot(self):
         people, facts, reviews = {}, {}, {}
@@ -328,12 +430,20 @@ class Page:
             self.pool.start,
         )
 
+        if self.ledger:
+            result.diagnostics.semantic_stages["checkpoint"] = dict(
+                restored=self.ledger.restored,
+                created=len(self.ledger.plan) - self.ledger.restored,
+                completed=self.ledger.counts["completed"],
+            )
         models = sorted({p.model for p in self.pool.config.endpoints})
         result.diagnostics.requested_model = models[0] if len(models) == 1 else "semantic-pool"
         result.diagnostics.semantic_seconds = perf_counter() - self.pool.start
         return result
 
     def publish(self):
+        if self.ledger:
+            return
         self.journal.save(self.states)
         if self.worker.checkpoint_observer:
             self.worker.checkpoint_observer(self.snapshot())
@@ -345,12 +455,25 @@ class Page:
             while self.todo or self.pending or self.ordered:
                 self.pool.check_cancelled()
                 room = width - sum(role == "extract" for _, role in self.pending.values())
-                while room and self.todo:
-                    w = self.todo.popleft()
+                if (
+                    self.ledger
+                    and self.todo
+                    and (
+                        self.pool.totals["generation_calls"] >= self.pool.config.max_calls
+                        or self.pool.admission_closed()
+                    )
+                ):
+                    self.yielding = True
+                if self.ledger and self.ordered and self.ordered[0] in self.states:
+                    self.ready(executor)
+                while room and self.todo and not self.yielding:
+                    w = self.adapt(self.todo.popleft())
                     self.pending[executor.submit(self.extract, w)] = (w, "extract")
                     room -= 1
                 self.ready(executor)
                 if not self.pending:
+                    if self.yielding:
+                        raise ContinueSemantic()
                     continue
                 completed, _ = wait(self.pending, timeout=0.05, return_when=FIRST_COMPLETED)
                 changed = False
@@ -369,6 +492,17 @@ class Page:
                 if changed and (self.states or self.done):
                     self.publish()
             self.pool.check_cancelled()
+            if self.ledger:
+                if self.yielding or any(
+                    item[0].termination_reason
+                    in {"review_cancelled", "review_unavailable", "grounding_cancelled"}
+                    for item in self.done.values()
+                ):
+                    raise ContinueSemantic()
+                self.ledger.write("identity")
+                result = self.snapshot()
+                self.ledger.write("projection")
+                return result
             result = self.snapshot()
             self.journal.save(
                 None if all(r.status == "completed" for r in result.reviews) else self.states
@@ -376,6 +510,17 @@ class Page:
             return result
         except TimeoutError:
             self.pool.cancel()
+            if self.ledger:
+                # A sibling may have returned a valid result while a different
+                # request timed out. Drain only completed futures, never late writes.
+                for future, (window, role) in list(self.pending.items()):
+                    if future.done() and not future.cancelled() and future.exception() is None:
+                        if role == "extract":
+                            self.extracted(window, future.result())
+                        else:
+                            self.finish(window, future.result())
+                self.ledger.write("waiting")
+                raise ContinueSemantic() from None
             self.pool.stopped.set()
             for w in set(self.ordered) | set(self.todo) | {w for w, _ in self.pending.values()}:
                 if w not in self.states and w not in self.done:

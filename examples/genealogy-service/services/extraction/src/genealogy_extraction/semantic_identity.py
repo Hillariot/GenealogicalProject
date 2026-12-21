@@ -1,6 +1,7 @@
 """Conservative document-local equivalence of independently grounded mentions."""
 
 import re
+from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -297,6 +298,8 @@ def reconcile(request, bounds, mentions, facts):
     if len(bounds) < 2:
         return {}
     distinct = distinctions(request.text, mentions)
+    intervals = sorted(bounds)
+    starts = [a for a, _ in intervals]
     profiles = defaultdict(Profile)
     groups = defaultdict(list)
     for mid, (mention, span) in sorted(mentions.items(), key=lambda item: item[1][1].start):
@@ -304,7 +307,9 @@ def reconcile(request, bounds, mentions, facts):
         if len(key.split()) < 2:
             continue
         p = profiles[mid]
-        p.windows = {a for a, b in bounds if a <= span.start < span.end <= b}
+        index = bisect_right(starts, span.start) - 1
+        if index >= 0 and span.end <= intervals[index][1]:
+            p.windows.add(starts[index])
         prefix = request.text[max(0, span.start - 90) : span.start]
         p.distinct = bool(mid in distinct or NAMESAKE.search(prefix))
         clause = re.split(r"[.!?\n]", prefix)[-1]
@@ -330,13 +335,25 @@ def reconcile(request, bounds, mentions, facts):
         blocked_dates = {
             date for mid in group if profiles[mid].distinct for date in profiles[mid].born
         }
-        clusters = []
+        clusters = {}
+        by_date = defaultdict(set)
+        by_place = defaultdict(set)
         for mid in group:
             p = profiles[mid]
             if p.distinct or p.born & blocked_dates or not p.windows:
                 continue
             candidates = []
-            for root, q in clusters:
+            # Each positive rule needs a shared date, shared place, or an
+            # explicit two-mention cross-reference. Never infer identity from
+            # the blocking key. The conflict tests below remain authoritative.
+            possible = set(clusters) if p.same and len(group) == 2 else set()
+            for date in p.born:
+                possible.update(by_date[date])
+            if len(p.parents) >= 2:
+                for place in p.places:
+                    possible.update(by_place[place])
+            for root in possible:
+                q = clusters[root]
                 if (
                     p.windows & q.windows
                     or len(p.born | q.born) > 1
@@ -355,15 +372,22 @@ def reconcile(request, bounds, mentions, facts):
                     or (p.same and len(group) == 2)
                 ):
                     candidates.append((root, q))
+                    if len(candidates) > 1:
+                        break
             if len(candidates) != 1:
-                clusters.append((mid, p))
-                continue
-            root, q = candidates[0]
-            aliases[mid] = root
-            q.windows.update(p.windows)
-            q.parents.update(p.parents)
-            q.places.update(p.places)
-            q.born.update(p.born)
+                root = mid
+                clusters[root] = p
+            else:
+                root, q = candidates[0]
+                aliases[mid] = root
+                q.windows.update(p.windows)
+                q.parents.update(p.parents)
+                q.places.update(p.places)
+                q.born.update(p.born)
+            for date in p.born:
+                by_date[date].add(root)
+            for place in p.places:
+                by_place[place].add(root)
     # Locally acyclic parent links can become cyclic when two windows are joined.
     # Withdraw the identity decisions on such paths rather than invent a pedigree.
     if aliases:

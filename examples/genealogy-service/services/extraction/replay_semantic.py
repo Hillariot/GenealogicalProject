@@ -16,10 +16,11 @@ from genealogy_extraction.core import ExtractionRequest, ExtractionResult
 from genealogy_extraction.qwen import QwenClient, QwenSettings
 from genealogy_extraction.semantic import window_grounding
 from genealogy_extraction.semantic_benchmark import Rows, score, score_graph, write_report
+from genealogy_extraction.semantic_benchmark import evidence as span_quality
 from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
 
 
-def replay(text, windows, *, pool=None):
+def replay(text, windows, *, pool=None, resume=False):
     pending = {}
     for window in windows:
         (bounds,) = window["context"]
@@ -66,7 +67,22 @@ def replay(text, windows, *, pool=None):
     )
     client = QwenClient(qwen, transport=httpx.MockTransport(handle))
     with patch.object(pipeline, "qwen_client", return_value=client):
-        result = pipeline.extract_page(request, settings=settings)
+        if resume:
+            from benchmark_resume import LocalLedger
+            from genealogy_extraction.semantic_resume import ContinueSemantic
+
+            for _ in range(len(windows) + 2):
+                try:
+                    result = pipeline.extract_page(
+                        request, settings=settings, semantic_store=LocalLedger(qwen.semantic_pool)
+                    )
+                    break
+                except ContinueSemantic:
+                    continue
+            else:
+                raise ValueError("Replay did not converge")
+        else:
+            result = pipeline.extract_page(request, settings=settings)
     if pending or not pipeline.automatic_relationship_input(result):
         raise ValueError("Saved windows differ from the production route")
     return ExtractionResult.model_validate_json(result.model_dump_json())
@@ -82,11 +98,11 @@ def reference(data):
     }
 
 
-def evaluate(archive, *, pool=None):
+def evaluate(archive, *, pool=None, resume=False):
     with ZipFile(archive) as source:
         text = source.read("genealogy_large_test.txt").decode("utf-8-sig")
         windows = json.loads(source.read("semantic-large-candidates.json"))
-        result = replay(text, windows, pool=pool)
+        result = replay(text, windows, pool=pool, resume=resume)
         data = json.loads(source.read("genealogy_large_gold.json"))
     if data["text_sha256"] != hashlib.sha256(text.encode()).hexdigest():
         raise ValueError("Gold belongs to another text")
@@ -133,6 +149,7 @@ def evaluate(archive, *, pool=None):
             "preserved_repeats": sum(len(r.mentions) for r in result.reviews),
         },
         "proofs": evidence,
+        "spans": span_quality(result),
         "rejected": rejected,
         "diagnostics": result.diagnostics.model_dump(mode="json", exclude_none=True),
     }
@@ -171,7 +188,14 @@ if __name__ == "__main__":
         choices=[1, 2, 4],
         help="Exercise Semantic v3 on saved windows (default v2)",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Reopen the private window ledger after every generation",
+    )
     args = parser.parse_args()
+    if args.resume and not args.instances:
+        parser.error("--resume requires --instances")
     if args.archive.resolve() == args.report.resolve():
         parser.error("Choose a separate output file")
     with TemporaryDirectory() as work:
@@ -184,7 +208,9 @@ if __name__ == "__main__":
                     for i in range(args.instances)
                 ],
             )
-        report = evaluate(args.archive, pool=pool)
+        if args.resume:
+            pool["max_calls"] = 1
+        report = evaluate(args.archive, pool=pool, resume=args.resume)
     report["passed"] = passed(report)
     write_report(args.report, report)
     for key in ("partial", "counts", "final", "genealogy"):

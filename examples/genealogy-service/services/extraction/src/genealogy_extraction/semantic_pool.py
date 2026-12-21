@@ -28,6 +28,7 @@ ADDITIVE = {
     "prompt_tokens",
     "completion_tokens",
     "metadata_hits",
+    "tokenization_hits",
 }
 
 
@@ -67,7 +68,13 @@ class PoolClient:
         self.stopped = Event()
         self.cancel = provider.check_cancelled
         self.lock = Lock()
-        self.store = Store(self.config)
+        self.durable = getattr(provider, "semantic_store", None)
+        self.store = self.durable or Store(self.config)
+        self.deadline = (
+            min(self.config.deadline_seconds, self.durable.seconds_left())
+            if self.durable
+            else self.config.deadline_seconds
+        )
         self.queue = Admission(self.config, self.store, self.transport, self.check_cancelled)
         self.totals = Counter()
         self.metrics = {key: Counter() for key in self.queue.profiles}
@@ -76,16 +83,19 @@ class PoolClient:
         self.generating = 0
         self.max_generating = 0
         self.metadata = {}
+        self.prompt_counts = {}
         self.attempts = []
         self.inflight = {}
         self.document = ""
 
+    def admission_closed(self):
+        # Leave space for source verification and committed checkpoints. Do
+        # not interrupt a request merely because admission has closed.
+        return time.perf_counter() - self.start >= 0.9 * self.deadline
+
     def check_cancelled(self):
         self.cancel()
-        if (
-            self.stopped.is_set()
-            or time.perf_counter() - self.start >= self.config.deadline_seconds
-        ):
+        if self.stopped.is_set() or time.perf_counter() - self.start >= self.deadline:
             raise TimeoutError("Semantic page interrupted")
 
     def complete(self, *args, **kwargs):
@@ -95,6 +105,13 @@ class PoolClient:
         return self.call("review", args, kwargs)
 
     def call(self, role, args, kwargs):
+        unit_start = time.perf_counter()
+
+        def check_unit():
+            self.check_cancelled()
+            if time.perf_counter() - unit_start >= self.config.unit_seconds:
+                raise TimeoutError("Semantic unit interrupted")
+
         previous = set()
         callback = kwargs.pop("telemetry", None)
         window = kwargs.pop("window", None)
@@ -187,9 +204,13 @@ class PoolClient:
                             > self.config.max_tokens
                         ):
                             raise BudgetExceeded("Semantic generation budget exhausted")
+                        if self.durable:
+                            self.durable.reserve(event["token_reservation"], role)
                         if reserve:
                             reserve()
                         metrics[role + "_calls"] += 1
+                        if window:
+                            metrics["source_chars"] += window[1] - window[0]
                         sent = True
                         trace["generation"] = "submitted"
                         self.generating += 1
@@ -210,7 +231,8 @@ class PoolClient:
                 values = profile.model_dump()
                 values["timeout_seconds"] = min(
                     profile.timeout_seconds,
-                    max(0.01, self.config.deadline_seconds - (started - self.start)),
+                    max(0.01, self.deadline - (started - self.start)),
+                    max(0.01, self.config.unit_seconds - (started - unit_start)),
                 )
                 client = QwenClient(
                     QwenSettings(**values, retries=0), transport=self.transport, telemetry=observe
@@ -218,8 +240,13 @@ class PoolClient:
                 client.drain_generation = True
                 if self.config.metadata_ttl_seconds:
                     client.metadata_cache = self.metadata, self.config.metadata_ttl_seconds
+                    client.prompt_cache = (
+                        self.prompt_counts,
+                        self.config.metadata_ttl_seconds,
+                        profile.model_dump_json().encode(),
+                    )
                 invoke = client.complete_review if role == "review" else client.complete
-                result = invoke(*args, **kwargs, telemetry=None, cancelled=self.check_cancelled)
+                result = invoke(*args, **kwargs, telemetry=None, cancelled=check_unit)
                 self.check_cancelled()
                 trace["outcome"] = "success"
                 return result
@@ -244,6 +271,7 @@ class PoolClient:
                 trace.setdefault("exception", type(exc).__name__)
                 reason = trace["outcome"] = "uncertain" if uncertain else "unavailable"
                 self.metadata.pop(profile.url, None)
+                self.prompt_counts.pop(profile.url, None)
                 if attempt == self.config.retries:
                     raise
             except (QwenInvalidOutput, QwenContextExceeded) as exc:
@@ -284,7 +312,14 @@ class PoolClient:
                     metrics["errors"] += int(failed)
                     metrics["uncertain"] += int(uncertain)
                     self.active -= 1
-                owned = self.queue.release(host, ticket, failed, uncertain)
+                if trace["outcome"] != "success":
+                    self.prompt_counts.pop(profile.url, None)
+                if failed:
+                    self.metadata.pop(profile.url, None)
+                    self.prompt_counts.pop(profile.url, None)
+                owned = self.queue.release(
+                    host, ticket, failed, uncertain, verified=trace["outcome"] == "success"
+                )
                 if not owned:
                     trace["outcome"] = "ownership_lost"
                     if sent:

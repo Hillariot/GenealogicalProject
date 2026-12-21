@@ -85,7 +85,11 @@ RELATION_PREDICATES = {"parent", "spouse", "marriage_date"}
 MAX_WINDOWS = 32
 MAX_SOURCE_CHARS = 24000
 MAX_WINDOW_FINDINGS = 24
-STRUCTURED_LINE = re.compile(r"(?:[^\n\t]+\t){2,}[^\n\t]+|^\s*\|.+\|.+\|", re.M)
+# Start only at field boundaries; otherwise each suffix of a long prose
+# line is scanned again when the document contains no table at all.
+STRUCTURED_LINE = re.compile(
+    r"(?:^|(?<=\t))(?:[^\n\t]+\t){2}[^\n\t]+|^[^\S\n]*\|[^\n]+\|[^\n]+\|", re.M
+)
 OUTSIDE_V1 = re.compile(
     r"\b(?:умер[лаи]?|скончал(?:ся|ась|ись)|погиб[лаи]?|"
     r"крещ[её]н\w*|крестил[аи]?|погреб[её]н\w*|похоронен\w*|"
@@ -123,6 +127,12 @@ class Window:
         positions = [start for start, _ in groups[1:]]
         if not positions:
             positions = [end for _, end in sentences(text, self.start, self.end) if end < self.end]
+        if (
+            not positions
+            and self.end - self.start > MAX_SOURCE_CHARS
+            and text[self.start : self.end].isspace()
+        ):
+            positions = [midpoint]
         if not positions:
             return []
         at = min(positions, key=lambda offset: abs(offset - midpoint))
@@ -133,7 +143,7 @@ class Window:
         # the family. Carry the whole antecedent, never a partial name.
         if re.match(
             r"\s*(?:их|его|е[её]|у них|у супругов|у этой пары|дата брака|они|он[а]?)\b",
-            text[self.start : self.end],
+            text[self.start : min(self.end, self.start + 768)],
             re.I,
         ):
             low = max(0, self.start - 768)
@@ -149,6 +159,14 @@ class Window:
         as_sentences = list(sentences(prefix, 0, len(prefix)))
         # Require a full preceding sentence starting within the bounded prefix.
         return low + as_sentences[-1][0] if len(as_sentences) >= 2 else self.start
+
+
+def covered_chars(bounds):
+    cursor = total = 0
+    for start, end in sorted(bounds):
+        total += max(0, end - max(cursor, start))
+        cursor = max(cursor, end)
+    return total
 
 
 def missing_windows(text, retained):
@@ -846,8 +864,8 @@ class SemanticExtractor(QwenExtractor):
         diagnostics.requested_model = self.client.settings.model
         diagnostics.reported_models = sorted(served) or None
         diagnostics.semantic_seconds = perf_counter() - started
-        diagnostics.semantic_covered_chars = sum(
-            end - start for (start, end), review in reviews.items() if review.status == "completed"
+        diagnostics.semantic_covered_chars = covered_chars(
+            (start, end) for (start, end), review in reviews.items() if review.status == "completed"
         )
         limitations = [SEMANTIC_V2, "Source-bound facts and mentions require researcher review."]
         if COLLATERAL.search(request.text):

@@ -1,0 +1,165 @@
+"""Controlled time and deterministic HTTP, without a model server."""
+
+import pytest
+from genealogy_extraction.semantic import covered_chars
+from genealogy_extraction.semantic_queue import Admission, Store
+from genealogy_extraction.semantic_resume import ContinueSemantic
+from test_semantic import completion, sample
+from test_semantic_scheduler import BIRTH, GOOD, config, runtime
+
+
+class Memory(Store):
+    def seconds_left(self):
+        return 880
+
+    def open(self, key):
+        self.key = key
+        plan, rows = self.update(
+            key, lambda state: (state.get("plan"), list(state.get("rows", {}).values()))
+        )
+        return plan, rows
+
+    def reserve(self, tokens, role):
+        pass
+
+    def save(self, rows, plan, progress):
+        def write(state):
+            if plan:
+                state["plan"] = plan
+            state.setdefault("rows", {}).update(rows)
+            state["progress"] = progress
+
+        self.update(self.key, write)
+
+
+def test_overlapping_context_is_not_source_coverage():
+    assert covered_chars([(20, 40), (0, 15), (10, 22), (10, 11), (45, 60)]) == 55
+
+
+def test_resume_after_split_with_one_generation_per_delivery(tmp_path):
+    cfg = config(tmp_path / "store", 1, max_calls=1, checkpoint_ttl=0)
+    request = sample("\n\n".join([BIRTH] * 4))
+    calls = []
+
+    def generate(_, body):
+        calls.append(body)
+        return completion("truncated", reason="length") if len(calls) == 1 else completion(GOOD)
+
+    for _ in range(6):
+        worker = runtime(cfg, generate, tokenize=lambda _: 100)
+        worker.semantic_store = Memory(cfg)
+        try:
+            result = worker.extract(request)
+            break
+        except ContinueSemantic:
+            continue
+    else:
+        pytest.fail("no progress")
+    assert len(calls) == 3
+    assert result.diagnostics.semantic_covered_chars == len(request.text)
+    assert result.diagnostics.semantic_stages["checkpoint"]["restored"] == 1
+    assert len(result.facts) == 1  # Repeated evidence, single canonical fact.
+    assert worker.extract(request).model_dump()["facts"] == result.model_dump()["facts"]
+    assert len(calls) == 3
+
+
+def test_breaker_backoff_and_half_open_success(tmp_path, monkeypatch):
+    cfg = config(tmp_path / "store", 1, cooldown_seconds=2)
+    q = Admission(cfg, Store(cfg), None, lambda: None)
+    now = [100]
+    monkeypatch.setattr("genealogy_extraction.semantic_queue.time.time", lambda: now[0])
+    for seconds in (2, 4, 8):
+        host, ticket = q.acquire("extract", set())
+        q.release(host, ticket, True)
+        assert q.status()[host]["cooling"]
+        now[0] += seconds
+        assert q.status()[host]["half_open"]
+    host, ticket = q.acquire("extract", set())
+    q.release(host, ticket)
+    assert q.status()[host]["recoveries"] == 1
+    assert not q.status()[host]["failures"]
+
+
+def test_virtual_clock_crosses_900s_and_recovers_without_repeating(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from genealogy_extraction import semantic_pool
+
+    clock = [0]
+    monkeypatch.setattr(semantic_pool, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
+    cfg = config(tmp_path / "work", 1, deadline_seconds=250, window_max_chars=128)
+    body = BIRTH + " Р РЋР Р†Р ВµР Т‘Р ВµР Р…Р С‘РЎРЏ Р С‘Р В· Р В°РЎР‚РЎвЂ¦Р С‘Р Р†Р В°."
+    req = sample("\n\n".join([body] * 4))
+
+    def generate(_, body):
+        clock[0] += 230
+        return completion(GOOD)
+
+    for cycle in range(4):
+        provider = runtime(cfg, generate, tokenize=lambda _: 100)
+        provider.semantic_store = Memory(cfg)
+        if cycle < 3:
+            with pytest.raises(ContinueSemantic):
+                provider.extract(req)
+        else:
+            result = provider.extract(req)
+    assert clock[0] == 920
+    assert result.diagnostics.semantic_covered_chars == len(req.text)
+    assert result.diagnostics.semantic_stages["checkpoint"]["restored"] == 3
+
+
+def test_large_whitespace_tail_is_verified_without_extra_inference(tmp_path):
+    cfg = config(tmp_path / "work", 1, window_max_chars=8192)
+    calls = []
+
+    def generate(_, body):
+        calls.append(body)
+        return completion(GOOD)
+
+    provider = runtime(cfg, generate, tokenize=lambda _: 100)
+    provider.semantic_store = Memory(cfg)
+    req = sample(BIRTH + " " * 37003)
+    result = provider.extract(req)
+    assert result.diagnostics.semantic_covered_chars == len(req.text)
+    assert len(calls) == 1
+
+
+def test_tokenization_cache_is_page_local_and_exact(tmp_path):
+    cfg = config(tmp_path / "work", 1, window_max_chars=128, metadata_ttl_seconds=30)
+    calls = []
+
+    def count(source):
+        calls.append(source)
+        return 100
+
+    body = BIRTH + " РЎРІРµРґРµРЅРёСЏ РёР· Р°СЂС…РёРІР°."
+    provider = runtime(cfg, lambda *_: completion(GOOD), tokenize=count)
+    req = sample("\n\n".join([body] * 3))
+    result = provider.extract(req)
+    assert result.diagnostics.total_generation_calls == 3
+    assert len(calls) == 2  # Last paragraph has no trailing separator.
+    assert result.diagnostics.semantic_stages["endpoint_0"]["tokenization_hits"] == 1
+    provider.extract(req)
+    assert len(calls) == 4
+
+
+def test_all_endpoints_recover_after_outage(tmp_path):
+    import httpx
+
+    cfg = config(tmp_path / "store", 2, retries=1, cooldown_seconds=0.01)
+    failed = set()
+
+    def offline(host, body):
+        failed.add(host)
+        raise httpx.ConnectError("offline")
+
+    worker = runtime(cfg, offline)
+    worker.semantic_store = Memory(cfg)
+    with pytest.raises(ContinueSemantic):
+        worker.extract(sample(BIRTH))
+    assert len(failed) == 2
+    worker = runtime(cfg, lambda *_: completion(GOOD))
+    worker.semantic_store = Memory(cfg)
+    result = worker.extract(sample(BIRTH))
+    assert len(result.facts) == 1
+    assert sum(m.get("recoveries", 0) for m in result.diagnostics.semantic_stages.values()) == 1

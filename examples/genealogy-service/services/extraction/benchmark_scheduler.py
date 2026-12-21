@@ -176,7 +176,7 @@ def main():
                         context_tokens=65536,
                         max_tokens=8192,
                     )
-                    for i in range(4)
+                    for i in range(8)
                 ],
             )
         profiles = [p.model_dump(exclude={"url"}) for p in pool.endpoints]
@@ -191,7 +191,7 @@ def main():
             max_output=pool.endpoints[0].max_tokens,
             runs={},
         )
-        for n in sorted({1, len(profiles), min(2, len(profiles))}):
+        for n in sorted({1, len(profiles), min(2, len(profiles)), min(4, len(profiles))}):
             cfg = pool.model_copy(update={"endpoints": pool.endpoints[:n]})
             settings = QwenSettings(semantic_pool=cfg)
             trials = [measure(settings, data, jobs, delay, f"{n}-{i}") for i in range(args.runs)]
