@@ -19,7 +19,9 @@ export function TreePage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const documentId = params.get('document_id') || '';
-  const [mode, setMode] = useState<Mode>('family');
+  const [mode, setMode] = useState<Mode>(() =>
+    params.get('mode') === 'overview' ? 'overview' : 'family',
+  );
   const overview = mode === 'overview';
   const [up, setUp] = useState(0),
     [down, setDown] = useState(0);
@@ -249,6 +251,15 @@ export function TreePage() {
           </p>
         </div>
       </header>
+      {documentId && params.get('mode') === 'overview' && (
+        <p className="muted">
+          Обзор включает доступные упоминания и отношения документа. Если извлечение продолжается,
+          после сохранения новых результатов обновите дерево.{' '}
+          <Link to={'/documents/' + encodeURIComponent(documentId)}>
+            К состоянию обработки документа
+          </Link>
+        </p>
+      )}
       <section className="panel tree-controls" aria-label="Настройки дерева">
         <PersonPicker
           id="tree-person"

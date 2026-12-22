@@ -115,6 +115,66 @@ it('shows errors to a viewer but offers no retry action', async () => {
   expect(await screen.findByText(/Не удалось завершить обработку/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Повторить обработку' })).not.toBeInTheDocument();
 });
+it.each([null, 'calls'] as const)(
+  'offers extraction retry and partial tree even after relationships were published (%s)',
+  async (exhausted) => {
+    vi.mocked(api.jobs).mockResolvedValue([
+      {
+        ...failedJob,
+        relationship_progress: { phase: 'completed', scope: 'pages', relationships: 54 },
+        semantic_progress: {
+          phase: 'partial',
+          retry_pending: 1,
+          completed: 3,
+          total: 4,
+          covered: 3902,
+          chars: 5183,
+          candidates: 42,
+          checked_people: 42,
+          checked_claims: 86,
+          mass_absent: 0,
+          mentions: 42,
+          facts: 86,
+          links: 54,
+          available: 1,
+          seconds: 208,
+          active_seconds: 208,
+          active_seconds_partial: false,
+          cycles: 1,
+          restored: 4,
+          restored_completed: 3,
+          calls: 6,
+          tokens: 10000,
+          stalls: 0,
+          exhausted_reason: exhausted,
+        },
+        attempts: [
+          {
+            id: 'attempt-1',
+            attempt_number: 1,
+            status: 'failed',
+            stage: 'extraction',
+            error: failedJob.error,
+            failure_code: 'EXTRACTION_PARTIAL',
+            created_at: job.created_at,
+            started_at: null,
+            finished_at: null,
+          },
+        ],
+      },
+    ]);
+    show();
+    expect(await screen.findByRole('link', { name: 'Открыть доступное дерево' })).toHaveAttribute(
+      'href',
+      '/tree?document_id=' + multipage.id + '&mode=overview',
+    );
+    await ready();
+    const retry = screen.getByRole('button', { name: 'Продолжить извлечение сведений' });
+    if (exhausted) expect(retry).toBeDisabled();
+    else await waitFor(() => expect(retry).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Повторить этап связей' })).not.toBeInTheDocument();
+  },
+);
 it('shows when a failed job has exhausted its attempts', async () => {
   vi.mocked(api.jobs).mockResolvedValue([{ ...failedJob, attempt_count: failedJob.max_attempts }]);
   show();

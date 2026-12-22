@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, ApiError, errorText, isAbort } from '../api/client';
 import type { Artifact, Document, Job, StructuredResult } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
@@ -433,34 +434,57 @@ export function OcrWorkspace({ document }: { document: Document }) {
           )}
           {jobsError && <ErrorBox message={'Задания: ' + jobsError} retry={refreshJobs} />}
           <div className="job-summary">
-            {jobs?.map((job) => (
-              <div key={job.id}>
-                <JobBadge job={job} />
-                <span>
-                  {jobNames[job.kind]} · {jobStage(job)}
-                </span>
-                <JobFeedback job={job} />
-                {canEdit &&
-                  job.status === 'failed' &&
-                  (job.attempt_count < job.max_attempts ? (
-                    <button
-                      disabled={
-                        !canStart ||
-                        Boolean(
-                          job.semantic_progress?.exhausted_reason && !job.relationship_progress,
-                        )
-                      }
-                      onClick={() => void startProcessing({ retryJobId: job.id })}
-                    >
-                      {job.relationship_progress ? 'Повторить этап связей' : 'Повторить обработку'}
-                    </button>
-                  ) : (
-                    <small>
-                      Лимит попыток исчерпан. Можно запустить обработку заново кнопкой ниже.
-                    </small>
-                  ))}
-              </div>
-            ))}
+            {jobs?.map((job) => {
+              const failure = job.attempts.at(-1)?.failure_code;
+              const relationshipRetry =
+                job.kind === 'genealogy' ||
+                failure === 'RELATIONSHIPS_PARTIAL' ||
+                failure === 'RELATIONSHIPS_CANCELLED';
+              const extractionPartial = failure === 'EXTRACTION_PARTIAL';
+              return (
+                <div key={job.id}>
+                  <JobBadge job={job} />
+                  <span>
+                    {jobNames[job.kind]} · {jobStage(job)}
+                  </span>
+                  <JobFeedback job={job} />
+                  {canEdit &&
+                    job.status === 'failed' &&
+                    (job.attempt_count < job.max_attempts ? (
+                      <button
+                        disabled={
+                          !canStart ||
+                          Boolean(job.semantic_progress?.exhausted_reason && !relationshipRetry)
+                        }
+                        onClick={() => void startProcessing({ retryJobId: job.id })}
+                      >
+                        {relationshipRetry
+                          ? 'Повторить этап связей'
+                          : extractionPartial
+                            ? 'Продолжить извлечение сведений'
+                            : 'Повторить обработку'}
+                      </button>
+                    ) : (
+                      <small>
+                        Лимит попыток исчерпан. Можно запустить обработку заново кнопкой ниже.
+                      </small>
+                    ))}
+                  {extractionPartial && job.status === 'failed' && (
+                    <p className="warning">
+                      Извлечение не завершено. Проверенные сведения доступны для просмотра.{' '}
+                      <Link
+                        to={
+                          '/tree?' +
+                          new URLSearchParams({ document_id: document.id, mode: 'overview' })
+                        }
+                      >
+                        Открыть доступное дерево
+                      </Link>
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
           {displayedJob && (
             <p role="status">
