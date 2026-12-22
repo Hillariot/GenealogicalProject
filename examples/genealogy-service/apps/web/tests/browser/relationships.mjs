@@ -234,7 +234,9 @@ try {
     .waitFor();
   assert.equal(await viewer.getByRole('button', { name: 'Подтвердить связь' }).count(), 0);
   checks.push('viewer read only');
-  assert.equal((await viewerContext.request.get(origin + '/api/v1/relationships')).status(), 401);
+  const anonymous = await browser.newContext();
+  assert.equal((await anonymous.request.get(origin + '/api/v1/relationships')).status(), 401);
+  await anonymous.close();
   checks.push('unauthenticated API denied');
   assert(!urls.some((url) => /bearer|access_token|token=/i.test(url)));
   assert.deepEqual(
