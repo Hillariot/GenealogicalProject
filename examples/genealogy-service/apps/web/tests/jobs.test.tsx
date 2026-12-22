@@ -119,6 +119,15 @@ it('reports counts without claiming completion when the analysis is partial', ()
             contradiction: 0,
             identity_absent: 1,
             identity_ambiguous: 0,
+            invalid_json: 0,
+            schema_violation: 0,
+            semantic_relation_id: 0,
+            unknown_participant: 1,
+            ambiguous_participant: 0,
+            invalid_reference: 0,
+            unconfirmed_relation: 2,
+            incomplete_participants: 0,
+            prior_conflict: 0,
           },
           metrics: {
             generation_calls: 2,
@@ -150,6 +159,8 @@ it('reports counts without claiming completion when the analysis is partial', ()
   expect(progress).toHaveTextContent('Проверено фрагментов страницы 2 из 2');
   expect(progress).toHaveTextContent('Покрыто символов 200 из 200');
   expect(progress).toHaveTextContent('Без доказательств 13');
+  expect(progress).toHaveTextContent('Неизвестных участников 1');
+  expect(progress).toHaveTextContent('Неподтверждённых связей 2');
   expect(progress).toHaveTextContent('После объединения на странице — упоминаний 4, фактов 3');
   expect(progress).toHaveTextContent('Проверьте формат записей');
   expect(progress).toHaveTextContent('Повторных попыток генерации 1');

@@ -647,6 +647,9 @@ class QwenClient:
                                 "ExtractedRecord": "extract",
                                 "BatchResult": "batch",
                                 "SemanticResponse": "semantic",
+                                "SemanticWireResponse": "semantic",
+                                "SemanticRecoveryResponse": "semantic",
+                                "SemanticRelationRepair": "semantic",
                             }.get(response_type.__name__)
                         )
                         capture = (stage, uuid4().hex) if self.capture and stage else None

@@ -38,6 +38,15 @@ class SemanticReasons(BaseModel):
     contradiction: int = 0
     identity_absent: int = 0
     identity_ambiguous: int = 0
+    invalid_json: int = 0
+    schema_violation: int = 0
+    semantic_relation_id: int = 0
+    unknown_participant: int = 0
+    ambiguous_participant: int = 0
+    invalid_reference: int = 0
+    unconfirmed_relation: int = 0
+    incomplete_participants: int = 0
+    prior_conflict: int = 0
 
 
 class SemanticProgress(BaseModel):

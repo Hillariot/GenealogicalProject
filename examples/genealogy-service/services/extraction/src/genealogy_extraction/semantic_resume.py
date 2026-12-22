@@ -95,7 +95,7 @@ class Ledger:
                             and (
                                 review.status != "partial"
                                 or state.phase != "completed"
-                                or not state.schema_errors
+                                or not state.pending_issues
                                 or (state.start, state.end) != (w.start, w.end)
                                 or (output[3].semantic_stages or {})
                                 .get("projection", {})
@@ -109,10 +109,7 @@ class Ledger:
                     if review.termination_reason in RETRYABLE_REJECTIONS:
                         self.retry_windows.add(w)
                         self.retry_errors[w] = (
-                            [
-                                dict(code="semantic_relation_id", path=path)
-                                for path in state.schema_errors
-                            ]
+                            state.pending_issues
                             if state
                             else [
                                 error
@@ -152,6 +149,9 @@ class Ledger:
     def count_partial(self, window, output):
         state = output[0].semantic_window
         if state is None:
+            self.reasons.subtract(self.window_reasons.get(window, {}))
+            self.window_reasons[window] = output[3].reason_counts
+            self.reasons.update(output[3].reason_counts)
             return
         stats = output[3]
         stages = stats.semantic_stages or {}

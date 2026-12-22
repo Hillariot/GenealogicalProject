@@ -46,7 +46,6 @@ from genealogy_extraction.semantic_contract import (
     SemanticResponse,
     SemanticReviewBatch,
     SemanticReviewResponse,
-    salvage_relation_ids,
 )
 from genealogy_extraction.semantic_grounding import (
     Grounding,
@@ -63,6 +62,11 @@ from genealogy_extraction.semantic_identity import (
     preserve_repeats,
     reconcile,
     supported_unions,
+)
+from genealogy_extraction.semantic_wire import (
+    SemanticRecoveryResponse,
+    SemanticWireResponse,
+    recover_payload,
 )
 from genealogy_extraction.source_text import locate
 
@@ -727,6 +731,7 @@ class SemanticExtractor(QwenExtractor):
             result = None
             reason = None
             schema_errors = []
+            identity_errors = []
             elapsed = perf_counter()
             events = Counter()
 
@@ -735,6 +740,46 @@ class SemanticExtractor(QwenExtractor):
                 for key in ("generation_calls", "parse_seconds", "validation_seconds"):
                     if key in event:
                         events[key] += event[key]
+
+            recovering = (
+                state is not None and state.phase == "completed" and bool(state.pending_issues)
+            )
+            if recovering and primary_calls < MAX_WINDOWS:
+                from genealogy_extraction.semantic_recovery import (
+                    merge_recovery,
+                    preserves_projection,
+                    recovery_prompt,
+                )
+
+                source = request.text[state.source_start : state.end]
+                try:
+                    answer = self.client.complete(
+                        "",
+                        None,
+                        SemanticRecoveryResponse,
+                        retries=0,
+                        telemetry=primary,
+                        wire_messages=[{"role": "user", "content": recovery_prompt(state, source)}],
+                    )
+                    candidate, counts = merge_recovery(
+                        request, state, source, answer, self.check_cancelled, lexicon
+                    )
+                    diagnostics.termination_counts.update(counts)
+                    if isinstance(candidate, SemanticWindowState):
+                        if preserves_projection(
+                            request, state, candidate, self.check_cancelled, lexicon
+                        ):
+                            state = candidate
+                        else:
+                            diagnostics.termination_counts["retry_omitted_confirmed"] = 1
+                    else:
+                        diagnostics.termination_counts[candidate] = 1
+                except QwenJSONError:
+                    diagnostics.termination_counts["retry_json_error"] = 1
+                except QwenSchemaError:
+                    diagnostics.termination_counts["retry_schema_invalid"] = 1
+                except (QwenInvalidOutput, QwenContextExceeded, QwenUnavailable):
+                    diagnostics.termination_counts["retry_interrupted"] = 1
 
             try:
                 if state is not None:
@@ -748,11 +793,14 @@ class SemanticExtractor(QwenExtractor):
                     result = self.client.complete(
                         "",
                         None,
-                        SemanticResponse,
+                        SemanticWireResponse,
                         retries=0,
                         telemetry=primary,
                         wire_messages=[{"role": "user", "content": PROMPT + source}],
                         max_output_tokens=512 + len(source) // 4,
+                    )
+                    result, schema_errors, identity_errors = recover_payload(
+                        result.model_dump(), source, owned_start=w.start - low
                     )
             except QwenGenerationLimit:
                 reason = "generation_limit"
@@ -774,9 +822,9 @@ class SemanticExtractor(QwenExtractor):
                     )
                 )
                 if isinstance(error, QwenSchemaError):
-                    recovered = salvage_relation_ids(error.payload)
+                    recovered = recover_payload(error.payload, source, owned_start=w.start - low)
                     if recovered is not None:
-                        result, schema_errors = recovered
+                        result, schema_errors, identity_errors = recovered
                         reason = None
             except QwenInvalidOutput:
                 reason = "invalid_output"
@@ -843,6 +891,7 @@ class SemanticExtractor(QwenExtractor):
                     phase="extracted",
                     candidates=result.model_dump(mode="json"),
                     schema_errors=schema_errors,
+                    identity_errors=identity_errors,
                 )
                 if self.checkpoint_observer:
                     checkpoint(
@@ -858,7 +907,7 @@ class SemanticExtractor(QwenExtractor):
                     mentions,
                     facts,
                     diagnostics,
-                    budget,
+                    ReviewBudget(0, parent=budget) if recovering else budget,
                     tried_reviews,
                     collect,
                     lexicon,
@@ -1192,12 +1241,19 @@ class SemanticExtractor(QwenExtractor):
         )
         if state.schema_errors:
             issues["semantic_relation_id"] += len(state.schema_errors)
+        issues.update(issue.code for issue in state.identity_errors)
+        unconfirmed = sum(
+            issue.predicate in {"parent", "spouse", "marriage_date", "married_surname"}
+            for issue in remaining
+        )
+        if unconfirmed:
+            issues["unconfirmed_relation"] += unconfirmed
         diagnostics.reason_counts = dict(Counter(diagnostics.reason_counts) + issues)
         return self.window_review(
             request,
             window,
             issues=issues,
-            reason=pending or ("invalid_output" if state.schema_errors else None),
+            reason=pending or ("invalid_output" if state.pending_issues else None),
             findings=findings,
             state=state,
         )

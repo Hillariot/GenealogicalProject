@@ -150,6 +150,24 @@ class ReviewFinding(Model):
     citations: list[ReviewCitation] = Field(min_length=1)
 
 
+class SemanticIdentityIssue(Model):
+    code: Literal[
+        "schema_violation",
+        "unknown_participant",
+        "ambiguous_participant",
+        "invalid_reference",
+        "incomplete_participants",
+        "prior_conflict",
+        "unconfirmed_relation",
+    ]
+    path: Annotated[
+        str,
+        Field(
+            pattern=r"^(\$|(people|parents|marriages|surname_changes)(\.[0-9]{1,3}(\.[0-3])?)?)$"
+        ),
+    ]
+
+
 class SemanticWindowState(Model):
     """Validated candidate data and decisions for deterministic verification and resume."""
 
@@ -166,6 +184,14 @@ class SemanticWindowState(Model):
     schema_errors: list[
         Annotated[str, Field(pattern=r"^(parents|marriages|surname_changes)\.[0-9]{1,3}\.[01]$")]
     ] = Field(default_factory=list, max_length=1750)
+    identity_errors: list[SemanticIdentityIssue] = Field(default_factory=list, max_length=3000)
+
+    @property
+    def pending_issues(self):
+        return [
+            *[dict(code="semantic_relation_id", path=path) for path in self.schema_errors],
+            *[issue.model_dump() for issue in self.identity_errors],
+        ]
 
     @model_serializer(mode="wrap")
     def omit_default_projection(self, handler):
@@ -174,6 +200,8 @@ class SemanticWindowState(Model):
             data.pop("legacy_projection", None)
         if not self.schema_errors:
             data.pop("schema_errors", None)
+        if not self.identity_errors:
+            data.pop("identity_errors", None)
         return data
 
     @model_validator(mode="after")
@@ -429,7 +457,7 @@ class ExtractionResult(Model):
                     or (window.start, window.end)
                     != (review.context[0].start, review.context[0].end)
                     or (review.status == "completed")
-                    != (window.phase == "completed" and not window.schema_errors)
+                    != (window.phase == "completed" and not window.pending_issues)
                 ):
                     raise ValueError("Semantic checkpoint differs from its review context")
             # Reuse the artifact validator, including dependencies and exact source spans.

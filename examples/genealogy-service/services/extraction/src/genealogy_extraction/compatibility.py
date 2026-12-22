@@ -26,6 +26,9 @@ def runtime_implementation_digest():
 
 
 SEMANTIC_PREVIOUS_IMPLEMENTATIONS = (
+    # 00484ba with LF and CRLF source checkouts, respectively.
+    "fb3927a0a12801cf62af51a967ad3382cf3decaadb899389589ff1f859a9ca02",
+    "44c202a768a4e761a46dadcdec91468367f50c13976280362212d230c78ac4be",
     # e301bf7 with LF and CRLF source checkouts, respectively.
     "d9654a876456c62ef19959e42beec38291b078dd37a58431db3ad0c8ac61b52e",
     "b67ee89203aea6b806f0abe54b11bcc5f13e3442009f8523f5c9643b88dc8d11",
