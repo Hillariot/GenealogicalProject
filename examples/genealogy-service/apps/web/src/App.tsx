@@ -32,6 +32,7 @@ import { DraftGuardProvider, useDraftGuard } from './navigation/DraftGuard';
 
 function ArchiveNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   return (
     <nav aria-label="Основная навигация" onClick={onNavigate}>
       <NavLink to="/documents" end>
@@ -40,9 +41,14 @@ function ArchiveNavigation({ onNavigate }: { onNavigate?: () => void }) {
       <NavLink to="/search">
         <Icon name="search" /> <span>Поиск по документам</span>
       </NavLink>
-      <NavLink to="/persons">
+      <NavLink to="/persons" end={pathname === '/persons/openlist'}>
         <Icon name="persons" /> <span>Каталог персон</span>
       </NavLink>
+      {user?.role === 'researcher' && (
+        <NavLink to="/persons/openlist">
+          <Icon name="search" /> <span>Открытый список</span>
+        </NavLink>
+      )}
       <NavLink to="/relationships">
         <Icon name="relationships" /> <span>Родственные связи</span>
       </NavLink>

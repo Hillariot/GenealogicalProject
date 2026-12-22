@@ -199,6 +199,34 @@ it('shows saved matches including stale, rejected and explained candidates', asy
   fireEvent.click(screen.getByText('Основания и противоречия'));
   expect(screen.getByText('Разные даты')).toBeVisible();
 });
+it('sends an external request only after explicit source selection and submission', async () => {
+  const internal = vi.spyOn(api, 'searchPersons').mockResolvedValue({
+    items: [],
+    total: 0,
+    limit: 20,
+    offset: 0,
+    checked_candidates: 0,
+    truncated: false,
+    query_is_archive_record: false,
+  });
+  const external = vi.spyOn(api, 'openListSearch').mockRejectedValue(new ApiError(503));
+  setup(<PersonSearch openList />, '/persons/search?name=Петров');
+  await waitFor(() => expect(internal).toHaveBeenCalledOnce());
+  fireEvent.change(screen.getByLabelText('Источник поиска'), { target: { value: 'all' } });
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Иванов' } });
+  expect(external).not.toHaveBeenCalled();
+  expect(await screen.findByText('Результаты по запросу «Петров»')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Найти соответствия' }));
+  await waitFor(() => expect(external).toHaveBeenCalledOnce());
+  expect(external.mock.calls[0][0].criteria.text).toBe('Иванов');
+  expect(await screen.findByText('Совпадения не найдены')).toBeVisible();
+  expect(await screen.findByRole('link', { name: 'Перейти к поиску' })).toHaveAttribute(
+    'target',
+    '_blank',
+  );
+  expect(screen.getByRole('link', { name: 'Открыть карточку по ссылке' })).toBeVisible();
+});
+
 it('uses existing Backend matching only on an explicit submitted query and preserves bounds', async () => {
   const search = vi.spyOn(api, 'searchPersons').mockResolvedValue({
     items: [{ candidate: row, comparison: { score: 75 }, match_id: null }],

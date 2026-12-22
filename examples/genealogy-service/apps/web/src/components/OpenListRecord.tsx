@@ -3,6 +3,7 @@ import type { OpenListCandidate, OpenListCard, OpenListImportPreview } from '../
 import { personName, personPath } from '../persons/catalogue';
 import { object, predicates, precisionLabels, uncertain, valueText } from '../structured/evidence';
 import { Link } from 'react-router-dom';
+import { openListLimitation, openListReason } from '../api/openlistMessages';
 
 const labels = {
   ...predicates,
@@ -65,9 +66,7 @@ export function OpenListAttribution({
   return (
     <details>
       <summary>Источник и условия использования</summary>
-      <p>
-        Открытый список · {data.source.title} · openlist:ru:{data.source.page_id}
-      </p>
+      <p>Открытый список · {data.source.title}</p>
       <p>
         Редакция {data.revision_id}
         {details && (
@@ -114,15 +113,15 @@ export function OpenListAttribution({
           )}
         </>
       )}
-      {details?.transformations?.map((change) => (
-        <p key={change}>{change}</p>
-      ))}
+      {!!details?.transformations?.length && (
+        <p>Сведения структурированы из исходной редакции. Исходный текст сохранён для сверки.</p>
+      )}
     </details>
   );
 }
 
 export function historicalFactLabel(predicate: string) {
-  return labels[predicate] || predicate;
+  return labels[predicate] || 'Дополнительное сведение';
 }
 
 export function historicalValueText(value: unknown) {
@@ -220,7 +219,7 @@ export function ExternalRecord({ card, brief = false }: { card: OpenListCard; br
           )}
           {[...card.issues, ...card.record.limitations].map((issue, index) => (
             <p className="warning" key={index}>
-              {issue}
+              {openListLimitation(issue)}
             </p>
           ))}
           <OpenListAttribution data={card.record} />
@@ -271,7 +270,7 @@ export function OpenListRelevance({ candidate }: { candidate: OpenListCandidate 
               <h4>{label}</h4>
               <ul>
                 {factors.map((factor, index) => (
-                  <li key={index}>{factor.description}</li>
+                  <li key={index}>{openListReason(factor.description)}</li>
                 ))}
               </ul>
             </div>

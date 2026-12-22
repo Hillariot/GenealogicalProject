@@ -1,10 +1,14 @@
-import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { ErrorBox } from '../components/common';
 import { Comparison } from './PersonMatches';
 import { Pagination, PersonResult } from '../persons/PersonResult';
 import { useRequest } from '../persons/useRequest';
+const Candidates = lazy(() =>
+  import('../components/OpenListCandidates').then((module) => ({ default: module.Candidates })),
+);
+import type { OpenListQuery } from '../api/openlist';
 
 function SearchResults({
   name,
@@ -40,6 +44,10 @@ function SearchResults({
       {error && <ErrorBox message={error} retry={retry} />}
       {data && (
         <section aria-label="Результаты генеалогического поиска">
+          <h2>Мои документы</h2>
+          <p>
+            Результаты по запросу «{name}»{place && ` · ${place}`}
+          </p>
           <p role="status">
             Найдено: {data.total}. Сопоставлено записей: {data.checked_candidates}.
           </p>
@@ -80,6 +88,7 @@ function SearchResults({
   );
 }
 export function PersonSearch({ openList = false }: { openList?: boolean }) {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const name = params.get('name')?.trim().slice(0, 512) || '';
   const place = params.get('place')?.trim().slice(0, 512) || '';
@@ -88,6 +97,10 @@ export function PersonSearch({ openList = false }: { openList?: boolean }) {
     Number.isSafeInteger(raw) && raw >= 0 && raw <= 180 ? Math.floor(raw / 20) * 20 : 0;
   const [notice, setNotice] = useState('');
   const [requestId, setRequestId] = useState(0);
+  type Mode = 'documents' | 'openlist' | 'all';
+  const [mode, setMode] = useState<Mode>('documents');
+  const [submittedMode, setSubmittedMode] = useState<Mode>('documents');
+  const [external, setExternal] = useState<OpenListQuery>();
   return (
     <>
       <Link className="back-link" to="/persons">
@@ -111,10 +124,42 @@ export function PersonSearch({ openList = false }: { openList?: boolean }) {
             return;
           }
           setNotice('');
+          const nextPlace = String(form.get('place') || '').trim();
+          if (
+            openList &&
+            mode !== 'documents' &&
+            (nextName.length > 200 || nextPlace.length > 200)
+          ) {
+            setNotice('Для внешнего поиска имя и место должны содержать не более 200 символов.');
+            return;
+          }
+          setSubmittedMode(openList ? mode : 'documents');
+          setExternal(
+            openList && mode !== 'documents'
+              ? {
+                  criteria: { text: nextName, place: nextPlace || null, limit: 5 },
+                }
+              : undefined,
+          );
           setRequestId((value) => value + 1);
-          setParams({ name: nextName, place: String(form.get('place') || '').trim() });
+          setParams({ name: nextName, place: nextPlace });
         }}
       >
+        {openList && (
+          <label>
+            Источник поиска
+            <select value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
+              <option value="documents">Мои документы</option>
+              <option value="openlist">Открытый список</option>
+              <option value="all">Все источники</option>
+            </select>
+          </label>
+        )}
+        {openList && mode !== 'documents' && (
+          <p className="muted">
+            После отправки формы введённые имя и место будут переданы внешнему источнику.
+          </p>
+        )}
         <label>
           Имя, фамилия или ФИО
           <input
@@ -142,7 +187,7 @@ export function PersonSearch({ openList = false }: { openList?: boolean }) {
         </button>
       </form>
       {notice && <p role="alert">{notice}</p>}
-      {name ? (
+      {name && submittedMode !== 'openlist' ? (
         <SearchResults
           name={name}
           place={place}
@@ -155,7 +200,23 @@ export function PersonSearch({ openList = false }: { openList?: boolean }) {
           }}
         />
       ) : (
-        <p>Укажите известные сведения и запустите поиск.</p>
+        !name && <p>Укажите известные сведения и запустите поиск.</p>
+      )}
+      {openList && external && (
+        <>
+          <h2>Открытый список</h2>
+          <p>
+            Результаты по запросу «{external.criteria.text}»
+            {external.criteria.place && ` · ${external.criteria.place}`}
+          </p>
+          <Suspense fallback={<p role="status">Готовим внешний поиск…</p>}>
+            <Candidates
+              query={external}
+              run={requestId}
+              inspect={(key) => navigate('/persons/openlist', { state: { reference: key } })}
+            />
+          </Suspense>
+        </>
       )}
     </>
   );

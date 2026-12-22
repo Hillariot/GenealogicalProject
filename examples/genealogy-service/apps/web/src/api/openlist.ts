@@ -46,7 +46,11 @@ export function parseOpenListLookup(value: string, revision = ''): OpenListRecor
       /[\\\u0000-\u001f\u007f]/u.test(input)
     )
       throw new Error('Некорректный адрес «Открытого списка».');
-    decodeURIComponent(input); // Reject malformed percent encoding before URL normalization.
+    try {
+      decodeURIComponent(input); // Reject malformed percent encoding before URL normalization.
+    } catch {
+      throw new Error('В ссылке повреждена кодировка. Скопируйте её заново с официального сайта.');
+    }
     const url = new URL(input);
     if (
       url.protocol !== 'https:' ||

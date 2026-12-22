@@ -1,5 +1,6 @@
 import type { ArchiveSearchRequest, ArchiveSearchResponse } from './archiveSearch';
 import type { WordSearchRequest, WordSearchResponse } from './archiveSearch';
+import { openListError } from './openlistMessages';
 import type { MatchList, MatchDetail, MatchDecision } from './matches';
 import type {
   OpenListCard,
@@ -141,6 +142,11 @@ export class ApiClient {
           : 'Изменения в предпросмотре. Загрузите его снова и проверьте выбор.';
       }
       let uploadError: string | undefined;
+      let externalError: string | undefined;
+      if (path.startsWith('/openlist/') && [404, 422, 429, 502, 503].includes(response.status)) {
+        const body = await response.json().catch(() => ({}));
+        externalError = openListError(body && typeof body === 'object' ? body : {});
+      }
       if ([409, 413, 415, 422].includes(response.status) && path.startsWith('/documents')) {
         const allowed = [
           'Неподдерживаемый формат файла',
@@ -216,7 +222,7 @@ export class ApiClient {
           ? 'Неверный логин или пароль.'
           : response.status === 422 && path.startsWith('/relationships')
             ? 'Проверьте участников, поля и даты. Для большого списка или анализа сузьте фильтры и область документа.'
-            : (importError ?? uploadError),
+            : (importError ?? externalError ?? uploadError),
       );
     }
     if (response.status === 204) return undefined as T;

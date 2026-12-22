@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { parseOpenListLookup } from '../api/openlist';
+import { officialOpenListSearch } from '../api/openlistMessages';
 import type {
   OpenListCard,
   OpenListQuery,
@@ -10,88 +11,13 @@ import type {
 } from '../api/openlist';
 import { useAuth } from '../auth/AuthProvider';
 import { ErrorBox } from '../components/common';
-import { ExternalRecord, LocalRecord, OpenListRelevance } from '../components/OpenListRecord';
+import { ExternalRecord, LocalRecord } from '../components/OpenListRecord';
+import { Candidates } from '../components/OpenListCandidates';
 import { OpenListHistory, ReviewActions } from '../components/OpenListReview';
 import { Pagination } from '../persons/PersonResult';
 import { personName } from '../persons/catalogue';
 import { useRequest } from '../persons/useRequest';
 import type { MentionCard } from '../api/types';
-
-function Candidates({
-  query,
-  run,
-  inspect,
-}: {
-  query: OpenListQuery;
-  run: number;
-  inspect: (key: OpenListRecordKey) => void;
-}) {
-  const { data, loading, error, retry } = useRequest(String(run), (signal) =>
-    api.openListSearch(query, signal),
-  );
-  return (
-    <section aria-label="Кандидаты из «Открытого списка»">
-      {loading && <p role="status">Ищем записи…</p>}
-      {error && <ErrorBox message={error} retry={retry} />}
-      {data && (
-        <>
-          {data.status === 'failed' && (
-            <p role="alert">Поиск не завершился из-за ошибки источника.</p>
-          )}
-          {data.status === 'partial' && <p role="status">Поиск выполнен частично.</p>}
-          {data.status === 'complete' && !data.items.length && (
-            <p>В пределах поиска записи не найдены.</p>
-          )}
-          {(data.limitations.length > 0 || data.errors.length > 0) && (
-            <details>
-              <summary>Ограничения поиска и ошибки</summary>
-              <ul>
-                {data.limitations.map((message, index) => (
-                  <li key={index}>{message}</li>
-                ))}
-                {data.errors.map(({ error: issue }, index) => (
-                  <li key={index}>
-                    {issue.upstream_code === 'search-text-disabled' ||
-                    issue.upstream_code === 'search-title-disabled'
-                      ? 'Стандартный поиск отключён источником. Используйте официальный расширенный поиск и откройте карточку по ссылке.'
-                      : issue.code === 'rate_limited'
-                        ? 'Источник ограничил частоту обращений.'
-                        : issue.message}
-                    {issue.retry_after_seconds != null &&
-                      ' Повтор через ' + issue.retry_after_seconds + ' с.'}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {data.items.map((candidate) => {
-            const record = candidate.extraction.record;
-            return (
-              <article className="panel relation-card" key={record.source.page_id}>
-                <ExternalRecord card={candidate.extraction} brief />
-                <OpenListRelevance candidate={candidate} />
-                <button
-                  type="button"
-                  onClick={() =>
-                    inspect({
-                      page_id: record.source.page_id,
-                      revision_id: record.revision_id,
-                      ...(record.provenance_details?.snapshot
-                        ? { snapshot_id: record.provenance_details.snapshot.snapshot_id }
-                        : {}),
-                    })
-                  }
-                >
-                  Открыть карточку
-                </button>
-              </article>
-            );
-          })}
-        </>
-      )}
-    </section>
-  );
-}
 
 function LocalChoices({ query, choose }: { query: string; choose: (id: string) => void }) {
   const [offset, setOffset] = useState(0);
@@ -233,6 +159,7 @@ function Comparison({
 
 export function OpenListWorkspace() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const mention = params.get('mention')?.slice(0, 200) || '';
   const local = useRequest(mention, (signal) =>
     mention ? api.mention(mention, signal) : Promise.resolve(null),
@@ -240,7 +167,19 @@ export function OpenListWorkspace() {
   const [query, setQuery] = useState<OpenListQuery>();
   const [run, setRun] = useState(0);
   const [choice, setChoice] = useState('');
-  const [reference, setReference] = useState<OpenListRecordLookup>();
+  const [reference, setReference] = useState<OpenListRecordLookup | undefined>(() => {
+    // The navigation state is created only by explicitly opening a search result.
+    const key = location.state?.reference as OpenListRecordKey | undefined;
+    if (
+      !key ||
+      !Number.isSafeInteger(key.page_id) ||
+      key.page_id <= 0 ||
+      !Number.isSafeInteger(key.revision_id) ||
+      key.revision_id <= 0
+    )
+      return undefined;
+    return key;
+  });
   const [lookupError, setLookupError] = useState('');
   const [recordRun, setRecordRun] = useState(0);
   const [version, setVersion] = useState(0);
@@ -255,14 +194,10 @@ export function OpenListWorkspace() {
         ← Генеалогический поиск
       </Link>
       <h1>Открытый список</h1>
-      <section className="panel relation-card">
+      <section className="panel relation-card" id="openlist-card">
         <h2>Открыть известную карточку</h2>
         <p>
-          <a
-            href="https://ru.openlist.wiki/Special:OlSearch?olsearch-advform=1"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href={officialOpenListSearch} target="_blank" rel="noopener noreferrer">
             Расширенный поиск на официальном сайте
           </a>
         </p>

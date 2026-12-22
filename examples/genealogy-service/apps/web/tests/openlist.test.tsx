@@ -170,7 +170,9 @@ it('renders candidate provenance, historical uncertainty and relevance from a pa
     'Не указано',
   );
   expect(within(results).getByText('Релевантность запросу: 82 из 100')).toBeVisible();
-  expect(within(results).getByText('Совпало имя из источника')).toBeInTheDocument();
+  expect(
+    within(results).getByText('Основание требует проверки по сведениям карточки.'),
+  ).toBeInTheDocument();
   expect(within(results).getByRole('link', { name: 'Оригинальная карточка' })).toHaveAttribute(
     'href',
     card.record.source.url,
