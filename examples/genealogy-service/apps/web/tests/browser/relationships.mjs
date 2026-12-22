@@ -155,8 +155,8 @@ try {
   assert((await scan.getAttribute('src')).startsWith('blob:'));
   checks.push('authorized Blob scan and exact OCR');
   const second = await context.newPage();
-  await second.goto(base + '/login');
-  await login(second);
+  await second.goto(base + '/documents');
+  await second.getByRole('heading', { name: 'Архив документов' }).waitFor();
   await second
     .getByRole('link', { name: /Родственные связи/ })
     .first()
