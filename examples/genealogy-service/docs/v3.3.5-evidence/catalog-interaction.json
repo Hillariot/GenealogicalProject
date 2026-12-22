@@ -1,0 +1,13 @@
+{
+  "failedDeletionRetained": true,
+  "focusMovedToNeighbour": true,
+  "totalAfterRemoval": 119,
+  "statusChangedWithoutRemount": true,
+  "viewports": [
+    "1920x1080",
+    "1440x900",
+    "1366x768",
+    "390x844",
+    "320x720"
+  ]
+}
