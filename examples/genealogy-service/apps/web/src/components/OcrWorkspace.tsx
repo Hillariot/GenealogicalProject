@@ -444,10 +444,15 @@ export function OcrWorkspace({ document }: { document: Document }) {
                   job.status === 'failed' &&
                   (job.attempt_count < job.max_attempts ? (
                     <button
-                      disabled={!canStart || Boolean(job.semantic_progress?.exhausted_reason)}
+                      disabled={
+                        !canStart ||
+                        Boolean(
+                          job.semantic_progress?.exhausted_reason && !job.relationship_progress,
+                        )
+                      }
                       onClick={() => void startProcessing({ retryJobId: job.id })}
                     >
-                      Повторить обработку
+                      {job.relationship_progress ? 'Повторить этап связей' : 'Повторить обработку'}
                     </button>
                   ) : (
                     <small>

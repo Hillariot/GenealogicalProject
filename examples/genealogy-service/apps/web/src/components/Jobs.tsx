@@ -44,7 +44,7 @@ const semanticPhases = {
   projection: 'Подготовка результатов',
   continuation: 'Прогресс сохранён, ожидается продолжение',
   waiting: 'Ожидание доступных ресурсов',
-  completed: 'Анализ завершён',
+  completed: 'Semantic NLP завершён',
   partial: 'Часть сведений требует проверки',
   interrupted: 'Анализ прерван',
   cancelled: 'Остановлено исследователем',
@@ -84,7 +84,9 @@ function SemanticStatus({ job }: { job: Job }) {
   return (
     <div className="semantic-progress" role="status">
       <strong>{semanticPhases[p.phase]}</strong>
-      {(job.status === 'queued' || job.status === 'running') && <StopAnalysis job={job} />}
+      {(job.status === 'queued' || job.status === 'running') && job.stage !== 'relationships' && (
+        <StopAnalysis job={job} />
+      )}
       <p>
         Проверено фрагментов страницы {p.completed} из {p.total} · Покрыто символов {p.covered} из{' '}
         {p.chars}
@@ -152,7 +154,71 @@ function SemanticStatus({ job }: { job: Job }) {
   );
 }
 
+const relationshipReasons: Record<string, string> = {
+  pages: 'Количество страниц',
+  participants: 'Число участников',
+  input_bytes: 'Объём входных данных (байт)',
+  reviewed_edges: 'Число проверенных решений',
+  confirmed_inputs: 'Число подтверждённых входов',
+  max_participants: 'Число участников',
+  max_context_bytes: 'Объём контекста (байт)',
+  max_evidence: 'Число доказательств',
+  max_hypotheses: 'Число гипотез',
+  time_budget: 'Время этапа (с)',
+  pair_evidence: 'Число доказательств одной связи',
+};
+function RelationshipStatus({ job }: { job: Job }) {
+  const p = job.relationship_progress;
+  const active = job.status === 'queued' || job.status === 'running';
+  if (!p && job.stage !== 'relationships') return null;
+  return (
+    <section className="semantic-progress" role="status">
+      <strong>
+        Родственные связи ·{' '}
+        {p?.phase === 'completed'
+          ? 'этап завершён'
+          : p?.phase === 'partial'
+            ? 'частично обработано'
+            : p?.phase === 'cancelled'
+              ? 'остановлено исследователем'
+              : active
+                ? 'выполняется'
+                : job.status === 'completed'
+                  ? 'этап завершён'
+                  : 'этап прерван'}
+      </strong>
+      {active && <StopAnalysis key={job.attempt_count} job={job} />}
+      {p?.participants != null && <small>Участников {p.participants}</small>}
+      {p?.groups_completed != null && (
+        <small>
+          Обработано групп {p.groups_completed}
+          {p.groups_total != null && ` из ${p.groups_total}`}
+          {p.restored_groups != null && ` · Восстановлено ${p.restored_groups}`}
+        </small>
+      )}
+      {p?.relationships != null && <small>Связей {p.relationships}</small>}
+      {p?.seconds != null && <small>Время этапа {p.seconds.toFixed(1)} с</small>}
+      {p?.reason && (
+        <p className="warning">
+          Ограничение: {relationshipReasons[p.reason] || 'Ресурсный бюджет'}
+          {p.actual != null && ` · Фактически ${p.actual}`}
+          {p.limit != null && ` · Предел ${p.limit}`}.
+        </p>
+      )}
+      {p?.phase === 'partial' && (
+        <p>
+          Проверенные сведения сохранены. Повтор этапа использует актуальное извлечение; при
+          превышении пределов сузьте область анализа.
+        </p>
+      )}
+    </section>
+  );
+}
+
 const processingErrors: Record<string, string> = {
+  'Some relationship scopes exceeded the analysis limits; available results were preserved':
+    'Превышен бюджет построения связей. Проверенные результаты сохранены.',
+  'Relationship analysis cancelled by researcher': 'Построение связей остановлено исследователем.',
   'Semantic resource limit or repeated cycles without progress':
     'Достигнут лимит ресурсов анализа или несколько циклов не дали новых результатов. Проверьте доступность моделей и бюджет задания.',
   'Qwen server is not configured or temporarily unavailable':
@@ -188,9 +254,11 @@ export function CatalogueJobStatus({ job }: { job: import('../api/types').Summar
     <div>
       <JobBadge job={job} />
       <small>
-        {(job.semantic_phase &&
-          semanticPhases[job.semantic_phase as keyof typeof semanticPhases]) ||
-          jobStage(job)}
+        {job.stage === 'relationships'
+          ? jobStage(job)
+          : (job.semantic_phase &&
+              semanticPhases[job.semantic_phase as keyof typeof semanticPhases]) ||
+            jobStage(job)}
       </small>
     </div>
   );
@@ -204,6 +272,7 @@ export function JobFeedback({ job }: { job: Job }) {
         Попытки: {job.attempt_count} / {job.max_attempts}
       </small>
       <SemanticStatus job={job} />
+      <RelationshipStatus job={job} />
       {active && !job.processing_enabled && (
         <p className="muted">
           Автоматическая обработка пока недоступна. Документ сохранён. Обратитесь к администратору.
@@ -215,9 +284,11 @@ export function JobFeedback({ job }: { job: Job }) {
           ожидает выполнения.
         </p>
       )}
-      {job.error && job.semantic_progress?.phase !== 'cancelled' && (
-        <ErrorBox message={processingError(job.error)} />
-      )}
+      {job.error &&
+        job.semantic_progress?.phase !== 'cancelled' &&
+        job.relationship_progress?.phase !== 'cancelled' && (
+          <ErrorBox message={processingError(job.error)} />
+        )}
       {job.dispatch_error && (
         <ErrorBox message="Очередь обработки временно недоступна. Документ сохранён; система попробует продолжить автоматически. Обновите состояние позже." />
       )}
@@ -250,7 +321,7 @@ export function Jobs({
       <div>
         <JobBadge job={latest} />
         <small>
-          {latest.semantic_progress
+          {latest.stage !== 'relationships' && latest.semantic_progress
             ? semanticPhases[latest.semantic_progress.phase]
             : jobStage(latest)}
         </small>
