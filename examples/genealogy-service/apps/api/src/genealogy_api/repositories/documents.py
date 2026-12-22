@@ -1,8 +1,8 @@
-from sqlalchemy import func, select, text
+from sqlalchemy import case, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from genealogy_api.models import Document, DocumentPage, StoredFile
+from genealogy_api.models import Document, DocumentPage, ProcessingJob, StoredFile
 
 
 class DocumentRepository:
@@ -73,6 +73,38 @@ class DocumentRepository:
             query, count = query.where(Document.kind == kind), count.where(Document.kind == kind)
         total = await self.session.scalar(count)
         items = await self.session.scalars(
-            query.order_by(Document.created_at, Document.id).offset(offset).limit(limit)
+            query.options(selectinload(Document.archive_reference))
+            .order_by(Document.created_at, Document.id)
+            .offset(offset)
+            .limit(limit)
         )
         return list(items), total
+
+    async def catalogue_jobs(self, document_ids):
+        if not document_ids:
+            return {}
+        job = ProcessingJob
+        # Choose a single active or latest job per visible document in one query.
+        rank = func.row_number().over(
+            partition_by=job.document_id,
+            order_by=(
+                case((job.status.in_(("running", "queued")), 0), else_=1),
+                job.created_at.desc(),
+                job.id,
+            ),
+        )
+        ranked = (
+            select(
+                job.document_id,
+                job.id,
+                job.kind,
+                job.status,
+                job.stage,
+                job.semantic_progress["phase"].as_string().label("semantic_phase"),
+                rank.label("rank"),
+            )
+            .where(job.document_id.in_(document_ids))
+            .subquery()
+        )
+        rows = (await self.session.execute(select(ranked).where(ranked.c.rank == 1))).mappings()
+        return {row["document_id"]: dict(row) for row in rows}

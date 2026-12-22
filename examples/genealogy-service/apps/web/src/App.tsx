@@ -167,7 +167,7 @@ function Layout() {
               {notice}
             </p>
           )}
-          <Outlet />
+          <Outlet key={user.id + ':' + user.role} />
         </main>
         <footer className="app-footer">
           ИСТОКИ <span>Источники. Свидетельства. История семьи.</span>

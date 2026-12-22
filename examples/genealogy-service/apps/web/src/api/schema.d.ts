@@ -1284,6 +1284,25 @@ export interface components {
              */
             truncated: boolean;
         };
+        /** CatalogueJob */
+        CatalogueJob: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "recognition" | "extraction" | "genealogy" | "integration";
+            /** Semantic Phase */
+            semantic_phase?: string | null;
+            /** Stage */
+            stage: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "completed" | "failed";
+        };
         /** CombinedQuery */
         CombinedQuery: {
             /**
@@ -1462,6 +1481,7 @@ export interface components {
         };
         /** DocumentSummary */
         DocumentSummary: {
+            archive_reference?: components["schemas"]["ArchiveRead"] | null;
             /**
              * Created At
              * Format: date-time
@@ -1476,6 +1496,7 @@ export interface components {
              * @enum {string}
              */
             kind: "newspaper" | "metric_book" | "revision_list" | "other";
+            latest_job?: components["schemas"]["CatalogueJob"] | null;
             /** Owner Id */
             owner_id?: string | null;
             /** Title */

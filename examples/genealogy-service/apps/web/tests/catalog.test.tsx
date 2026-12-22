@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { Catalog } from '../src/pages/Catalog';
 import { api } from '../src/api/client';
-import { document, researcher, viewer } from './fixtures';
+import { document, job, researcher, viewer } from './fixtures';
 let user = researcher;
 vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user }) }));
 afterEach(() => {
@@ -33,6 +33,8 @@ it('loads catalogue with archive data, date, state, filtering and pagination', a
     'Ф. 123 · Оп. 2 · Д. 45а',
   );
   expect(await screen.findByText('Заданий пока нет')).toBeVisible();
+  expect(api.document).not.toHaveBeenCalled();
+  expect(api.jobs).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('Тип документа'), { target: { value: 'revision_list' } });
   await waitFor(() =>
     expect(list).toHaveBeenLastCalledWith('revision_list', 0, expect.any(AbortSignal), 10),
@@ -42,6 +44,41 @@ it('loads catalogue with archive data, date, state, filtering and pagination', a
   await waitFor(() =>
     expect(list).toHaveBeenLastCalledWith('revision_list', 10, expect.any(AbortSignal), 10),
   );
+});
+
+it('retains existing rows during deletion and fences an in-flight older catalogue response', async () => {
+  const second = { ...document, id: 'doc-2', title: 'Второй документ', latest_job: job };
+  const third = { ...document, id: 'doc-3', title: 'Третий документ' };
+  let release: (value: Awaited<ReturnType<typeof api.documents>>) => void = () => {};
+  const list = vi
+    .spyOn(api, 'documents')
+    .mockResolvedValueOnce({ items: [document, second, third], total: 3, offset: 0, limit: 10 })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    )
+    .mockResolvedValue({ items: [second, third], total: 2, offset: 0, limit: 10 });
+  vi.spyOn(api, 'deleteDocument').mockResolvedValue({
+    document_id: document.id,
+    deleted: true,
+    cleanup_pending: false,
+  });
+  setup();
+  const retained = await screen.findByRole('link', { name: second.title });
+  fireEvent.click(screen.getByRole('button', { name: /^Обновить$/ }));
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить: ' + document.title }));
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить документ' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('link', { name: document.title })).not.toBeInTheDocument(),
+  );
+  release({ items: [document, second, third], total: 3, offset: 0, limit: 10 });
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+  expect(screen.getByRole('link', { name: second.title })).toBe(retained);
+  expect(screen.queryByRole('link', { name: document.title })).not.toBeInTheDocument();
+  expect(api.jobs).not.toHaveBeenCalled();
 });
 it('shows empty and error states and hides upload for viewers', async () => {
   user = viewer;

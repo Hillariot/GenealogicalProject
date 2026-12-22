@@ -16,6 +16,7 @@ from genealogy_api.models import ArchiveReference, Document, DocumentPage, Store
 from genealogy_api.repositories.documents import DocumentRepository
 from genealogy_api.schemas.documents import (
     ArchiveRead,
+    CatalogueJob,
     DocumentList,
     DocumentRead,
     DocumentSummary,
@@ -395,12 +396,30 @@ class DocumentService:
             return document_read(document)
 
     async def list(self, *, kind: str | None, limit: int, offset: int) -> DocumentList:
+        from genealogy_api.schemas.jobs import SemanticProgress
+        from genealogy_api.services.queue import SAFE_STAGES
+
         async with self.database.transaction() as session:
-            items, total = await DocumentRepository(session).list(
-                kind=kind, limit=limit, offset=offset
-            )
+            repository = DocumentRepository(session)
+            items, total = await repository.list(kind=kind, limit=limit, offset=offset)
+            jobs = await repository.catalogue_jobs([d.id for d in items])
+            phases = SemanticProgress.model_fields["phase"].annotation.__args__
+            for job in jobs.values():
+                if job["stage"] not in SAFE_STAGES:
+                    job["stage"] = "unknown"
+                if job["semantic_phase"] not in phases:
+                    job["semantic_phase"] = None
             return DocumentList(
-                items=[DocumentSummary.model_validate(d) for d in items],
+                items=[
+                    DocumentSummary.model_validate(d).model_copy(
+                        update={
+                            "latest_job": CatalogueJob.model_validate(jobs[d.id])
+                            if d.id in jobs
+                            else None
+                        }
+                    )
+                    for d in items
+                ],
                 total=total,
                 limit=limit,
                 offset=offset,

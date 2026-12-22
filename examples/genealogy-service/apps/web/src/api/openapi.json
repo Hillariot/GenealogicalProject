@@ -790,6 +790,57 @@
         "title": "BackendSearchResult",
         "type": "object"
       },
+      "CatalogueJob": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "recognition",
+              "extraction",
+              "genealogy",
+              "integration"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "semantic_phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semantic Phase"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "stage"
+        ],
+        "title": "CatalogueJob",
+        "type": "object"
+      },
       "CombinedQuery": {
         "additionalProperties": false,
         "properties": {
@@ -1204,6 +1255,16 @@
       },
       "DocumentSummary": {
         "properties": {
+          "archive_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchiveRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1233,6 +1294,16 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "latest_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "owner_id": {
             "anyOf": [

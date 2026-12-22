@@ -36,6 +36,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
   const processController = useRef<AbortController | null>(null);
   const processLock = useRef(false);
   const completedJobs = useRef(new Set<string>());
+  const initializedJobs = useRef(false);
   const { user } = useAuth();
   const canEdit = canEditDocument(user, document);
   const guard = useDraftGuard();
@@ -72,7 +73,6 @@ export function OcrWorkspace({ document }: { document: Document }) {
     const request = new AbortController();
     setLoading(true);
     setHistoryError('');
-    setStructured(null);
     setStructuredError('');
     void api
       .allResults(document.id, request.signal)
@@ -95,7 +95,10 @@ export function OcrWorkspace({ document }: { document: Document }) {
         });
       })
       .catch((error) => {
-        if (!isAbort(error)) setHistoryError(errorText(error));
+        if (!request.signal.aborted && !isAbort(error)) {
+          setHistoryError(errorText(error));
+          if (error instanceof ApiError && [401, 403, 404].includes(error.status)) setVersions([]);
+        }
       })
       .finally(() => {
         if (!request.signal.aborted) setLoading(false);
@@ -106,7 +109,11 @@ export function OcrWorkspace({ document }: { document: Document }) {
         if (!request.signal.aborted) setStructured(value);
       })
       .catch((error) => {
-        if (!isAbort(error)) setStructuredError(errorText(error));
+        if (!request.signal.aborted && !isAbort(error)) {
+          setStructuredError(errorText(error));
+          if (error instanceof ApiError && [401, 403, 404].includes(error.status))
+            setStructured(null);
+        }
       });
     return () => request.abort();
   }, [document.id, document.pages, revision]);
@@ -121,7 +128,8 @@ export function OcrWorkspace({ document }: { document: Document }) {
           changed = true;
         }
       }
-    if (changed) reload();
+    if (changed && initializedJobs.current) reload();
+    initializedJobs.current = true;
   }, [jobs, reload]);
   useEffect(() => () => processController.current?.abort(), []);
   const choose = (targetPage: string, version: string) => {

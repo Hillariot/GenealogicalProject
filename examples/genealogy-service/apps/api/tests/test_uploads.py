@@ -204,6 +204,82 @@ def test_pages_pagination_filters_and_missing_resources(api):
     assert not list((api.root / ".staging").glob("*"))
 
 
+def test_catalogue_batches_archive_and_latest_visible_status(api):
+    from datetime import UTC, datetime, timedelta
+
+    from genealogy_api.models import User
+
+    now = datetime.now(UTC)
+    with api.engine.begin() as conn:
+        conn.execute(User.__table__.insert().values(id="catalogue-other", login="catalogue-other"))
+        for i in range(60):
+            identifier = f"catalogue-{i:03}"
+            conn.execute(
+                Document.__table__.insert().values(id=identifier, title=identifier, kind="other")
+            )
+            conn.execute(
+                ArchiveReference.__table__.insert().values(document_id=identifier, fond=str(i))
+            )
+            conn.execute(
+                ProcessingJob.__table__.insert().values(
+                    document_id=identifier,
+                    kind="integration",
+                    status="queued",
+                    stage="pending",
+                    created_at=now - timedelta(seconds=5),
+                )
+            )
+        conn.execute(
+            ProcessingJob.__table__.insert().values(
+                document_id="catalogue-000",
+                kind="integration",
+                status="completed",
+                stage="handler_completed",
+                created_at=now,
+                started_at=now,
+                finished_at=now,
+            )
+        )
+        conn.execute(
+            Document.__table__.insert().values(
+                id="catalogue-private",
+                title="Private",
+                kind="other",
+                visibility="private",
+                owner_id="catalogue-other",
+            )
+        )
+        conn.execute(
+            ProcessingJob.__table__.insert().values(
+                document_id="catalogue-private", kind="integration"
+            )
+        )
+    sql_calls = []
+
+    def observe(*_args):
+        sql_calls.append(1)
+
+    engine = api.database.engine.sync_engine
+    event.listen(engine, "before_cursor_execute", observe)
+    try:
+        counts = []
+        for limit in (10, 20, 50):
+            sql_calls.clear()
+            response = api.client.get(f"/api/v1/documents?limit={limit}")
+            assert response.status_code == 200, response.text
+            data = response.json()
+            assert data["total"] == 60 and len(data["items"]) == limit
+            assert all(
+                row["archive_reference"] and row["latest_job"]["status"] == "queued"
+                for row in data["items"]
+            )
+            assert all("attempts" not in row["latest_job"] for row in data["items"])
+            counts.append(len(sql_calls))
+        assert len(set(counts)) == 1, counts
+    finally:
+        event.remove(engine, "before_cursor_execute", observe)
+
+
 @pytest.mark.parametrize(
     "bad,status",
     [

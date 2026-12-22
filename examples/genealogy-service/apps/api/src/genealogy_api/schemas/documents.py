@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from genealogy_api.schemas.jobs import JobKind, JobStatus
+
 DocumentKind = Literal["newspaper", "metric_book", "revision_list", "other"]
 
 
@@ -85,6 +87,14 @@ class DocumentRead(BaseModel):
     pages: list[PageRead]
 
 
+class CatalogueJob(BaseModel):
+    id: str
+    kind: JobKind
+    status: JobStatus
+    stage: str
+    semantic_phase: str | None = None
+
+
 class DocumentSummary(BaseModel):
     visibility: Literal["shared", "private"] = "shared"
     owner_id: str | None = None
@@ -95,6 +105,8 @@ class DocumentSummary(BaseModel):
     description: str | None
     created_at: datetime
     updated_at: datetime
+    archive_reference: ArchiveRead | None = None
+    latest_job: CatalogueJob | None = None
 
 
 class DocumentList(BaseModel):

@@ -16,7 +16,7 @@ export const jobNames = {
   genealogy: 'Генеалогический этап',
   integration: 'Интеграция',
 };
-export const jobStage = (job: Job) =>
+export const jobStage = (job: Pick<Job, 'kind' | 'stage'>) =>
   ({
     pending: 'Ожидает обработки',
     awaiting_handler: 'Ожидает включения обработки',
@@ -179,8 +179,21 @@ const processingErrors: Record<string, string> = {
 export const processingError = (error: string) =>
   processingErrors[error] ||
   'Не удалось завершить обработку. Документ и ранее полученные результаты сохранены. Повторите попытку позже; если ошибка сохраняется, обратитесь к администратору.';
-export function JobBadge({ job }: { job: Job }) {
+export function JobBadge({ job }: { job: Pick<Job, 'status'> }) {
   return <span className={'badge ' + job.status}>{status[job.status]}</span>;
+}
+export function CatalogueJobStatus({ job }: { job: import('../api/types').Summary['latest_job'] }) {
+  if (!job) return <span className="badge neutral">Заданий пока нет</span>;
+  return (
+    <div>
+      <JobBadge job={job} />
+      <small>
+        {(job.semantic_phase &&
+          semanticPhases[job.semantic_phase as keyof typeof semanticPhases]) ||
+          jobStage(job)}
+      </small>
+    </div>
+  );
 }
 export function JobFeedback({ job }: { job: Job }) {
   const active = job.status === 'queued' || job.status === 'running';
@@ -222,7 +235,7 @@ export function Jobs({
   compact?: boolean;
 }) {
   const { jobs, error, refresh } = useJobs(documentId, revision);
-  if (error) return <ErrorBox message={'Состояние обработки: ' + error} retry={refresh} />;
+  if (error && !jobs) return <ErrorBox message={'Состояние обработки: ' + error} retry={refresh} />;
   if (!jobs)
     return (
       <span className="muted" role="status">
@@ -246,6 +259,12 @@ export function Jobs({
   }
   return (
     <div className="jobs">
+      {error && (
+        <ErrorBox
+          message={'Не удалось обновить состояние. Показаны последние доступные данные. ' + error}
+          retry={refresh}
+        />
+      )}
       <p className="muted">
         Распознавание текста и извлечение сведений — отдельные этапы. Проверьте полученные сведения
         по оригиналу.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
-import { api, errorText, isAbort } from '../api/client';
-import type { Document as DocumentData } from '../api/types';
+import { api } from '../api/client';
+import { useRequest } from '../persons/useRequest';
 import { useAuth } from '../auth/AuthProvider';
 import { canEditDocument } from '../auth/documentAccess';
 import { ArchiveLine, date, ErrorBox, kinds } from '../components/common';
@@ -43,9 +43,7 @@ export function DocumentPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
   const guard = useDraftGuard();
-  const [document, setDocument] = useState<DocumentData | null>(null);
-  const [error, setError] = useState('');
-  const [revision, setRevision] = useState(0);
+  const { data: document, error, retry } = useRequest(id, (signal) => api.document(id, signal));
   const { hash } = useLocation();
   useEffect(() => {
     if (document && hash === '#ocr') {
@@ -53,29 +51,15 @@ export function DocumentPage() {
       section?.scrollIntoView?.({ block: 'start' });
       section?.focus({ preventScroll: true });
     }
-  }, [document, hash]);
+  }, [id, !!document, hash]);
   const [notice, setNotice] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    setDocument(null);
-    setError('');
-    void api
-      .document(id, controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setDocument(result);
-      })
-      .catch((error) => {
-        if (!isAbort(error)) setError(errorText(error));
-      });
-    return () => controller.abort();
-  }, [id, revision]);
-  if (error)
+  if (error && !document)
     return (
       <>
         <Link to="/documents" className="back-link">
           ← В каталог
         </Link>
-        <ErrorBox message={error} retry={() => setRevision((value) => value + 1)} />
+        <ErrorBox message={error} retry={retry} />
       </>
     );
   if (!document)
@@ -91,6 +75,7 @@ export function DocumentPage() {
       <Link to="/documents" className="back-link">
         ← В каталог
       </Link>
+      {error && <ErrorBox message={'Не удалось обновить документ. ' + error} retry={retry} />}
       <header className="page-heading">
         <div>
           <p className="eyebrow">{kinds[document.kind]}</p>
@@ -141,7 +126,7 @@ export function DocumentPage() {
               nextPage={nextPage}
               onSuccess={() => {
                 setNotice('Все страницы файла сохранены.');
-                setRevision((value) => value + 1);
+                retry();
               }}
             />
           )}

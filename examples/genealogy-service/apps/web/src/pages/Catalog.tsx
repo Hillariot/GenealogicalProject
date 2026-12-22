@@ -1,40 +1,28 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, errorText, isAbort } from '../api/client';
-import type { Document, DocumentList, Kind, Summary } from '../api/types';
+import { api, ApiError, errorText, isAbort } from '../api/client';
+import type { DocumentList, Kind, Summary } from '../api/types';
 import { useAuth } from '../auth/AuthProvider';
 import { canEditDocument } from '../auth/documentAccess';
 import { ArchiveLine, date, ErrorBox, kinds } from '../components/common';
 import { Icon } from '../components/Icon';
-import { Jobs } from '../components/Jobs';
+import { CatalogueJobStatus } from '../components/Jobs';
+import { POLL_MS } from '../hooks/useJobs';
 import { DeleteDocumentDialog } from '../components/DeleteDocumentDialog';
 
-function DocumentRow({
+const DocumentRow = memo(function DocumentRow({
   document,
   onDelete,
+  pending,
+  error,
 }: {
   document: Summary;
   onDelete?: (document: Summary) => void;
+  pending: boolean;
+  error?: string;
 }) {
-  const [detail, setDetail] = useState<Document | null>(null);
-  const [error, setError] = useState('');
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setDetail(null);
-    setError('');
-    void api
-      .document(document.id, controller.signal)
-      .then((value) => {
-        if (!controller.signal.aborted) setDetail(value);
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted && !isAbort(error)) setError(errorText(error));
-      });
-    return () => controller.abort();
-  }, [document.id, retry]);
   return (
-    <tr>
+    <tr data-document-id={document.id}>
       <td data-label="Документ">
         <Link className="document-title" to={'/documents/' + encodeURIComponent(document.id)}>
           {document.title}
@@ -45,19 +33,13 @@ function DocumentRow({
         </span>
       </td>
       <td className="archive-cell" data-label="Архивные реквизиты">
-        {error ? (
-          <ErrorBox message={error} retry={() => setRetry((value) => value + 1)} />
-        ) : detail ? (
-          <ArchiveLine archive={detail.archive_reference} />
-        ) : (
-          <span className="muted">Получаем реквизиты…</span>
-        )}
+        <ArchiveLine archive={document.archive_reference ?? null} />
       </td>
       <td className="date-cell" data-label="Дата загрузки">
         {date(document.created_at)}
       </td>
       <td data-label="Обработка">
-        <Jobs documentId={document.id} compact />
+        <CatalogueJobStatus job={document.latest_job} />
       </td>
       <td data-label="Действия">
         <Link
@@ -73,15 +55,17 @@ function DocumentRow({
             type="button"
             className="danger-button"
             aria-label={'Удалить: ' + document.title}
+            disabled={pending}
             onClick={() => onDelete(document)}
           >
-            Удалить
+            {pending ? 'Удаляем…' : 'Удалить'}
           </button>
         )}
+        {error && <ErrorBox message={error} />}
       </td>
     </tr>
   );
-}
+});
 export function Catalog() {
   const { user } = useAuth();
   const [deleting, setDeleting] = useState<Summary | null>(null);
@@ -96,29 +80,159 @@ export function Catalog() {
     Number.isSafeInteger(rawOffset) && rawOffset >= 0
       ? Math.min(Math.floor(rawOffset / limit) * limit, 1000000)
       : 0;
-  const [data, setData] = useState<DocumentList | null>(null);
-  const [error, setError] = useState('');
+  const key = JSON.stringify([user?.id, user?.role, kind, offset, limit]);
+  const [state, setState] = useState<{ key: string; data?: DocumentList; error?: string }>({
+    key: '',
+  });
+  const current = state.key === key ? state : { key };
+  const { data, error } = current;
   const [retry, setRetry] = useState(0);
+  const request = useRef<AbortController | null>(null);
+  const removals = useRef(new Map<string, AbortController>());
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
+  const currentPage = useRef({ key, data, kind, offset, limit });
+  currentPage.current = { key, data, kind, offset, limit };
   useEffect(() => {
-    const controller = new AbortController();
-    setData(null);
-    setError('');
-    void api
-      .documents(kind, offset, controller.signal, limit)
-      .then((result) => {
-        if (!controller.signal.aborted) setData(result);
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted && !isAbort(error)) setError(errorText(error));
-      });
-    return () => controller.abort();
-  }, [kind, offset, limit, retry]);
+    const active = removals.current;
+    return () => {
+      for (const controller of active.values()) controller.abort();
+      active.clear();
+    };
+  }, []);
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let failures = 0;
+    let inFlight = false;
+    const poll = async () => {
+      if (inFlight || stopped) return;
+      clearTimeout(timer);
+      inFlight = true;
+      const controller = new AbortController();
+      request.current = controller;
+      try {
+        const result = await api.documents(kind, offset, controller.signal, limit);
+        if (stopped || controller.signal.aborted) return;
+        failures = 0;
+        setState((previous) => {
+          const known = new Map(
+            (previous.key === key ? previous.data?.items : [])?.map((row) => [row.id, row]),
+          );
+          return {
+            key,
+            data: {
+              ...result,
+              items: result.items.map((row) => {
+                const old = known.get(row.id);
+                return old && JSON.stringify(old) === JSON.stringify(row) ? old : row;
+              }),
+            },
+          };
+        });
+        if (
+          result.items.some((row) => ['queued', 'running'].includes(row.latest_job?.status ?? ''))
+        )
+          timer = setTimeout(poll, POLL_MS);
+      } catch (failure) {
+        if (stopped || controller.signal.aborted || isAbort(failure)) return;
+        const denied = failure instanceof ApiError && [401, 403, 404].includes(failure.status);
+        setState((previous) => ({
+          key,
+          data: !denied && previous.key === key ? previous.data : undefined,
+          error: errorText(failure),
+        }));
+        if (!denied && ++failures < 4)
+          timer = setTimeout(poll, Math.min(POLL_MS * 2 ** failures, 30000));
+      } finally {
+        inFlight = false;
+      }
+    };
+    void poll();
+    window.addEventListener('focus', poll);
+    return () => {
+      stopped = true;
+      request.current?.abort();
+      clearTimeout(timer);
+      window.removeEventListener('focus', poll);
+    };
+  }, [key, kind, offset, limit, retry]);
   const change = (nextKind: string, nextOffset: number, nextLimit = limit) =>
     setParams({
       ...(nextKind ? { kind: nextKind } : {}),
       ...(nextOffset ? { offset: String(nextOffset) } : {}),
       ...(nextLimit !== 10 ? { limit: String(nextLimit) } : {}),
     });
+  async function remove(document: Summary) {
+    if (removals.current.has(document.id)) return;
+    const controller = new AbortController();
+    removals.current.set(document.id, controller);
+    setDeleting(null);
+    setPending((previous) => ({ ...previous, [document.id]: true }));
+    setDeleteErrors((previous) => ({ ...previous, [document.id]: '' }));
+    try {
+      const result = await api.deleteDocument(document.id, controller.signal);
+      if (controller.signal.aborted) return;
+      request.current?.abort();
+      const visible = currentPage.current;
+      const row = [
+        ...window.document.querySelectorAll<HTMLTableRowElement>('tr[data-document-id]'),
+      ].find((row) => row.dataset.documentId === document.id);
+      const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
+      const focus =
+        !!row?.contains(window.document.activeElement) ||
+        window.document.activeElement === window.document.body;
+      const anchor =
+        row && row.getBoundingClientRect().bottom < 0
+          ? [...window.document.querySelectorAll<HTMLTableRowElement>('tr[data-document-id]')].find(
+              (item) => item.getBoundingClientRect().bottom > 0,
+            )
+          : undefined;
+      const top = anchor?.getBoundingClientRect().top;
+      setState((previous) => {
+        if (!previous.data?.items.some((item) => item.id === document.id)) return previous;
+        return {
+          ...previous,
+          data: {
+            ...previous.data,
+            items: previous.data.items.filter((item) => item.id !== document.id),
+            total: Math.max(0, previous.data.total - 1),
+          },
+        };
+      });
+      setNotice(
+        result.cleanup_pending
+          ? 'Документ удалён. Очистка файлов ожидает повторной попытки.'
+          : 'Документ удалён.',
+      );
+      if (
+        visible.offset &&
+        visible.data?.items.length === 1 &&
+        visible.data.items[0].id === document.id
+      )
+        change(visible.kind, Math.max(0, visible.offset - visible.limit), visible.limit);
+      else setRetry((value) => value + 1);
+      requestAnimationFrame(() => {
+        if (anchor?.isConnected && top !== undefined)
+          window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+        if (focus)
+          (
+            neighbour?.querySelector<HTMLElement>('.document-title') ??
+            window.document.querySelector<HTMLElement>('.catalog-toolbar select')
+          )?.focus({ preventScroll: true });
+      });
+    } catch (failure) {
+      if (!controller.signal.aborted && !isAbort(failure))
+        setDeleteErrors((previous) => ({
+          ...previous,
+          [document.id]: 'Не удалось удалить документ. ' + errorText(failure),
+        }));
+    } finally {
+      removals.current.delete(document.id);
+      if (!controller.signal.aborted)
+        setPending((previous) => ({ ...previous, [document.id]: false }));
+    }
+  }
   return (
     <>
       <header className="page-heading">
@@ -164,10 +278,16 @@ export function Catalog() {
             Сбросить фильтры
           </button>
         </div>
-        {error ? (
+        {error && data && (
+          <ErrorBox
+            message={'Не удалось обновить список. Показаны последние доступные данные. ' + error}
+            retry={() => setRetry((value) => value + 1)}
+          />
+        )}
+        {error && !data ? (
           <ErrorBox message={error} retry={() => setRetry((value) => value + 1)} />
         ) : !data ? (
-          <div className="empty" role="status">
+          <div className="empty" role="status" style={{ minHeight: Math.min(limit, 10) * 48 }}>
             Загружаем документы…
           </div>
         ) : !data.items.length ? (
@@ -221,6 +341,8 @@ export function Catalog() {
                     key={document.id}
                     document={document}
                     onDelete={canEditDocument(user, document) ? setDeleting : undefined}
+                    pending={!!pending[document.id]}
+                    error={deleteErrors[document.id]}
                   />
                 ))}
               </tbody>
@@ -240,6 +362,13 @@ export function Catalog() {
             </select>
           </label>
           <div>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              Обновить
+            </button>
             <button
               aria-label="Предыдущая страница"
               disabled={!offset || !data}
@@ -267,16 +396,7 @@ export function Catalog() {
         <DeleteDocumentDialog
           document={deleting}
           onCancel={() => setDeleting(null)}
-          onDeleted={(result) => {
-            setDeleting(null);
-            setNotice(
-              result.cleanup_pending
-                ? 'Документ удалён. Очистка файлов ожидает повторной попытки.'
-                : 'Документ удалён.',
-            );
-            if (offset && data?.items.length === 1) change(kind, Math.max(0, offset - limit));
-            else setRetry((value) => value + 1);
-          }}
+          onConfirm={() => void remove(deleting)}
         />
       )}
       <p className="footnote">
