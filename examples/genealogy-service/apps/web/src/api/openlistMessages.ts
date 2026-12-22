@@ -31,6 +31,8 @@ export function openListError(issue: {
     return 'Стандартный программный поиск отключён источником. Используйте официальный поиск и откройте найденную карточку по ссылке.';
   if (issue.error === 'Open List adapter is not configured')
     return 'Интеграция «Открытый список» отключена администратором. Доступен поиск на официальном сайте.';
+  if (issue.error === 'Open List is busy; retry later')
+    return 'Достигнут предел одновременных обращений к интеграции. Повторите позже.';
   const message =
     (typeof issue.code === 'string' && errors[issue.code]) ||
     'Не удалось выполнить обращение к «Открытому списку». Проверьте параметры или повторите позже.';

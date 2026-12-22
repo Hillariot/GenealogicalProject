@@ -129,14 +129,16 @@ const local: MentionCard = {
 function setup(result: Partial<OpenListSearch> = {}, mention = '') {
   const query = vi.spyOn(api, 'openListSearch').mockResolvedValue({
     status: 'partial',
-    limitations: ['Бюджет поиска исчерпан'],
+    limitations: ['Search page-call budget reached'],
     errors: [],
     items: [
       {
         extraction: card,
         relevance: {
           score: 82,
-          positives: [{ description: 'Совпало имя из источника' }],
+          positives: [
+            { description: 'C-01 normalized spelling correspondence; identity unassessed' },
+          ],
           negatives: [],
           uncertain: [],
           missing: [],
@@ -171,13 +173,43 @@ it('renders candidate provenance, historical uncertainty and relevance from a pa
   );
   expect(within(results).getByText('Релевантность запросу: 82 из 100')).toBeVisible();
   expect(
-    within(results).getByText('Основание требует проверки по сведениям карточки.'),
+    within(results).getByText('Совпало нормализованное написание имени. Тождество не установлено.'),
   ).toBeInTheDocument();
   expect(within(results).getByRole('link', { name: 'Оригинальная карточка' })).toHaveAttribute(
     'href',
     card.record.source.url,
   );
   expect(query.mock.calls[0][0].criteria.text).toBe('Иванов Иван');
+});
+
+it('explains disabled upstream search without displaying an empty-result or raw error', async () => {
+  setup({
+    status: 'failed',
+    items: [],
+    limitations: ['Retrieval failed; remaining source reads were stopped'],
+    errors: [
+      {
+        stage: 'retrieval',
+        error: {
+          schema_version: 'b-04.1',
+          code: 'api_error',
+          message: 'RAW upstream failure',
+          upstream_code: 'search-text-disabled',
+          retryable: false,
+        },
+      },
+    ],
+  });
+  expect(
+    await screen.findByText(/Стандартный программный поиск отключён источником/),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Перейти к поиску' })).toHaveAttribute(
+    'href',
+    'https://ru.openlist.wiki/Special:OlSearch?olsearch-advform=1',
+  );
+  expect(screen.getByRole('link', { name: 'Открыть карточку по ссылке' })).toBeVisible();
+  expect(screen.queryByText('В пределах поиска записи не найдены.')).not.toBeInTheDocument();
+  expect(screen.queryByText('RAW upstream failure')).not.toBeInTheDocument();
 });
 
 it('opens the exact external revision, compares it with the local mention and saves a decision', async () => {
