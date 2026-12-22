@@ -187,16 +187,28 @@ try {
     .click();
   await page.getByLabel('Показать предположения', { exact: true }).click();
   await page.waitForURL((url) => url.searchParams.get('include_low_confidence') === 'true');
-  assert(await page.getByLabel('Показать предположения', { exact: true }).isChecked());
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('label.checkbox-row')].some(
+      (label) =>
+        label.textContent.includes('Показать предположения') &&
+        label.querySelector('input').checked,
+    ),
+  );
   assert(new URL(page.url()).searchParams.get('include_low_confidence') === 'true');
   await page.getByLabel('Показать предположения', { exact: true }).click();
   await page.waitForURL((url) => !url.searchParams.has('include_low_confidence'));
-  assert(!(await page.getByLabel('Показать предположения', { exact: true }).isChecked()));
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('label.checkbox-row')].some(
+      (label) =>
+        label.textContent.includes('Показать предположения') &&
+        !label.querySelector('input').checked,
+    ),
+  );
   checks.push('suggestion switch URL state');
   await page.getByText('Добавить связь вручную', { exact: true }).click();
-  await page.getByLabel('Родитель', { exact: true }).selectOption({ index: 1 });
-  await page.getByLabel('Ребёнок', { exact: true }).selectOption({ index: 2 });
-  await page.getByLabel('Тип ручного отношения').selectOption('spouse');
+  await page.getByLabel('Тип родственной связи *').selectOption('spouse');
+  await page.locator('#manual-subject-choice').selectOption({ index: 1 });
+  await page.locator('#manual-object-choice').selectOption({ index: 2 });
   await page
     .getByLabel('Основание связи / известный источник *')
     .fill('Ручная запись без предложения о браке');
@@ -211,6 +223,7 @@ try {
   const viewer = await viewerContext.newPage();
   await viewer.goto(base + '/login');
   await login(viewer, 'viewer');
+  assert.equal(await viewer.getByRole('link', { name: 'Открытый список', exact: true }).count(), 0);
   await viewer
     .getByRole('link', { name: /Родственные связи/ })
     .first()
