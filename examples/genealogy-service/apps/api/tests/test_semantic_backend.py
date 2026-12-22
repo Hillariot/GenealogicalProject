@@ -74,6 +74,20 @@ def test_semantic_runs_through_backend_validation_and_fingerprint(monkeypatch, u
         "1890-01-05"
     ]
     assert pipeline.compatible_extraction(result.model_dump(), settings)
+    from genealogy_extraction.compatibility import (
+        SEMANTIC_PREVIOUS_IMPLEMENTATIONS,
+        processing_fingerprint,
+    )
+
+    for version in SEMANTIC_PREVIOUS_IMPLEMENTATIONS:
+        legacy = result.model_dump()
+        legacy["limitations"] = [
+            value for value in legacy["limitations"] if not value.startswith("NLP fingerprint:")
+        ] + [f"NLP fingerprint: {processing_fingerprint(settings, version)}"]
+        assert pipeline.compatible_extraction(legacy, settings)
+        assert not pipeline.compatible_extraction(
+            legacy, settings.model_copy(update={"nlp_model_revision": "changed"})
+        )
     assert not pipeline.compatible_extraction(result.model_dump(), default)
     assert not pipeline.incomplete_extraction(result)
     assert bool(result.diagnostics.reason_counts) == unsupported

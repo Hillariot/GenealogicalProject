@@ -113,9 +113,20 @@ def incomplete_extraction(result):
 
 
 def compatible_extraction(data, settings):
-    from genealogy_extraction.compatibility import processing_fingerprint
+    from genealogy_extraction.compatibility import (
+        SEMANTIC_PREVIOUS_IMPLEMENTATIONS,
+        processing_fingerprint,
+    )
 
-    if f"NLP fingerprint: {processing_fingerprint(settings)}" not in data.get("limitations", []):
+    fingerprints = {processing_fingerprint(settings)}
+    if settings.nlp_extraction_mode == "semantic":
+        fingerprints.update(
+            processing_fingerprint(settings, version)
+            for version in SEMANTIC_PREVIOUS_IMPLEMENTATIONS
+        )
+    if not any(
+        f"NLP fingerprint: {value}" in data.get("limitations", []) for value in fingerprints
+    ):
         return False
     markers = [s for s in data.get("limitations", []) if s.startswith("Hybrid NLP v3.2")]
     return (
@@ -762,14 +773,21 @@ async def process(context):
             document_reuse.clear()
     relationship_result = None
     if settings.auto_relationship_inference and extracted_ids:
+        from genealogy_api.relationship_pipeline import IncompleteRelationships
         from genealogy_api.relationship_pipeline import process as relationships
 
         incomplete = bool(extraction_failed or extraction_temporary) or (
             context.kind != "extraction" and (failed or partial)
         )
-        relationship_result = await relationships(
-            context, page_ids=extracted_ids if incomplete else None
-        )
+        try:
+            relationship_result = await relationships(
+                context, page_ids=extracted_ids if incomplete else None
+            )
+        except IncompleteRelationships:
+            if not incomplete:
+                raise
+            # The relationship budget is recorded separately. An unfinished
+            # extraction is still the prerequisite that must be retried first.
     if extraction_temporary:
         await context.report_stage("extraction")
         raise extraction_temporary

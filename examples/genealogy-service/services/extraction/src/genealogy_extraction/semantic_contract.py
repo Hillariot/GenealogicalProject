@@ -176,6 +176,90 @@ def relation_error_guidance(violations):
     )
 
 
+class RelationRepairRow(Model):
+    path: Annotated[str, Field(pattern=r"^(parents|marriages|surname_changes)\.[0-9]{1,3}$")]
+    row: Annotated[list[WireValue], Field(min_length=2, max_length=3)]
+
+    @property
+    def field(self):
+        return self.path.split(".")[0]
+
+    @property
+    def endpoints(self):
+        return self.row[: 1 if self.field == "surname_changes" else 2]
+
+
+class SemanticRelationRepair(Model):
+    """Additive correction of explicitly rejected rows in a frozen ID namespace."""
+
+    repairs: list[RelationRepairRow] = Field(max_length=1000)
+    people: list[Annotated[list[WireValue], Field(min_length=4, max_length=4)]] = Field(
+        default_factory=list, max_length=250
+    )
+
+    def apply(self, candidates, errors):
+        expected = {path.rsplit(".", 1)[0] for path in errors}
+        paths = {repair.path for repair in self.repairs}
+        if len(paths) != len(self.repairs) or not paths <= expected:
+            raise ValueError("Invalid repair slots")
+        fields = ("parents", "marriages", "surname_changes")
+        additions = {field: [] for field in fields}
+        # Validate the namespace first. A duplicate person ID would make all
+        # endpoint references ambiguous, including otherwise valid patches.
+        people = SemanticResponse.model_validate(
+            dict(candidates, people=candidates["people"] + self.people), strict=True
+        ).people
+
+        def relation_key(field, row):
+            if field == "marriages":
+                return (*sorted(row[:2]), row[2])
+            return tuple(row)
+
+        existing = {
+            field: {relation_key(field, row) for row in candidates[field]} for field in fields
+        }
+        selected = []
+        for repair in self.repairs:
+            field = repair.field
+            try:
+                SemanticResponse.model_validate(
+                    dict(
+                        people=people,
+                        **{key: [repair.row] if key == field else [] for key in fields},
+                    ),
+                    strict=True,
+                )
+            except ValidationError:
+                continue
+            key = relation_key(field, repair.row)
+            if key in existing[field]:
+                continue
+            existing[field].add(key)
+            additions[field].append(repair.row)
+            selected.append(repair)
+        if self.repairs and not selected:
+            raise ValueError("No valid repair rows")
+        used = {value for repair in selected for value in repair.endpoints}
+        new_people = [row for row in self.people if row[0] in used]
+        # Full strict validation also rejects changed/reused IDs and new rows
+        # with missing endpoints. The existing people and facts are immutable.
+        combined = SemanticResponse.model_validate(
+            dict(
+                candidates,
+                people=candidates["people"] + new_people,
+                **{field: candidates[field] + additions[field] for field in fields},
+            ),
+            strict=True,
+        )
+        paths = {repair.path for repair in selected}
+        return (
+            combined,
+            combined.model_copy(update={"people": new_people, **additions}),
+            [error for error in errors if error.rsplit(".", 1)[0] not in paths],
+            selected,
+        )
+
+
 class SemanticReviewResponse(Model):
     """The Reviewer proposes one source-backed, local contract correction."""
 

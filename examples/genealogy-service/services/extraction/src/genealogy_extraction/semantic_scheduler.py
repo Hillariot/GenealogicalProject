@@ -1,5 +1,6 @@
 """Parallel I/O, source-ordered allocation of scarce review calls, single-writer snapshots."""
 
+import json
 from collections import Counter, deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from copy import copy
@@ -21,13 +22,16 @@ from genealogy_extraction.review_runtime import ReviewBudget
 from genealogy_extraction.semantic import (
     MAX_SOURCE_CHARS,
     Window,
+    claim_keys,
     missing_windows,
+    normalized_key,
     reviewable,
     stage,
     window_grounding,
 )
 from genealogy_extraction.semantic_contract import (
     PROMPT,
+    SemanticRelationRepair,
     SemanticResponse,
     relation_error_guidance,
     salvage_relation_ids,
@@ -106,7 +110,10 @@ class Journal:
     """Short-lived private candidate checkpoint, separate from the public job artifact."""
 
     def __init__(self, pool, request):
-        from genealogy_extraction.compatibility import runtime_implementation_digest
+        from genealogy_extraction.compatibility import (
+            SEMANTIC_PREVIOUS_IMPLEMENTATIONS,
+            runtime_implementation_digest,
+        )
 
         self.store = pool.store
         self.ttl = pool.config.checkpoint_ttl
@@ -118,6 +125,7 @@ class Journal:
         # projection and grounding formats remain compatible with this fix.
         self.compatible_keys = []
         for revision in (
+            *SEMANTIC_PREVIOUS_IMPLEMENTATIONS,
             "5f8478e5075e51752184ae416c80bb056199d315ab8daab34e816f77180705bc",
             "9f1bb8a1b527e984e833d90531d5abfaa9353ba3b29d22de868320e4c3e50ab3",
             "854be10b63fd97e8a856b1529449fd7b8b26ca2dd278bb560b170e81315d3abe",
@@ -196,6 +204,7 @@ class Page:
         self.pending = {}
         self.done = {}
         self.prior_partial = {}
+        self.repair_counts = {}
         self.splits = 0
         self.recovery_children = set()
         self.ledger = Ledger(self, saved_plan) if self.pool.durable else None
@@ -233,6 +242,9 @@ class Page:
         source = self.text[low : w.end]
         if len(source) > MAX_SOURCE_CHARS:
             return "source_size"
+        if prior := self.prior_partial.get(w):
+            state = prior[0].semantic_window
+            return self.repair_relations(w, state, self.text[state.source_start : state.end])
         correcting = self.ledger and w in self.ledger.reprocessing
         prompt = PROMPT + source
         if correcting:
@@ -282,6 +294,147 @@ class Page:
             candidates=answer.model_dump(mode="json"),
             schema_errors=failures,
         )
+
+    def repair_relations(self, w, state, source):
+        slots = sorted({path.rsplit(".", 1)[0] for path in state.schema_errors})
+        prompt = (
+            "Восстанови только ошибочные строки родства по исходному тексту. "
+            "Сохранённая таблица участников и валидные строки неизменны. Используй их ID. "
+            'Верни JSON {"repairs": [{"path": "parents.0", "row": [1, 2]}], "people": []}. '
+            "path — один из указанных слотов; row — полная строка соответствующего массива. "
+            "В parents сначала ребёнок, затем родитель. В marriages два супруга и дата или null. "
+            "В surname_changes ID и фамилия. Пропусти слот, если доказательства недостаточны. "
+            "Нового участника можно добавить только с новым ID и явно указанным в тексте именем, "
+            "датой и местом рождения только при их наличии. Не повторяй сохранённые строки.\n"
+            "Ошибочные слоты: " + json.dumps(slots, ensure_ascii=False) + "\n"
+            "Ошибочные ссылки: " + json.dumps(state.schema_errors, ensure_ascii=False) + "\n"
+            "Сохранённые данные: " + json.dumps(state.candidates, ensure_ascii=False) + "\n"
+            "Исходный текст:\n" + source
+        )
+        try:
+            answer = self.pool.complete(
+                "",
+                None,
+                SemanticRelationRepair,
+                window=[w.start, w.end],
+                retries=0,
+                wire_messages=[{"role": "user", "content": prompt}],
+                repair_invalid=False,
+                max_output_tokens=None,
+            )
+        except QwenContextExceeded:
+            return "context_limit"
+        except QwenGenerationLimit:
+            return "generation_limit"
+        except QwenInvalidOutput:
+            return "retry_schema_invalid"
+        except BudgetExceeded:
+            return "window_limit"
+        except QwenUnavailable:
+            return "unavailable"
+        if not answer.repairs:
+            return "retry_no_repair"
+        try:
+            combined, additions, remaining, selected = answer.apply(
+                state.candidates, state.schema_errors
+            )
+        except ValueError:
+            return "retry_schema_invalid"
+
+        def verify(combined, remaining):
+            candidate = state.model_copy(
+                update={
+                    "candidates": combined.model_dump(mode="json"),
+                    "schema_errors": remaining,
+                    "phase": "extracted",
+                    "checked": [],
+                    "corrected": [],
+                }
+            )
+            ground, proofs, issues, _ = window_grounding(
+                self.request, candidate, self.pool.check_cancelled, self.lexicon
+            )
+            return (
+                candidate,
+                ground,
+                {
+                    (
+                        proof.subject,
+                        proof.predicate,
+                        proof.related,
+                        normalized_key(proof.predicate, proof.value),
+                    )
+                    for proof in proofs
+                },
+                issues,
+            )
+
+        def claim_set(response):
+            return {
+                (subject, predicate, related, normalized_key(predicate, value))
+                for subject, predicate, related, value in claim_keys(response)
+            }
+
+        candidate, ground, supported, issues = verify(combined, remaining)
+        schema_rejected = len(answer.repairs) - len(selected)
+        grounded_rejected = 0
+        if (
+            not claim_set(additions) <= supported
+            or not {row[0] for row in additions.people} <= ground.anchors.keys()
+        ):
+            # Keep only individually supported rows and their anchored additions.
+            # Recheck the combined context: dropping one proposed relation can
+            # change the interpretation of another, particularly family roles.
+            empty = SemanticResponse(people=[], parents=[], marriages=[], surname_changes=[])
+            ungrounded_people = {
+                row[0]
+                for row in additions.people
+                if row[0] not in ground.anchors
+                or not claim_set(empty.model_copy(update={"people": [row]})) <= supported
+            }
+            verified = [
+                repair
+                for repair in selected
+                if not set(repair.endpoints) & ungrounded_people
+                and claim_set(empty.model_copy(update={repair.field: [repair.row]})) <= supported
+            ]
+            grounded_rejected = len(selected) - len(verified)
+            if not verified:
+                return "retry_ungrounded"
+            combined, additions, remaining, _ = answer.model_copy(
+                update={"repairs": verified}
+            ).apply(state.candidates, state.schema_errors)
+            candidate, ground, supported, issues = verify(combined, remaining)
+            if (
+                not claim_set(additions) <= supported
+                or not {row[0] for row in additions.people} <= ground.anchors.keys()
+            ):
+                return "retry_ungrounded"
+        self.repair_counts[w] = {
+            key: value
+            for key, value in (
+                ("retry_schema_rows_rejected", schema_rejected),
+                ("retry_ungrounded_rows_rejected", grounded_rejected),
+            )
+            if value
+        }
+        # Review indices are grammar-relative. Transfer only identical resolved
+        # issues, then compare the entire projected evidence before publication.
+        if state.checked:
+            _, _, old_issues, _ = window_grounding(
+                self.request, state, self.pool.check_cancelled, self.lexicon
+            )
+            checked, corrected = [], []
+            for index in state.checked:
+                matches = [i for i, issue in enumerate(issues) if issue == old_issues[index]]
+                if len(matches) == 1:
+                    checked.extend(matches)
+                    if index in state.corrected:
+                        corrected.extend(matches)
+            candidate = candidate.model_copy(
+                update={"checked": sorted(set(checked)), "corrected": sorted(set(corrected))}
+            )
+        return candidate
 
     def extracted(self, w, value):
         ok = isinstance(value, SemanticWindowState)
@@ -334,6 +487,9 @@ class Page:
         if self.ledger and value in ("window_limit", "unavailable"):
             self.yielding = True
         local = diagnostics()
+        if value in {"retry_schema_invalid", "retry_no_repair", "retry_ungrounded"}:
+            local.termination_counts[value] = 1
+            value = "invalid_output"
         if value == "invalid_output":
             with self.pool.lock:
                 local.semantic_attempts = [
@@ -353,6 +509,9 @@ class Page:
                 *(output[3].semantic_attempts or []),
                 *(local.semantic_attempts or []),
             ]
+            output[3].termination_counts = dict(
+                Counter(output[3].termination_counts) + Counter(local.termination_counts)
+            )
         self.done[w] = output
         if self.ledger and value not in ("unavailable", "window_limit"):
             self.prior_partial.pop(w, None)
@@ -360,6 +519,7 @@ class Page:
 
     def project(self, w, state, prepared, limit):
         people, facts, local = {}, {}, diagnostics()
+        local.termination_counts.update(self.repair_counts.get(w, {}))
 
         def checkpoint(review, anchors, assertions):
             # A soft worker timeout during verification must retain all facts
@@ -409,7 +569,11 @@ class Page:
             demand = sum(
                 reviewable(issue) and i not in state.checked for i, issue in enumerate(prepared[2])
             )
-            limit = 0 if state.phase == "completed" else min(self.remaining, demand)
+            limit = (
+                0
+                if state.phase == "completed" or w in self.prior_partial
+                else min(self.remaining, demand)
+            )
             if limit and len(self.ordered) == 1:
                 limit = self.remaining
             self.remaining -= limit
@@ -440,7 +604,17 @@ class Page:
             if any(output[i].get(key) != value for i in (1, 2) for key, value in prior[i].items()):
                 output = prior
                 state = output[0].semantic_window
-                output[3].termination_counts["retry_omitted_confirmed"] = 1
+                counts = output[3].termination_counts
+                counts["retry_omitted_confirmed"] = counts.get("retry_omitted_confirmed", 0) + 1
+            else:
+                counts = output[3].termination_counts
+                for reason, count in prior[3].termination_counts.items():
+                    if reason.startswith("retry_"):
+                        counts[reason] = counts.get(reason, 0) + count
+                repaired = len(prior[0].semantic_window.schema_errors) - len(state.schema_errors)
+                counts["retry_repaired_references"] = (
+                    counts.get("retry_repaired_references", 0) + repaired
+                )
             self.prior_partial.pop(w)
         self.done[w] = output
         self.states[w] = state

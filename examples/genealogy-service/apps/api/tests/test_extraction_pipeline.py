@@ -323,6 +323,12 @@ def test_automatic_fact_recalculation_and_reextraction_keep_manual_decisions(
     _, first_delivery = execute(r, doc, success=not partial)
     monkeypatch.setattr(pipeline, "extract_page", original)
     relation = r.client.get("/api/v1/relationships?include_low_confidence=true").json()["items"][0]
+    if partial:
+        graph = r.client.get(
+            "/api/v1/relationships/graph/snapshot", params={"document_id": doc["id"]}
+        )
+        assert graph.status_code == 200
+        assert relation["id"] in {edge["id"] for edge in graph.json()["items"]}
     assert relation["type"] == "parent"
     response = r.client.post(
         f"/api/v1/relationships/{relation['id']}/decision",
@@ -513,6 +519,39 @@ def test_existing_relationship_budgets_preserve_extraction_and_scope_results(
         state = r.client.get(f"/api/v1/jobs/{jid}").json()
         assert state["relationship_progress"]["phase"] == "completed"
         assert state["relationship_progress"]["scope"] == "document"
+
+
+def test_incomplete_extraction_remains_retry_stage_when_partial_relationships_hit_budget(
+    r, tmp_path, monkeypatch
+):
+    import genealogy_api.pipeline as pipeline
+    import genealogy_api.services.relationships as relationships
+
+    configure(r, tmp_path, monkeypatch, texts=[TEXT, TEXT])
+    doc = document(r, 2, replay=False, kind="metric_book")
+    original = pipeline.extract_page
+    original_config = relationships.GLOBAL_CONFIG
+
+    def fail_second(request, previous=None, **kwargs):
+        if request.page_number == 2:
+            raise RuntimeError("Injected extraction failure")
+        return original(request, previous, **kwargs)
+
+    monkeypatch.setattr(pipeline, "extract_page", fail_second)
+    monkeypatch.setattr(
+        relationships, "GLOBAL_CONFIG", original_config.model_copy(update={"max_participants": 1})
+    )
+    jid, _ = execute(r, doc, success=False)
+    state = r.client.get(f"/api/v1/jobs/{jid}").json()
+    assert state["attempts"][0]["failure_code"] == "EXTRACTION_PARTIAL"
+    assert state["relationship_progress"]["phase"] == "partial"
+    assert state["relationship_progress"]["reason"] == "participants"
+    monkeypatch.setattr(pipeline, "extract_page", original)
+    monkeypatch.setattr(relationships, "GLOBAL_CONFIG", original_config)
+    assert r.client.post(f"/api/v1/jobs/{jid}/retry").status_code == 202
+    assert run(run_delivery(deliveries(r)[-1], r.service, process))
+    graph = r.client.get("/api/v1/relationships/graph/snapshot", params={"document_id": doc["id"]})
+    assert graph.status_code == 200 and graph.json()["total"] == 2
 
 
 def test_ocr_failure_on_other_page_does_not_block_automatic_text_correction(

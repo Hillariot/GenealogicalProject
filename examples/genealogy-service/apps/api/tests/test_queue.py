@@ -1219,6 +1219,49 @@ def test_semantic_crash_fences_old_owner_and_invalidates_changed_input(q):
     assert run(run_delivery(deliveries(q)[-1], q.service, resume))
 
 
+def test_v335_journal_is_reused_with_original_fingerprint_and_budget(q):
+    from time import monotonic
+    from types import SimpleNamespace
+
+    from genealogy_api.semantic_store import SemanticStore
+    from genealogy_extraction.core import ExtractionRequest
+    from genealogy_extraction.qwen import QwenSettings, SemanticPool
+    from genealogy_extraction.semantic_scheduler import Journal
+
+    _, job = create(q)
+    pool = SemanticPool(redis_env="NOT_READ", endpoints=[dict(url="http://local.invalid")])
+
+    async def handler(ctx):
+        store = SemanticStore(ctx, pool, monotonic() + 10)
+        request = ExtractionRequest(
+            source_id="source",
+            document_id=ctx.document_id,
+            page_id=ctx.page_ids[0],
+            input_version_id="v1",
+            text="Текст.",
+        )
+        journal = Journal(
+            SimpleNamespace(store=store, config=pool, settings=QwenSettings(semantic_pool=pool)),
+            request,
+        )
+        legacy = journal.compatible_keys[0]
+        await asyncio.to_thread(store.open, legacy)
+        await asyncio.to_thread(store.reserve, 100, "extract")
+        await asyncio.to_thread(
+            store.save, {"0": {"verified": 1}}, [[0, 6]], {"phase": "grounding", "completed": 1}
+        )
+        assert await asyncio.to_thread(store.open, journal.key, journal.compatible_keys) == (
+            [[0, 6]],
+            [{"verified": 1}],
+        )
+        assert store.key == legacy != journal.key
+        return await success(ctx)
+
+    assert run(run_delivery(deliveries(q)[0], q.service, handler))
+    progress = q.client.get(f"/api/v1/jobs/{job['id']}").json()["semantic_progress"]
+    assert progress["calls"] == 1 and progress["tokens"] == 100
+
+
 @pytest.mark.parametrize("running", [True, False])
 def test_semantic_cancellation_revokes_lease_and_delivery(q, running):
     _, job = create(q)

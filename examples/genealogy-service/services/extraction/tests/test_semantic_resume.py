@@ -58,20 +58,210 @@ def test_partial_relation_projection_survives_explicit_retry(tmp_path, field, ro
     assert first.diagnostics.semantic_covered_chars == 0
     assert run(GOOD, 0).facts == first.facts
     assert len(calls) == 1
-    second = run(bad, 1)
+    second = run({"repairs": [{"path": f"{field}.0", "row": row}]}, 1)
     assert second.facts == first.facts
     assert second.reviews[0].status == "partial"
-    assert f"{field}.0.1" in calls[-1]
+    assert f"{field}.0" in calls[-1]
+    assert GOOD["people"][0][1] in calls[-1]
+    assert second.diagnostics.termination_counts["retry_schema_invalid"] == 1
     assert run(GOOD, 1).facts == first.facts
     assert len(calls) == 2
-    omitted = run(dict(GOOD, people=[]), 2)
+    omitted = run({"repairs": []}, 2)
     assert omitted.facts == first.facts
     assert omitted.reviews[0].status == "partial"
-    assert omitted.diagnostics.termination_counts["retry_omitted_confirmed"] == 1
-    final = run(GOOD, 3)
+    assert omitted.diagnostics.termination_counts["retry_no_repair"] == 1
+    final = run(
+        {
+            "repairs": [
+                {"path": f"{field}.0", "row": [1, 2] if field == "parents" else [1, 2, None]}
+            ],
+            "people": [[2, "Несуществующий человек", None, None]],
+        },
+        3,
+    )
     assert final.facts == first.facts
-    assert final.diagnostics.semantic_covered_chars == len(request.text)
+    assert final.diagnostics.semantic_covered_chars == 0
+    assert final.diagnostics.termination_counts["retry_ungrounded"] == 1
     assert len(calls) == 4
+
+
+def test_targeted_retry_four_windows_preserves_grounded_facts(tmp_path):
+    from test_semantic import FAMILY, PEOPLE, SOURCE, reply
+    from test_semantic_scheduler import NAMES
+
+    def padded(text, length):
+        return text + " " * (length - len(text) - 2) + "\n\n"
+
+    prefix = [f"{name} родился 1 июля 1900 года." for name in NAMES[:3]]
+    text = "".join(padded(s, length) for s, length in zip(prefix, (1300, 1300, 1302), strict=True))
+    tail = "17 марта 1922 года {} и {} обвенчались. Их дети: {} и {}.\n\n".format(*FAMILY) + SOURCE
+    text += tail + " " * (1281 - len(tail))
+    cfg = config(tmp_path / "store", 1, retries=0, window_max_chars=1400)
+    first_answer = reply(
+        *[[10 * i, name, None, None] for i, name in enumerate(FAMILY, 1)],
+        [50, PEOPLE[0], "1860-05-06", None],
+        [60, PEOPLE[1], None, None],
+        parents=[[30, 999], [40, 999], [30, 20], [40, 20]],
+        marriages=[[10, 999, "1922-03-17"], [998, 999, "1880-04-04"]],
+    )
+    calls = []
+
+    def run(epoch):
+        def generate(_, body):
+            prompt = body["messages"][0]["content"]
+            calls.append(prompt)
+            if epoch:
+                assert "Сохранённые данные:" in prompt and PEOPLE[0] in prompt
+                assert "marriages.0" in prompt
+                assert all(
+                    path in prompt
+                    for path in (
+                        "parents.0.1",
+                        "parents.1.1",
+                        "marriages.0.1",
+                        "marriages.1.0",
+                        "marriages.1.1",
+                    )
+                )
+                return completion(
+                    {
+                        "repairs": [
+                            {"path": "parents.0", "row": [30, 10]},
+                            {"path": "parents.1", "row": [40, 10]},
+                            {"path": "marriages.0", "row": [10, 20, "1922-03-17"]},
+                            {"path": "marriages.1", "row": [50, 60, "1880-04-04"]},
+                        ]
+                    }
+                )
+            if PEOPLE[0] in prompt:
+                return completion(first_answer)
+            for name in NAMES[:3]:
+                if name in prompt:
+                    return completion(reply([1, name, "1900-07-01", None]))
+            pytest.fail("Unexpected window")
+
+        worker = runtime(cfg, generate, review=0, tokenize=lambda _: 100)
+        worker.semantic_store = Memory(cfg)
+        worker.semantic_store.retry_epoch = epoch
+        return worker.extract(sample(text))
+
+    first = run(0)
+    assert len(text) == 5183
+    assert len(first.reviews) == 4 and len(calls) == 4
+    assert first.diagnostics.semantic_covered_chars == 3902
+    assert first.reviews[-1].semantic_window.schema_errors == [
+        "parents.0.1",
+        "parents.1.1",
+        "marriages.0.1",
+        "marriages.1.0",
+        "marriages.1.1",
+    ]
+    final = run(1)
+    assert len(calls) == 5
+    assert final.diagnostics.semantic_stages["checkpoint"]["restored_completed"] == 3
+    assert final.diagnostics.semantic_covered_chars == 5183
+    assert {f.id: f for f in final.facts} | {f.id: f for f in first.facts} == {
+        f.id: f for f in final.facts
+    }
+    assert sum(f.predicate == "spouse" for f in final.facts) == 2
+    assert sum(f.predicate == "parent" for f in final.facts) == 4
+    from genealogy_matching.relationships import context_from_extraction, extract_direct_evidence
+
+    assert len(extract_direct_evidence(context_from_extraction(final)).proposals) == 6
+    assert run(1).facts == final.facts and len(calls) == 5
+
+
+def test_targeted_retry_can_add_source_bound_person_but_cannot_erase_confirmed_fact(
+    tmp_path, monkeypatch
+):
+    from genealogy_extraction.semantic_scheduler import Page
+    from test_semantic import PEOPLE, SOURCE, reply
+
+    cfg = config(tmp_path / "store", 1, retries=0)
+    req = sample(SOURCE)
+    bad = reply([1, PEOPLE[0], "1860-05-06", None], marriages=[[1, 999, None]])
+    correction = {
+        "repairs": [{"path": "marriages.0", "row": [1, 2, "1880-04-04"]}],
+        "people": [[2, PEOPLE[1], None, None]],
+    }
+
+    def run(answer, epoch):
+        provider = runtime(cfg, lambda *_: completion(answer), review=0)
+        provider.semantic_store = Memory(cfg)
+        provider.semantic_store.retry_epoch = epoch
+        return provider.extract(req)
+
+    prior = run(bad, 0)
+    assert prior.reviews[0].status == "partial"
+    assert not any(f.predicate == "spouse" for f in prior.facts)
+    original = Page.project
+
+    def omit(self, w, *args):
+        output = original(self, w, *args)
+        output[2].pop(next(f.id for f in prior.facts if f.predicate == "birth_date"), None)
+        return output
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Page, "project", omit)
+        denied = run(correction, 1)
+    assert denied.facts == prior.facts
+    assert denied.reviews[0].status == "partial"
+    assert denied.diagnostics.termination_counts["retry_omitted_confirmed"] == 1
+    recovered = run(correction, 2)
+    assert recovered.reviews[0].status == "completed"
+    assert set(f.id for f in prior.facts) <= set(f.id for f in recovered.facts)
+    assert any(f.predicate == "spouse" for f in recovered.facts)
+    assert recovered.diagnostics.termination_counts["retry_omitted_confirmed"] == 1
+
+
+def test_targeted_retry_retains_remaining_slots_and_prevents_false_parent(tmp_path):
+    from test_semantic import PEOPLE, SOURCE, reply
+
+    cfg = config(tmp_path / "store", 1, retries=0)
+    req = sample(SOURCE)
+    bad = reply(
+        [1, PEOPLE[0], "1860-05-06", None],
+        [2, PEOPLE[1], None, None],
+        parents=[[1, 999], [2, 999]],
+        marriages=[[1, 999, "1880-04-04"]],
+    )
+    prompts = []
+
+    def run(answer, epoch):
+        def generate(_, body):
+            prompts.append(body["messages"][0]["content"])
+            return completion(answer)
+
+        worker = runtime(cfg, generate, review=0)
+        worker.semantic_store = Memory(cfg)
+        worker.semantic_store.retry_epoch = epoch
+        return worker.extract(req)
+
+    prior = run(bad, 0)
+    partial = run(
+        {
+            "repairs": [
+                {"path": "parents.0", "row": [1, 999]},
+                {"path": "parents.1", "row": [2, 1]},
+                {"path": "marriages.0", "row": [1, 2, "1880-04-04"]},
+            ]
+        },
+        1,
+    )
+    assert partial.reviews[0].semantic_window.schema_errors == ["parents.0.1", "parents.1.1"]
+    assert partial.diagnostics.termination_counts["retry_schema_rows_rejected"] == 1
+    assert partial.diagnostics.termination_counts["retry_ungrounded_rows_rejected"] == 1
+    assert partial.reviews[0].status == "partial"
+    assert {f.id: f for f in partial.facts} | {f.id: f for f in prior.facts} == {
+        f.id: f for f in partial.facts
+    }
+    assert any(f.predicate == "spouse" for f in partial.facts)
+    denied = run({"repairs": [{"path": "parents.0", "row": [1, 2]}]}, 2)
+    assert denied.facts == partial.facts
+    assert denied.reviews[0].semantic_window.schema_errors == ["parents.0.1", "parents.1.1"]
+    assert denied.diagnostics.termination_counts["retry_ungrounded"] == 1
+    assert 'Ошибочные слоты: ["parents.0", "parents.1"]' in prompts[-1]
+    assert run({}, 2).facts == denied.facts and len(prompts) == 3
 
 
 def test_relation_id_recovery_is_exact_and_requires_unique_people():

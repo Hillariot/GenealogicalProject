@@ -25,14 +25,21 @@ def runtime_implementation_digest():
     return implementation_digest()
 
 
-def processing_fingerprint(settings):
+SEMANTIC_PREVIOUS_IMPLEMENTATIONS = (
+    # e301bf7 with LF and CRLF source checkouts, respectively.
+    "d9654a876456c62ef19959e42beec38291b078dd37a58431db3ad0c8ac61b52e",
+    "b67ee89203aea6b806f0abe54b11bcc5f13e3442009f8523f5c9643b88dc8d11",
+)
+
+
+def processing_fingerprint(settings, implementation=None):
     import hashlib
     import json
 
     return hashlib.sha256(
         json.dumps(
             {
-                "implementation": runtime_implementation_digest(),
+                "implementation": implementation or runtime_implementation_digest(),
                 "qwen": settings.qwen.model_dump(mode="json"),
                 "mode": settings.nlp_extraction_mode,
                 "hybrid": [
