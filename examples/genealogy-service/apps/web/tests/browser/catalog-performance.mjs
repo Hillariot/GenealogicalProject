@@ -189,8 +189,93 @@ try {
     assert.equal(deletion.tableDisappeared, false);
     assert(deletion.http <= 2);
   }
+  if (process.env.CATALOG_EXTRA === '1') {
+    // Controlled failure and polling on the same production bundle and API.
+    // Only the intercepted status response is synthetic; catalogue rows, auth
+    // and successful removal still use the real database and HTTP routes.
+    const row = page.locator('.catalog-table tbody tr').nth(3);
+    const key = await row.getAttribute('data-document-id');
+    const target = page.locator(`tr[data-document-id="${key}"]`);
+    const retained = await target.elementHandle();
+    await page.route('**/api/v1/documents/' + key, async (route) => {
+      if (route.request().method() === 'DELETE') {
+        await new Promise((ok) => setTimeout(ok, 250));
+        await route.fulfill({ status: 503, json: { error: 'synthetic failure' } });
+      } else await route.continue();
+    });
+    await target.getByRole('button', { name: /Удалить/ }).click();
+    await page.getByRole('button', { name: 'Удалить документ', exact: true }).click();
+    await page
+      .getByText(/Не удалось удалить документ/)
+      .first()
+      .waitFor();
+    assert(await retained.evaluate((node) => node.isConnected));
+    assert.equal(await page.locator('.catalog-table tbody tr').count(), 50);
+    await page.unroute('**/api/v1/documents/' + key);
+
+    if (active) {
+      const first = page.locator('.catalog-table tbody tr').first();
+      const stable = await first.elementHandle();
+      let polls = 0;
+      await page.route('**/api/v1/documents?*', async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        polls++;
+        if (polls >= 2 && data.items[0]?.latest_job) {
+          data.items[0].latest_job.status = 'running';
+          data.items[0].latest_job.stage = 'person_mentions';
+        }
+        await route.fulfill({ response, json: data });
+      });
+      await first.getByText('Выполняется', { exact: true }).waitFor({ timeout: 20000 });
+      assert(await stable.evaluate((node) => node.isConnected));
+      assert(await retained.evaluate((node) => node.isConnected));
+      assert(polls >= 2);
+      await page.unroute('**/api/v1/documents?*');
+    }
+    const viewports = [];
+    for (const [width, height] of [
+      [1920, 1080],
+      [1440, 900],
+      [1366, 768],
+      [390, 844],
+      [320, 720],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(base + '/documents?limit=10');
+      await page.locator('.catalog-table tbody tr').first().waitFor();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth + 1,
+      );
+      assert(!overflow, `catalogue viewport ${width}`);
+      await page.screenshot({ path: resolve(out, `extra-catalog-${width}.png`) });
+      if (width <= 700) await page.getByRole('button', { name: 'Открыть меню' }).click();
+      await page.getByRole('link', { name: 'Открытый список', exact: true }).click();
+      await page.getByRole('heading', { name: 'Открытый список', exact: true }).waitFor();
+      await page.getByRole('link', { name: 'Генеалогический поиск', exact: false }).click();
+      await page.getByLabel('Источник поиска').waitFor();
+      assert.equal(await page.getByLabel('Источник поиска').inputValue(), 'documents');
+      assert(
+        !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)),
+        `search viewport ${width}`,
+      );
+      await page.screenshot({ path: resolve(out, `extra-search-${width}.png`) });
+      viewports.push(`${width}x${height}`);
+    }
+    writeFileSync(
+      resolve(out, 'extra.json'),
+      JSON.stringify(
+        { failedDeletionRetained: true, statusChangedWithoutRemount: Boolean(active), viewports },
+        null,
+        2,
+      ),
+    );
+  }
   writeFileSync(
-    resolve(out, `${mode}-${database}-${active}.json`),
+    resolve(
+      out,
+      `${mode}-${database}-${active}${process.env.CATALOG_EXTRA === '1' ? '-extra' : ''}.json`,
+    ),
     JSON.stringify({ mode, database, active, runs, deletion }, null, 2),
   );
   console.log(JSON.stringify({ mode, database, active, count: runs.length, deletion }));

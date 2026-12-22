@@ -79,6 +79,7 @@ try {
     process.execPath,
     [
       resolve(web, 'node_modules/vite/bin/vite.js'),
+      'preview',
       '--host',
       '127.0.0.1',
       '--port',
@@ -112,7 +113,7 @@ try {
   async function login(target, role = 'researcher') {
     await target.getByLabel('Логин').fill('web-test-' + role);
     await target.getByLabel('Пароль').fill(password);
-    await target.getByRole('button', { name: 'Войти в пространство →' }).click();
+    await target.getByRole('button', { name: 'Войти в пространство' }).click();
     await target.getByRole('heading', { name: 'Архив документов' }).waitFor();
   }
   await page.goto(base + '/relationships');
