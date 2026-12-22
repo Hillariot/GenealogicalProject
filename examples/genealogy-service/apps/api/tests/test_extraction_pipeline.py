@@ -496,6 +496,23 @@ def test_existing_relationship_budgets_preserve_extraction_and_scope_results(
         r.client.get(f"/api/v1/documents/{doc['id']}/structured").json()["relationships_status"]
         == "pending"
     )
+    if budget == "pages":
+        import genealogy_api.pipeline as pipeline
+
+        monkeypatch.setattr(relationships, "MAX_PAGES", 20)
+
+        def unexpected(*args, **kwargs):
+            pytest.fail("A current relationship-only retry must not run extraction or OCR")
+
+        monkeypatch.setattr(pipeline, "extraction_provider", unexpected)
+        monkeypatch.setattr(pipeline, "recognize_page", unexpected)
+        response = r.client.post(f"/api/v1/jobs/{jid}/retry")
+        assert response.status_code == 202, response.text
+        assert run(run_delivery(deliveries(r)[-1], r.service, process))
+        assert artifacts(r, doc)["total"] == 4
+        state = r.client.get(f"/api/v1/jobs/{jid}").json()
+        assert state["relationship_progress"]["phase"] == "completed"
+        assert state["relationship_progress"]["scope"] == "document"
 
 
 def test_ocr_failure_on_other_page_does_not_block_automatic_text_correction(

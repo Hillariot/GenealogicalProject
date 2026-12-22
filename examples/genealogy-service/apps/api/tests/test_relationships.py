@@ -131,18 +131,32 @@ def test_large_scope_recovers_committed_group_after_interruption(matching, monke
         )
 
     monkeypatch.setattr(RelationshipService, "publish_inference", interrupt)
-    with pytest.raises(RuntimeError, match="synthetic worker interruption"):
-        infer(matching, page)
+    response = matching.client.post(
+        "/api/v1/relationships/infer", json={"document_id": page["document_id"]}
+    )
+    assert response.status_code == 500
     with matching.engine.connect() as connection:
         persisted = connection.scalar(select(RelationRun.id))
         assert persisted
         assert connection.scalar(select(func.count()).select_from(RelationRun)) == 1
+    assert (
+        matching.client.get(f"/api/v1/documents/{page['document_id']}/structured").json()[
+            "relationships_status"
+        ]
+        == "pending"
+    )
     monkeypatch.setattr(RelationshipService, "publish_inference", original)
     recovered = infer(matching, page)
     assert recovered["run_ids"][0] == persisted
     assert len(recovered["relationship_ids"]) == 53
     with matching.engine.connect() as connection:
         assert connection.scalar(select(func.count()).select_from(RelationRevision)) == 53
+    assert (
+        matching.client.get(f"/api/v1/documents/{page['document_id']}/structured").json()[
+            "relationships_status"
+        ]
+        == "current"
+    )
 
 
 def test_decisions_idempotence_conflict_and_append_only(matching):
