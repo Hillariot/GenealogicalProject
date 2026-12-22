@@ -229,7 +229,9 @@ try {
     .first()
     .click();
   await viewer.getByRole('link', { name: 'Супруги', exact: true }).click();
-  await viewer.getByText('Наблюдатель: доступен только просмотр.', { exact: true }).waitFor();
+  await viewer
+    .getByText('Режим просмотра: добавлять и проверять связи может исследователь.', { exact: true })
+    .waitFor();
   assert.equal(await viewer.getByRole('button', { name: 'Подтвердить связь' }).count(), 0);
   checks.push('viewer read only');
   assert.equal((await viewerContext.request.get(origin + '/api/v1/relationships')).status(), 401);
