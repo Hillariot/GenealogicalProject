@@ -1241,6 +1241,54 @@ def test_semantic_cancellation_revokes_lease_and_delivery(q, running):
     )
 
 
+def test_relationship_cancellation_fences_old_worker_and_preserves_semantic_budget(q):
+    from types import SimpleNamespace
+
+    from genealogy_api.processing import LeaseLost
+    from genealogy_api.services.relationships import RelationshipService
+
+    doc, job = create(q)
+    token = run(q.service.claim(deliveries(q)[0]))[-1]
+    run(q.service.heartbeat(job["id"], token, "relationships"))
+    with q.engine.begin() as c:
+        c.execute(
+            ProcessingJob.__table__.update()
+            .where(ProcessingJob.id == job["id"])
+            .values(
+                semantic_progress={"phase": "completed", "exhausted_reason": "calls", "calls": 6},
+                relationship_progress={
+                    "phase": "running",
+                    "scope": "document",
+                    "groups_completed": 1,
+                    "groups_total": 2,
+                },
+            )
+        )
+    cancelled = q.client.post(f"/api/v1/jobs/{job['id']}/cancel")
+    assert cancelled.status_code == 200, cancelled.text
+    state = cancelled.json()
+    assert state["attempts"][0]["failure_code"] == "RELATIONSHIPS_CANCELLED"
+    assert state["relationship_progress"]["phase"] == "cancelled"
+    assert state["relationship_progress"]["groups_completed"] == 1
+    assert state["semantic_progress"]["calls"] == 6
+    with pytest.raises(LeaseLost):
+        run(q.service.heartbeat(job["id"], token, "relationships"))
+    retried = q.client.post(f"/api/v1/jobs/{job['id']}/retry")
+    assert retried.status_code == 202, retried.text
+    assert retried.json()["attempt_count"] == 2
+    assert retried.json()["semantic_progress"]["calls"] == 6
+    assert run(q.service.claim(deliveries(q)[-1]))[-1] != token
+    stale = SimpleNamespace(
+        results=SimpleNamespace(queue=q.service),
+        job_id=job["id"],
+        document_id=doc["id"],
+        execution_token=token,
+        attempt_id=state["attempts"][0]["id"],
+    )
+    with pytest.raises(LeaseLost):
+        run(RelationshipService(q.database, q.settings).begin_stage(stale, "document"))
+
+
 def test_semantic_stall_guard_and_uncommitted_save(q):
     from time import monotonic
 
