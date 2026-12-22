@@ -270,6 +270,99 @@ def test_name_variants_and_incomplete_search(matching, name):
     assert search(matching, name)["items"][0]["candidate"]["mention_id"] == a["mention_id"]
 
 
+def test_name_search_relevance_before_pagination(matching, monkeypatch):
+    names = [
+        "Неборак Егор",
+        "Неборак Сергей",
+        "Неборакъ Иванъ",
+        "Ветлугин Борис Петрович",
+        "Ветлугинъ Иванъ",
+        "Фёдоров Алексей",
+        "Иванов Пётр",
+        "Иван Петров",
+        "Кузнец0в Павел",
+        "Кузьмин Павел",
+        "Семёновъ Ѳеодоръ",
+        "Семёнова Мария",
+        "Бородин Пётр",
+    ]
+
+    def extracted(data):
+        request = data["request"]
+        data.update(mentions=[], spans=[], facts=[], locations=[])
+        start = 0
+        for i, name in enumerate(names):
+            mid = f"search-regression-{i}"
+            data["mentions"].append(
+                {
+                    "id": mid,
+                    "name": {"value": name, "original": name, "precision": "exact"},
+                    "original_text": name,
+                    "source_refs": [
+                        {
+                            **{k: request[k] for k in ("source_id", "document_id", "page_id")},
+                            "quote": name,
+                        }
+                    ],
+                }
+            )
+            data["spans"].append({"entity_id": mid, "start": start, "end": start + len(name)})
+            start += len(name) + 1
+        return data
+
+    seed_page(matching, "\n".join(names), raw_extraction=extracted)
+    cases = {
+        "Неборак": {0, 1, 2},
+        "Борис": {3},
+        "Ветлугин": {3, 4},
+        "Федоров": {5},
+        "Иванов": {6},
+        "Кузнецов": {8},
+        "Феодор Семенов": {10},
+    }
+    # The v3.3.4 output accepted every current candidate with score >= 0.
+    # Measure that exact ranking rule on the same extracted records and keys.
+    import genealogy_api.services.matches as matching_module
+    from genealogy_matching.ranking import Explanation
+
+    baseline = {}
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            matching_module,
+            "name_search_relevance",
+            lambda *_: Explanation(code="BASELINE", description="Baseline", kind="uncertain"),
+        )
+        for query in cases:
+            baseline[query] = search(matching, query)
+    assert baseline["Неборак"]["total"] > len(cases["Неборак"])
+    before_true = before_returned = after_true = expected_total = 0
+    for query, indices in cases.items():
+        expected = {names[i] for i in indices}
+        first = search(matching, query, limit=1)
+        result = search(matching, query)
+        actual = {
+            item["candidate"]["record"]["record"]["mention"]["name"]["value"]
+            for item in result["items"]
+        }
+        assert actual == expected, (query, expected, actual)
+        assert first["total"] == result["total"] == len(expected)
+        assert all(
+            item["comparison"]["explanations"][0]["code"].startswith("SEARCH_NAME_")
+            for item in result["items"]
+        )
+        old_names = {
+            item["candidate"]["record"]["record"]["mention"]["name"]["value"]
+            for item in baseline[query]["items"]
+        }
+        before_true += len(expected & old_names)
+        before_returned += len(old_names)
+        after_true += len(actual & expected)
+        expected_total += len(expected)
+    print(
+        f"NAME_SEARCH_QUALITY baseline={before_true}/{before_returned} recall={before_true}/{expected_total} after={after_true}/{expected_total}"
+    )
+
+
 def test_filters_pagination_and_bounds(matching):
     m = matching
     a, b, _ = pair(m)

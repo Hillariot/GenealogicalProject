@@ -14,6 +14,7 @@ from genealogy_extraction.qwen import (
 from genealogy_extraction.qwen_matching import assess_pair
 from genealogy_matching import CollectionCandidateSource
 from genealogy_matching.adapters import from_artifact
+from genealogy_matching.candidates import name_search_relevance
 from genealogy_matching.models import (
     Fact,
     Mention,
@@ -491,10 +492,19 @@ class MatchingService:
             rows = [r for r in rows if fresh[r.id]]
 
             def rank():
-                matches = [
-                    (r, compare_records(query, PreparedRecord.model_validate(r.prepared)))
-                    for r in rows
-                ]
+                matches = []
+                for row in rows:
+                    candidate = PreparedRecord.model_validate(row.prepared)
+                    relevance = name_search_relevance(query, candidate)
+                    if relevance is None:
+                        continue
+                    match = compare_records(query, candidate)
+                    match = match.model_copy(
+                        update={
+                            "explanations": (relevance, *match.explanations),
+                        }
+                    )
+                    matches.append((row, match))
                 return sorted(
                     [(r, m) for r, m in matches if m.score >= body.min_score],
                     key=lambda pair: (-pair[1].score, pair[0].mention_id),

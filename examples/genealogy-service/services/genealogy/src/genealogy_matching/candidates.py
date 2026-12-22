@@ -13,11 +13,141 @@ from .preparation import PreparedRecord
 from .ranking import (
     ALGORITHM_VERSION,
     CandidateMatch,
+    Explanation,
     ScoreConfig,
     _age_periods,
     compare_records,
+    evidence,
     period,
 )
+
+
+def name_search_relevance(query: PreparedRecord, candidate: PreparedRecord) -> Explanation | None:
+    """Explicit name search: all submitted name tokens need a supported reading.
+
+    Blocking keys merely retrieve a bounded pool. A common trigram or fact is
+    insufficient to include an unrelated name in that pool's result count.
+    """
+    normalizer = RussianNameNormalizer()
+    roles = ("surname", "given_name", "patronymic")
+    parts = candidate.record.mention.parts
+    role_keys = {normalize_text(getattr(parts, role)).key: role for role in roles}
+
+    def tokens(value):
+        return (normalize_text(value).key or "").split()
+
+    def compare(left, right, role):
+        if left == right and _informative(left):
+            return 3
+        if len(left) == 1:
+            return int(right.startswith(left))
+        if not (_informative(left) and _informative(right)):
+            return 0
+        match = normalizer._compare(left, right, role)
+        if match.kind in {"exact", "orthographic"}:
+            return 3
+        if match.kind in {"dictionary", "tentative", "abbreviation"}:
+            return 2
+        if match.kind == "fuzzy" or any(
+            v.kind == "ocr" and v.value == target.key
+            for source, target in ((match.left, match.right), (match.right, match.left))
+            for v in source.variants
+        ):
+            return 1
+        return 0
+
+    def alignment(left, right):
+        if not any(_informative(t) for t in left) or len(left) > len(right):
+            return 0
+        options = [
+            sorted(
+                [(compare(token, value, role), i) for i, (value, role) in enumerate(right)],
+                reverse=True,
+            )
+            for token in left
+        ]
+        assigned = {}
+
+        def place(i, seen):
+            for quality, j in options[i]:
+                if not quality or j in seen:
+                    continue
+                seen.add(j)
+                if j not in assigned or place(assigned[j], seen):
+                    assigned[j] = i
+                    return True
+            return False
+
+        for i in sorted(range(len(left)), key=lambda i: sum(q > 0 for q, _ in options[i])):
+            if not place(i, set()):
+                return 0
+        return min(next(q for q, k in options[i] if k == j) for j, i in assigned.items())
+
+    def labelled(value):
+        return [(token, role_keys.get(token, "full")) for token in tokens(value)]
+
+    primary = labelled(candidate.name.original)
+    forms = [(primary, (), False)]
+    explicit = [(t, r) for r in roles for t in tokens(getattr(parts, r))]
+    if explicit:
+        forms.append((explicit, (), False))
+    forms.extend(
+        (labelled(v.original), (), True) for v in candidate.record.mention.alternative_names
+    )
+    for fact in candidate.record.facts:
+        if (
+            fact.predicate in {"maiden_surname", "married_surname"}
+            and fact.value.precision == "exact"
+            and not fact.contradicts_ids
+            and fact.value.original
+            and len(fact.value.original) <= 120
+        ):
+            surname = [(t, "surname") for t in tokens(fact.value.original)]
+            forms.append((surname, (fact,), True))
+            if any(r == "surname" for _, r in explicit):
+                forms.append(
+                    (surname + [(t, r) for t, r in explicit if r != "surname"], (fact,), True)
+                )
+
+    queries = [
+        tokens(query.name.original),
+        *(tokens(v.original) for v in query.record.mention.alternative_names),
+    ]
+    query_parts = query.record.mention.parts
+    best = None
+    for form, facts, variant in forms:
+        if any(
+            not alignment(
+                tokens(getattr(query_parts, role)), [(t, r) for t, r in form if r in {role, "full"}]
+            )
+            for role in roles
+            if getattr(query_parts, role)
+        ):
+            continue
+        quality = max((alignment(q, form) for q in queries), default=0)
+        if quality and (best is None or quality > best[0]):
+            best = quality, facts, variant
+    if best is None:
+        return None
+    quality, facts, variant = best
+    code = (
+        "SEARCH_NAME_EXACT"
+        if quality == 3
+        else "SEARCH_NAME_VARIANT"
+        if quality == 2
+        else "SEARCH_NAME_FUZZY"
+    )
+    return Explanation(
+        code=code,
+        description={
+            "SEARCH_NAME_EXACT": "Совпали все введённые компоненты имени с учётом нормализации написания.",
+            "SEARCH_NAME_VARIANT": "Найден словарный или исторический вариант компонентов имени.",
+            "SEARCH_NAME_FUZZY": "Возможное совпадение компонентов с учётом опечатки, инициала или ошибки OCR.",
+        }[code]
+        + (" Использован вариант имени из источника." if variant else ""),
+        kind="positive" if quality == 3 else "uncertain",
+        evidence=evidence(candidate, facts),
+    )
 
 
 class SearchConfig(Model):
