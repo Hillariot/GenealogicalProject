@@ -5,6 +5,7 @@ All derived data is append-only; status changes require a separate researcher de
 """
 
 from contextlib import asynccontextmanager
+from time import perf_counter
 
 from genealogy_matching.adapters import from_artifact
 from genealogy_matching.models import Fact, MatchingDataset, Mention
@@ -124,7 +125,8 @@ class RelationshipService:
             query = query.where(DocumentPage.id.in_({m.page_id for m in mentions}))
         ids = list(await session.scalars(query.order_by(DocumentPage.id).limit(MAX_PAGES + 1)))
         if not ids or len(ids) > MAX_PAGES:
-            raise RelationshipBudgetError("pages", len(ids), MAX_PAGES)
+            count = await session.scalar(select(func.count()).select_from(query.subquery()))
+            raise RelationshipBudgetError("pages", count, MAX_PAGES)
         return ids
 
     async def lock(self, session, pages):
@@ -578,25 +580,25 @@ class RelationshipService:
         return await self.infer_large(body, principal, context, by_page, links, manifest, ctx)
 
     @staticmethod
-    def result_limit(result, ctx, config):
+    def result_limit(result, ctx, config, elapsed):
         reason = result.truncation_reasons[0]
         observed = {
             "max_participants": (len(ctx.dataset.mentions), config.max_participants),
             "max_context_bytes": (len(ctx.model_dump_json().encode()), config.max_context_bytes),
-            "max_evidence": (len(result.evidence), config.max_evidence),
-            "max_hypotheses": (len(result.proposals), config.max_hypotheses),
-            "time_budget": (config.time_budget_seconds, config.time_budget_seconds),
+            # The engine stops at these caps before grouping/deduplication. The
+            # retained proposal count can be smaller than the attempted pool.
+            "max_evidence": (config.max_evidence, config.max_evidence),
+            "max_hypotheses": (config.max_hypotheses, config.max_hypotheses),
+            "time_budget": (elapsed, config.time_budget_seconds),
         }
         actual, limit = observed.get(reason, (0, 0))
         return RelationshipBudgetError(reason, actual, limit)
 
     async def infer_large(self, body, principal, context, by_page, links, manifest, ctx):
-        from time import perf_counter
-
         started = perf_counter()
         global_result = await run_in_threadpool(infer_relationships, ctx, GLOBAL_CONFIG)
         if global_result.truncated:
-            raise self.result_limit(global_result, ctx, GLOBAL_CONFIG)
+            raise self.result_limit(global_result, ctx, GLOBAL_CONFIG, perf_counter() - started)
         try:
             batches = publication_batches(
                 global_result,
@@ -731,10 +733,11 @@ class RelationshipService:
                 "next_stage": "genealogy_tree_pending",
             }
         if run is None:
+            started = perf_counter()
             if result is None:
                 result = await run_in_threadpool(infer_relationships, ctx, CONFIG)
             if result.truncated:
-                raise self.result_limit(result, ctx, CONFIG)
+                raise self.result_limit(result, ctx, CONFIG, perf_counter() - started)
             run = RelationRun(
                 id=stable_id("relation-run", fp),
                 fingerprint=fp,

@@ -201,7 +201,8 @@ function RelationshipStatus({ job }: { job: Job }) {
       {p?.reason && (
         <p className="warning">
           Ограничение: {relationshipReasons[p.reason] || 'Ресурсный бюджет'}
-          {p.actual != null && ` · Фактически ${p.actual}`}
+          {p.actual != null &&
+            ` · ${['max_evidence', 'max_hypotheses'].includes(p.reason) ? 'Достигнуто' : 'Фактически'} ${p.reason === 'time_budget' ? p.actual.toFixed(2) : p.actual}`}
           {p.limit != null && ` · Предел ${p.limit}`}.
         </p>
       )}
