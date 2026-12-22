@@ -134,6 +134,7 @@ class RelationList(BaseModel):
 
 class InferenceRead(BaseModel):
     run_id: str
+    run_ids: list[str] | None = None
     relationship_ids: list[str]
     fingerprint: str
     context_sha256: str

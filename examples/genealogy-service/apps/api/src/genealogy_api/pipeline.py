@@ -27,9 +27,10 @@ from genealogy_ocr.local import LocalStorage
 from genealogy_ocr.result import project_page
 from genealogy_ocr.service import failed as failed_ocr
 from PIL import Image
+from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from genealogy_api.models import ProcessingJob
+from genealogy_api.models import ProcessingJob, ProcessingJobAttempt
 from genealogy_api.ocr_process import run_process
 from genealogy_api.processing import (
     HandlerResult,
@@ -39,7 +40,12 @@ from genealogy_api.processing import (
 )
 from genealogy_api.remote_ocr import node_token, recognize_remote_page, remote_profile
 from genealogy_api.repositories.documents import DocumentRepository
-from genealogy_api.services.results import current_text_version, stable_id, text_of
+from genealogy_api.services.results import (
+    current_extraction,
+    current_text_version,
+    stable_id,
+    text_of,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -387,6 +393,53 @@ async def process(context):
         }
         pages = {p.id: p.page_number for p in document.pages}
         image_ids = {p.id for p in document.pages if p.original_file.mime_type.startswith("image/")}
+        prior_failure = await session.scalar(
+            select(ProcessingJobAttempt.failure_code)
+            .where(
+                ProcessingJobAttempt.job_id == job.id, ProcessingJobAttempt.id != context.attempt_id
+            )
+            .order_by(ProcessingJobAttempt.attempt_number.desc())
+            .limit(1)
+        )
+        resume_relationships = (
+            settings.auto_relationship_inference
+            and context.kind in {"integration", "extraction"}
+            and (
+                (job.relationship_progress or {}).get("scope") == "document"
+                or prior_failure in {"RELATIONSHIPS_PARTIAL", "RELATIONSHIPS_CANCELLED"}
+            )
+            and set(context.page_ids) == set(pages)
+        )
+    if resume_relationships:
+        # A relationship-only redelivery uses current published NLP artifacts. A
+        # changed or incomplete input falls back to the existing extraction path.
+        available = True
+        async with results.database.transaction() as session:
+            for page_id in context.page_ids:
+                version = await current_text_version(session, page_id)
+                extraction = (
+                    await current_extraction(session, page_id, version.id) if version else None
+                )
+                if (
+                    not extraction
+                    or extraction.parent_version_id != version.id
+                    or (frozen and version.id not in frozen)
+                ):
+                    available = False
+                    break
+                _, _, payload = await results._load(session, extraction.id, context.document_id)
+                saved = ExtractionResult.model_validate(payload["data"])
+                if (
+                    not compatible_extraction(payload["data"], settings)
+                    or incomplete_extraction(saved)
+                    or not automatic_relationship_input(saved)
+                ):
+                    available = False
+                    break
+        if available:
+            from genealogy_api.relationship_pipeline import process as relationships
+
+            return await relationships(context)
     image_pages = [page_id for page_id in context.page_ids if page_id in image_ids]
     if kind == "other" and image_pages and context.kind != "extraction":
         raise PermanentProcessingError("Unsupported document type")

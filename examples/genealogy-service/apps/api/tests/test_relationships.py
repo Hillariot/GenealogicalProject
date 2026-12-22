@@ -103,6 +103,48 @@ def test_time_budget_result_is_not_published_as_complete(matching, monkeypatch):
             assert connection.scalar(select(func.count()).select_from(model)) == 0
 
 
+def test_large_scope_publishes_bounded_runs_and_reuses_all_revisions(matching):
+    page = seed_page(matching, "\n".join([TEXT] * 53))
+    result = infer(matching, page)
+    assert len(result["relationship_ids"]) == 53
+    assert len(result["run_ids"]) >= 2
+    again = infer(matching, page)
+    assert again == result
+    with matching.engine.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(RelationRevision)) == 53
+        rows = connection.execute(select(RelationRun.result)).scalars().all()
+        assert sum(len(row["proposals"]) for row in rows) == 53
+        assert all(len(row["proposals"]) <= 500 for row in rows)
+
+
+def test_large_scope_recovers_committed_group_after_interruption(matching, monkeypatch):
+    from genealogy_api.services.relationships import RelationshipService
+
+    page = seed_page(matching, "\n".join([TEXT] * 53))
+    original = RelationshipService.publish_inference
+
+    async def interrupt(self, session, body, context, by_page, links, manifest, *args, **kwargs):
+        if manifest.get("batch", {}).get("number") == 2:
+            raise RuntimeError("synthetic worker interruption")
+        return await original(
+            self, session, body, context, by_page, links, manifest, *args, **kwargs
+        )
+
+    monkeypatch.setattr(RelationshipService, "publish_inference", interrupt)
+    with pytest.raises(RuntimeError, match="synthetic worker interruption"):
+        infer(matching, page)
+    with matching.engine.connect() as connection:
+        persisted = connection.scalar(select(RelationRun.id))
+        assert persisted
+        assert connection.scalar(select(func.count()).select_from(RelationRun)) == 1
+    monkeypatch.setattr(RelationshipService, "publish_inference", original)
+    recovered = infer(matching, page)
+    assert recovered["run_ids"][0] == persisted
+    assert len(recovered["relationship_ids"]) == 53
+    with matching.engine.connect() as connection:
+        assert connection.scalar(select(func.count()).select_from(RelationRevision)) == 53
+
+
 def test_decisions_idempotence_conflict_and_append_only(matching):
     m = matching
     _, pid, d = parent(m)

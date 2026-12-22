@@ -1,7 +1,8 @@
 """Deterministic, conservative direct evidence over verified immutable text snapshots."""
 
 import re
-from collections import defaultdict
+from bisect import bisect_left
+from collections import Counter, defaultdict
 from itertools import chain
 
 from .context import RelationshipContext
@@ -273,17 +274,16 @@ def _locations(dataset, version):
     """Only validated spans or a single unambiguous literal occurrence."""
     locations = []
     missing = set()
+    spans = {s.entity_id: s for s in dataset.spans if s.input_version_id == version.id}
+    peer_counts = Counter(
+        m.name.original or m.original_text
+        for m in dataset.mentions
+        if version.id in m.input_version_ids
+    )
     for mention in sorted(dataset.mentions, key=lambda m: m.id):
         if version.id not in mention.input_version_ids:
             continue
-        span = next(
-            (
-                s
-                for s in dataset.spans
-                if s.entity_id == mention.id and s.input_version_id == version.id
-            ),
-            None,
-        )
+        span = spans.get(mention.id)
         literal = mention.name.original or mention.original_text
         if not literal:
             missing.add(mention.id)
@@ -299,22 +299,18 @@ def _locations(dataset, version):
                 missing.add(mention.id)
         else:
             hits = list(re.finditer(rf"(?<!\w){re.escape(literal)}(?!\w)", version.text))
-            peers = [
-                m
-                for m in dataset.mentions
-                if version.id in m.input_version_ids
-                and (m.name.original or m.original_text) == literal
-            ]
-            if len(hits) == len(peers) == 1:
+            if len(hits) == peer_counts[literal] == 1:
                 locations.append((hits[0].start(), hits[0].end(), mention.id))
             else:
                 missing.add(mention.id)
     locations.sort()
-    overlaps = {
-        mid
-        for i, (start, end, mid) in enumerate(locations)
-        if any(start < oe and os < end for os, oe, _ in locations[:i] + locations[i + 1 :])
-    }
+    overlaps = set()
+    furthest_end, furthest_mid = -1, None
+    for start, end, mid in locations:
+        if start < furthest_end:
+            overlaps.update((mid, furthest_mid))
+        if end > furthest_end:
+            furthest_end, furthest_mid = end, mid
     return [loc for loc in locations if loc[2] not in overlaps], missing | overlaps
 
 
@@ -355,6 +351,7 @@ def _text_evidence(context, fingerprint):
         if version.id in dataset.semantic_windows:
             continue  # The source-bound Semantic proposals are the only automatic input for this page.
         locations, missing = _locations(dataset, version)
+        starts = [loc[0] for loc in locations]
         covered = []
         for fact in dataset.facts:
             if fact.predicate not in FACT_ROLES or version.id not in fact.depends_on_ids:
@@ -390,7 +387,11 @@ def _text_evidence(context, fingerprint):
                 reasons.append("unknown_structure")
             if end - start > 800:
                 reasons.append("long_record")
-            here = [loc for loc in locations if start <= loc[0] and loc[1] <= end]
+            here = [
+                loc
+                for loc in locations[bisect_left(starts, start) : bisect_left(starts, end)]
+                if loc[1] <= end
+            ]
             if any(mid in scopes for _, _, mid in here) and not same_record(
                 scopes, [mid for _, _, mid in here]
             ):
@@ -507,6 +508,11 @@ def _fact_span(dataset, fact, version, quote):
 def _fact_evidence(context, fingerprint):
     dataset = context.dataset
     inputs = {v.id: v for v in dataset.inputs}
+    scopes_by_version = {
+        v.id: memberships(dataset, v)
+        for v in dataset.inputs
+        if v.id not in dataset.semantic_windows
+    }
     for fact in sorted(dataset.facts, key=lambda f: f.id):
         if fact.predicate not in FACT_ROLES:
             continue
@@ -550,7 +556,7 @@ def _fact_evidence(context, fingerprint):
                     reasons.append("missing_relation_cue")
                 if context.text_structure == "unknown":
                     reasons.append("unknown_structure")
-                scopes = memberships(dataset, version)
+                scopes = scopes_by_version[version_id]
                 if any(mid in scopes for mid in (a, b)) and not same_record(scopes, [a, b]):
                     reasons.append("record_boundary")
                 if start is not None:

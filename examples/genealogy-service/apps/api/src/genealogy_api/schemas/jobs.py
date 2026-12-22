@@ -87,8 +87,38 @@ class SemanticProgress(BaseModel):
     stalls: int = 0
 
 
+class RelationshipProgress(BaseModel):
+    phase: Literal["running", "completed", "partial", "cancelled"]
+    scope: Literal["document", "pages"] | None = None
+    participants: int | None = None
+    groups_total: int | None = None
+    groups_completed: int | None = None
+    restored_groups: int | None = None
+    relationships: int | None = None
+    seconds: float | None = None
+    reason: (
+        Literal[
+            "pages",
+            "participants",
+            "input_bytes",
+            "reviewed_edges",
+            "confirmed_inputs",
+            "max_participants",
+            "max_context_bytes",
+            "max_evidence",
+            "max_hypotheses",
+            "time_budget",
+            "pair_evidence",
+        ]
+        | None
+    ) = None
+    actual: float | None = None
+    limit: float | None = None
+
+
 class JobRead(BaseModel):
     semantic_progress: SemanticProgress | None = None
+    relationship_progress: RelationshipProgress | None = None
     pipeline_status: Literal["incomplete_module_c"] = "incomplete_module_c"
     id: str
     document_id: str

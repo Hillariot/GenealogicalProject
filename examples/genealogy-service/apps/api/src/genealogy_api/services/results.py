@@ -846,6 +846,20 @@ class ResultService:
                     if await RelationshipService(self.database, self.settings).current(session, run)
                     else "stale"
                 )
+                batch = run.manifest.get("batch")
+                if batch and relationship_state == "current":
+                    # Every group commits independently. A current first group is
+                    # useful evidence but does not establish a complete analysis.
+                    completed = await session.scalar(
+                        select(func.count())
+                        .select_from(RelationRun)
+                        .where(
+                            RelationRun.document_id == document_id,
+                            RelationRun.manifest["batch"]["plan"].as_string() == batch["plan"],
+                        )
+                    )
+                    if completed != batch["total"]:
+                        relationship_state = "pending"
             return {
                 "schema_version": "1.0",
                 "document_id": document_id,

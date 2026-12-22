@@ -1889,6 +1889,8 @@ export interface components {
             relationship_ids: string[];
             /** Run Id */
             run_id: string;
+            /** Run Ids */
+            run_ids?: string[] | null;
             /**
              * Truncated
              * @constant
@@ -1931,6 +1933,7 @@ export interface components {
             pipeline_status: "incomplete_module_c";
             /** Processing Enabled */
             processing_enabled: boolean;
+            relationship_progress?: components["schemas"]["RelationshipProgress"] | null;
             /** Rerun Requested */
             rerun_requested: boolean;
             semantic_progress?: components["schemas"]["SemanticProgress"] | null;
@@ -3098,6 +3101,34 @@ export interface components {
              * @enum {string}
              */
             type: "parent" | "adoptive_parent" | "spouse" | "sibling";
+        };
+        /** RelationshipProgress */
+        RelationshipProgress: {
+            /** Actual */
+            actual?: number | null;
+            /** Groups Completed */
+            groups_completed?: number | null;
+            /** Groups Total */
+            groups_total?: number | null;
+            /** Limit */
+            limit?: number | null;
+            /** Participants */
+            participants?: number | null;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "running" | "completed" | "partial" | "cancelled";
+            /** Reason */
+            reason?: ("pages" | "participants" | "input_bytes" | "reviewed_edges" | "confirmed_inputs" | "max_participants" | "max_context_bytes" | "max_evidence" | "max_hypotheses" | "time_budget" | "pair_evidence") | null;
+            /** Relationships */
+            relationships?: number | null;
+            /** Restored Groups */
+            restored_groups?: number | null;
+            /** Scope */
+            scope?: ("document" | "pages") | null;
+            /** Seconds */
+            seconds?: number | null;
         };
         /** RelationshipSpec */
         RelationshipSpec: {

@@ -2337,6 +2337,20 @@
             "title": "Run Id",
             "type": "string"
           },
+          "run_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Ids"
+          },
           "truncated": {
             "const": false,
             "title": "Truncated",
@@ -2437,6 +2451,16 @@
           "processing_enabled": {
             "title": "Processing Enabled",
             "type": "boolean"
+          },
+          "relationship_progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RelationshipProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rerun_requested": {
             "title": "Rerun Requested",
@@ -5840,6 +5864,152 @@
           "history_url"
         ],
         "title": "RelationRead",
+        "type": "object"
+      },
+      "RelationshipProgress": {
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "groups_completed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groups Completed"
+          },
+          "groups_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groups Total"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "participants": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participants"
+          },
+          "phase": {
+            "enum": [
+              "running",
+              "completed",
+              "partial",
+              "cancelled"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pages",
+                  "participants",
+                  "input_bytes",
+                  "reviewed_edges",
+                  "confirmed_inputs",
+                  "max_participants",
+                  "max_context_bytes",
+                  "max_evidence",
+                  "max_hypotheses",
+                  "time_budget",
+                  "pair_evidence"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "relationships": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationships"
+          },
+          "restored_groups": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored Groups"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "document",
+                  "pages"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          }
+        },
+        "required": [
+          "phase"
+        ],
+        "title": "RelationshipProgress",
         "type": "object"
       },
       "RelationshipSpec": {

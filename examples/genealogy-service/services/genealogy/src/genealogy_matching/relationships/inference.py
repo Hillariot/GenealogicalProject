@@ -643,6 +643,20 @@ def infer_relationships(
         sorted((*conflicts, *extra_conflicts), key=lambda c: (c.code, c.proposal_ids))
     )
     items, scored = {e.id: e for e in evidence}, []
+    opposing_index = defaultdict(list)
+    for item in evidence:
+        if item.negated and item.subject.kind != "unresolved" and item.object.kind != "unresolved":
+            a, b = participant_key(item.subject), participant_key(item.object)
+            if item.relationship.kind in {"spouse", "sibling"}:
+                a, b = sorted((a, b))
+            opposing_index[(a, b, item.relationship.kind)].append(item)
+    conflicts_by_proposal = defaultdict(list)
+    conflict_ids = set()
+    for conflict in conflicts:
+        if conflict.severity == "conflict":
+            conflict_ids.update(conflict.proposal_ids)
+            for pid in conflict.proposal_ids:
+                conflicts_by_proposal[pid].append(conflict)
     config_sha = digest(config.model_dump(mode="json"))
     for proposal in candidates:
         if run.expired():
@@ -738,23 +752,10 @@ def infer_relationships(
                     facts=contradictory_facts,
                 )
             )
-        opposing = [
-            e
-            for e in evidence
-            if e.negated
-            and e.subject.kind != "unresolved"
-            and e.object.kind != "unresolved"
-            and (
-                (participant_key(e.subject), participant_key(e.object))
-                == (participant_key(proposal.subject), participant_key(proposal.object))
-                or (
-                    spec.kind in {"spouse", "sibling"}
-                    and (participant_key(e.object), participant_key(e.subject))
-                    == (participant_key(proposal.subject), participant_key(proposal.object))
-                )
-            )
-            and e.relationship.kind == spec.kind
-        ]
+        ak, bk = participant_key(proposal.subject), participant_key(proposal.object)
+        if spec.kind in {"spouse", "sibling"}:
+            ak, bk = sorted((ak, bk))
+        opposing = opposing_index.get((ak, bk, spec.kind), ())
         if opposing:
             factors.append(
                 run.factor(
@@ -783,25 +784,21 @@ def infer_relationships(
                     refs=proposal.source_refs,
                 )
             )
-        for conflict in conflicts:
-            if proposal.id in conflict.proposal_ids and conflict.severity == "conflict":
-                factors.append(
-                    run.factor(
-                        conflict.code,
-                        conflict.description,
-                        -config.conflict_penalty,
-                        refs=proposal.source_refs,
-                        dependencies=conflict.proposal_ids,
-                    )
+        for conflict in conflicts_by_proposal.get(proposal.id, ()):
+            factors.append(
+                run.factor(
+                    conflict.code,
+                    conflict.description,
+                    -config.conflict_penalty,
+                    refs=proposal.source_refs,
+                    dependencies=conflict.proposal_ids,
                 )
+            )
         # Alternative descriptions of the same foundation do not add base weights.
         base_codes = {"EXPLICIT_KINSHIP_CONTEXT", "SHARED_CONFIRMED_PARENT"}
         if direct:
             factors = [f for f in factors if f.code not in base_codes]
-        if any(
-            set(conflict.proposal_ids) & deps and conflict.severity == "conflict"
-            for conflict in conflicts
-        ):
+        if conflict_ids & deps:
             factors.append(
                 run.factor(
                     "SOURCE_FAMILY_CONFLICT",

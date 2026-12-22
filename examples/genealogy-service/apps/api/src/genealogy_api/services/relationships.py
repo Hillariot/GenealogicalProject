@@ -17,6 +17,7 @@ from genealogy_matching.relationships import (
     build_context,
     infer_relationships,
 )
+from genealogy_matching.relationships.batches import RelationshipBatchLimit, publication_batches
 from sqlalchemy import func, or_, select, text
 from starlette.concurrency import run_in_threadpool
 
@@ -52,6 +53,26 @@ CONFIG_VERSION = "c026-1:" + digest(
     [ALGORITHM_VERSION, INFERENCE_VERSION, CONFIG.model_dump(mode="json")]
 )
 MAX_PAGES = 20
+GLOBAL_CONFIG = CONFIG.model_copy(
+    update={
+        "max_participants": 1000,
+        "max_hypotheses": 5000,
+        "max_evidence": 15000,
+        "max_context_bytes": 20_000_000,
+        "time_budget_seconds": 30,
+    }
+)
+BATCH_CONFIG_VERSION = "c026-batches-1:" + digest(
+    [CONFIG_VERSION, GLOBAL_CONFIG.model_dump(mode="json")]
+)
+
+
+class RelationshipBudgetError(ServiceError):
+    def __init__(self, reason, actual, limit):
+        self.reason, self.actual, self.limit = reason, actual, limit
+        super().__init__(
+            422, f"Relationship budget exceeded ({reason}); actual={actual}, limit={limit}"
+        )
 
 
 async def enqueue_analysis(session, database, settings, document_id, kind="genealogy"):
@@ -103,7 +124,7 @@ class RelationshipService:
             query = query.where(DocumentPage.id.in_({m.page_id for m in mentions}))
         ids = list(await session.scalars(query.order_by(DocumentPage.id).limit(MAX_PAGES + 1)))
         if not ids or len(ids) > MAX_PAGES:
-            raise ServiceError(422, "Choose 1..20 extracted pages using a bounded mention scope")
+            raise RelationshipBudgetError("pages", len(ids), MAX_PAGES)
         return ids
 
     async def lock(self, session, pages):
@@ -194,7 +215,7 @@ class RelationshipService:
             )
         ).all()
         if len(rows) > 1000:
-            raise ServiceError(422, "Review context exceeds 1000 edges; narrow the scope")
+            raise RelationshipBudgetError("reviewed_edges", len(rows), 1000)
         return [list(row) for row in rows]
 
     async def current(self, session, run, stage=True):
@@ -339,8 +360,11 @@ class RelationshipService:
             ds = MatchingDataset.model_validate(values)
             data.append(ds)
             by_page[pid] = ds
-        if sum(len(d.mentions) for d in data) > CONFIG.max_participants:
-            raise ServiceError(422, "Scope exceeds 100 mentions; select a smaller scope")
+        participants = sum(len(d.mentions) for d in data)
+        if participants > GLOBAL_CONFIG.max_participants:
+            raise RelationshipBudgetError(
+                "participants", participants, GLOBAL_CONFIG.max_participants
+            )
         # Combined context deliberately has no single extraction/source metadata.
         # Persisted refs are hydrated from their own verified page, never a neighbouring page.
         merged = MatchingDataset(
@@ -352,8 +376,11 @@ class RelationshipService:
                 version: windows for d in data for version, windows in d.semantic_windows.items()
             },
         )
-        if len(merged.model_dump_json().encode()) > CONFIG.max_context_bytes:
-            raise ServiceError(422, "Scope exceeds input byte budget")
+        byte_count = len(merged.model_dump_json().encode())
+        if byte_count > GLOBAL_CONFIG.max_context_bytes:
+            raise RelationshipBudgetError(
+                "input_bytes", byte_count, GLOBAL_CONFIG.max_context_bytes
+            )
         return merged, by_page
 
     def hydrate(self, ref, by_page):
@@ -401,7 +428,7 @@ class RelationshipService:
         )
         links, versions = [], {}
         if len(rows) > 500:
-            raise ServiceError(422, "Too many confirmed inputs in scope")
+            raise RelationshipBudgetError("confirmed_inputs", len(rows), 500)
         for p in rows:
             d = await session.scalar(
                 select(RelationDecision).where(
@@ -525,96 +552,176 @@ class RelationshipService:
                 "selection": body.model_dump(mode="json"),
             }
             ctx = build_context(dataset, confirmed_links=links)
-            fp = digest([ctx.sha256, CONFIG_VERSION, manifest])
-            run = await session.scalar(select(RelationRun).where(RelationRun.fingerprint == fp))
-            if run is None:
-                result = await run_in_threadpool(infer_relationships, ctx, CONFIG)
-                if result.truncated:
-                    raise ServiceError(422, "Analysis exceeds budget; narrow the scope")
-                run = RelationRun(
-                    id=stable_id("relation-run", fp),
-                    fingerprint=fp,
-                    created_at=await QueueRepository(session).now(),
-                    document_id=body.document_id,
-                    context_sha256=ctx.sha256,
-                    config_version=CONFIG_VERSION,
-                    manifest=manifest,
-                    result=result.model_dump(mode="json"),
-                    attempt_id=context.attempt_id if context else None,
+            if (
+                len(dataset.mentions) <= CONFIG.max_participants
+                and len(ctx.model_dump_json().encode()) <= CONFIG.max_context_bytes
+            ):
+                fp = digest([ctx.sha256, CONFIG_VERSION, manifest])
+                result = await self.publish_inference(
+                    session, body, context, by_page, links, manifest, ctx, fp
                 )
-                session.add(run)
-                await session.flush()
-            ids = []
-            ev = {e["id"]: e for e in run.result["evidence"]}
-            for raw in run.result["proposals"]:
-                data = dict(raw)
-                data["source_refs"] = [self.hydrate(r, by_page) for r in raw["source_refs"]]
-                spec = raw["relationship"]
-                a, b = raw["subject"]["mention_id"], raw["object"]["mention_id"]
-                # Marriage events keep their own stable source event ID. Other semantic qualifiers
-                # belong to revisions and never change the identity of a parent/child edge.
-                event = ""
-                if spec["kind"] == "spouse":
-                    event = stable_id(
-                        "marriage-event",
-                        sorted(
-                            [
-                                [
-                                    r["source_id"],
-                                    r["document_id"],
-                                    r["page_id"],
-                                    r["start"],
-                                    r["end"],
-                                    r["quote"],
-                                ]
-                                for r in raw["source_refs"]
-                            ],
-                            key=str,
-                        ),
+                if context:
+                    job, _, _ = await self.results.queue._owned(
+                        session, context.job_id, context.execution_token
                     )
-                    data["algorithm_event_id"] = spec.get("event_id")
-                    data["relationship"] = {**spec, "event_id": event}
-                pid = stable_id("relation", a, b, spec["kind"], event, "automatic")
-                proposal = await session.get(RelationProposal, pid, with_for_update=True)
-                if proposal is None:
-                    proposal = RelationProposal(
-                        id=pid,
-                        subject_id=a,
-                        object_id=b,
-                        kind=spec["kind"],
-                        event_key=event,
-                        origin="automatic",
-                    )
-                    session.add(proposal)
-                    await session.flush()
-                evidence = [
-                    {
-                        **ev[eid],
-                        "source_refs": [self.hydrate(r, by_page) for r in ev[eid]["source_refs"]],
+                    job.relationship_progress = {
+                        "phase": "completed",
+                        "scope": "document" if body.document_id else "pages",
+                        "participants": len(dataset.mentions),
+                        "groups_total": 1,
+                        "groups_completed": 1,
+                        "relationships": len(result["relationship_ids"]),
                     }
-                    for eid in raw["evidence_ids"]
-                ]
-                data["dependency_ids"] = sorted(
-                    set(raw["dependency_ids"])
-                    | {
-                        i
-                        for p in manifest["pages"].values()
-                        for i in [p["extraction_id"], p["text_id"], *p["correction_ids"]]
-                    }
-                    | {link.id for link in links}
-                )
-                data["config_version"] = CONFIG_VERSION
-                await self.save_revision(session, proposal, run, data, evidence)
-                ids.append(pid)
-            if not await self.current(session, run):
-                raise ServiceError(409, "Inputs changed during analysis")
+                return result
+        # Release document/queue locks during CPU work. Each bounded publication
+        # transaction rechecks the full frozen manifest and execution lease.
+        return await self.infer_large(body, principal, context, by_page, links, manifest, ctx)
+
+    @staticmethod
+    def result_limit(result, ctx, config):
+        reason = result.truncation_reasons[0]
+        observed = {
+            "max_participants": (len(ctx.dataset.mentions), config.max_participants),
+            "max_context_bytes": (len(ctx.model_dump_json().encode()), config.max_context_bytes),
+            "max_evidence": (len(result.evidence), config.max_evidence),
+            "max_hypotheses": (len(result.proposals), config.max_hypotheses),
+            "time_budget": (config.time_budget_seconds, config.time_budget_seconds),
+        }
+        actual, limit = observed.get(reason, (0, 0))
+        return RelationshipBudgetError(reason, actual, limit)
+
+    async def infer_large(self, body, principal, context, by_page, links, manifest, ctx):
+        from time import perf_counter
+
+        started = perf_counter()
+        global_result = await run_in_threadpool(infer_relationships, ctx, GLOBAL_CONFIG)
+        if global_result.truncated:
+            raise self.result_limit(global_result, ctx, GLOBAL_CONFIG)
+        try:
+            batches = publication_batches(
+                global_result,
+                participants=CONFIG.max_participants,
+                hypotheses=CONFIG.max_hypotheses,
+                evidence=CONFIG.max_evidence,
+            )
+        except RelationshipBatchLimit as exc:
+            raise RelationshipBudgetError(exc.reason, exc.actual, exc.limit) from None
+        plan = digest([ctx.sha256, BATCH_CONFIG_VERSION, manifest])
+        ids, runs = [], []
+        restored = 0
+        for number, result in enumerate(batches, 1):
             if context:
-                self.results.queue = context.results.queue
-                job, attempt, _ = await self.results.queue._owned(
-                    session, context.job_id, context.execution_token
+                await context.report_stage("relationships")
+            batch_manifest = {
+                **manifest,
+                "batch": {"plan": plan, "number": number, "total": len(batches)},
+            }
+            fp = digest([plan, number])
+            async with self.write_transaction() as session:
+                await self.lock(session, manifest["pages"])
+                if principal:
+                    await self.actor(session, principal)
+                if context:
+                    self.results.queue = context.results.queue
+                    job, attempt, _ = await self.results.queue._read_owned(
+                        session, context.job_id, context.execution_token
+                    )
+                    if job.document_id != context.document_id or attempt.id != context.attempt_id:
+                        raise ServiceError(409, "Processing identity mismatch")
+                frozen = RelationRun(document_id=body.document_id, manifest=manifest)
+                if not await self.current(session, frozen):
+                    raise ServiceError(409, "Inputs changed during analysis")
+                existing = await session.scalar(
+                    select(RelationRun.id).where(RelationRun.fingerprint == fp)
                 )
-                if job.document_id != context.document_id or attempt.id != context.attempt_id:
-                    raise ServiceError(409, "Processing identity mismatch")
+                outcome = await self.publish_inference(
+                    session,
+                    body,
+                    context,
+                    by_page,
+                    links,
+                    batch_manifest,
+                    ctx,
+                    fp,
+                    result=result,
+                    config_version=BATCH_CONFIG_VERSION,
+                    batch=True,
+                )
+                restored += int(existing is not None)
+                ids.extend(outcome["relationship_ids"])
+                runs.append(outcome["run_id"])
+                if context:
+                    job, attempt, _ = await self.results.queue._owned(
+                        session, context.job_id, context.execution_token
+                    )
+                    job.relationship_progress = {
+                        "phase": "completed" if number == len(batches) else "running",
+                        "scope": "document" if body.document_id else "pages",
+                        "participants": len(ctx.dataset.mentions),
+                        "groups_total": len(batches),
+                        "groups_completed": number,
+                        "restored_groups": restored,
+                        "relationships": len(set(ids)),
+                        "seconds": perf_counter() - started,
+                    }
+        return {
+            "run_id": runs[0],
+            "run_ids": runs,
+            "relationship_ids": sorted(set(ids)),
+            "fingerprint": plan,
+            "context_sha256": ctx.sha256,
+            "truncated": False,
+            "next_stage": "genealogy_tree_pending",
+        }
+
+    async def record_limit(self, context, error, progress=None):
+        self.results.queue = context.results.queue
+        async with self.write_transaction() as session:
+            job, attempt, _ = await self.results.queue._owned(
+                session, context.job_id, context.execution_token
+            )
+            if job.document_id != context.document_id or attempt.id != context.attempt_id:
+                raise ServiceError(409, "Processing identity mismatch")
+            job.relationship_progress = {
+                **(progress or {}),
+                "phase": "partial",
+                "reason": error.reason,
+                "actual": error.actual,
+                "limit": error.limit,
+            }
+
+    async def begin_stage(self, context, scope):
+        self.results.queue = context.results.queue
+        async with self.write_transaction() as session:
+            job, attempt, _ = await self.results.queue._owned(
+                session, context.job_id, context.execution_token
+            )
+            if job.document_id != context.document_id or attempt.id != context.attempt_id:
+                raise ServiceError(409, "Processing identity mismatch")
+            job.relationship_progress = {"phase": "running", "scope": scope}
+
+    async def publish_inference(
+        self,
+        session,
+        body,
+        context,
+        by_page,
+        links,
+        manifest,
+        ctx,
+        fp,
+        *,
+        result=None,
+        config_version=CONFIG_VERSION,
+        batch=False,
+    ):
+        run = await session.scalar(select(RelationRun).where(RelationRun.fingerprint == fp))
+        if run is not None and batch:
+            ids = list(
+                await session.scalars(
+                    select(RelationRevision.proposal_id).where(RelationRevision.run_id == run.id)
+                )
+            )
             return {
                 "run_id": run.id,
                 "relationship_ids": ids,
@@ -623,6 +730,103 @@ class RelationshipService:
                 "truncated": False,
                 "next_stage": "genealogy_tree_pending",
             }
+        if run is None:
+            if result is None:
+                result = await run_in_threadpool(infer_relationships, ctx, CONFIG)
+            if result.truncated:
+                raise self.result_limit(result, ctx, CONFIG)
+            run = RelationRun(
+                id=stable_id("relation-run", fp),
+                fingerprint=fp,
+                created_at=await QueueRepository(session).now(),
+                document_id=body.document_id,
+                context_sha256=ctx.sha256,
+                config_version=config_version,
+                manifest=manifest,
+                result=result.model_dump(mode="json"),
+                attempt_id=context.attempt_id if context else None,
+            )
+            session.add(run)
+            await session.flush()
+        ids = []
+        ev = {e["id"]: e for e in run.result["evidence"]}
+        for raw in run.result["proposals"]:
+            data = dict(raw)
+            data["source_refs"] = [self.hydrate(r, by_page) for r in raw["source_refs"]]
+            spec = raw["relationship"]
+            a, b = raw["subject"]["mention_id"], raw["object"]["mention_id"]
+            # Marriage events keep their own stable source event ID. Other semantic qualifiers
+            # belong to revisions and never change the identity of a parent/child edge.
+            event = ""
+            if spec["kind"] == "spouse":
+                event = stable_id(
+                    "marriage-event",
+                    sorted(
+                        [
+                            [
+                                r["source_id"],
+                                r["document_id"],
+                                r["page_id"],
+                                r["start"],
+                                r["end"],
+                                r["quote"],
+                            ]
+                            for r in raw["source_refs"]
+                        ],
+                        key=str,
+                    ),
+                )
+                data["algorithm_event_id"] = spec.get("event_id")
+                data["relationship"] = {**spec, "event_id": event}
+            pid = stable_id("relation", a, b, spec["kind"], event, "automatic")
+            proposal = await session.get(RelationProposal, pid, with_for_update=True)
+            if proposal is None:
+                proposal = RelationProposal(
+                    id=pid,
+                    subject_id=a,
+                    object_id=b,
+                    kind=spec["kind"],
+                    event_key=event,
+                    origin="automatic",
+                )
+                session.add(proposal)
+                await session.flush()
+            evidence = [
+                {
+                    **ev[eid],
+                    "source_refs": [self.hydrate(r, by_page) for r in ev[eid]["source_refs"]],
+                }
+                for eid in raw["evidence_ids"]
+            ]
+            data["dependency_ids"] = sorted(
+                set(raw["dependency_ids"])
+                | {
+                    i
+                    for p in manifest["pages"].values()
+                    for i in [p["extraction_id"], p["text_id"], *p["correction_ids"]]
+                }
+                | {link.id for link in links}
+            )
+            data["config_version"] = config_version
+            await self.save_revision(session, proposal, run, data, evidence)
+            ids.append(pid)
+        if not await self.current(session, run):
+            raise ServiceError(409, "Inputs changed during analysis")
+        if context:
+            self.results.queue = context.results.queue
+            job, attempt, _ = await self.results.queue._owned(
+                session, context.job_id, context.execution_token
+            )
+            if job.document_id != context.document_id or attempt.id != context.attempt_id:
+                raise ServiceError(409, "Processing identity mismatch")
+        return {
+            "run_id": run.id,
+            "relationship_ids": ids,
+            "fingerprint": fp,
+            "context_sha256": ctx.sha256,
+            "truncated": False,
+            "next_stage": "genealogy_tree_pending",
+        }
 
     async def dto(self, session, p, revision=None, current=None, cache=None):
         revision = revision or await self.latest(session, p.id)

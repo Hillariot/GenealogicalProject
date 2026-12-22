@@ -474,9 +474,11 @@ def test_existing_relationship_budgets_preserve_extraction_and_scope_results(
         monkeypatch.setattr(relationships, "MAX_PAGES", 1)
     else:
         monkeypatch.setattr(
-            relationships, "CONFIG", relationships.CONFIG.model_copy(update={"max_participants": 1})
+            relationships,
+            "GLOBAL_CONFIG",
+            relationships.GLOBAL_CONFIG.model_copy(update={"max_participants": 1}),
         )
-    jid, _ = execute(r, doc, success=budget == "pages")
+    jid, _ = execute(r, doc, success=False)
     state = r.client.get(f"/api/v1/jobs/{jid}").json()
     history = artifacts(r, doc)
     assert history["total"] == 4
@@ -485,7 +487,8 @@ def test_existing_relationship_budgets_preserve_extraction_and_scope_results(
             "items"
         ]
         assert len(relations) == 2 and all(row["current"] for row in relations)
-        assert state["status"] == "completed"
+        assert state["status"] == "failed"
+        assert state["relationship_progress"]["reason"] == "pages"
     else:
         assert state["status"] == "failed"
         assert state["attempts"][0]["failure_code"] == "RELATIONSHIPS_PARTIAL"

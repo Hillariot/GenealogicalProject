@@ -207,6 +207,7 @@ class JobQueueService:
             if job.status == "failed"
             else None,
             semantic_progress=progress,
+            relationship_progress=job.relationship_progress,
             attempt_count=len(attempts),
             max_attempts=job.max_attempts,
             processing_enabled=self.settings.processing_enabled,
@@ -360,7 +361,11 @@ class JobQueueService:
             if job.status != "failed":
                 raise ServiceError(409, "Only failed processing jobs can be retried")
             progress = job.semantic_progress
-            if progress and (reason := self._semantic_limit(progress)):
+            relationship_retry = job.kind == "genealogy" or attempt.failure_code in {
+                "RELATIONSHIPS_PARTIAL",
+                "RELATIONSHIPS_CANCELLED",
+            }
+            if not relationship_retry and progress and (reason := self._semantic_limit(progress)):
                 raise ServiceError(409, f"Semantic resource limit reached ({reason})")
             if attempt.attempt_number >= job.max_attempts:
                 raise ServiceError(
@@ -371,7 +376,7 @@ class JobQueueService:
                 raise ServiceError(409, "Document already has an active processing job")
             await self.ready_sources(session, job.document_id, job.ocr_page_id)
             job = await self._retry(session, job, await repo.now(), delayed=False)
-            if progress:
+            if progress and not relationship_retry:
                 job.semantic_progress = dict(progress, retry_epoch=attempt.attempt_number + 1)
             return self._dto(await repo.job(job.id))
 
@@ -522,21 +527,30 @@ class JobQueueService:
             if locked is None:
                 raise ServiceError(404, "Processing job not found")
             job, attempt = locked
-            if not job.semantic_progress or job.status not in {"queued", "running"}:
+            relationships = job.stage == "relationships" or job.kind == "genealogy"
+            if (not job.semantic_progress and not relationships) or job.status not in {
+                "queued",
+                "running",
+            }:
                 raise ServiceError(409, "No active semantic analysis")
             now = await repo.now()
             was_running = job.status == "running"
             if job.status == "queued":
-                await ProcessingJobService(session).start(job_id, "extraction", now=now)
-            code = "SEMANTIC_CANCELLED"
-            await ProcessingJobService(session).finish(job_id, now=now, error=SAFE_ERRORS[code])
-            job.semantic_progress = dict(job.semantic_progress, phase="cancelled")
-            if was_running:
-                job.semantic_progress["active_seconds_partial"] = True
-            if job.semantic_progress.get("start"):
-                job.semantic_progress["seconds"] = max(
-                    0, aware(now).timestamp() - job.semantic_progress["start"]
+                await ProcessingJobService(session).start(
+                    job_id, "relationships" if relationships else "extraction", now=now
                 )
+            code = "RELATIONSHIPS_CANCELLED" if relationships else "SEMANTIC_CANCELLED"
+            await ProcessingJobService(session).finish(job_id, now=now, error=SAFE_ERRORS[code])
+            if relationships:
+                job.relationship_progress = dict(job.relationship_progress or {}, phase="cancelled")
+            else:
+                job.semantic_progress = dict(job.semantic_progress, phase="cancelled")
+                if was_running:
+                    job.semantic_progress["active_seconds_partial"] = True
+                if job.semantic_progress.get("start"):
+                    job.semantic_progress["seconds"] = max(
+                        0, aware(now).timestamp() - job.semantic_progress["start"]
+                    )
             attempt.failure_code = code
             intent = await session.scalar(
                 select(JobOutbox).where(JobOutbox.attempt_id == attempt.id)

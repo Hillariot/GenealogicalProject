@@ -28,6 +28,7 @@ SAFE_ERRORS = {
     "DATABASE_UNAVAILABLE": "Processing database is temporarily unavailable",
     "EXTRACTION_PARTIAL": "Извлечение или проверка части фрагментов не завершена. Полученные результаты сохранены.",
     "RELATIONSHIPS_PARTIAL": "Some relationship scopes exceeded the analysis limits; available results were preserved",
+    "RELATIONSHIPS_CANCELLED": "Relationship analysis cancelled by researcher",
     "UNSUPPORTED_STAGE": "This processing stage is not implemented",
     "HANDLER_TEMPORARY": "Processing is temporarily unavailable",
     "HANDLER_PERMANENT": "Processing failed",

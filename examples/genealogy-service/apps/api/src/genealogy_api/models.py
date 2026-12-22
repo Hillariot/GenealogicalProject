@@ -215,6 +215,7 @@ class ProcessingJob(Identity, Created, Base):
     ocr_page_id: Mapped[str | None] = mapped_column(Text)
     max_attempts: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     semantic_progress: Mapped[dict | None] = mapped_column(JSON)
+    relationship_progress: Mapped[dict | None] = mapped_column(JSON)
     lease_token: Mapped[str | None] = mapped_column(String(32))
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
