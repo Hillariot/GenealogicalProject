@@ -257,6 +257,7 @@ export function Catalog() {
           <div>
             <h2>Все документы</h2>
             <p className="muted">Общие документы и ваши приватные материалы</p>
+            {data && <p className="muted">Всего документов: {data.total}</p>}
           </div>
           <label className="filter">
             Тип документа

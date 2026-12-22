@@ -190,6 +190,12 @@ try {
     assert(deletion.http <= 2);
   }
   if (process.env.CATALOG_EXTRA === '1') {
+    await page.getByText('Всего документов: 119', { exact: true }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.classList.contains('document-title'));
+    assert.equal(
+      await page.evaluate(() => document.activeElement.closest('tr')?.dataset.documentId),
+      'synthetic-026',
+    );
     // Controlled failure and polling on the same production bundle and API.
     // Only the intercepted status response is synthetic; catalogue rows, auth
     // and successful removal still use the real database and HTTP routes.
@@ -211,6 +217,7 @@ try {
       .waitFor();
     assert(await retained.evaluate((node) => node.isConnected));
     assert.equal(await page.locator('.catalog-table tbody tr').count(), 50);
+    await page.getByText('Всего документов: 119', { exact: true }).waitFor();
     await page.unroute('**/api/v1/documents/' + key);
 
     if (active) {
@@ -265,7 +272,13 @@ try {
     writeFileSync(
       resolve(out, 'extra.json'),
       JSON.stringify(
-        { failedDeletionRetained: true, statusChangedWithoutRemount: Boolean(active), viewports },
+        {
+          failedDeletionRetained: true,
+          focusMovedToNeighbour: true,
+          totalAfterRemoval: 119,
+          statusChangedWithoutRemount: Boolean(active),
+          viewports,
+        },
         null,
         2,
       ),
