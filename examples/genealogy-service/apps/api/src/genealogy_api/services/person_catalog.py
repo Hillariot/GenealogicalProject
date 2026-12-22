@@ -7,6 +7,10 @@ from genealogy_api.service_errors import ServiceError
 
 PLACES = ("birth_place", "residence", "residence_place", "location")
 DATES = ("birth_date", "death_date", "document_date")
+# PostgreSQL clusters using the C locale lower ASCII only. Translate Cyrillic
+# explicitly so a Russian catalogue filter has the same semantics in those
+# clusters as in SQLite and locale-aware PostgreSQL databases.
+CYRILLIC_UPPER = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯѢІѲѴ"
 
 
 async def catalogue_query(
@@ -35,7 +39,12 @@ async def catalogue_query(
                 deterministic=True,
             )
         )
-    fold = func.catalogue_casefold if sqlite else func.lower
+
+    def fold(expression):
+        if sqlite:
+            return func.catalogue_casefold(expression)
+        return func.lower(func.translate(expression, CYRILLIC_UPPER, CYRILLIC_UPPER.lower()))
+
     prepared = MatchingRecord.prepared
     mention = prepared["record"]["mention"]
     # Do not guess surname by splitting a full name: only explicit Backend parts.
