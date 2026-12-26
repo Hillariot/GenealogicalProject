@@ -129,6 +129,12 @@ def local_identity(response, ground):
         ):
             continue
         spans = sorted(ground.complete_spans[root])
+        if len(ids) > 1 and any(str(code) in response.anchors for code in ids):
+            if not all(str(code) in response.anchors for code in ids):
+                continue
+            spans = sorted(set().union(*(ground.complete_spans[code] for code in ids)))
+            if len(spans) < len(ids):
+                continue
         if not spans:
             continue
         if reason == "explicit_surname_alias":
@@ -188,6 +194,11 @@ def local_identity(response, ground):
         return mapping.get(code, code)
 
     return SemanticResponse(
+        anchors={
+            k: v
+            for k, v in response.anchors.items()
+            if int(k) in rows and int(k) not in mapping.values()
+        },
         people=list(rows.values()),
         parents=[[remap(a), remap(b)] for a, b in response.parents],
         marriages=[[remap(a), remap(b), date] for a, b, date in response.marriages],
@@ -202,6 +213,7 @@ def supported_unions(ground, merges):
             return False
         if (
             len(ground.cores[root]) > 2
+            or len(ground.birth_occurrences[root]) > 1
             or len(
                 {place_key(v) for i, k, _, v in ground.proofs if i == root and k == "birth_place"}
             )
@@ -289,17 +301,24 @@ class Profile:
     born: set = field(default_factory=set)
     places: set = field(default_factory=set)
     parents: set = field(default_factory=set)
+    contextual: bool = False
     distinct: bool = False
     same: bool = False
 
 
-def reconcile(request, bounds, mentions, facts):
+def reconcile(request, bounds, mentions, facts, states=()):
     """Use only the affirmed local projections. Never cluster rows by model IDs."""
     if len(bounds) < 2:
         return {}
     distinct = distinctions(request.text, mentions)
     intervals = sorted(bounds)
     starts = [a for a, _ in intervals]
+    contextual = {
+        state.source_start + a
+        for state in states
+        if state
+        for a, _ in state.candidates.get("anchors", {}).values()
+    }
     profiles = defaultdict(Profile)
     groups = defaultdict(list)
     for mid, (mention, span) in sorted(mentions.items(), key=lambda item: item[1][1].start):
@@ -307,6 +326,7 @@ def reconcile(request, bounds, mentions, facts):
         if len(key.split()) < 2:
             continue
         p = profiles[mid]
+        p.contextual = span.start in contextual
         index = bisect_right(starts, span.start) - 1
         if index >= 0 and span.end <= intervals[index][1]:
             p.windows.add(starts[index])
@@ -367,7 +387,14 @@ def reconcile(request, bounds, mentions, facts):
                 ):
                     continue
                 if (
-                    (p.born & q.born)
+                    (
+                        p.born & q.born
+                        and (
+                            not (p.contextual or q.contextual)
+                            or p.parents & q.parents
+                            or p.places & q.places
+                        )
+                    )
                     or (p.places & q.places and len(p.parents & q.parents) == 2)
                     or (p.same and len(group) == 2)
                 ):
@@ -380,6 +407,7 @@ def reconcile(request, bounds, mentions, facts):
             else:
                 root, q = candidates[0]
                 aliases[mid] = root
+                q.contextual |= p.contextual
                 q.windows.update(p.windows)
                 q.parents.update(p.parents)
                 q.places.update(p.places)

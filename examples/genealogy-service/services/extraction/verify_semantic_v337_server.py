@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from collections import Counter
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -259,6 +260,16 @@ def run(args):
             report.update(
                 status="complete" if coverage == len(request.text) else "partial",
                 covered=coverage,
+                progress=(diagnostics.semantic_stages or {}).get("coverage", {}),
+                parent_edges=sum(f.predicate == "parent" for f in result.facts),
+                spouse_edges=sum(f.predicate == "spouse" for f in result.facts),
+                rejected_by_reason=dict(
+                    Counter(
+                        d["reason"]
+                        for d in diagnostics.semantic_decisions or []
+                        if d["decision"] in {"absent", "contradiction", "ambiguous"}
+                    )
+                ),
                 mentions=len(result.mentions),
                 facts=len(result.facts),
                 links=sum(f.predicate in {"parent", "spouse"} for f in result.facts),

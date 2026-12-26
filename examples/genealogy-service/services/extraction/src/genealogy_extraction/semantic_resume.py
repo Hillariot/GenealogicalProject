@@ -168,6 +168,8 @@ class Ledger:
             facts=len(output[2]),
             links=sum(f.predicate in ("parent", "spouse") for f, _ in output[2].values()),
             checked_people=len(state.candidates["people"]),
+            analyzed_chars=window.end - window.start,
+            unconfirmed_claims=ground["rejected"] + ground["ambiguous"],
             checked_claims=ground["inputs"],
         )
         self.counts.subtract(self.previous.get(window, {}))
@@ -229,6 +231,8 @@ class Ledger:
                     values.update(
                         completed=1,
                         covered=window.end - window.start,
+                        analyzed_chars=window.end - window.start,
+                        unconfirmed_claims=grounding["rejected"] + grounding["ambiguous"],
                         checked_people=values["candidates"],
                         mentions=len(people),
                         checked_claims=grounding["inputs"],
@@ -268,6 +272,16 @@ class Ledger:
                 checkpoint_seconds=self.saved_seconds,
                 grounding_seconds=self.grounding_seconds,
             )
+        submitted = (
+            self.page.states.keys()
+            | self.page.prior_partial.keys()
+            | {
+                w
+                for w, output in self.page.done.items()
+                if output[0].semantic_window
+                or output[0].termination_reason in {"invalid_output", "generation_limit"}
+            }
+        )
         self.store.save(
             rows,
             [
@@ -280,6 +294,9 @@ class Ledger:
             else None,
             dict(
                 self.counts,
+                unfinished_windows=len(self.plan) - self.counts["completed"],
+                submitted_chars=sum(w.end - w.start for w in self.plan & submitted),
+                verified_facts=self.counts["facts"],
                 final_mentions=len(result.mentions) if result else None,
                 final_facts=len(result.facts) if result else None,
                 final_links=sum(f.predicate in ("parent", "spouse") for f in result.facts)
