@@ -3,14 +3,21 @@
 import re
 from typing import Annotated, Literal
 
-from pydantic import Field, StrictInt, StringConstraints, ValidationError, model_validator
+from pydantic import (
+    Field,
+    StrictInt,
+    StringConstraints,
+    ValidationError,
+    model_serializer,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from genealogy_extraction.core import Model
 from genealogy_extraction.evidence_values import temporal_value
 
 PROMPT = """
-Проанализируй семейную хронику.
+Проанализируй текст.
 
 Извлеки всех людей, даты и места рождения,
 родительские связи, браки и изменения фамилий.
@@ -18,17 +25,18 @@ PROMPT = """
 Ответь компактным JSON следующей структуры:
 
 {
-  "people": [["ФИО", "дата рождения", "место рождения"]],
-  "parents": [["ФИО ребёнка", "ФИО родителя"]],
-  "marriages": [["ФИО супруга", "ФИО супруги", "дата брака"]],
-  "surname_changes": [["ФИО", "новая фамилия"]]
+  "people": [["#1:1", "дата рождения", "место рождения"]],
+  "parents": [["#2:2", "#1:1"], ["#2:2", "#1:2"]],
+  "marriages": [["#1:1", "#1:2", "дата брака"]],
+  "surname_changes": [["#1:2", "новая фамилия"]]
 }
 
 Даты записывай в формате YYYY-MM-DD.
 Неизвестные значения обозначай null.
 Учитывай контекст, местоимения и падежи.
 Не объединяй разных людей с одинаковыми именами.
-Используй полные имена из people, без числовых ID, сокращений и придуманных имён.
+Пример структуры. Ссылки вычисляй только по исходному тексту. Ссылка вместо ФИО: "#N:K", где N — номер предложения, K — номер группы слов с заглавной буквы (с 1, включая «Их» и места, пропуская «Другой»). Альтернатива "#N:ФИО" для точного имени в предложении. Повторяй одну ссылку во всех связях участника. Людей без атрибутов можно указать только в связях. Без ID.
+При «их сын», «их дочь», списках детей и «его родители» проверь каждого ребёнка и обоих родителей. Учитывай отрицания. Даты брака и архива не даты рождения.
 В parents сначала ребёнок, затем родитель. В marriages оба супруга и дата.
 Перечисли всех названных участников, включая детей и супругов.
 Если нельзя однозначно различить полных тёзок, не утверждай связь между ними.
@@ -59,6 +67,15 @@ class SemanticResponse(Model):
         max_length=250
     )
 
+    anchors: dict[str, list[StrictInt]] = Field(default_factory=dict, max_length=250)
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        data = handler(self)
+        if not self.anchors:
+            data.pop("anchors", None)
+        return data
+
     @model_validator(mode="after")
     def check_references(self):
         def clean(value):
@@ -83,6 +100,10 @@ class SemanticResponse(Model):
                 raise PydanticCustomError("semantic_person_text", "Invalid person text")
             people.add(identifier)
 
+        valid_keys = {str(code) for code in people}
+        for key, span in self.anchors.items():
+            if key not in valid_keys or len(span) != 2 or not 0 <= span[0] < span[1]:
+                raise ValueError("Invalid source anchor")
         for field in ("parents", "marriages"):
             for index, (left, right, *values) in enumerate(getattr(self, field)):
                 for position, identifier in enumerate((left, right)):

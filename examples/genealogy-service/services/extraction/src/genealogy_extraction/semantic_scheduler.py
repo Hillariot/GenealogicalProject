@@ -205,6 +205,7 @@ class Page:
         self.done = {}
         self.prior_partial = {}
         self.repair_counts = {}
+        self.auto_repaired = set()
         self.splits = 0
         self.recovery_children = set()
         self.ledger = Ledger(self, saved_plan) if self.pool.durable else None
@@ -508,6 +509,28 @@ class Page:
             else:
                 self.finish(w, self.project(w, state, prepared, 0))
 
+    def can_correct(self, w, state):
+        """One automatic attempt after a durable partial projection.
+
+        A later explicit retry epoch is independently bounded. A conflict
+        or a genuinely ambiguous participant cannot be fixed by guessing.
+        """
+        repairable = {
+            "invalid_reference",
+            "schema_violation",
+            "unknown_participant",
+            "incomplete_participants",
+        }
+        codes = {item["code"] for item in state.pending_issues}
+        return (
+            bool(state.candidates.get("anchors") or "invalid_reference" in codes)
+            and w not in self.auto_repaired
+            and w not in self.ledger.reprocessing
+            and bool(codes & repairable)
+            and self.pool.totals["generation_calls"] < self.pool.config.max_calls
+            and not self.pool.admission_closed()
+        )
+
     def finish(self, w, output):
         state = output[0].semantic_window
         if state.pending_issues:
@@ -547,6 +570,11 @@ class Page:
             if state.phase == "completed" and output[0].status == "partial":
                 del self.states[w]
                 self.ledger.write("extraction", rejected=w)
+                if self.can_correct(w, state):
+                    self.auto_repaired.add(w)
+                    self.prior_partial[w] = self.done.pop(w)
+                    self.ordered.append(w)
+                    self.todo.append(w)
             else:
                 self.ledger.write("review" if state.phase != "completed" else "extraction", w)
 

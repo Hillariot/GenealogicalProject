@@ -525,7 +525,11 @@ def rebuild(request, windows):
             people.setdefault(person.id, (person, span))
         for fact, span in projected:
             assertions.setdefault(fact.id, (fact, span))
-    return people, assertions, {} if legacy else reconcile(request, bounds, people, assertions)
+    return (
+        people,
+        assertions,
+        {} if legacy else reconcile(request, bounds, people, assertions, states),
+    )
 
 
 def verified_semantic_relations(request, windows, mentions, facts, spans):
@@ -950,6 +954,63 @@ class SemanticExtractor(QwenExtractor):
         diagnostics.semantic_covered_chars = covered_chars(
             (start, end) for (start, end), review in reviews.items() if review.status == "completed"
         )
+        analyzed = covered_chars(
+            bounds
+            for bounds, review in reviews.items()
+            if review.semantic_window and review.semantic_window.phase == "completed"
+        )
+        sent = covered_chars(
+            bounds
+            for bounds, review in reviews.items()
+            if review.semantic_window
+            or review.termination_reason in {"invalid_output", "generation_limit"}
+        )
+        diagnostics.semantic_stages["coverage"] = dict(
+            submitted_chars=sent,
+            analyzed_chars=analyzed,
+            verified_chars=diagnostics.semantic_covered_chars,
+            unfinished_windows=sum(r.status != "completed" for r in reviews.values())
+            + len(list(missing_windows(request.text, reviews))),
+            final_partial_windows=sum(
+                r.status == "partial"
+                and bool(r.semantic_window and r.semantic_window.phase == "completed")
+                for r in reviews.values()
+            ),
+            interrupted_windows=sum(
+                r.termination_reason
+                in {"review_cancelled", "review_unavailable", "grounding_cancelled", "unavailable"}
+                for r in reviews.values()
+            ),
+            budget_limited_windows=sum(
+                r.termination_reason in {"window_limit", "generation_limit"}
+                for r in reviews.values()
+            ),
+            ambiguous_windows=sum(
+                bool(
+                    r.semantic_window
+                    and any(
+                        issue.code == "ambiguous_participant"
+                        for issue in r.semantic_window.identity_errors
+                    )
+                )
+                for r in reviews.values()
+            ),
+            unconfirmed_claims=sum(
+                item.get("predicate") != "person"
+                and item.get("decision") in {"absent", "ambiguous", "contradiction"}
+                for item in diagnostics.semantic_decisions or []
+            )
+            + sum(
+                1
+                for review in reviews.values()
+                if review.semantic_window
+                for path in {
+                    ".".join(issue["path"].split(".")[:2])
+                    for issue in review.semantic_window.pending_issues
+                }
+                if path.startswith(("parents.", "marriages.", "surname_changes."))
+            ),
+        )
         limitations = [SEMANTIC_V2, "Source-bound facts and mentions require researcher review."]
         if COLLATERAL.search(request.text):
             limitations.append(
@@ -971,7 +1032,13 @@ class SemanticExtractor(QwenExtractor):
             )
         if any(review.issues for review in reviews.values()):
             limitations.append("Semantic отклонил утверждения без достаточных доказательств.")
-        aliases = reconcile(request, reviews, mentions, facts)
+        aliases = reconcile(
+            request,
+            reviews,
+            mentions,
+            facts,
+            (review.semantic_window for review in reviews.values()),
+        )
         if aliases:
             reviews = preserve_repeats(reviews, mentions, facts, aliases)
             mentions, facts = canonical(request, mentions, facts, aliases)
@@ -997,6 +1064,7 @@ class SemanticExtractor(QwenExtractor):
                 for d in diagnostics.semantic_decisions
             ),
         }
+        diagnostics.semantic_stages["coverage"]["confirmed_facts"] = len(facts)
         diagnostics.semantic_stages["document_identity"] = {
             "merged": len(aliases),
             "window_merges": local_merges,

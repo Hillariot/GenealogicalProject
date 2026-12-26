@@ -11,6 +11,7 @@ from genealogy_extraction.semantic import (
     project_window,
     window_grounding,
 )
+from genealogy_extraction.semantic_context import indexed_source
 from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
 from genealogy_extraction.semantic_wire import FIELDS, LIMITS, normalize, relation_key
 
@@ -18,9 +19,9 @@ from genealogy_extraction.semantic_wire import FIELDS, LIMITS, normalize, relati
 def recovery_prompt(state, source):
     known = [row[1:] for row in state.candidates["people"]]
     prompt = (
-        PROMPT + source + "\nПовторный анализ только этого окна. "
+        PROMPT + indexed_source(source) + "\nПовторный анализ только этого окна. "
         "Извлеки весь список участников и все подтверждённые отношения заново. "
-        "Найди пропущенных участников. Используй имена, не ID и не позиции строк. "
+        "Найди пропущенных участников. Используй ссылки #N:K из текста, не ID и не позиции строк. "
         "Сохранённые данные: " + json.dumps(known, ensure_ascii=False) + "\n"
         "Необработанные категории: "
         + json.dumps(Counter(item["path"].split(".")[0] for item in state.pending_issues))
@@ -154,6 +155,7 @@ def merge_recovery(request, state, source, answer, check_cancelled, lexicon):
     combined = SemanticResponse.model_validate(
         dict(
             state.candidates,
+            anchors={k: v for k, v in combined.anchors.items() if int(k) in allowed},
             people=existing_people + verified_people,
             **{field: getattr(original, field) + accepted[field] for field in FIELDS},
         ),

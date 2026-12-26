@@ -1,4 +1,4 @@
-"""Model references are names; only the application allocates candidate IDs."""
+"""Resolve source addresses and legacy names before allocating local IDs."""
 
 import re
 from collections import Counter
@@ -8,6 +8,7 @@ from pydantic import Field, JsonValue, ValidationError, model_validator
 
 from genealogy_extraction.core import Model, SemanticIdentityIssue
 from genealogy_extraction.evidence_values import name_key
+from genealogy_extraction.semantic_context import context_index, locate
 from genealogy_extraction.semantic_contract import SemanticResponse
 from genealogy_extraction.semantic_grounding import same_name_form, source_name_inventory
 
@@ -100,6 +101,17 @@ def normalize(payload, source, base=None, *, owned_start=0):
         row[0] for row in rows if isinstance(row, list) and row and type(row[0]) is int
     )
     names = source_name_inventory(source, 0, len(source))
+    index = (
+        context_index(source)
+        if any(
+            isinstance(row, list) and any(isinstance(v, str) and v.startswith("#") for v in row)
+            for field in ("people", *FIELDS)
+            for row in payload.get(field, [])
+        )
+        else {}
+    )
+    anchors = result.setdefault("anchors", {})
+    by_span = {tuple(span): int(key) for key, span in anchors.items()}
     next_id = max((row[0] for row in result["people"]), default=0) + 1
     listed = Counter()
     blocked = set()
@@ -114,6 +126,23 @@ def normalize(payload, source, base=None, *, owned_start=0):
     def matching(name):
         parts = name_key(name).split()
         return [row for row in result["people"] if same_name_form(parts, name_key(row[1]).split())]
+
+    def legacy_matches(name, span, path):
+        """Attach evidence to a frozen legacy row only for a unique source occurrence."""
+        prior = [row for row in matching(name) if str(row[0]) not in anchors]
+        if not prior:
+            return []
+        parts = name_key(name).split()
+        spans = [
+            bounds
+            for runs in index.values()
+            for bounds in runs
+            if same_name_form(name_key(source[slice(*bounds)]).split(), parts)
+        ]
+        if len(prior) != 1 or spans != [span]:
+            issue("ambiguous_participant", path)
+            return None
+        return prior
 
     def add(name, born=None, place=None):
         nonlocal next_id
@@ -135,6 +164,13 @@ def normalize(payload, source, base=None, *, owned_start=0):
         if len(row) == 4 and (type(tag) is not int or tag <= 0):
             issue("invalid_reference", path)
             continue
+        span = None
+        if isinstance(name, str) and name.startswith("#"):
+            target = locate(source, index, name)
+            if not target:
+                issue("invalid_reference", path)
+                continue
+            name, span = target
         try:
             SemanticResponse.model_validate(
                 dict(empty, people=[[1, name, born, place]]), strict=True
@@ -168,6 +204,12 @@ def normalize(payload, source, base=None, *, owned_start=0):
         key = name_key(name)
         listed[key] += 1
         found = matching(name) if base else []
+        if span:
+            found = [people_by_id[by_span[tuple(span)]]] if tuple(span) in by_span else []
+        if span and not found and base:
+            found = legacy_matches(name, span, path)
+            if found is None:
+                continue
         if len(found) > 1 or (found and found[0][0] in matched_base):
             issue("ambiguous_participant", path)
             blocked.add(key)
@@ -195,6 +237,9 @@ def normalize(payload, source, base=None, *, owned_start=0):
             except ValueError:
                 issue("schema_violation", path)
                 continue
+        if span:
+            anchors[str(identifier)] = span
+            by_span[tuple(span)] = identifier
         if type(tag) is int and tag_counts[tag] == 1:
             tags[str(tag)] = identifier
         elif tag is not None:
@@ -236,6 +281,30 @@ def normalize(payload, source, base=None, *, owned_start=0):
         if not isinstance(value, str) or not value.strip() or value != value.strip():
             issue("invalid_reference", path)
             return None
+        if value.startswith("#"):
+            target = locate(source, index, value)
+            if not target:
+                issue("invalid_reference", path)
+                return None
+            name, span = target
+            if base and tuple(span) not in by_span:
+                prior = legacy_matches(name, span, path)
+                if prior is None:
+                    return None
+                if prior:
+                    code = prior[0][0]
+                    anchors[str(code)] = span
+                    by_span[tuple(span)] = code
+            if tuple(span) in by_span:
+                return by_span[tuple(span)]
+            try:
+                code = add(name)
+            except ValueError:
+                issue("schema_violation", path)
+                return None
+            anchors[str(code)] = span
+            by_span[tuple(span)] = code
+            return code
         found = matching(value)
         if listed[name_key(value)] > 1 or name_key(value) in blocked:
             issue("ambiguous_participant", path)

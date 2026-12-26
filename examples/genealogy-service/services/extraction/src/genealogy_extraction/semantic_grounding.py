@@ -64,7 +64,7 @@ LIST_LIMITS = {
     "четыре": 4,
 }
 MAIDEN = re.compile(r"\s*\((?:в девичестве|урожд[её]нная)\s+([А-ЯЁ][а-яё-]+)\)")
-CHILD_OF = re.compile(rf"{NAME}\s*,?\s+{CHILD}\s+{NAME}(?:\s+и\s+{NAME})?(?=,|[.;]|$)")
+CHILD_OF = re.compile(rf"{NAME}\s*(?:[,—–-]\s+|\s+){CHILD}\s+{NAME}(?:\s+и\s+{NAME})?(?=,|[.;]|$)")
 DIRECT_PARENT = re.compile(
     rf"{NAME}\s+(?:[—–-]\s+|(?:является|был[а]?)\s+)"
     rf"(?:отец|мать|родитель|отцом|матерью|родителем)\s+{NAME}"
@@ -574,7 +574,7 @@ RECORD_CHILDREN = re.compile(
     r"|(?P<births>у супругов родились|у них родились|в браке родились)(?:[:—–-] | ))(?P<tail>.+)"
 )
 RECORD_CHILD = re.compile(
-    rf"их (?:общ(?:ий|ая) )?{CHILD} {NAME} {BORN} {DATE}(?: в [а-я-]+(?: [а-я-]+){{0,3}})?"
+    rf"их (?:общ(?:ий|ая) )?{CHILD}\s*[:—–-]?\s+{NAME}(?: {BORN} {DATE})?(?: в [а-я-]+(?: [а-я-]+){{0,3}})?"
 )
 RECORDED_MARRIAGE = re.compile(
     rf"(?:первый |второй )?брак {NAME} с {NAME} (?:заключен|зарегистрирован) {DATE}"
@@ -589,7 +589,7 @@ AFTER_MARRIAGE_SURNAME = re.compile(
 MARRIAGE_ACT = re.compile(rf"{NAME} (?:заключил[аи]? брак с|вступил[аи]? в брак с) {NAME} {DATE}")
 COUPLE_MARRIAGE = re.compile(rf"супруги {JOINT} {DATE}")
 NAMED_MARRIAGE_DATE = re.compile(rf"брак {NAME} и {NAME} (?:зарегистрирован|заключен) {DATE}")
-PREVIOUS_PARENTS = re.compile(rf"(?:его|ее) родители\s*[:—–-]\s*{PAIR}")
+PREVIOUS_PARENTS = re.compile(rf"(?:его|ее) родители\s*[:—–-]?\s+{PAIR}")
 PRECEDING_BIRTH = re.compile(
     rf"(?:{NAME} {BORN} {DATE}|в [а-я -]+ указан[а]? {NAME}, {BORN} {DATE})"
     r"(?: в (?:селе |городе |деревне )?[а-я-]+)?[.!]?"
@@ -887,6 +887,13 @@ def nearby_couples(frames, i, *, backwards_only=False):
                 if valid_pair(other.wedding) and subjects.issubset(other.wedding):
                     yield other
                 break
+            if (
+                backwards_only
+                and other.children
+                and None not in other.children
+                and other.sentence.text.startswith(("их сын ", "их дочь "))
+            ):
+                continue
             if other.about:
                 subjects.add(other.about)
             elif not (backwards_only and other.when and not other.collective):
@@ -960,6 +967,17 @@ class Grounding:
         self.family_records = family_records
         self.name_forms = record_name_forms if family_records else forms
         self.text = request.text
+        self.context = {}
+        for code, name, *_ in response.people:
+            span = response.anchors.get(str(code))
+            if span:
+                a, b = span
+                raw = self.text[start + a : start + b]
+                if b > end - start or not same_name_form(
+                    name_key(raw).split(), name_key(name).split(), self.name_forms
+                ):
+                    raise ValueError("Invalid source anchor in checkpoint")
+                self.context[code] = (start + a, start + b)
         self.people = {row[0]: Candidate(*row) for row in response.people}
         self.repairs = {}
         self.surname_candidates = response.surname_changes
@@ -1037,6 +1055,10 @@ class Grounding:
         raw = self.text[start:end]
         began = perf_counter()
         names = list(occurrences(self.text, start, end, lookup, self.name_forms))
+        if self.context:
+            from genealogy_extraction.semantic_context import restrict_occurrences
+
+            names = list(restrict_occurrences(names, self.context))
         self.identity_seconds += perf_counter() - began
         began = perf_counter()
         # A month word inside an anchored name (e.g. Марта) must not
