@@ -85,7 +85,7 @@ class SemanticV4Reply(Model):
 
 
 def prompt(source, record, kind):
-    marked = source[record.start : record.end]
+    marked = source[record.start : record.end].rstrip()
     for m in reversed(record.mentions):
         pos = m.start - record.start
         marked = marked[:pos] + f"[{m.ref}]" + marked[pos:]
@@ -246,7 +246,7 @@ def parse_record(source, rec):
                     r"другой человек|разные люди|не один и тот же|не отождествлять|не тот же", body
                 ):
                     kind = "different"
-                elif re.search("отцом|матерью|отец|мать|родител", body):
+                elif re.search("отцом|матерью|отец|мать|родител|сын|доч", body):
                     kind = "no_parent"
                 elif re.search("супруг|браке|женат|замуж", body):
                     kind = "no_marriage"
@@ -596,28 +596,42 @@ def grounded_events(source, records, ids, counts, bounds=None):
     graph = defaultdict(set)
     edges = []
     labels = {m.ref: identity_key(m.name) for rec in records for m in rec.mentions}
-    veto = set()
+    veto = defaultdict(set)
+
+    def variants_for(key):
+        return tuple(record_name_forms(word) for word in key)
+
+    forms_by_name = {key: variants_for(key) for key in set(labels.values())}
+
+    def denied(kind, a, b):
+        for left, right in veto[kind]:
+            first, second = labels[a], labels[b]
+            if all(
+                len(x) == len(y)
+                and all(f & g for f, g in zip(forms_by_name[x], forms_by_name[y], strict=True))
+                for x, y in ((first, left), (second, right))
+            ):
+                return True
+        return False
+
     for rec in records:
         for kind, a, b, *_ in rec.constraints:
             if kind == "no_parent":
-                veto.add(("parent", labels[b], labels[a]))
-                veto.add(("parent", labels[a], labels[b]))
+                veto["parent"].add((labels[b], labels[a]))
+                veto["parent"].add((labels[a], labels[b]))
             elif kind == "no_marriage":
-                veto.add(("spouse", *sorted([labels[a], labels[b]])))
+                veto["spouse"].update([(labels[a], labels[b]), (labels[b], labels[a])])
             if kind == "no_parent":
                 rejected.add(("parent", ids[b], ids[a]))
             if kind == "no_marriage":
                 rejected.add(("spouse", *sorted([ids[a], ids[b]])))
         for kind, a, b, v, start, end in rec.claims:
             x, y = ids[a], ids.get(b)
-            if kind in {"parent", "biological_parent"} and ("parent", labels[b], labels[a]) in veto:
+            if kind in {"parent", "biological_parent"} and denied("parent", b, a):
                 if not bounds or bounds[0] <= start < end <= bounds[1]:
                     counts["conflict"] += 1
                 continue
-            if (
-                kind in {"spouse", "marriage_date"}
-                and ("spouse", *sorted([labels[a], labels[b]])) in veto
-            ):
+            if kind in {"spouse", "marriage_date"} and denied("spouse", a, b):
                 if not bounds or bounds[0] <= start < end <= bounds[1]:
                     counts["conflict"] += 1
                 continue
@@ -730,7 +744,7 @@ def schedule_records(page):
 
     limit = page.pool.config.window_max_chars or 3000
     for rec in page.records:
-        if rec.end - rec.start <= limit and len(rec.mentions) <= 240:
+        if len(page.text[rec.start : rec.end].rstrip()) <= limit and len(rec.mentions) <= 240:
             yield Window(rec.start, rec.end)
             continue
         cursor = rec.start

@@ -481,3 +481,12 @@ def test_divorce_is_bound_to_the_preceding_marriage(tmp_path):
     assert {"spouse", "divorce", "divorce_date"} == {f.predicate for f in result.facts}
     proposals = extract_direct_evidence(context_from_extraction(result)).proposals
     assert [edge.relationship.marital_status for edge in proposals] == ["former"]
+
+
+def test_denial_applies_to_inflected_names(tmp_path):
+    text = (
+        "Иван Петрович Громов — отец Анны Ивановны Громовой. "
+        "Анна Ивановна Громова не дочь Ивана Петровича Громова."
+    )
+    result, _, _ = execute(tmp_path, text)
+    assert not any(f.predicate == "parent" for f in result.facts)
