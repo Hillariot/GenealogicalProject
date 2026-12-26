@@ -38,6 +38,20 @@ DISPATCH_ERRORS = {
 }
 
 
+def semantic_outcome(status, progress):
+    if not progress or progress.get("engine") != "4.0":
+        return None
+    if status in {"queued", "running"}:
+        return "processing"
+    if progress.get("phase") == "partial":
+        return "partial"
+    if status == "failed":
+        return "failed"
+    if status == "completed":
+        return "completed_with_review" if progress.get("needs_review") else "completed"
+    return None
+
+
 class JobQueueService:
     def __init__(self, database, storage, settings):
         self.database, self.storage, self.settings = database, storage, settings
@@ -157,6 +171,16 @@ class JobQueueService:
             job.input_version_ids = await ResultService(self.database, self.settings).inputs(
                 session, document_id, input_version_ids, allow_partial=automatic
             )
+        if (
+            kind in {"integration", "extraction"}
+            and self.settings.nlp_extraction_mode == "semantic"
+            and self.settings.qwen.semantic_pool
+            and self.settings.qwen.semantic_version != "3.3.8"
+        ):
+            job.semantic_progress = {
+                "phase": "segmentation",
+                "engine": self.settings.qwen.semantic_version,
+            }
         job.max_attempts = self.settings.processing_max_attempts
         job.created_at = await repository.now()
         job, attempt = await ProcessingJobService(session)._locked(job.id)
@@ -207,6 +231,10 @@ class JobQueueService:
             if job.status == "failed"
             else None,
             semantic_progress=progress,
+            semantic_source_version=progress.get("source_version")
+            if progress and progress.get("engine") == "4.0"
+            else None,
+            semantic_outcome=semantic_outcome(job.status, progress),
             relationship_progress=job.relationship_progress,
             attempt_count=len(attempts),
             max_attempts=job.max_attempts,

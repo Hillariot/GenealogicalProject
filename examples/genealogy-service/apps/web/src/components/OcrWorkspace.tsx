@@ -56,6 +56,12 @@ export function OcrWorkspace({ document }: { document: Document }) {
     polledJob && submittedJob && polledJob.attempt_count >= submittedJob.attempt_count
       ? polledJob
       : submittedJob;
+  const sourceReviewJob =
+    jobs?.find(
+      (job) =>
+        job.semantic_progress?.engine === '4.0' && job.semantic_source_version === current?.id,
+    ) ?? (displayedJob?.semantic_source_version === current?.id ? displayedJob : null);
+
   const activeJobs =
     jobs?.some((job) => ['queued', 'running'].includes(job.status)) ||
     (displayedJob && ['queued', 'running'].includes(displayedJob.status));
@@ -365,6 +371,23 @@ export function OcrWorkspace({ document }: { document: Document }) {
           )}
         </section>
       </div>
+      {sourceReviewJob?.semantic_progress?.engine === '4.0' &&
+        current &&
+        sourceReviewJob.semantic_source_version === current.id &&
+        sourceReviewJob.semantic_progress.review_items?.map((item, i) => {
+          const original = available.find((v) => v.artifact.id === current.id)?.text;
+          if (!original || item.end > Array.from(original).length) return null;
+          return (
+            <details key={[sourceReviewJob.id, item.start, item.kind, i].join('-')}>
+              <summary>
+                Открыть первоисточник · символы {item.start}–{item.end}
+              </summary>
+              <blockquote style={{ whiteSpace: 'pre-wrap' }}>
+                {Array.from(original).slice(item.start, item.end).join('')}
+              </blockquote>
+            </details>
+          );
+        })}
       <StructuredReviewPanel
         key={page.id}
         documentId={document.id}
@@ -436,11 +459,13 @@ export function OcrWorkspace({ document }: { document: Document }) {
           <div className="job-summary">
             {jobs?.map((job) => {
               const failure = job.attempts.at(-1)?.failure_code;
+              const extractionPartial =
+                failure === 'EXTRACTION_PARTIAL' || job.semantic_outcome === 'partial';
               const relationshipRetry =
-                job.kind === 'genealogy' ||
-                failure === 'RELATIONSHIPS_PARTIAL' ||
-                failure === 'RELATIONSHIPS_CANCELLED';
-              const extractionPartial = failure === 'EXTRACTION_PARTIAL';
+                !extractionPartial &&
+                (job.kind === 'genealogy' ||
+                  failure === 'RELATIONSHIPS_PARTIAL' ||
+                  failure === 'RELATIONSHIPS_CANCELLED');
               return (
                 <div key={job.id}>
                   <JobBadge job={job} />

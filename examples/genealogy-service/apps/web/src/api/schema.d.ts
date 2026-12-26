@@ -1936,7 +1936,11 @@ export interface components {
             relationship_progress?: components["schemas"]["RelationshipProgress"] | null;
             /** Rerun Requested */
             rerun_requested: boolean;
+            /** Semantic Outcome */
+            semantic_outcome?: ("processing" | "completed" | "completed_with_review" | "partial" | "failed") | null;
             semantic_progress?: components["schemas"]["SemanticProgress"] | null;
+            /** Semantic Source Version */
+            semantic_source_version?: string | null;
             /** Stage */
             stage: string;
             /** Started At */
@@ -3279,6 +3283,18 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ReviewLocation */
+        ReviewLocation: {
+            /** End */
+            end: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "parent" | "marriage" | "constraint" | "event" | "boundary" | "conflict" | "interrupted";
+            /** Start */
+            start: number;
+        };
         /**
          * ReviewSnapshot
          * @description Correction ledger metadata; effective values are not immutable OCR evidence.
@@ -3499,6 +3515,11 @@ export interface components {
              */
             active_seconds_partial: boolean;
             /**
+             * Analyzed Chars
+             * @default 0
+             */
+            analyzed_chars: number;
+            /**
              * Available
              * @default 0
              */
@@ -3539,10 +3560,17 @@ export interface components {
              */
             covered: number;
             /**
+             * Cpu Layout Seconds
+             * @default 0
+             */
+            cpu_layout_seconds: number;
+            /**
              * Cycles
              * @default 0
              */
             cycles: number;
+            /** Engine */
+            engine?: ("3.3.6" | "3.3.8" | "4.0") | null;
             /** Exhausted Reason */
             exhausted_reason?: ("calls" | "tokens" | "cycles" | "stalls" | "splits") | null;
             /**
@@ -3573,6 +3601,11 @@ export interface components {
             mentions: number;
             metrics?: components["schemas"]["SemanticMetrics"] | null;
             /**
+             * Needs Review
+             * @default 0
+             */
+            needs_review: number;
+            /**
              * Phase
              * @enum {string}
              */
@@ -3589,10 +3622,17 @@ export interface components {
              */
             restored_completed: number;
             /**
+             * Restored Tasks
+             * @default 0
+             */
+            restored_tasks: number;
+            /**
              * Retry Pending
              * @default 0
              */
             retry_pending: number;
+            /** Review Items */
+            review_items?: components["schemas"]["ReviewLocation"][];
             /**
              * Seconds
              * @default 0
@@ -3604,6 +3644,11 @@ export interface components {
              */
             stalls: number;
             /**
+             * Submitted Chars
+             * @default 0
+             */
+            submitted_chars: number;
+            /**
              * Tokens
              * @default 0
              */
@@ -3613,6 +3658,31 @@ export interface components {
              * @default 0
              */
             total: number;
+            /**
+             * Unconfirmed Claims
+             * @default 0
+             */
+            unconfirmed_claims: number;
+            /**
+             * Unfinished Windows
+             * @default 0
+             */
+            unfinished_windows: number;
+            /**
+             * V4 Rejected
+             * @default 0
+             */
+            v4_rejected: number;
+            /**
+             * V4 Submitted Chars
+             * @default 0
+             */
+            v4_submitted_chars: number;
+            /**
+             * Verified Chars
+             * @default 0
+             */
+            verified_chars: number;
         };
         /** SemanticReasons */
         SemanticReasons: {

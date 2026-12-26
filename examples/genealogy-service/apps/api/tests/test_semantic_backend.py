@@ -211,3 +211,66 @@ def test_empty_pool_environment_retains_single_endpoint(monkeypatch):
     settings = Settings(postgres_password="test", nlp_extraction_mode="semantic", _env_file=None)
     assert settings.qwen.semantic_pool is None
     assert settings.qwen.url == "http://original.invalid"
+
+
+def test_semantic_four_pinned_configuration(tmp_path, monkeypatch):
+    from genealogy_extraction.qwen import SemanticPool
+
+    monkeypatch.setenv("NLP_EXTRACTION_MODE", "semantic")
+    pool = SemanticPool(
+        endpoints=[dict(url="http://fixture.invalid", model="test")], database=tmp_path / "v4.db"
+    )
+    cfg = QwenSettings(semantic_pool=pool, semantic_version="4.0", review_max_calls=0)
+
+    def denied(request):
+        raise AssertionError("This affirmative CPU record requires no generation")
+
+    client = QwenClient(cfg, transport=httpx.MockTransport(denied))
+    monkeypatch.setattr(pipeline, "qwen_client", lambda settings: client)
+    settings = Settings(postgres_password="test", qwen=cfg, _env_file=None)
+    request = ExtractionRequest(
+        text="Яков Давыдович Нестеров родился 5 января 1890 года.",
+        document_type="other",
+        document_id="doc",
+        page_id="page",
+        source_id="source",
+        input_version_id="v1",
+    )
+    out = pipeline.extract_page(request, settings=settings, cancelled=Event())
+    assert out.reviews[0].semantic_window.version == "5"
+    assert out.facts and out.facts[0].predicate == "birth_date"
+    assert pipeline.compatible_extraction(out.model_dump(), settings)
+    for engine in ("3.3.8", "3.3.6"):
+        switched = settings.model_copy(
+            update={"qwen": cfg.model_copy(update={"semantic_version": engine})}
+        )
+        assert not pipeline.compatible_extraction(out.model_dump(), switched)
+    old = pipeline.extraction_provider(switched)
+    assert old.__class__.__module__ == "genealogy_extraction.v336.semantic"
+
+
+@pytest.mark.parametrize(
+    "status,phase,expected",
+    [
+        ("queued", "segmentation", "processing"),
+        ("running", "restoring", "processing"),
+        ("completed", "completed", "completed_with_review"),
+        ("failed", "partial", "partial"),
+        ("failed", "interrupted", "failed"),
+    ],
+)
+def test_ui_outcomes(status, phase, expected):
+    from genealogy_api.schemas.jobs import SemanticProgress
+    from genealogy_api.services.queue import semantic_outcome
+
+    record = dict(
+        engine="4.0",
+        phase=phase,
+        needs_review=1,
+        review_items=[dict(kind="parent", start=2, end=14)],
+    )
+    dto = SemanticProgress.model_validate(
+        {**record, "source": "PRIVATE", "prompt": "RAW", "key": "SECRET"}
+    )
+    assert not {"source", "prompt", "key"}.intersection(dto.model_dump())
+    assert semantic_outcome(status, record) == expected

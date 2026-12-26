@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 JobKind = Literal["recognition", "extraction", "genealogy", "integration"]
 JobStatus = Literal["queued", "running", "completed", "failed"]
@@ -49,7 +49,29 @@ class SemanticReasons(BaseModel):
     prior_conflict: int = 0
 
 
+class ReviewLocation(BaseModel):
+    # The source stays in the authorized extraction artifact.
+    kind: Literal[
+        "parent", "marriage", "constraint", "event", "boundary", "conflict", "interrupted"
+    ]
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+
+
 class SemanticProgress(BaseModel):
+    cpu_layout_seconds: float = 0
+    engine: Literal["3.3.6", "3.3.8", "4.0"] | None = None
+    submitted_chars: int = 0
+    v4_submitted_chars: int = 0
+    verified_chars: int = 0
+    analyzed_chars: int = 0
+    unfinished_windows: int = 0
+    unconfirmed_claims: int = 0
+    needs_review: int = 0
+    v4_rejected: int = 0
+    restored_tasks: int = 0
+    review_items: list[ReviewLocation] = Field(default_factory=list, max_length=64)
+
     # Explicit allowlist. No source, opaque key, operation id, prompt or endpoint URL.
     phase: Literal[
         "segmentation",
@@ -126,6 +148,10 @@ class RelationshipProgress(BaseModel):
 
 
 class JobRead(BaseModel):
+    semantic_source_version: str | None = None
+    semantic_outcome: (
+        Literal["processing", "completed", "completed_with_review", "partial", "failed"] | None
+    ) = None
     semantic_progress: SemanticProgress | None = None
     relationship_progress: RelationshipProgress | None = None
     pipeline_status: Literal["incomplete_module_c"] = "incomplete_module_c"

@@ -241,6 +241,17 @@ class SemanticStore:
                     "final_links",
                     "restored",
                     "restored_completed",
+                    "cpu_layout_seconds",
+                    "needs_review",
+                    "review_items",
+                    "source_version",
+                    "verified_chars",
+                    "analyzed_chars",
+                    "v4_submitted_chars",
+                    "v4_rejected",
+                    "unconfirmed_claims",
+                    "restored_tasks",
+                    "unfinished_windows",
                     "retry_pending",
                 ):
                     data.pop(name, None)
@@ -260,6 +271,21 @@ class SemanticStore:
             return rows.pop("plan", None), list(rows.values())
 
         return self.transact(restore)
+
+    def save_specialty(self, key, output):
+        async def persist(session, data, now):
+            identity = (self.context.job_id, self.key, key)
+            if await session.get(SemanticUnit, identity) is None:
+                session.add(
+                    SemanticUnit(
+                        job_id=identity[0],
+                        fingerprint=self.key,
+                        unit=key,
+                        payload=dict(specialty=key, **output),
+                    )
+                )
+
+        self.transact(persist)
 
     def reserve(self, tokens, role):
         async def charge(session, data, now):
@@ -307,6 +333,11 @@ class SemanticStore:
             )
             data["active_seconds"] += max(0, elapsed - previous)
             data["metrics_cycle"] = data["cycles"]
+            if data.get("engine") == "4.0":
+                if progress.get("final_facts") is not None:
+                    progress["verified_facts"] = progress["final_facts"]
+            if data.get("engine") == "4.0" and getattr(self, "source_version", None):
+                data["source_version"] = str(self.source_version)
             data.update(progress)
             if data.get("baseline") == [
                 data.get(k, 0) for k in ("completed", "extracted", "total", "checked")

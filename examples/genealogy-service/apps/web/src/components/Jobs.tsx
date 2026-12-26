@@ -83,7 +83,49 @@ function SemanticStatus({ job }: { job: Job }) {
   if (!p) return null;
   return (
     <div className="semantic-progress" role="status">
-      <strong>{semanticPhases[p.phase]}</strong>
+      {p.engine !== '4.0' && <strong>{semanticPhases[p.phase]}</strong>}
+      {p.engine === '4.0' && (
+        <>
+          <p>
+            Semantic 4.0 ·{' '}
+            {job.semantic_outcome === 'completed_with_review'
+              ? 'Сведения доступны, есть вопросы для проверки'
+              : job.semantic_outcome === 'partial'
+                ? 'Извлечение выполнено частично'
+                : semanticPhases[p.phase]}
+          </p>
+          <small>
+            Передано модели {p.v4_submitted_chars} · разобрано {p.analyzed_chars} · проверено{' '}
+            {p.verified_chars} из {p.chars} символов
+          </small>
+          <small>
+            Незавершённых окон {p.unfinished_windows} · отклонено {p.v4_rejected} · требуют проверки{' '}
+            {p.needs_review}
+          </small>
+          {p.review_items?.map((item, i) => (
+            <details key={[item.start, item.end, item.kind, i].join('-')}>
+              <summary>
+                Проверить{' '}
+                {
+                  (
+                    {
+                      parent: 'родительство',
+                      marriage: 'брак',
+                      constraint: 'ограничение',
+                      event: 'событие',
+                      boundary: 'границу записи',
+                      conflict: 'противоречие',
+                      interrupted: 'прерванную проверку',
+                    } as Record<string, string>
+                  )[String(item.kind)]
+                }{' '}
+                · символы {item.start}–{item.end}
+              </summary>
+              <p>Для автоматического подтверждения недостаточно согласованных доказательств.</p>
+            </details>
+          ))}
+        </>
+      )}
       {(job.status === 'queued' || job.status === 'running') && job.stage !== 'relationships' && (
         <StopAnalysis job={job} />
       )}

@@ -84,7 +84,12 @@ def extraction_provider(settings):
     if settings.nlp_extraction_mode == "semantic":
         from genealogy_extraction.semantic import SemanticExtractor
 
-        provider = SemanticExtractor(client)
+        if settings.qwen.semantic_version == "3.3.6":
+            from genealogy_extraction.v336.semantic import SemanticExtractor as FrozenExtractor
+
+            provider = FrozenExtractor(client)
+        else:
+            provider = SemanticExtractor(client)
     else:
         provider = QwenExtractor(client)
     provider.review_cache = ReviewCache(0)
@@ -119,7 +124,10 @@ def compatible_extraction(data, settings):
     )
 
     fingerprints = {processing_fingerprint(settings)}
-    if settings.nlp_extraction_mode == "semantic":
+    if settings.nlp_extraction_mode == "semantic" and settings.qwen.semantic_version == "3.3.6":
+        fingerprints.add(processing_fingerprint(settings, SEMANTIC_PREVIOUS_IMPLEMENTATIONS[0]))
+        fingerprints.add(processing_fingerprint(settings, SEMANTIC_PREVIOUS_IMPLEMENTATIONS[1]))
+    elif settings.nlp_extraction_mode == "semantic" and settings.qwen.semantic_version == "3.3.8":
         fingerprints.update(
             processing_fingerprint(settings, version)
             for version in SEMANTIC_PREVIOUS_IMPLEMENTATIONS
@@ -392,6 +400,11 @@ async def process(context):
     async with results.database.transaction() as session:
         document = await DocumentRepository(session).get(context.document_id)
         job = await session.get(ProcessingJob, context.job_id)
+        if settings.nlp_extraction_mode == "semantic":
+            pinned = (job.semantic_progress or {}).get("engine", "3.3.8")
+            settings = settings.model_copy(
+                update={"qwen": settings.qwen.model_copy(update={"semantic_version": pinned})}
+            )
         frozen = list(job.input_version_ids or [])
         ocr_only = context.kind == "recognition"
         source_id = document.source_id
@@ -716,6 +729,7 @@ async def process(context):
                         extra["semantic_store"] = SemanticStore(
                             context, settings.qwen.semantic_pool, end
                         )
+                        extra["semantic_store"].source_version = version
                     extracted = await bounded_extract_page(
                         request, previous, settings, allocation, reuse_page, resume_from, **extra
                     )
@@ -748,6 +762,8 @@ async def process(context):
                 data = extracted.model_dump(mode="json")
                 if not existing or data != existing["data"]:
                     await results.publish(context, page_id, "extraction", data, parent_id=version)
+                if automatic_relationship_input(extracted):
+                    extracted_ids.append(page_id)
                 if settings.nlp_extraction_mode == "semantic":
                     semantic_reasons = {
                         review.termination_reason
@@ -767,8 +783,6 @@ async def process(context):
                     extraction_failed = extraction_failed or IncompleteExtraction()
                 previous = extracted
                 document_reuse.remember(extracted)
-                if automatic_relationship_input(extracted):
-                    extracted_ids.append(page_id)
         finally:
             document_reuse.clear()
     relationship_result = None

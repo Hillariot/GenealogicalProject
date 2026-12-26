@@ -679,3 +679,80 @@ def test_semantic_chronicles_reach_published_proposed_graph(
             for assertion in edge.assertions
             for ref in assertion.source_refs
         )
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+def test_v4_worker_keeps_job_version_and_publishes_review_graph(nlp, tmp_path, monkeypatch):
+    from genealogy_extraction.qwen import SemanticPool
+
+    app = nlp
+    app.ocr_texts = [
+        "Лев Петрович Громов и Анна Ильинична Громова поженились. Их дочь Ирина Львовна Громова. "
+        "Антон Петрович Орлов не был отцом Ивана Антоновича Орлова."
+    ]
+    cfg = app.settings.qwen.model_copy(
+        update={
+            "semantic_version": "4.0",
+            "review_max_calls": 0,
+            "semantic_pool": SemanticPool(
+                endpoints=[dict(url="http://fixture.invalid", model="test", json_mode="object")],
+                database=tmp_path / "v4.sqlite",
+            ),
+        }
+    )
+    settings = app.settings.model_copy(
+        update={"nlp_extraction_mode": "semantic", "qwen": cfg, "auto_relationship_inference": True}
+    )
+    app.settings = app.service.settings = app.results.settings = app.app.state.settings = settings
+
+    prompts = []
+
+    def mock(request):
+        path = request.url.path
+        if path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "template"})
+        if path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1] * 16})
+        if path == "/slots":
+            return httpx.Response(200, json=[{"is_processing": False}])
+        assert path == "/v1/chat/completions"
+        prompts.append(json.loads(request.content)["messages"][0]["content"])
+        return httpx.Response(
+            200,
+            json={
+                "model": "test",
+                "choices": [{"finish_reason": "stop", "message": {"content": '{"rows":[]}'}}],
+            },
+        )
+
+    monkeypatch.setattr(
+        pipeline, "qwen_client", lambda qwen: QwenClient(qwen, transport=httpx.MockTransport(mock))
+    )
+    doc = document(app, replay=False, kind="metric_book")
+    response = app.client.post(
+        f"/api/v1/documents/{doc['id']}/process", json={"kind": "integration"}
+    )
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["semantic_progress"]["engine"] == "4.0"
+
+    changed = settings.model_copy(
+        update={"qwen": cfg.model_copy(update={"semantic_version": "3.3.6"})}
+    )
+    app.settings = app.service.settings = app.results.settings = app.app.state.settings = changed
+    assert run(worker.run_delivery(delivery(app, job["id"]), app.service))
+    published = app.client.get(f"/api/v1/jobs/{job['id']}").json()
+    assert published["semantic_outcome"] == "completed_with_review"
+    assert published["semantic_progress"]["engine"] == "4.0"
+    assert len(prompts) == 1 and "semantic-v4.0/1 constraint" in prompts[0]
+    assert published["semantic_progress"]["review_items"][0]["kind"] == "constraint"
+    output = artifacts(app, doc)
+    extraction = next(row for row in output["artifacts"] if row["kind"] == "extraction")
+    assert extraction["parent_version_id"] == published["semantic_source_version"]
+    assert sorted(f["predicate"] for f in extraction["payload"]["data"]["facts"]) == [
+        "parent",
+        "parent",
+        "spouse",
+    ]
+    matches = app.client.get("/api/v1/relationships?include_low_confidence=true").json()["items"]
+    assert sorted(item["type"] for item in matches) == ["parent", "parent", "spouse"]

@@ -2466,6 +2466,24 @@
             "title": "Rerun Requested",
             "type": "boolean"
           },
+          "semantic_outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "processing",
+                  "completed",
+                  "completed_with_review",
+                  "partial",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semantic Outcome"
+          },
           "semantic_progress": {
             "anyOf": [
               {
@@ -2475,6 +2493,17 @@
                 "type": "null"
               }
             ]
+          },
+          "semantic_source_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semantic Source Version"
           },
           "stage": {
             "title": "Stage",
@@ -6361,6 +6390,40 @@
         "title": "ResultList",
         "type": "object"
       },
+      "ReviewLocation": {
+        "properties": {
+          "end": {
+            "exclusiveMinimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "parent",
+              "marriage",
+              "constraint",
+              "event",
+              "boundary",
+              "conflict",
+              "interrupted"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "start",
+          "end"
+        ],
+        "title": "ReviewLocation",
+        "type": "object"
+      },
       "ReviewSnapshot": {
         "additionalProperties": false,
         "description": "Correction ledger metadata; effective values are not immutable OCR evidence.",
@@ -7009,6 +7072,11 @@
             "title": "Active Seconds Partial",
             "type": "boolean"
           },
+          "analyzed_chars": {
+            "default": 0,
+            "title": "Analyzed Chars",
+            "type": "integer"
+          },
           "available": {
             "default": 0,
             "title": "Available",
@@ -7049,10 +7117,31 @@
             "title": "Covered",
             "type": "integer"
           },
+          "cpu_layout_seconds": {
+            "default": 0,
+            "title": "Cpu Layout Seconds",
+            "type": "number"
+          },
           "cycles": {
             "default": 0,
             "title": "Cycles",
             "type": "integer"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "3.3.6",
+                  "3.3.8",
+                  "4.0"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
           },
           "exhausted_reason": {
             "anyOf": [
@@ -7135,6 +7224,11 @@
               }
             ]
           },
+          "needs_review": {
+            "default": 0,
+            "title": "Needs Review",
+            "type": "integer"
+          },
           "phase": {
             "enum": [
               "segmentation",
@@ -7174,10 +7268,23 @@
             "title": "Restored Completed",
             "type": "integer"
           },
+          "restored_tasks": {
+            "default": 0,
+            "title": "Restored Tasks",
+            "type": "integer"
+          },
           "retry_pending": {
             "default": 0,
             "title": "Retry Pending",
             "type": "integer"
+          },
+          "review_items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewLocation"
+            },
+            "maxItems": 64,
+            "title": "Review Items",
+            "type": "array"
           },
           "seconds": {
             "default": 0,
@@ -7189,6 +7296,11 @@
             "title": "Stalls",
             "type": "integer"
           },
+          "submitted_chars": {
+            "default": 0,
+            "title": "Submitted Chars",
+            "type": "integer"
+          },
           "tokens": {
             "default": 0,
             "title": "Tokens",
@@ -7197,6 +7309,31 @@
           "total": {
             "default": 0,
             "title": "Total",
+            "type": "integer"
+          },
+          "unconfirmed_claims": {
+            "default": 0,
+            "title": "Unconfirmed Claims",
+            "type": "integer"
+          },
+          "unfinished_windows": {
+            "default": 0,
+            "title": "Unfinished Windows",
+            "type": "integer"
+          },
+          "v4_rejected": {
+            "default": 0,
+            "title": "V4 Rejected",
+            "type": "integer"
+          },
+          "v4_submitted_chars": {
+            "default": 0,
+            "title": "V4 Submitted Chars",
+            "type": "integer"
+          },
+          "verified_chars": {
+            "default": 0,
+            "title": "Verified Chars",
             "type": "integer"
           }
         },

@@ -100,6 +100,17 @@ it('reports counts without claiming completion when the analysis is partial', ()
         ...job,
         status: 'failed',
         semantic_progress: {
+          cpu_layout_seconds: 0,
+          v4_submitted_chars: 0,
+          verified_chars: 0,
+          submitted_chars: 0,
+          analyzed_chars: 0,
+          unfinished_windows: 0,
+          unconfirmed_claims: 0,
+          needs_review: 0,
+          restored_tasks: 0,
+          v4_rejected: 0,
+          review_items: [],
           phase: 'partial',
           completed: 2,
           total: 2,
@@ -171,4 +182,83 @@ it('reports counts without claiming completion when the analysis is partial', ()
   expect(progress).toHaveTextContent('С первого запуска 930 с');
   expect(progress).toHaveTextContent('Для повторной обработки исчерпан лимит токенов');
   expect(progress).not.toHaveTextContent('100%');
+});
+
+it('shows verified and analyzed coverage and safe review ranges', () => {
+  render(
+    <JobFeedback
+      job={{
+        ...job,
+        status: 'completed',
+        semantic_outcome: 'completed_with_review',
+        semantic_progress: {
+          engine: '4.0',
+          cpu_layout_seconds: 0,
+          v4_submitted_chars: 0,
+          verified_chars: 0,
+          submitted_chars: 0,
+          analyzed_chars: 572,
+          unfinished_windows: 0,
+          unconfirmed_claims: 0,
+          needs_review: 1,
+          restored_tasks: 0,
+          v4_rejected: 0,
+          review_items: [{ kind: 'conflict', start: 31, end: 84 }],
+          phase: 'completed',
+          completed: 2,
+          total: 2,
+          chars: 200,
+          covered: 200,
+          candidates: 6,
+          checked_people: 6,
+          checked_claims: 17,
+          final_mentions: 4,
+          final_facts: 3,
+          final_links: 2,
+          mentions: 5,
+          mass_absent: 1,
+          reason_counts: {
+            absent: 13,
+            ambiguous: 0,
+            contradiction: 0,
+            identity_absent: 1,
+            identity_ambiguous: 0,
+            invalid_json: 0,
+            schema_violation: 0,
+            semantic_relation_id: 0,
+            unknown_participant: 1,
+            ambiguous_participant: 0,
+            invalid_reference: 0,
+            unconfirmed_relation: 2,
+            incomplete_participants: 0,
+            prior_conflict: 0,
+          },
+          metrics: {
+            generation_calls: 2,
+            generation_seconds: 90,
+            busy_seconds: 94,
+            wait_seconds: 2,
+            retries: 1,
+          },
+          links: 2,
+          facts: 4,
+          restored: 1,
+          restored_completed: 1,
+          retry_pending: 0,
+          active_seconds: 200,
+          active_seconds_partial: true,
+          exhausted_reason: 'tokens',
+          available: 1,
+          cycles: 2,
+          stalls: 0,
+          calls: 2,
+          tokens: 300,
+          seconds: 930,
+        },
+      }}
+    />,
+  );
+  expect(screen.getByText(/есть вопросы для проверки/)).toBeInTheDocument();
+  expect(screen.getByText(/разобрано 572/)).toBeInTheDocument();
+  expect(screen.getByText(/31–84/)).toBeInTheDocument();
 });
