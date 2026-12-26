@@ -616,29 +616,49 @@ def _semantic_fact_evidence(context, fingerprint):
         spans = {s.entity_id: s for s in dataset.spans if s.input_version_id == version.id}
         verified = verified_semantic_relations(request, windows, mentions, facts, spans)
         dated_events = defaultdict(list)
+        divorces = defaultdict(list)
         for fid, other in verified.items():
             fact = facts[fid]
             if fact.related_mention_id == other and fact.predicate == "marriage_date":
                 span = spans[fid]
                 dated_events[fact.subject_id, other, span.start, span.end].append(fact)
+            if fact.related_mention_id == other and fact.predicate == "divorce":
+                divorces[fact.subject_id, other].append((fact, spans[fid]))
 
         for fid, other in sorted(verified.items()):
             fact = facts[fid]
-            if fact.related_mention_id != other or fact.predicate not in {"parent", "spouse"}:
+            if fact.related_mention_id != other or fact.predicate not in {
+                "parent",
+                "biological_parent",
+                "adoptive_parent",
+                "spouse",
+            }:
                 continue
             span = spans[fid]
             a, b = fact.subject_id, other
             dates = ()
-            if fact.predicate == "parent":
-                spec = RelationshipSpec(kind="parent")
+            former = []
+            if fact.predicate != "spouse":
+                spec = RelationshipSpec(
+                    kind="adoptive_parent" if fact.predicate == "adoptive_parent" else "parent",
+                    parentage="biological" if fact.predicate == "biological_parent" else "unknown",
+                    adoption_basis="explicit_adoption"
+                    if fact.predicate == "adoptive_parent"
+                    else "unspecified",
+                )
                 a, b = b, a  # Semantic's child-to-parent claim becomes a parent-to-child edge.
             else:
                 dates = dated_events.get((a, b, span.start, span.end), ())
                 values = {date.value.value for date in dates}
                 supported = dates[0] if len(values) == 1 else None
+                former = [
+                    item
+                    for item, proof in divorces[a, b]
+                    if proof.start == span.start and proof.end > span.end
+                ]
                 spec = RelationshipSpec(
                     kind="spouse",
-                    marital_status="historical",
+                    marital_status="former" if former else "historical",
                     event_id="marriage_"
                     + digest([version.id, version.sha256, span.start, span.end])[:32],
                     date=HistoricalDate(**supported.value.model_dump())
@@ -656,7 +676,7 @@ def _semantic_fact_evidence(context, fingerprint):
                 end=span.end,
                 rule="semantic:" + fact.predicate,
                 context_sha256=fingerprint,
-                context_fact_ids=tuple(date.id for date in dates),
+                context_fact_ids=tuple(item.id for item in [*dates, *former]),
                 reasons=("unknown_structure",) if context.text_structure == "unknown" else (),
                 term=fact.value.original,
                 fact=fact,

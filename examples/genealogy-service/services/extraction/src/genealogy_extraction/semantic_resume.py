@@ -37,7 +37,13 @@ class SemanticExhausted(Exception):
         self.reason = reason
 
 
-RETRYABLE_REJECTIONS = {"invalid_output", "generation_limit", "context_limit"}
+RETRYABLE_REJECTIONS = {
+    "invalid_output",
+    "generation_limit",
+    "context_limit",
+    "window_limit",
+    "unavailable",
+}
 
 
 class Ledger:
@@ -76,6 +82,9 @@ class Ledger:
                 raise ValueError("Incomplete partition")
             seen = set()
             for body in units:
+                if getattr(page, "v4", False) and "specialty" in body:
+                    page.completed_tasks[body["specialty"]] = body
+                    continue
                 if "rejected" in body:
                     w = Window(*body["rejected"])
                     if w not in self.plan or w in seen:
@@ -140,7 +149,7 @@ class Ledger:
             )
             page.ordered.clear()
             page.ordered.extend(sorted(self.plan - page.done.keys(), key=lambda w: w.start))
-        self.restored = len(units)
+        self.restored = sum("specialty" not in unit for unit in units)
         self.restored_completed = sum(
             output[0].status == "completed" for output in page.done.values()
         )
@@ -282,6 +291,44 @@ class Ledger:
                 or output[0].termination_reason in {"invalid_output", "generation_limit"}
             }
         )
+        v4 = {}
+        if getattr(self.page, "v4", False):
+            reviews = [
+                item[0].semantic_window
+                for item in self.page.done.values()
+                if item[0].semantic_window
+            ]
+            items = [
+                dict(kind=k, start=a, end=b)
+                for r in sorted(reviews, key=lambda r: r.start)
+                for k, a, b in r.v4_review
+            ]
+            v4 = dict(
+                cpu_layout_seconds=self.page.layout_elapsed,
+                verified_chars=sum(r.end - r.start for r in reviews if not r.v4_review),
+                v4_submitted_chars=sum(r.v4_counts.get("submitted_chars", 0) for r in reviews),
+                needs_review=len(items),
+                review_items=items[:64],
+                restored_tasks=sum(r.v4_counts.get("restored", 0) for r in reviews),
+                v4_rejected=sum(
+                    sum(
+                        v
+                        for k, v in r.v4_counts.items()
+                        if k
+                        in {
+                            "unsupported",
+                            "reference",
+                            "shape",
+                            "malformed",
+                            "conflict",
+                            "chronology",
+                            "date_conflict",
+                            "parent_conflict",
+                        }
+                    )
+                    for r in reviews
+                ),
+            )
         self.store.save(
             rows,
             [
@@ -294,6 +341,7 @@ class Ledger:
             else None,
             dict(
                 self.counts,
+                **v4,
                 unfinished_windows=len(self.plan) - self.counts["completed"],
                 submitted_chars=sum(w.end - w.start for w in self.plan & submitted),
                 verified_facts=self.counts["facts"],

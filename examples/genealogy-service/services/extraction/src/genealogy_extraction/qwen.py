@@ -118,6 +118,7 @@ class SemanticPool(BaseModel):
 
 
 class QwenSettings(ModelProfile):
+    semantic_version: Literal["3.3.6", "3.3.8", "4.0"] = Field(default="3.3.8", exclude=True)
     semantic_pool: SemanticPool | None = None
 
     retries: int = Field(default=1, ge=0, le=3)
@@ -648,6 +649,7 @@ class QwenClient:
                                 "BatchResult": "batch",
                                 "SemanticResponse": "semantic",
                                 "SemanticWireResponse": "semantic",
+                                "SemanticV4Reply": "semantic",
                                 "SemanticRecoveryResponse": "semantic",
                                 "SemanticRelationRepair": "semantic",
                             }.get(response_type.__name__)

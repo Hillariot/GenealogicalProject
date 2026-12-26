@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {
+      "input": "sample.json",
+      "gold": "gold.json",
+      "sha256": "d2900dab7940d5176491d792d1cc57b560a8c573533b9539e638f510c416984e"
+    }
+  ]
+}

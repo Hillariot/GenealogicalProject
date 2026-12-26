@@ -1,0 +1,118 @@
+{
+  "sha256": "d2900dab7940d5176491d792d1cc57b560a8c573533b9539e638f510c416984e",
+  "mentions": {
+    "P01": [
+      [
+        0,
+        23
+      ]
+    ],
+    "P02": [
+      [
+        26,
+        51
+      ]
+    ],
+    "P03": [
+      [
+        72,
+        96
+      ]
+    ]
+  },
+  "facts": [
+    [
+      "spouse",
+      "P01",
+      "P02",
+      null
+    ],
+    [
+      "parent",
+      "P03",
+      "P01",
+      null
+    ],
+    [
+      "parent",
+      "P03",
+      "P02",
+      null
+    ]
+  ],
+  "categories": [
+    "parent",
+    "spouse",
+    "birth_date",
+    "death_date",
+    "birth_place",
+    "death_place",
+    "marriage_date",
+    "divorce",
+    "married_surname"
+  ],
+  "evidence": [
+    [
+      "spouse",
+      "P01",
+      "P02",
+      null,
+      0,
+      63
+    ],
+    [
+      "parent",
+      "P03",
+      "P01",
+      null,
+      0,
+      97
+    ],
+    [
+      "parent",
+      "P03",
+      "P02",
+      null,
+      0,
+      97
+    ]
+  ],
+  "graph": {
+    "people": [
+      [
+        "Матвей Яковлевич Платов",
+        null,
+        null
+      ],
+      [
+        "Елизавета Львовна Платова",
+        null,
+        null
+      ],
+      [
+        "Марина Матвеевна Платова",
+        null,
+        null
+      ]
+    ],
+    "parents": [
+      [
+        3,
+        1
+      ],
+      [
+        3,
+        2
+      ]
+    ],
+    "marriages": [
+      [
+        1,
+        2,
+        null
+      ]
+    ],
+    "surname_changes": []
+  },
+  "constraints": []
+}

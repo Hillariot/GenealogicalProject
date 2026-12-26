@@ -172,12 +172,17 @@ class SemanticWindowState(Model):
     """Validated candidate data and decisions for deterministic verification and resume."""
 
     # Review indices are relative to the verification grammar of this window.
-    version: Literal["1", "2", "3", "4"] = "1"
+    version: Literal["1", "2", "3", "4", "5"] = "1"
     start: int = Field(ge=0)
     end: int = Field(gt=0)
     source_start: int = Field(ge=0)
     phase: Literal["extracted", "grounded", "review_pending", "completed"]
     candidates: dict[str, JsonValue]
+    v336: bool = False
+    v4_pause: Literal["context_limit", "window_limit", "unavailable"] | None = None
+    v4_selection: list[tuple[int, int]] = Field(default_factory=list, max_length=500)
+    v4_review: list[tuple[str, int, int]] = Field(default_factory=list, max_length=1000)
+    v4_counts: dict[str, int] = Field(default_factory=dict)
     checked: list[int] = Field(default_factory=list)
     corrected: list[int] = Field(default_factory=list)
     legacy_projection: bool = False
@@ -189,6 +194,7 @@ class SemanticWindowState(Model):
     @property
     def pending_issues(self):
         return [
+            *([dict(code="v4_pause", path="$")] if self.version == "5" and self.v4_pause else []),
             *[dict(code="semantic_relation_id", path=path) for path in self.schema_errors],
             *[issue.model_dump() for issue in self.identity_errors],
         ]
@@ -200,12 +206,28 @@ class SemanticWindowState(Model):
             data.pop("legacy_projection", None)
         if not self.schema_errors:
             data.pop("schema_errors", None)
+        if not self.v336:
+            data.pop("v336", None)
+        if not self.v4_pause:
+            data.pop("v4_pause", None)
+        if self.version != "5":
+            data.pop("v4_selection", None)
+            data.pop("v4_review", None)
+            data.pop("v4_counts", None)
         if not self.identity_errors:
             data.pop("identity_errors", None)
         return data
 
     @model_validator(mode="after")
     def check_progress(self):
+        if self.version == "5":
+            if any(not self.start <= a < b <= self.end for _, a, b in self.v4_review):
+                raise ValueError("Semantic V4 review is outside its source window")
+            if any(
+                not self.start <= offset < self.end or number < 0
+                for offset, number in self.v4_selection
+            ):
+                raise ValueError("Semantic V4 selection is outside its source window")
         if not self.source_start <= self.start < self.end:
             raise ValueError("Invalid Semantic window bounds")
         if (

@@ -44,6 +44,13 @@ def processing_fingerprint(settings, implementation=None):
             {
                 "implementation": implementation or runtime_implementation_digest(),
                 "qwen": settings.qwen.model_dump(mode="json"),
+                **(
+                    {"semantic_version": settings.qwen.semantic_version}
+                    if settings.nlp_extraction_mode == "semantic"
+                    and settings.qwen.semantic_version != "3.3.8"
+                    and implementation is None
+                    else {}
+                ),
                 "mode": settings.nlp_extraction_mode,
                 "hybrid": [
                     settings.hybrid_max_reviews,

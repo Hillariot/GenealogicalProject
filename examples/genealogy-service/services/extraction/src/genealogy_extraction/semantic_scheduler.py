@@ -175,6 +175,24 @@ class Page:
         self.tried = set()
         self.progress = SimpleQueue()
         self.journal = Journal(self.pool, request)
+        self.v4 = getattr(self.pool.settings, "semantic_version", None) == "4.0"
+        self.completed_tasks = {}
+        if self.v4:
+            from genealogy_extraction.semantic_v4 import (
+                CONTRACT,
+                analyze,
+                identity_plan,
+                schedule_records,
+            )
+
+            began = perf_counter()
+            self.records = analyze(self.text)
+            self.mapping = identity_plan(self.text, self.records)
+            self.layout_elapsed = perf_counter() - began
+            self.journal.compatible_keys = []
+            self.journal.key = (
+                "progress:" + sha256((self.journal.key + CONTRACT).encode()).hexdigest()
+            )
         restored = []
         if saved is not None:
             _, _, reviews, _ = provider.checkpoint(request, saved)
@@ -200,6 +218,8 @@ class Page:
                 )
             )
         )
+        if self.v4 and not saved_plan[0]:
+            self.todo = deque(w for w in schedule_records(self) if w not in self.states)
         self.ordered = deque(sorted([*self.todo, *self.states], key=lambda w: w.start))
         self.pending = {}
         self.done = {}
@@ -238,6 +258,10 @@ class Page:
             self.ledger.write("extraction", plan=True)
 
     def extract(self, w):
+        if self.v4:
+            from genealogy_extraction.semantic_v4 import extract_unit
+
+            return extract_unit(self, w)
         if self.text[w.start : w.end].isspace() and w.end - w.start <= MAX_SOURCE_CHARS:
             return SemanticWindowState(
                 version="4",
@@ -351,7 +375,8 @@ class Page:
         stage(self.stats, "primary", inputs=1, accepted=int(ok), rejected=int(not ok))
         if ok:
             if (
-                value.pending_issues
+                not self.v4
+                and value.pending_issues
                 and not value.candidates["people"]
                 and w not in self.recovery_children
                 and not (self.ledger and w in self.ledger.reprocessing)
@@ -479,7 +504,11 @@ class Page:
             state = self.states[w]
             started = perf_counter()
             prepared = window_grounding(
-                self.request, state, self.pool.check_cancelled, self.lexicon
+                self.request,
+                state,
+                self.pool.check_cancelled,
+                self.lexicon,
+                **({"v4_layout": (self.records, self.mapping)} if self.v4 else {}),
             )
             # Keep timing with the unit so it survives a worker restart.
             prepared[0].verification_seconds = max(
@@ -523,7 +552,8 @@ class Page:
         }
         codes = {item["code"] for item in state.pending_issues}
         return (
-            bool(state.candidates.get("anchors") or "invalid_reference" in codes)
+            not self.v4
+            and bool(state.candidates.get("anchors") or "invalid_reference" in codes)
             and w not in self.auto_repaired
             and w not in self.ledger.reprocessing
             and bool(codes & repairable)
@@ -644,6 +674,13 @@ class Page:
             )
         models = sorted({p.model for p in self.pool.config.endpoints})
         result.diagnostics.requested_model = models[0] if len(models) == 1 else "semantic-pool"
+        if self.v4:
+            counts = Counter(cpu_layout_seconds=self.layout_elapsed)
+            for review in result.reviews:
+                if review.semantic_window:
+                    counts.update(review.semantic_window.v4_counts)
+                    counts["review"] += len(review.semantic_window.v4_review)
+            result.diagnostics.semantic_stages["v4"] = dict(counts)
         result.diagnostics.semantic_seconds = perf_counter() - self.pool.start
         return result
 

@@ -86,7 +86,15 @@ PENDING_REVIEW = RETRY_REVIEW | {
     "review_budget_limit",
     "review_invalid_citation",
 }
-RELATION_PREDICATES = {"parent", "spouse", "marriage_date"}
+RELATION_PREDICATES = {
+    "parent",
+    "biological_parent",
+    "adoptive_parent",
+    "spouse",
+    "marriage_date",
+    "divorce",
+    "divorce_date",
+}
 MAX_WINDOWS = 32
 MAX_SOURCE_CHARS = 24000
 MAX_WINDOW_FINDINGS = 24
@@ -357,7 +365,12 @@ def grounded_claims(response, grounding, start, *, recover=True):
 def project_fact(request, proof, identities, version=SEMANTIC_V2):
     subject = identities[proof.subject]
     target = identities[proof.related] if proof.related else None
-    if target is not None and proof.predicate in {"spouse", "marriage_date"}:
+    if target is not None and proof.predicate in {
+        "spouse",
+        "marriage_date",
+        "divorce",
+        "divorce_date",
+    }:
         subject, target = sorted((subject, target), key=lambda mention: mention.id)
     value = proof.value
     raw = proof.raw
@@ -391,7 +404,7 @@ def reviewable(issue):
     )
 
 
-def window_grounding(request, state, check_cancelled, lexicon=None):
+def window_grounding(request, state, check_cancelled, lexicon=None, *, v4_layout=None):
     if state.end > len(request.text) or state.end - state.source_start > MAX_SOURCE_CHARS:
         raise QwenInvalidOutput("Invalid Semantic verification window")
     response = SemanticResponse.model_validate(state.candidates, strict=True)
@@ -411,6 +424,23 @@ def window_grounding(request, state, check_cancelled, lexicon=None):
         )
 
     ground = bind(response)
+    if state.version == "5":
+        from genealogy_extraction.semantic_v4 import analyze, apply_choices, identity_plan, project
+
+        if v4_layout is None:
+            records = analyze(request.text)
+            ids = identity_plan(request.text, records)
+        else:
+            records, ids = v4_layout
+        proofs, _ = project(
+            ground,
+            request.text,
+            apply_choices(records, state.v4_selection),
+            state.start,
+            state.end,
+            ids,
+        )
+        return ground, proofs, [], len(proofs)
     if recover:
         original = response
         resolved = local_identity(response, ground)
@@ -511,6 +541,14 @@ def rebuild(request, windows):
     legacy = any(state.legacy_projection for state in states)
     if legacy and not all(state.legacy_projection for state in states):
         raise QwenInvalidOutput("Mixed Semantic projection versions")
+    v4_layout = None
+    if any(s.version == "5" for s in states):
+        if any(s.version != "5" for s in states):
+            raise QwenInvalidOutput("Mixed Semantic checkpoint contracts")
+        from genealogy_extraction.semantic_v4 import analyze, identity_plan
+
+        records = analyze(request.text)
+        v4_layout = records, identity_plan(request.text, records)
     for state in states:
         if state.phase == "extracted":
             continue
@@ -519,7 +557,9 @@ def rebuild(request, windows):
             # approval to another claim, or merge the original local anchors.
             state = state.model_copy(update={"checked": [], "corrected": []})
         bounds.append((state.start, state.end))
-        ground, proofs, unresolved, _ = window_grounding(request, state, lambda: None, lexicon)
+        ground, proofs, unresolved, _ = window_grounding(
+            request, state, lambda: None, lexicon, v4_layout=v4_layout
+        )
         local, projected = project_window(request, state, ground, proofs, unresolved)
         for person, span in local.values():
             people.setdefault(person.id, (person, span))
@@ -528,7 +568,9 @@ def rebuild(request, windows):
     return (
         people,
         assertions,
-        {} if legacy else reconcile(request, bounds, people, assertions, states),
+        {}
+        if legacy or any(s.version == "5" for s in states)
+        else reconcile(request, bounds, people, assertions, states),
     )
 
 
@@ -537,6 +579,10 @@ def verified_semantic_relations(request, windows, mentions, facts, spans):
     verified = {}
     if not windows:
         return verified
+    if all(item.get("v336") if isinstance(item, dict) else item.v336 for item in windows):
+        from genealogy_extraction.v336.semantic import verified_semantic_relations as frozen
+
+        return frozen(request, windows, mentions, facts, spans)
     people, projected, aliases = rebuild(request, windows)
     people, projected = canonical(request, people, projected, aliases)
     anchors = {}
@@ -594,6 +640,15 @@ class SemanticExtractor(QwenExtractor):
     checkpoint_observer = None
 
     def extract(self, request):
+        if getattr(self.client.settings, "semantic_version", None) == "4.0":
+            if not self.client.settings.semantic_pool:
+                raise ValueError("Semantic 4.0 requires semantic_pool")
+            from genealogy_extraction.semantic_scheduler import schedule
+
+            try:
+                return schedule(self, request, self.resume_from)
+            finally:
+                self.resume_from = None
         if reason := specialized_route(request):
             if getattr(self.client.settings, "semantic_pool", None):
                 from genealogy_extraction.semantic_pool import PoolClient
@@ -1032,12 +1087,16 @@ class SemanticExtractor(QwenExtractor):
             )
         if any(review.issues for review in reviews.values()):
             limitations.append("Semantic отклонил утверждения без достаточных доказательств.")
-        aliases = reconcile(
-            request,
-            reviews,
-            mentions,
-            facts,
-            (review.semantic_window for review in reviews.values()),
+        aliases = (
+            {}
+            if any(r.semantic_window and r.semantic_window.version == "5" for r in reviews.values())
+            else reconcile(
+                request,
+                reviews,
+                mentions,
+                facts,
+                (review.semantic_window for review in reviews.values()),
+            )
         )
         if aliases:
             reviews = preserve_repeats(reviews, mentions, facts, aliases)
@@ -1254,6 +1313,19 @@ class SemanticExtractor(QwenExtractor):
             Issue(code, "person", None, "absent", reason="missing_person")
             for code in sorted(ground.people.keys() - ground.observed)
         )
+        if state.version == "5":
+            for category, a, b in state.v4_review:
+                issues["review_" + category] += 1
+                diagnostics.semantic_decisions.append(
+                    dict(
+                        window=window.start,
+                        predicate=category,
+                        decision="ambiguous",
+                        reason="review_" + category,
+                        start=a,
+                        end=b,
+                    )
+                )
         for merge in ground.merges:
             diagnostics.semantic_decisions.append(
                 dict(window=window.start, decision="merged", **merge)
@@ -1307,6 +1379,21 @@ class SemanticExtractor(QwenExtractor):
             {code: m for code, (m, _) in identities.items()},
             identity_issues + remaining,
         )
+        if state.version == "5":
+            findings.extend(
+                ReviewFinding(
+                    code="semantic_v4_" + category,
+                    assessment="doubtful",
+                    message=category,
+                    citations=[
+                        ReviewCitation(
+                            start=a, end=b, source_ref=source_ref(request, request.text[a:b])
+                        )
+                    ],
+                )
+                for category, a, b in state.v4_review
+                if window.start <= a < b <= window.end
+            )
         if state.schema_errors:
             issues["semantic_relation_id"] += len(state.schema_errors)
         issues.update(issue.code for issue in state.identity_errors)
@@ -1321,7 +1408,9 @@ class SemanticExtractor(QwenExtractor):
             request,
             window,
             issues=issues,
-            reason=pending or ("invalid_output" if state.pending_issues else None),
+            reason=pending
+            or state.v4_pause
+            or ("invalid_output" if state.pending_issues else None),
             findings=findings,
             state=state,
         )
