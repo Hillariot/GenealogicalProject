@@ -61,7 +61,7 @@ def test_partial_relation_projection_survives_explicit_retry(tmp_path, field, ro
     second = run({"repairs": [{"path": f"{field}.0", "row": row}]}, 1)
     assert second.facts == first.facts
     assert second.reviews[0].status == "partial"
-    assert f"{field}.0" in calls[-1]
+    assert '"' + field + '"' in calls[-1].split("Необработанные категории: ")[-1]
     assert GOOD["people"][0][1] in calls[-1]
     assert second.diagnostics.termination_counts["retry_schema_invalid"] == 1
     assert run(GOOD, 1).facts == first.facts
@@ -112,25 +112,16 @@ def test_targeted_retry_four_windows_preserves_grounded_facts(tmp_path):
             calls.append(prompt)
             if epoch:
                 assert "Сохранённые данные:" in prompt and PEOPLE[0] in prompt
-                assert "marriages.0" in prompt
-                assert all(
-                    path in prompt
-                    for path in (
-                        "parents.0.1",
-                        "parents.1.1",
-                        "marriages.0.1",
-                        "marriages.1.0",
-                        "marriages.1.1",
-                    )
-                )
+                assert 'Необработанные категории: {"parents": 2, "marriages": 3}' in prompt
                 return completion(
                     {
-                        "repairs": [
-                            {"path": "parents.0", "row": [30, 10]},
-                            {"path": "parents.1", "row": [40, 10]},
-                            {"path": "marriages.0", "row": [10, 20, "1922-03-17"]},
-                            {"path": "marriages.1", "row": [50, 60, "1880-04-04"]},
-                        ]
+                        "people": [row[1:] for row in first_answer["people"]],
+                        "parents": [[FAMILY[2], FAMILY[0]], [FAMILY[3], FAMILY[0]]],
+                        "marriages": [
+                            [FAMILY[0], FAMILY[1], "1922-03-17"],
+                            [PEOPLE[0], PEOPLE[1], "1880-04-04"],
+                        ],
+                        "surname_changes": [],
                     }
                 )
             if PEOPLE[0] in prompt:
@@ -260,7 +251,7 @@ def test_targeted_retry_retains_remaining_slots_and_prevents_false_parent(tmp_pa
     assert denied.facts == partial.facts
     assert denied.reviews[0].semantic_window.schema_errors == ["parents.0.1", "parents.1.1"]
     assert denied.diagnostics.termination_counts["retry_ungrounded"] == 1
-    assert 'Ошибочные слоты: ["parents.0", "parents.1"]' in prompts[-1]
+    assert 'Необработанные категории: {"parents": 2}' in prompts[-1]
     assert run({}, 2).facts == denied.facts and len(prompts) == 3
 
 

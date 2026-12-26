@@ -29,6 +29,39 @@ from genealogy_extraction.qwen_extraction import PARTIAL_NOTICE, QwenExtractor
 from genealogy_extraction.semantic import SemanticExtractor, claim_keys
 from genealogy_extraction.semantic_contract import PROMPT, SemanticResponse
 from genealogy_extraction.semantic_grounding import forms, place_key
+from genealogy_extraction.semantic_wire import recover_payload
+
+# Recorded numeric-model replies were generated with this exact prompt.
+LEGACY_PROMPT = """
+Проанализируй семейную хронику.
+
+Извлеки всех людей, даты и места рождения,
+родительские связи, браки и изменения фамилий.
+
+Ответь компактным JSON следующей структуры:
+
+{
+  "people": [[1, "ФИО", "дата рождения", "место рождения"]],
+  "parents": [[1, 2]],
+  "marriages": [[1, 2, "дата брака"]],
+  "surname_changes": [[1, "новая фамилия"]]
+}
+
+Даты записывай в формате YYYY-MM-DD.
+Неизвестные значения обозначай null.
+Учитывай контекст, местоимения и падежи.
+Не объединяй разных людей с одинаковыми именами.
+Первое поле people — уникальный положительный целочисленный ID человека.
+В parents: ID ребёнка, ID родителя; в marriages: два ID супругов и дата;
+в surname_changes: ID человека и новая фамилия.
+Ссылайся только на ID из people. Различай полных тёзок разными ID.
+Не выдумывай отсутствующие сведения.
+Не добавляй пояснений вне JSON.
+
+Исходный текст:
+
+"""
+
 
 CATEGORIES = (
     "people",
@@ -248,9 +281,17 @@ class ObservedClient(QwenClient):
         try:
             content = response["choices"][0]["message"]["content"]
             if data["messages"][0]["content"].startswith(PROMPT):
-                self.rows.numeric(
-                    SemanticResponse.model_validate_json(content, strict=True), self.sequence
-                )
+                answer = json.loads(content)
+                try:
+                    canonical = SemanticResponse.model_validate(answer, strict=True)
+                except ValueError:
+                    recovered = recover_payload(answer, "")
+                    if recovered is None:
+                        raise ValueError("Invalid recorded response") from None
+                    canonical, legacy_errors, identity_errors = recovered
+                    if legacy_errors or identity_errors:
+                        self.counts["unscorable_raw_replies"] += 1
+                self.rows.numeric(canonical, self.sequence)
             else:
                 answer = json.loads(content)
                 if isinstance(answer, dict):
@@ -264,7 +305,11 @@ def replay_transport(case):
     def handle(request):
         body = json.loads(request.content)
         if request.url.path == "/apply-template":
-            digest = hashlib.sha256(body["messages"][0]["content"].encode()).hexdigest()
+            prompt = body["messages"][0]["content"]
+            if prompt != PROMPT + case["gold"]["text"]:
+                raise ValueError("Semantic replay source differs from the experimental request")
+            # Verify the original recorded prompt, not a fabricated new-model reply.
+            digest = hashlib.sha256((LEGACY_PROMPT + case["gold"]["text"]).encode()).hexdigest()
             if digest != case["prompt_sha256"]:
                 raise ValueError("Semantic replay prompt differs from the experimental request")
             return httpx.Response(200, json={"prompt": "recorded prompt"})

@@ -7218,6 +7218,11 @@
             "title": "Ambiguous",
             "type": "integer"
           },
+          "ambiguous_participant": {
+            "default": 0,
+            "title": "Ambiguous Participant",
+            "type": "integer"
+          },
           "contradiction": {
             "default": 0,
             "title": "Contradiction",
@@ -7231,6 +7236,46 @@
           "identity_ambiguous": {
             "default": 0,
             "title": "Identity Ambiguous",
+            "type": "integer"
+          },
+          "incomplete_participants": {
+            "default": 0,
+            "title": "Incomplete Participants",
+            "type": "integer"
+          },
+          "invalid_json": {
+            "default": 0,
+            "title": "Invalid Json",
+            "type": "integer"
+          },
+          "invalid_reference": {
+            "default": 0,
+            "title": "Invalid Reference",
+            "type": "integer"
+          },
+          "prior_conflict": {
+            "default": 0,
+            "title": "Prior Conflict",
+            "type": "integer"
+          },
+          "schema_violation": {
+            "default": 0,
+            "title": "Schema Violation",
+            "type": "integer"
+          },
+          "semantic_relation_id": {
+            "default": 0,
+            "title": "Semantic Relation Id",
+            "type": "integer"
+          },
+          "unconfirmed_relation": {
+            "default": 0,
+            "title": "Unconfirmed Relation",
+            "type": "integer"
+          },
+          "unknown_participant": {
+            "default": 0,
+            "title": "Unknown Participant",
             "type": "integer"
           }
         },

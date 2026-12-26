@@ -3627,6 +3627,11 @@ export interface components {
              */
             ambiguous: number;
             /**
+             * Ambiguous Participant
+             * @default 0
+             */
+            ambiguous_participant: number;
+            /**
              * Contradiction
              * @default 0
              */
@@ -3641,6 +3646,46 @@ export interface components {
              * @default 0
              */
             identity_ambiguous: number;
+            /**
+             * Incomplete Participants
+             * @default 0
+             */
+            incomplete_participants: number;
+            /**
+             * Invalid Json
+             * @default 0
+             */
+            invalid_json: number;
+            /**
+             * Invalid Reference
+             * @default 0
+             */
+            invalid_reference: number;
+            /**
+             * Prior Conflict
+             * @default 0
+             */
+            prior_conflict: number;
+            /**
+             * Schema Violation
+             * @default 0
+             */
+            schema_violation: number;
+            /**
+             * Semantic Relation Id
+             * @default 0
+             */
+            semantic_relation_id: number;
+            /**
+             * Unconfirmed Relation
+             * @default 0
+             */
+            unconfirmed_relation: number;
+            /**
+             * Unknown Participant
+             * @default 0
+             */
+            unknown_participant: number;
         };
         /** SessionRead */
         SessionRead: {

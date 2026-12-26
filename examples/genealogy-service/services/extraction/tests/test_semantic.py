@@ -141,6 +141,7 @@ def test_fabricated_participation_and_wrong_event_dates_are_rejected():
         "absent": 3,
         "contradiction": 2,
         "identity_absent": 1,
+        "unconfirmed_relation": 3,
     }
     assert {finding.code for finding in result.reviews[0].findings} == {
         "semantic_contradiction",
@@ -171,7 +172,10 @@ def test_invalid_wire_is_diagnosed_without_unverified_output(payload, finish, is
     provider, calls = extractor(lambda _: completion(payload, finish))
     result = provider.extract(sample(f"{PEOPLE[0]}."))
     assert not result.facts
-    if isinstance(payload, dict) and payload.get("parents"):
+    if isinstance(payload, dict) and (
+        payload.get("parents")
+        or len(payload.get("people", [])) == 2  # duplicate wire tags, independently grounded name
+    ):
         assert len(result.mentions) == 1
         assert result.reviews[0].status == "partial"
     else:
@@ -197,7 +201,7 @@ def test_implication_negative_and_directional_relations():
     assert result.facts[0].subject_id == next(
         m.id for m in result.mentions if m.name.value == "Дарья Матвеевна Миронова"
     )
-    assert result.diagnostics.reason_counts == {"contradiction": 2}
+    assert result.diagnostics.reason_counts == {"contradiction": 2, "unconfirmed_relation": 2}
 
 
 def test_wrong_pronoun_and_unobserved_full_name_are_ambiguous():

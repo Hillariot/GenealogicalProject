@@ -134,6 +134,21 @@ function SemanticStatus({ job }: { job: Job }) {
           Противоречий {p.reason_counts.contradiction} · Не найдено персон{' '}
           {p.reason_counts.identity_absent} · Неоднозначных персон{' '}
           {p.reason_counts.identity_ambiguous}
+          {!!p.reason_counts.invalid_json && ` · Некорректный JSON ${p.reason_counts.invalid_json}`}
+          {!!p.reason_counts.schema_violation &&
+            ` · Ошибок схемы ${p.reason_counts.schema_violation}`}
+          {!!(p.reason_counts.invalid_reference || p.reason_counts.semantic_relation_id) &&
+            ` · Некорректных ссылок ${(p.reason_counts.invalid_reference ?? 0) + (p.reason_counts.semantic_relation_id ?? 0)}`}
+          {!!p.reason_counts.unknown_participant &&
+            ` · Неизвестных участников ${p.reason_counts.unknown_participant}`}
+          {!!p.reason_counts.ambiguous_participant &&
+            ` · Неоднозначных ссылок на участников ${p.reason_counts.ambiguous_participant}`}
+          {!!p.reason_counts.unconfirmed_relation &&
+            ` · Неподтверждённых связей ${p.reason_counts.unconfirmed_relation}`}
+          {!!p.reason_counts.incomplete_participants &&
+            ` · Неполных списков участников ${p.reason_counts.incomplete_participants}`}
+          {!!p.reason_counts.prior_conflict &&
+            ` · Противоречий сохранённым данным ${p.reason_counts.prior_conflict}`}
         </small>
       )}
       {p.mass_absent > 0 && (

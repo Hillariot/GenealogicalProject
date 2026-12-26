@@ -18,8 +18,8 @@ from genealogy_extraction.qwen import (
     QwenUnavailable,
 )
 from genealogy_extraction.review_runtime import ReviewLimitReached
-from genealogy_extraction.semantic_contract import relation_error_guidance, salvage_relation_ids
 from genealogy_extraction.semantic_queue import Admission, Store
+from genealogy_extraction.semantic_wire import has_rows
 
 ADDITIVE = {
     "generation_calls",
@@ -251,7 +251,14 @@ class PoolClient:
                     max(0.01, self.config.unit_seconds - (started - unit_start)),
                 )
                 client = QwenClient(
-                    QwenSettings(**values, retries=0), transport=self.transport, telemetry=observe
+                    QwenSettings(
+                        **values,
+                        retries=0,
+                        raw_response_directory=self.settings.raw_response_directory,
+                        raw_response_ttl_seconds=self.settings.raw_response_ttl_seconds,
+                    ),
+                    transport=self.transport,
+                    telemetry=observe,
                 )
                 client.drain_generation = True
                 if self.durable:
@@ -320,8 +327,7 @@ class PoolClient:
                 with self.lock:
                     metrics["rejected"] += 1
                 if role == "extract" and isinstance(exc, QwenSchemaError):
-                    recovered = salvage_relation_ids(exc.payload)
-                    if recovered is not None and (recovered[0].people or not recovered[1]):
+                    if has_rows(exc.payload):
                         # The scheduler can ground this response. Replacing it with
                         # another model answer could discard independent valid facts.
                         raise
@@ -347,11 +353,9 @@ class PoolClient:
                     "Верни ровно один полный JSON-объект без Markdown."
                     if isinstance(exc, QwenJSONError)
                     else "Проверь схему перед ответом. Используй все четыре массива нужной длины строк. "
-                    "ID должны быть уникальными целыми числами, связи ссылаются только на существующие ID. "
+                    "В связях используй полные имена из people, без числовых ID. "
                     "Используй null для неизвестных дат. Не добавляй неподтверждённые связи."
                 )
-                if isinstance(exc, QwenSchemaError):
-                    guidance += relation_error_guidance(exc.violations)
                 kwargs["wire_messages"] = [
                     *prefix,
                     dict(last_message, content=last_message["content"].rstrip() + "\n" + guidance),

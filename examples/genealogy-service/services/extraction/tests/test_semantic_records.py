@@ -102,9 +102,9 @@ def test_mass_absence_regression_and_resume(tmp_path):
     data = db.update(db.key, lambda state: state)
     review, _, _, stats = data["rows"]["0"]["output"]
     assert stats["semantic_stages"]["grounding"]["seconds"] > 0
-    assert stats["reason_counts"] == {"absent": 4}
+    assert stats["reason_counts"] == {"absent": 4, "unconfirmed_relation": 1}
     assert data["progress"]["checked_people"] == 3
-    assert data["progress"]["reason_counts"] == {"absent": 4}
+    assert data["progress"]["reason_counts"] == {"absent": 4, "unconfirmed_relation": 1}
     assert all(r.status == "completed" for r in result.reviews)
     assert not any(note.startswith(PARTIAL_NOTICE) for note in result.limitations)
     restored = runtime(cfg, lambda *_: pytest.fail("repeated generation"))

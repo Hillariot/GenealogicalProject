@@ -614,6 +614,7 @@ def test_processing_does_not_rewrite_originals_or_versions(q):
         "cancel",
         "legacy332",
         "legacy333",
+        "legacy336",
     ],
 )
 def test_semantic_explicit_retry_reprocesses_only_rejected_window(
@@ -640,9 +641,12 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
         "Пётр Иванович Волков",
     ]
     lengths = [1300, 1300, 1302, 1281]
+    spouse = "Вера Львовна Волкова"
     paragraphs = []
     for name, length in zip(names, lengths, strict=True):
         body = name + " родился 5 января 1890 года."
+        if name == names[-1]:
+            body += f" {name} и {spouse} обвенчались 5 марта 1910 года."
         paragraphs.append(body + " " * (length - len(body) - 2) + "\n\n")
     pool = SemanticPool(
         database=tmp_path / "unused",
@@ -693,10 +697,13 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
             assert release.wait(5)
         answer = dict(
             people=[] if len(included) > 1 else [[1, included[0], "1890-01-05", None]],
-            parents=[[1, 999]] if bad else [],
-            marriages=[],
+            parents=[],
+            marriages=[[1, 999, None]] if bad else [],
             surname_changes=[],
         )
+        if included == [names[-1]] and not bad:
+            answer["people"] = [[names[-1], "1890-01-05", None], [spouse, None, None]]
+            answer["marriages"] = [[names[-1], spouse, "1910-03-05"]]
         return httpx.Response(
             200,
             json={
@@ -736,7 +743,7 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
     assert results[0].diagnostics.semantic_covered_chars == 3902
     assert results[0].reviews[-1].termination_reason == "invalid_output"
     assert results[0].diagnostics.semantic_attempts[-1]["schema_errors"] == [
-        {"path": "parents.0.1", "code": "semantic_relation_id"}
+        {"path": "marriages.0.1", "code": "semantic_relation_id"}
     ]
     assert status()["semantic_progress"]["completed"] == 3
     with q.engine.begin() as conn:
@@ -797,6 +804,24 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
                     "active_seconds_partial",
                 ):
                     progress.pop(field, None)
+            conn.execute(
+                ProcessingJob.__table__.update()
+                .where(ProcessingJob.id == job["id"])
+                .values(semantic_progress=progress)
+            )
+        elif outcome == "legacy336":
+            from genealogy_extraction.compatibility import SEMANTIC_PREVIOUS_IMPLEMENTATIONS
+
+            digest = sha256(request.model_dump_json().encode())
+            digest.update(settings.qwen.model_dump_json().encode())
+            digest.update(SEMANTIC_PREVIOUS_IMPLEMENTATIONS[0].encode())
+            journal_key = "progress:" + digest.hexdigest()
+            conn.execute(
+                SemanticUnit.__table__.update()
+                .where(SemanticUnit.job_id == job["id"])
+                .values(fingerprint=journal_key)
+            )
+            progress["key"] = journal_key
             conn.execute(
                 ProcessingJob.__table__.update()
                 .where(ProcessingJob.id == job["id"])
@@ -876,7 +901,7 @@ def test_semantic_explicit_retry_reprocesses_only_rejected_window(
     else:
         assert completed and final.diagnostics.semantic_covered_chars == 5183
         assert current["semantic_progress"]["retry_pending"] == 0
-        assert len(final.facts) == 4 and len({fact.id for fact in final.facts}) == 4
+        assert len(final.facts) == 6 and len({fact.id for fact in final.facts}) == 6
         assert all(fact in final.facts for fact in results[0].facts)
 
 
@@ -1219,7 +1244,8 @@ def test_semantic_crash_fences_old_owner_and_invalidates_changed_input(q):
     assert run(run_delivery(deliveries(q)[-1], q.service, resume))
 
 
-def test_v335_journal_is_reused_with_original_fingerprint_and_budget(q):
+@pytest.mark.parametrize("legacy_index", [0, 1, 2, 3])
+def test_previous_journal_is_reused_with_original_fingerprint_and_budget(q, legacy_index):
     from time import monotonic
     from types import SimpleNamespace
 
@@ -1244,7 +1270,7 @@ def test_v335_journal_is_reused_with_original_fingerprint_and_budget(q):
             SimpleNamespace(store=store, config=pool, settings=QwenSettings(semantic_pool=pool)),
             request,
         )
-        legacy = journal.compatible_keys[0]
+        legacy = journal.compatible_keys[legacy_index]
         await asyncio.to_thread(store.open, legacy)
         await asyncio.to_thread(store.reserve, 100, "extract")
         await asyncio.to_thread(
@@ -1260,6 +1286,108 @@ def test_v335_journal_is_reused_with_original_fingerprint_and_budget(q):
     assert run(run_delivery(deliveries(q)[0], q.service, handler))
     progress = q.client.get(f"/api/v1/jobs/{job['id']}").json()["semantic_progress"]
     assert progress["calls"] == 1 and progress["tokens"] == 100
+
+
+def test_v337_snapshot_exports_frozen_postgres_data_without_writes(q, monkeypatch):
+    from time import monotonic
+    from types import SimpleNamespace
+
+    from genealogy_api.models import SemanticUnit
+    from genealogy_api.pipeline import IncompleteExtraction
+    from genealogy_api.semantic_store import SemanticStore
+    from genealogy_extraction.qwen import QwenSettings, SemanticPool
+
+    if q.engine.dialect.name != "postgresql":
+        pytest.skip("The acceptance exporter explicitly requires read-only PostgreSQL")
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "services/extraction"))
+    from export_semantic_v337 import export
+
+    source = "Синтетический текст для проверки." + " " * (
+        5183 - len("Синтетический текст для проверки.")
+    )
+    doc = upload(
+        q,
+        content=source.encode(),
+        filename="synthetic.txt",
+        fields={"kind": "other", "title": "Synthetic"},
+    ).json()
+    job = q.client.post(
+        f"/api/v1/documents/{doc['id']}/process", json={"kind": "extraction"}
+    ).json()
+    pool = SemanticPool(
+        redis_env="NOT_READ",
+        endpoints=[
+            dict(url="http://fixture.invalid:18183"),
+            dict(url="http://fixture.invalid:18184"),
+        ],
+    )
+
+    async def handler(ctx):
+        store = SemanticStore(ctx, pool, monotonic() + 10)
+        await asyncio.to_thread(store.open, "progress:synthetic")
+        await asyncio.to_thread(store.reserve, 100, "extract")
+        await asyncio.to_thread(
+            store.save, {"0": {"verified": 1}}, [[0, 5183]], {"phase": "grounding"}
+        )
+        raise IncompleteExtraction()
+
+    assert not run(run_delivery(deliveries(q)[-1], q.service, handler))
+
+    def database_rows():
+        with q.engine.connect() as conn:
+            return (
+                conn.execute(select(ProcessingJob.__table__).where(ProcessingJob.id == job["id"]))
+                .mappings()
+                .all(),
+                conn.execute(
+                    select(ProcessingJobAttempt.__table__).where(
+                        ProcessingJobAttempt.job_id == job["id"]
+                    )
+                )
+                .mappings()
+                .all(),
+                conn.execute(select(SemanticUnit.__table__).where(SemanticUnit.job_id == job["id"]))
+                .mappings()
+                .all(),
+            )
+
+    before = database_rows()
+    url = q.engine.url
+    settings = q.settings.model_copy(
+        update={
+            "postgres_host": url.host,
+            "postgres_port": url.port,
+            "postgres_db": url.database,
+            "postgres_user": url.username,
+            "postgres_schema": q.args["options"].split("=", 1)[1],
+            "qwen": QwenSettings(semantic_pool=pool),
+        }
+    )
+    args = SimpleNamespace(
+        target_job=job["id"],
+        target_version=None,
+        reference_job=None,
+        reference_version=None,
+        check_idle=False,
+    )
+    snapshot = export(settings, args)
+    assert snapshot["target"]["request"]["text"] == source
+    assert snapshot["target"]["journal"]["fingerprint"] == "progress:synthetic"
+    assert snapshot["target"]["journal"]["rows"] == {"0": {"verified": 1}}
+    assert (
+        snapshot["target"]["journal"]["calls"] == 1
+        and snapshot["target"]["journal"]["tokens"] == 100
+    )
+    assert database_rows() == before
+    with q.engine.begin() as conn:
+        conn.execute(
+            ProcessingJob.__table__.update()
+            .where(ProcessingJob.id == job["id"])
+            .values(input_version_ids=None)
+        )
+    before_unfrozen = database_rows()
+    assert export(settings, args)["target"]["request"] == snapshot["target"]["request"]
+    assert database_rows() == before_unfrozen
 
 
 @pytest.mark.parametrize("running", [True, False])

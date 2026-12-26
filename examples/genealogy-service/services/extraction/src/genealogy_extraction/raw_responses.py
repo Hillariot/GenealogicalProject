@@ -34,8 +34,9 @@ class ResponseCapture:
             or info.st_uid != os.geteuid()
             or stat.S_IMODE(info.st_mode) != 0o700
             or self.path.resolve(strict=True) != self.path
+            or any((parent / ".git").exists() for parent in (self.path, *self.path.parents))
         ):
-            raise ValueError("Raw capture directory must be owned by the worker with mode 0700")
+            raise ValueError("Raw capture requires an owned mode 0700 directory outside Git")
 
     def prune(self, *, keep=MAX_FILES):
         self._check_directory()
