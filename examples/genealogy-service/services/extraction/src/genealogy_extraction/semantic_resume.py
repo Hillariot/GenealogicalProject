@@ -150,6 +150,13 @@ class Ledger:
                                 for error in trace.get("schema_errors", [])
                             ]
                         )
+                        # A V4 specialty can run out of calls/tokens mid-window.
+                        # Resume it on the next delivery of this same attempt.
+                        # The saved projection protects facts, and completed_tasks
+                        # prevents resubmission of already verified specialties.
+                        if state and state.version == "5" and state.v4_pause == "window_limit":
+                            page.prior_partial[w] = output
+                            continue
                         if body.get("retry_epoch", 0) < self.retry_epoch:
                             self.reprocessing.add(w)
                             if state:

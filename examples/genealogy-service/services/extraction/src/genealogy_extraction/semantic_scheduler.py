@@ -134,15 +134,20 @@ class Journal:
             previous = digest.copy()
             previous.update(revision.encode())
             self.compatible_keys.append("progress:" + previous.hexdigest())
-        # Only the two exact 4cfdff0 layouts (LF/CRLF) can resume revision 2.
-        self.v4_previous = []
-        for implementation in (
-            "dc9334139c0dda58bd2503a70a3920ac427daff8d00ccd4a80d9a17b89897b99",
-            "847175da2137ced6796f849729302cb7b175764ff327e2186bf7061da86a2689",
+        # Exact pre-fix implementations (LF/CRLF). A compatible journal
+        # must retain the grammar that produced its evidence and task keys.
+        self.v4_previous = {}
+        for revision, implementation in (
+            # 99c10d3
+            (3, "976a8894e82ed94cd4b2fa3a353ee91e536e616016ca8de419861d0664d6e20e"),
+            (3, "66283bee0ef33a40bdad58330fd3ae21a2fe3d2ea6f2976f27738d010ebb91c3"),
+            # 4cfdff0
+            (2, "dc9334139c0dda58bd2503a70a3920ac427daff8d00ccd4a80d9a17b89897b99"),
+            (2, "847175da2137ced6796f849729302cb7b175764ff327e2186bf7061da86a2689"),
         ):
             previous = digest.copy()
             previous.update(implementation.encode())
-            self.v4_previous.append("progress:" + previous.hexdigest())
+            self.v4_previous["progress:" + previous.hexdigest()] = revision
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -195,10 +200,11 @@ class Page:
                 schedule_records,
             )
 
-            self.journal.compatible_keys = [
-                "progress:" + sha256((key + CONTRACT).encode()).hexdigest()
-                for key in self.journal.v4_previous
-            ]
+            prior_layouts = {
+                "progress:" + sha256((key + CONTRACT).encode()).hexdigest(): revision
+                for key, revision in self.journal.v4_previous.items()
+            }
+            self.journal.compatible_keys = list(prior_layouts)
             self.journal.key = (
                 "progress:" + sha256((self.journal.key + CONTRACT).encode()).hexdigest()
             )
@@ -220,10 +226,8 @@ class Page:
             else (None, [])
         )
         if self.v4:
-            revision = LAYOUT_REVISION
-            if getattr(self.pool.durable, "key", None) in self.journal.compatible_keys:
-                revision = 2
-            elif restored and not self.pool.durable:
+            revision = prior_layouts.get(getattr(self.pool.durable, "key", None), LAYOUT_REVISION)
+            if restored and not self.pool.durable:
                 revision = restored[0].v4_revision
             if any(s.v4_revision != revision for s in self.states.values()):
                 raise QwenInvalidOutput("Mixed Semantic V4 revisions")
@@ -611,12 +615,18 @@ class Page:
                 for reason, count in prior[3].termination_counts.items():
                     if reason.startswith("retry_"):
                         counts[reason] = counts.get(reason, 0) + count
-                repaired = max(
-                    0, len(prior[0].semantic_window.pending_issues) - len(state.pending_issues)
-                )
-                counts["retry_repaired_references"] = (
-                    counts.get("retry_repaired_references", 0) + repaired
-                )
+                if self.v4:
+                    pause = prior[0].semantic_window.v4_pause
+                    if pause and not state.v4_pause:
+                        metric = f"retry_resumed_{pause}"
+                        counts[metric] = counts.get(metric, 0) + 1
+                else:
+                    repaired = max(
+                        0, len(prior[0].semantic_window.pending_issues) - len(state.pending_issues)
+                    )
+                    counts["retry_repaired_references"] = (
+                        counts.get("retry_repaired_references", 0) + repaired
+                    )
             self.prior_partial.pop(w)
         self.done[w] = output
         self.states[w] = state
@@ -624,7 +634,11 @@ class Page:
             if state.phase == "completed" and output[0].status == "partial":
                 del self.states[w]
                 self.ledger.write("extraction", rejected=w)
-                if self.can_correct(w, state):
+                # This is a delivery budget, not a failed extraction. Even
+                # the final window must yield before publishing a partial page.
+                if self.v4 and state.v4_pause == "window_limit":
+                    self.yielding = True
+                elif self.can_correct(w, state):
                     self.auto_repaired.add(w)
                     self.prior_partial[w] = self.done.pop(w)
                     self.ordered.append(w)

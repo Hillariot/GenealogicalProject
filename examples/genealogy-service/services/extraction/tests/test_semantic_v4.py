@@ -2,7 +2,9 @@
 
 from collections import Counter
 
+import pytest
 from genealogy_extraction.semantic_benchmark import score_graph
+from genealogy_extraction.semantic_resume import ContinueSemantic
 from genealogy_extraction.semantic_v4 import analyze, validate_rows
 from test_semantic import completion, sample
 from test_semantic_resume import Memory
@@ -404,26 +406,107 @@ def test_wrong_ref_does_not_reverse_parent(tmp_path):
     assert result.diagnostics.semantic_stages["v4"]["unsupported"] == 1
 
 
-def test_budget_pause_preserves_verified_part(tmp_path):
-    from test_semantic_resume import Memory
-    from test_semantic_scheduler import config, runtime
-
-    cfg = config(tmp_path / "db", 1, max_calls=1)
-    provider = runtime(cfg, lambda *_: completion(dict(rows=[])), review=0)
-    provider.client.settings = provider.client.settings.model_copy(
-        update={"semantic_version": "4.0"}
-    )
-    provider.semantic_store = Memory(cfg)
+@pytest.mark.parametrize("budget", [{"max_calls": 1}, {"max_tokens": 3000}])
+@pytest.mark.parametrize(
+    "suffix", ["", "\n\nАнна Ивановна Седова родилась."], ids=["last", "middle"]
+)
+def test_budget_pause_resumes_in_same_attempt(tmp_path, suffix, budget):
+    # With the fake tokenizer each generation reserves 70 + 2048 tokens.
+    cfg = config(tmp_path / "db", 1, **budget)
     text = (
         "Иван Петрович Кошкин родился 13 мая 1904 года. "
         "Он не был женат на Вере Ивановне Кошкиной. "
         "Вдова Анна Петровна Милая, архивная дата смерти неизвестна."
     )
-    result = provider.extract(sample(text))
-    assert result.diagnostics.total_generation_calls == 1
+    calls = []
+
+    def respond(_, body):
+        calls.append(body["messages"][0]["content"])
+        return completion(dict(rows=[]))
+
+    def deliver():
+        provider = runtime(cfg, respond, review=0)
+        provider.client.settings = provider.client.settings.model_copy(
+            update={"semantic_version": "4.0"}
+        )
+        provider.semantic_store = Memory(cfg)
+        return provider.extract(sample(text + suffix))
+
+    with pytest.raises(ContinueSemantic):
+        deliver()
+    assert len(calls) == 1
+    if suffix:
+        with pytest.raises(ContinueSemantic):
+            deliver()
+        assert len(calls) == 2
+    result = deliver()
+    assert len(set(calls)) == len(calls) == 2 + bool(suffix)
     assert [f.predicate for f in result.facts] == ["birth_date"]
+    assert all(r.status == "completed" for r in result.reviews)
+    assert result.diagnostics.semantic_stages["checkpoint"]["retry_pending"] == 0
+    # The call cap is checked before scheduling. Token cost is only known
+    # after preflight, so the following window can itself pause before sending.
+    resumed = 2 if suffix and "max_tokens" in budget else 1
+    assert result.diagnostics.termination_counts["retry_resumed_window_limit"] == resumed
+    assert "retry_repaired_references" not in result.diagnostics.termination_counts
+    assert deliver().facts == result.facts
+    assert len(calls) == 2 + bool(suffix)
+
+
+def test_context_overflow_is_not_a_renewable_cycle_budget(tmp_path):
+    cfg = config(tmp_path / "db", 1)
+    provider = runtime(
+        cfg, lambda *_: pytest.fail("unexpected generation"), tokenize=lambda _: 5000
+    )
+    provider.client.settings = provider.client.settings.model_copy(
+        update={"semantic_version": "4.0"}
+    )
+    provider.semantic_store = Memory(cfg)
+    request = sample("Анна Ивановна Седова родилась.")
+    result = provider.extract(request)
     assert result.reviews[0].status == "partial"
-    assert result.reviews[0].semantic_window.v4_pause == "window_limit"
+    assert result.reviews[0].semantic_window.v4_pause == "context_limit"
+    assert provider.extract(request).reviews == result.reviews
+
+
+def test_resume_v4_specialties_with_verified_evidence(tmp_path):
+    cfg = config(tmp_path / "db", 1, max_calls=2)
+    text = (
+        "Ирина Игоревна Зимина в 1950 году зарегистрировала брак с Олегом Львовичем Орловым. "
+        "Полная дата регистрации — 6 октября 1950 года. После регистрации Ирина приняла "
+        "фамилию Орлова. Нина Олеговна Орлова родилась 19 ноября 1951 года, "
+        "Пётр Олегович Орлов родился 8 марта 1957 года. Обоим детям в родительской строке "
+        "прямо указаны Ирина Игоревна Орлова и Олег Львович Орлов."
+    )
+    calls = []
+    replies = {
+        "event": [["married_surname", "P01", "Орлова"]],
+        "marriage": [["P01", "P02", "1950-10-06"]],
+        "parent": [[p, c] for p in ("P05", "P06") for c in ("P03", "P04")],
+    }
+
+    def respond(_, body):
+        kind = body["messages"][0]["content"].split()[1].rstrip(".")
+        calls.append(kind)
+        return completion(dict(rows=replies[kind]))
+
+    provider = runtime(cfg, respond, review=0)
+    provider.client.settings = provider.client.settings.model_copy(
+        update={"semantic_version": "4.0"}
+    )
+    store = provider.semantic_store = Memory(cfg)
+    with pytest.raises(ContinueSemantic):
+        provider.extract(sample(text))
+    assert calls == ["event", "marriage"]
+    saved = store.update(store.key, lambda data: data["rows"]["0"]["output"])
+    assert saved[0]["semantic_window"]["v4_pause"] == "window_limit"
+    assert {f["predicate"] for f, _ in saved[2].values()} >= {"married_surname", "marriage_date"}
+    result = provider.extract(sample(text))
+    assert calls == ["event", "marriage", "parent"]
+    assert result.reviews[0].status == "completed"
+    assert result.reviews[0].semantic_window.v4_counts["restored"] == 2
+    assert set(saved[2]) <= {f.id for f in result.facts}
+    assert sum(f.predicate == "parent" for f in result.facts) == 4
 
 
 def test_repeated_families_independent_public_score(tmp_path, monkeypatch):

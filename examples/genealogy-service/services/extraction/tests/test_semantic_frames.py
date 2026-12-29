@@ -234,23 +234,30 @@ def test_quoted_birth_labels_are_required_for_both_dates(tmp_path):
     assert not any(f.predicate == "birth_date" for f in disputed.facts)
 
 
-def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path):
+@pytest.mark.parametrize("index,revision", [(0, 3), (1, 3), (2, 2), (3, 2)])
+def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path, index, revision):
     from test_semantic_resume import Memory
     from test_semantic_scheduler import config
 
     class PriorLedger(Memory):
         def open(self, key, compatible_keys=()):
-            assert len(compatible_keys) == 2 and key not in compatible_keys
-            return super().open(compatible_keys[0])
+            assert len(set(compatible_keys)) == 4 and key not in compatible_keys
+            return super().open(compatible_keys[index])
 
     text = f"Карточка Ивана\n{A} и {B} венчались 9 марта 1901 года."
     store = PriorLedger(config(tmp_path / "db", 2))
     old, _, _ = execute(tmp_path, text, db=store)
-    assert all(r.semantic_window.v4_revision == 2 for r in old.reviews)
+    assert all(r.semantic_window.v4_revision == revision for r in old.reviews)
     replay, calls, _ = execute(tmp_path, text, db=store)
-    assert not calls and not replay.facts and replay.mentions == old.mentions
+    assert not calls and replay.facts == old.facts and replay.mentions == old.mentions
     fresh, _, _ = execute(tmp_path, text)
     assert all(r.semantic_window.v4_revision == 3 for r in fresh.reviews)
     assert {f.predicate for f in fresh.facts} == {"spouse", "marriage_date"}
-    with pytest.raises(ValueError):
-        rebuild(fresh.request, [old.reviews[0].semantic_window, fresh.reviews[0].semantic_window])
+    if revision == 3:
+        assert old.facts == fresh.facts
+    else:
+        assert not old.facts
+        with pytest.raises(ValueError):
+            rebuild(
+                fresh.request, [old.reviews[0].semantic_window, fresh.reviews[0].semantic_window]
+            )
