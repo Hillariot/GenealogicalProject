@@ -224,3 +224,16 @@ def test_acceptance_rejects_correct_totals_with_different_anchor(tmp_path, monke
     assert meets_relation_thresholds(scores)
     scores["by_type"]["parent"] = dict(precision=0.5, recall=0.5, f1=0.5, fp=1)
     assert not meets_relation_thresholds(scores)
+
+
+def test_unanswered_second_parent_remains_visible_on_replay(tmp_path):
+    result, _, store = execute(tmp_path, TEXT, ROWS[:1])
+    restored, calls, _ = execute(tmp_path, TEXT, db=store)
+    assert not calls and restored.facts == result.facts
+    for report in (result, restored):
+        assert len(report.facts) == 1
+        stats = report.diagnostics.semantic_stages
+        assert stats["v4"]["parent_omitted"] == 1
+        assert stats["coverage"]["verified_chars"] == 0
+        assert stats["coverage"]["needs_review"] == 1
+        assert report.diagnostics.semantic_covered_chars == len(TEXT)

@@ -1031,7 +1031,7 @@ def extract_unit(page, w):
             if kind == "constraint":
                 proven = {tuple(c[:3]) for c in rec.constraints}
             proven.discard(None)
-            from genealogy_extraction.semantic_proposals import prove
+            from genealogy_extraction.semantic_proposals import omitted_slots, prove
 
             selected = []
             added = []
@@ -1047,7 +1047,9 @@ def extract_unit(page, w):
                     local["selected"] += 1
                 elif row in proven:
                     local["already_proven"] += 1
-                elif claim := prove(page.text, rec, kind, row):
+                elif (claim := prove(page.text, original, kind, row)) and (
+                    rec.start <= claim[-2] < claim[-1] <= rec.end
+                ):
                     added.append(claim)
                     local["new_evidence"] += 1
                 else:
@@ -1059,7 +1061,10 @@ def extract_unit(page, w):
             local["repaired"] = min(repaired, pending)
             if pending and not repaired:
                 local["no_progress"] += 1
-            review = not local["supported"] or bool(local["unsupported"] or pending > repaired)
+            local["omitted"] = omitted_slots(page.text, rec, kind, [*rec.claims, *added])
+            review = not local["supported"] or bool(
+                local["omitted"] or local["unsupported"] or pending > repaired
+            )
             evidence.extend(added)
             selections.extend(selected)
             if len(selected) < sum(evidence_key(kind, f) is not None for f in rec.alternatives):

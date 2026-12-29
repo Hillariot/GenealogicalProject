@@ -45,6 +45,25 @@ def gaps(rec, source):
             rec.issues.add("event")
 
 
+def omitted_slots(source, rec, kind, claims):
+    """Count gaps in a source enumeration without creating any proof from it."""
+    if kind == "constraint":
+        return 0
+    missing = 0
+    addresses = {claim[:4] for claim in claims}
+    for c in clauses(source, rec):
+        refs = [m.ref for m in c.people]
+        if kind == "parent" and PARENTS_OF.fullmatch(c.body):
+            missing += sum(("parent", p, refs[0], None) not in addresses for p in refs[1:])
+        if kind == "marriage" and UNION.fullmatch(c.body) and c.dates:
+            missing += ("marriage_date", *sorted(refs), c.dates[0][2]) not in addresses
+        if kind == "event":
+            for predicate, pattern in DATE_ROLE.items():
+                if pattern.fullmatch(c.body):
+                    missing += (predicate, refs[0], None, c.dates[0][2]) not in addresses
+    return missing
+
+
 def prove(source, rec, kind, row):
     """Return one uniquely located, independently checked source proposition."""
     from genealogy_extraction.semantic_v4 import NEG
