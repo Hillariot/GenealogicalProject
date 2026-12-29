@@ -681,8 +681,11 @@ def test_semantic_chronicles_reach_published_proposed_graph(
         )
 
 
-@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
-def test_v4_worker_keeps_job_version_and_publishes_review_graph(nlp, tmp_path, monkeypatch):
+@pytest.mark.parametrize("empty_store", ["sqlite", "postgres"], indirect=True)
+@pytest.mark.parametrize("from_model", [False, True])
+def test_v4_worker_keeps_job_version_and_publishes_review_graph(
+    nlp, tmp_path, monkeypatch, from_model
+):
     from genealogy_extraction.qwen import SemanticPool
 
     app = nlp
@@ -690,6 +693,10 @@ def test_v4_worker_keeps_job_version_and_publishes_review_graph(nlp, tmp_path, m
         "Лев Петрович Громов и Анна Ильинична Громова поженились. Их дочь Ирина Львовна Громова. "
         "Антон Петрович Орлов не был отцом Ивана Антоновича Орлова."
     ]
+    if from_model:
+        app.ocr_texts[0] += (
+            "\n\nРодители Лидии Яковлевны Тумановой — Яков Ефимович Туманов и Роза Львовна Туманова."
+        )
     cfg = app.settings.qwen.model_copy(
         update={
             "semantic_version": "4.0",
@@ -717,11 +724,14 @@ def test_v4_worker_keeps_job_version_and_publishes_review_graph(nlp, tmp_path, m
             return httpx.Response(200, json=[{"is_processing": False}])
         assert path == "/v1/chat/completions"
         prompts.append(json.loads(request.content)["messages"][0]["content"])
+        rows = [["P07", "P06"], ["P08", "P06"]] if "4.0/2 parent" in prompts[-1] else []
         return httpx.Response(
             200,
             json={
                 "model": "test",
-                "choices": [{"finish_reason": "stop", "message": {"content": '{"rows":[]}'}}],
+                "choices": [
+                    {"finish_reason": "stop", "message": {"content": json.dumps({"rows": rows})}}
+                ],
             },
         )
 
@@ -744,15 +754,18 @@ def test_v4_worker_keeps_job_version_and_publishes_review_graph(nlp, tmp_path, m
     published = app.client.get(f"/api/v1/jobs/{job['id']}").json()
     assert published["semantic_outcome"] == "completed_with_review"
     assert published["semantic_progress"]["engine"] == "4.0"
-    assert len(prompts) == 1 and "semantic-v4.0/2 constraint" in prompts[0]
+    assert len(prompts) == (2 if from_model else 1)
+    assert any("semantic-v4.0/2 constraint" in msg for msg in prompts)
+    assert "engine_contract" not in published["semantic_progress"]
+    assert (
+        published["semantic_progress"]["verified_chars"]
+        < published["semantic_progress"]["analyzed_chars"]
+    )
     assert published["semantic_progress"]["review_items"][0]["kind"] == "constraint"
     output = artifacts(app, doc)
     extraction = next(row for row in output["artifacts"] if row["kind"] == "extraction")
     assert extraction["parent_version_id"] == published["semantic_source_version"]
-    assert sorted(f["predicate"] for f in extraction["payload"]["data"]["facts"]) == [
-        "parent",
-        "parent",
-        "spouse",
-    ]
+    expected = ["parent"] * (4 if from_model else 2) + ["spouse"]
+    assert sorted(f["predicate"] for f in extraction["payload"]["data"]["facts"]) == expected
     matches = app.client.get("/api/v1/relationships?include_low_confidence=true").json()["items"]
-    assert sorted(item["type"] for item in matches) == ["parent", "parent", "spouse"]
+    assert sorted(item["type"] for item in matches) == expected

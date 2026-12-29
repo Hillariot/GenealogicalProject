@@ -197,7 +197,7 @@ it('shows verified and analyzed coverage and safe review ranges', () => {
           v4_submitted_chars: 0,
           verified_chars: 0,
           submitted_chars: 0,
-          analyzed_chars: 572,
+          analyzed_chars: 200,
           unfinished_windows: 0,
           unconfirmed_claims: 0,
           needs_review: 1,
@@ -259,6 +259,8 @@ it('shows verified and analyzed coverage and safe review ranges', () => {
     />,
   );
   expect(screen.getByText(/есть вопросы для проверки/)).toBeInTheDocument();
-  expect(screen.getByText(/разобрано 572/)).toBeInTheDocument();
+  expect(screen.getByText(/разобрано 200 из 200/)).toBeInTheDocument();
+  expect(screen.getByText(/Без замечаний обработано 0 символов/)).toBeInTheDocument();
+  expect(screen.queryByText(/Проверено фрагментов страницы/)).not.toBeInTheDocument();
   expect(screen.getByText(/31–84/)).toBeInTheDocument();
 });

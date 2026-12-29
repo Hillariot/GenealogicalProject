@@ -181,6 +181,10 @@ class JobQueueService:
                 "phase": "segmentation",
                 "engine": self.settings.qwen.semantic_version,
             }
+            if self.settings.qwen.semantic_version == "4.0":
+                from genealogy_extraction.semantic_v4 import CONTRACT
+
+                job.semantic_progress["engine_contract"] = CONTRACT
         job.max_attempts = self.settings.processing_max_attempts
         job.created_at = await repository.now()
         job, attempt = await ProcessingJobService(session)._locked(job.id)

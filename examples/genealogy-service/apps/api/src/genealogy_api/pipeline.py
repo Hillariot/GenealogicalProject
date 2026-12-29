@@ -402,6 +402,14 @@ async def process(context):
         job = await session.get(ProcessingJob, context.job_id)
         if settings.nlp_extraction_mode == "semantic":
             pinned = (job.semantic_progress or {}).get("engine", "3.3.8")
+            if pinned == "4.0":
+                from genealogy_extraction.semantic_v4 import CONTRACT
+
+                progress = job.semantic_progress
+                if progress.get("engine_contract") != CONTRACT and (
+                    progress.get("engine_contract") or progress.get("key") or progress.get("cycles")
+                ):
+                    raise PermanentProcessingError("Resume with the original Semantic V4 contract")
             settings = settings.model_copy(
                 update={"qwen": settings.qwen.model_copy(update={"semantic_version": pinned})}
             )

@@ -95,8 +95,12 @@ function SemanticStatus({ job }: { job: Job }) {
                 : semanticPhases[p.phase]}
           </p>
           <small>
-            Передано модели {p.v4_submitted_chars} · разобрано {p.analyzed_chars} · проверено{' '}
-            {p.verified_chars} из {p.chars} символов
+            Передано модели {p.v4_submitted_chars} · разобрано {p.analyzed_chars} из {p.chars}{' '}
+            символов
+          </small>
+          <small>
+            Без замечаний обработано {p.verified_chars} символов · завершено фрагментов{' '}
+            {p.completed} из {p.total}
           </small>
           <small>
             Незавершённых окон {p.unfinished_windows} · отклонено {p.v4_rejected} · требуют проверки{' '}
@@ -129,10 +133,12 @@ function SemanticStatus({ job }: { job: Job }) {
       {(job.status === 'queued' || job.status === 'running') && job.stage !== 'relationships' && (
         <StopAnalysis job={job} />
       )}
-      <p>
-        Проверено фрагментов страницы {p.completed} из {p.total} · Покрыто символов {p.covered} из{' '}
-        {p.chars}
-      </p>
+      {p.engine !== '4.0' && (
+        <p>
+          Проверено фрагментов страницы {p.completed} из {p.total} · Покрыто символов {p.covered} из{' '}
+          {p.chars}
+        </p>
+      )}
       <small>
         Кандидатов в персоны {p.candidates} · Проверено {p.checked_people} · Упоминаний {p.mentions}
       </small>
