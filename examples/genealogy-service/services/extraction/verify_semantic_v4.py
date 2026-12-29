@@ -18,6 +18,7 @@ from genealogy_extraction.core import ExtractionRequest
 from genealogy_extraction.qwen import QwenClient, QwenSettings, SemanticPool
 from genealogy_extraction.semantic import SemanticExtractor
 from genealogy_extraction.semantic_benchmark import score_graph
+from genealogy_extraction.semantic_resume import ContinueSemantic, SemanticExhausted
 from genealogy_extraction.semantic_v4 import CONTRACT, analyze, identity_plan
 from verify_semantic_v337 import PrivateLedger
 
@@ -233,10 +234,37 @@ def one(request, settings, ledger, wire, annotation):
         engine = Frozen
     else:
         engine = SemanticExtractor
-    provider = engine(QwenClient(settings, transport=wire))
-    provider.semantic_store = ledger
     started = time.monotonic()
-    result = provider.extract(request)
+    before = ledger.report()
+    first_cycle = ledger.cycle
+    previous = None
+    stalled = 0
+    while True:
+        if ledger.seconds_left() <= 0:
+            raise TimeoutError("Acceptance deadline")
+        if ledger.cycle - first_cycle >= ledger.config.max_cycles:
+            raise SemanticExhausted("cycles")
+        ledger.cycle += 1
+        provider = engine(QwenClient(settings, transport=wire))
+        provider.semantic_store = ledger
+        try:
+            result = provider.extract(request)
+            break
+        except ContinueSemantic:
+            progress = ledger.report()
+            marker = (
+                progress["completed"],
+                progress["total"],
+                progress["covered"],
+                progress["facts"],
+            )
+            stalled = stalled + 1 if previous == marker else 0
+            if stalled >= ledger.config.max_stalled_cycles:
+                raise SemanticExhausted("stalls") from None
+            previous = marker
+    after = ledger.report()
+    totals = Counter(after["metrics"])
+    totals.subtract(before["metrics"])
     context = context_from_extraction(result)
     proposals = infer_relationships(context)
     graph = build_graph(
@@ -261,8 +289,8 @@ def one(request, settings, ledger, wire, annotation):
             dict(
                 order=i,
                 endpoint=trace.get("endpoint"),
-                execution=durations.get("generation"),
-                admission=durations.get("admission"),
+                execution=durations.get("/v1/chat/completions", durations.get("generation")),
+                admission=trace.get("preflight_seconds", durations.get("admission")),
                 completion=trace.get("completion_tokens"),
                 outcome=trace.get("outcome"),
             )
@@ -273,10 +301,23 @@ def one(request, settings, ledger, wire, annotation):
         occupancy=occupancy,
         reasons=d.reason_counts,
         graph_nodes=len(graph.nodes),
-        verified=d.semantic_covered_chars,
-        calls=d.total_generation_calls or 0,
-        prompt_tokens=d.total_prompt_tokens,
-        completion_tokens=d.total_completion_tokens,
+        verified=stats["coverage"]["verified_chars"],
+        covered=d.semantic_covered_chars,
+        review=stats["coverage"].get("needs_review", 0),
+        cycles=ledger.cycle - first_cycle,
+        calls=totals["generation_calls"],
+        reserved_calls=after["reserved_calls"] - before["reserved_calls"],
+        prompt_tokens=totals["prompt_tokens"] if d.total_prompt_tokens is not None else None,
+        completion_tokens=totals["completion_tokens"]
+        if d.total_completion_tokens is not None
+        else None,
+        model_claims=stats.get("model_claims", {}),
+        published=dict(Counter(f.predicate for f in result.facts)),
+        graph_edges=dict(Counter(edge.relationship.kind for edge in graph.projection())),
+        identity=stats.get("document_identity", {}),
+        projection_digest=sha(
+            json.dumps(sorted((s.entity_id, s.start, s.end) for s in result.spans))
+        ),
         phases=stats.get("v4", {}),
         nodes={k: v for k, v in stats.items() if k.startswith("endpoint_")},
         limits=d.termination_counts,
@@ -470,7 +511,22 @@ def main():
                     seconds=restored["seconds"],
                     calls=restored["calls"],
                 )
-                if restored["calls"] or row["scores"] != restored["scores"]:
+                if (
+                    restored["calls"]
+                    or restored["reserved_calls"]
+                    or any(
+                        row[k] != restored[k]
+                        for k in (
+                            "scores",
+                            "projection_digest",
+                            "graph_edges",
+                            "published",
+                            "verified",
+                            "covered",
+                            "review",
+                        )
+                    )
+                ):
                     return 1
             median = statistics.median(wall)
             emit(case=index, median=median, maximum=max(wall), runs=len(wall), mode=args.mode)
@@ -495,6 +551,9 @@ def main():
 if __name__ == "__main__":
     try:
         exit_code = main()
+    except SemanticExhausted as exc:
+        emit(status="budget", reason=exc.reason)
+        exit_code = 1
     except FileNotFoundError:
         emit(status="missing")
         exit_code = 3

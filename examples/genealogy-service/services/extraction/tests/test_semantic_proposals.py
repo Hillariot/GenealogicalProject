@@ -166,3 +166,23 @@ def test_long_record_keeps_context_and_reads_later_proposals(tmp_path):
         result.facts
     )
     assert worker.extract(sample(text)).facts == result.facts and len(prompts) == 1
+
+
+def test_acceptance_resumes_one_cycle_budget_without_repeating(tmp_path, monkeypatch):
+    from pathlib import Path
+    from time import monotonic
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    from verify_semantic_v4 import PrivateLedger, QwenSettings, one, transport
+
+    cfg = config(tmp_path / "ledger", 1, max_calls=1)
+    settings = QwenSettings(semantic_pool=cfg, semantic_version="4.0", review_max_calls=0)
+    request = sample(TEXT + "\n\n" + TEXT + "\n\n" + TEXT)
+    store = PrivateLedger(cfg, monotonic() + 20)
+    cold = one(request, settings, store, transport("simulate", {}), None)
+    replay = one(request, settings, store, transport("simulate", {}), None)
+    assert cold["cycles"] == 3 and cold["calls"] == cold["reserved_calls"] == 3
+    assert cold["covered"] == len(request.text) and cold["verified"] == 0
+    assert cold["review"] == 3 and cold["plan_complete"]
+    assert replay["calls"] == replay["reserved_calls"] == 0
+    assert replay["projection_digest"] == cold["projection_digest"]
