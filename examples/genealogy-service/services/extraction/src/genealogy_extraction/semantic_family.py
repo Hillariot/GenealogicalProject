@@ -78,6 +78,7 @@ def family_evidence(text, rec):
     pair_start = rec.start
     parent_role = None
     annotations = []
+    biographies = []
     observed = {f[:4] for f in rec.claims}
     resolved = set()
     gaps = set()
@@ -96,6 +97,12 @@ def family_evidence(text, rec):
             if ISO.fullmatch(value or ""):
                 add(kind, a, b, value, low)
 
+        # Only the two immediately preceding single-person biographies
+        # can supply the antecedents of an explicit pair announcement.
+        history = biographies
+        biographies = []
+        if re.fullmatch(r"@0@ родил(?:ся|ась) %0%(?: в [а-я -]+)?", body):
+            biographies = [*history[-2:], people[0]]
         if grammar.BIRTH_LIST_LABEL.fullmatch(body) and annotations:
             for m, value, lo in annotations:
                 if ISO.fullmatch(value or ""):
@@ -141,6 +148,19 @@ def family_evidence(text, rec):
                 parent_role = relation[2]
                 resolved.add("parent")
                 continue
+        if (
+            pair
+            and child
+            and (label := re.fullmatch(r"отец этого ([а-я-]+) — @0@, мать — @1@", body))
+        ):
+            if label[1] in grammar.record_name_forms(child.name.split()[0].casefold()) and all(
+                partner(pair, ref) == adult for adult, ref in zip(pair, people, strict=True)
+            ):
+                rec.bindings.update(
+                    {ref.ref: adult.ref for adult, ref in zip(pair, people, strict=True)}
+                )
+            child = pair = None
+            continue
         if child and grammar.PREVIOUS_PARENTS.fullmatch(body):
             pair = people
             pair_start = start
@@ -148,6 +168,51 @@ def family_evidence(text, rec):
         previous = child
         child = None
         parent_role = None
+        if (
+            len(history) == 2
+            and not matches(*history)
+            and re.fullmatch(r"(?:дата брака этой пары —|они вступили в брак) %0%", body)
+        ):
+            pair = history
+            pair_start = pair[0].start
+            add("spouse", *pair, low=pair_start)
+            event("marriage_date", pair[0], 0, pair[1], low=pair_start)
+            resolved.add("marriage")
+            continue
+        if pair and re.fullmatch(r"дата их брака — %0%", body):
+            add("spouse", *pair, low=pair_start)
+            event("marriage_date", pair[0], 0, pair[1], low=pair_start)
+            resolved.add("marriage")
+            continue
+        if re.fullmatch(
+            r"@0@, родивш(?:ийся|аяся) %0%, и @1@, родивш(?:ийся|аяся) %1%, вступили в брак %2%",
+            body,
+        ):
+            pair = people
+            pair_start = start
+            add("spouse", *pair)
+            event("marriage_date", pair[0], 2, pair[1])
+            resolved.add("marriage")
+            continue
+        if (
+            pair
+            and re.fullmatch(r"(?:в семейной записи прямо указано: )?супруги — @0@ и @1@", body)
+            and all(partner(pair, m) == p for p, m in zip(pair, people, strict=True))
+        ):
+            rec.bindings.update({m.ref: p.ref for p, m in zip(pair, people, strict=True)})
+            continue
+        if (
+            pair
+            and body.startswith("@0@ родилась %0%; ")
+            and SURNAME.fullmatch(body.partition("; ")[2])
+            and len(people) == 1
+            and (prior := partner(pair, people[0]))
+        ):
+            rec.bindings[people[0].ref] = prior.ref
+            add(
+                "married_surname", people[0], value=text[start:end].strip().rstrip(".!").split()[-1]
+            )
+            continue
         if len(people) == 1 and re.fullmatch(
             r"(?:в [а-я -]+ указан[а]? )?@0@,? (?:родился|родилась|родивш\w+) %0%(?: в [а-я -]+)?",
             body,
@@ -194,6 +259,7 @@ def family_evidence(text, rec):
             resolved.add("marriage")
             continue
         if pair and grammar.RECORD_CHILD.fullmatch(body):
+            child = people[0]
             for adult in pair:
                 add("parent", adult, people[0], low=pair_start)
             resolved.add("parent")
@@ -202,7 +268,7 @@ def family_evidence(text, rec):
             pair
             and len(people) == 2
             and re.fullmatch(
-                r"родителями (?:обоих |этих )?детей названы @0@ и @1@|родители этих детей — @0@ и @1@|отец детей — @0@, мать — @1@",
+                r"родителями (?:(?:обоих |этих )?детей|обоих) названы @0@ и @1@|родители этих детей — @0@ и @1@|отец детей — @0@, мать — @1@",
                 body,
             )
         ):

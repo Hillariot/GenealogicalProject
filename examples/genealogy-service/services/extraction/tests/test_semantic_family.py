@@ -1,9 +1,13 @@
 """Independent, synthetic family records. Positions are mention ordinals, parent first."""
 
+import re
 from collections import Counter
 
 import pytest
 from genealogy_extraction.semantic_v4 import analyze, grounded_events, identity_plan
+from genealogy_matching.graph import GraphInput, build_graph
+from genealogy_matching.graph.adapters import from_proposal
+from genealogy_matching.relationships import context_from_extraction, infer_relationships
 from test_semantic_v4 import execute
 
 A = "Степан Ильич Круглов"
@@ -154,3 +158,109 @@ def test_negative_before_or_after_positive():
 def test_unrelated_kinds_of_raising_children():
     text = f"{A} и {B} совместно воспитывали приёмных детей: {C} и {D}."
     assert not any(c[0] == "parent" for r in analyze(text) for c in r.claims)
+
+
+def projection(result):
+    context = context_from_extraction(result)
+    proposals = infer_relationships(context)
+    graph = build_graph(
+        GraphInput(
+            datasets=(context.dataset,),
+            relations=tuple(
+                from_proposal(item, revision_id=f"{item.id}:acceptance")
+                for item in proposals.proposals
+            ),
+            source_revision=context.dataset.inputs[0].sha256,
+        )
+    )
+    return list(graph.projection())
+
+
+def edges_by_occurrence(result, text, index):
+    # The reference uses original source occurrence numbers, including
+    # inflected and abbreviated mentions, independently of the extractor.
+    positions = {
+        m.start(): i
+        for i, m in enumerate(
+            re.finditer(r"\b(?:Степан(?:а)?|Зо[а-я]+|Денис(?:а)?|Нин[а-я]+|Мирон|Алла)\b", text), 1
+        )
+    }
+    by_id = {"mention:" + s.entity_id: positions.get(s.start, -1) for s in result.spans}
+    aliases = {2: {5: 1, 6: 2}, 5: {3: 2}, 6: {3: 2}}.get(index, {})
+    for edge in projection(result):
+        a, b = by_id[edge.source], by_id[edge.target]
+        a, b = aliases.get(a, a), aliases.get(b, b)
+        if edge.relationship.kind == "parent":
+            yield ("parent", a, b)
+        else:
+            yield (edge.relationship.kind, *sorted([a, b]))
+
+
+def reference_edges(index, expected):
+    gold = {("parent", a, b) for a, b in expected}
+    if 2 <= index <= 8:
+        gold.add(("spouse", 1, 2))
+    return gold
+
+
+@pytest.mark.parametrize("index", range(len(CASES)))
+def test_projected_and_restored_graph(tmp_path, index):
+    text, expected = CASES[index]
+    result, _, store = execute(tmp_path, text)
+    restored, calls, _ = execute(tmp_path, text, db=store)
+    assert not calls
+    assert restored.facts == result.facts
+    for output in (result, restored):
+        assert Counter(edges_by_occurrence(output, text, index)) == Counter(
+            reference_edges(index, expected)
+        )
+
+
+BIOGRAPHIES = [
+    f"{A} родился 6 марта 1898 года в деревне Смолино. {B} родилась 15 декабря 1900 года. Дата брака этой пары — 15 мая 1925 года. В семейной записи прямо указано: супруги — {A} и {B}. После замужества {B} приняла фамилию Орлова.",
+    f"{A}, родившийся 6 марта 1898 года, и {B}, родившаяся 15 декабря 1900 года, вступили в брак 15 мая 1925 года. После замужества {B} приняла фамилию Орлова. У них было двое детей: {C}, родившийся 1 мая 1930 года, и {D}, родившаяся 2 сентября 1932 года. Родители этих детей — {A} и {B}.",
+    f"В поздней семейной записи {A}, родившийся 6 марта 1898 года, вступил в брак с женщиной по имени {B}. Дата их брака — 15 мая 1925 года. {B} родилась 15 декабря 1900 года; после замужества она приняла фамилию Орлова. У этой пары родились сын {C} — 1 мая 1930 года, и дочь {D} — 2 сентября 1932 года. Родителями обоих названы {A} и {B}.",
+    f"{A} родился 6 марта 1898 года. {B} родилась 15 декабря 1900 года. Они вступили в брак 15 мая 1925 года. После брака {B} носила фамилию Орлова. Их сын {C} родился 1 мая 1930 года в селе Камышово. Отец этого Дениса — {A}, мать — {B}. {C}, родившийся 1 мая 1930 года, и {C}, родившийся 25 марта 1930 года, — разные люди. Данных о родстве двух семей нет.",
+    f"В другой домовой книге указан {A}, родившийся 1 мая 1930 года в городе Самаре. Его родители — {C} и {D}. Данный Степан Ильич не является сыном {E} и не должен отождествляться со Степаном Ильичом Кругловым, родившимся 3 мая 1930 года.",
+]
+
+
+@pytest.mark.parametrize("index,children", [(0, 0), (1, 2), (2, 2), (3, 1)])
+def test_biographies_with_dated_union(tmp_path, index, children):
+    text = BIOGRAPHIES[index]
+    out, _, _ = execute(tmp_path, text)
+    assert Counter(e.relationship.kind for e in projection(out)) == Counter(
+        spouse=1, parent=children * 2
+    )
+    assert Counter(f.predicate for f in out.facts)["birth_date"] >= 2 + children
+    assert [f.value.value for f in out.facts if f.predicate == "marriage_date"] == ["1925-05-15"]
+    assert sum(f.predicate == "married_surname" for f in out.facts) == 1
+    assert not any(c[:3] == ("parent", "P05", "P06") for r in analyze(text) for c in r.claims)
+
+
+def test_separate_denials_and_confirmed_name():
+    text = BIOGRAPHIES[4]
+    records = analyze(text)
+    mapping = identity_plan(text, records)
+    assert mapping["P01"] == mapping["P04"] != mapping["P06"]
+    assert {c[:3] for r in records for c in r.constraints} == {
+        ("no_parent", "P05", "P04"),
+        ("different", "P04", "P06"),
+    }
+    assert {c[3] for r in records for c in r.claims if c[0] == "birth_date"} == {
+        "1930-05-01",
+        "1930-05-03",
+    }
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        f"По слухам, {A} — отец {C}.",
+        f"Возможно, {A} является отцом {C}.",
+        f"{A} и {B} поженились. Их дети: {C} и {D}, свидетель {F}.",
+    ],
+)
+def test_uncertainty_and_unrelated_witness(sentence):
+    for rec in analyze(sentence):
+        assert not any(c[0] == "parent" for c in [*rec.claims, *rec.alternatives])

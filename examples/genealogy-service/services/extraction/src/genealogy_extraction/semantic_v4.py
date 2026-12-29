@@ -11,6 +11,7 @@ from pydantic import Field, JsonValue
 from genealogy_extraction.core import Model
 from genealogy_extraction.evidence_values import temporal_evidence
 from genealogy_extraction.semantic_grounding import (
+    UNCERTAINTY,
     Proof,
     record_name_forms,
     sentences,
@@ -297,6 +298,15 @@ def parse_record(source, rec):
             listing = False
             couple = None
             rec.lists.clear()
+        if rec.revision >= 2 and UNCERTAINTY.search(
+            re.sub(r"\b(?:усыновил[аи]?|удочерил[аи]?|усыновителем)\b", "", body)
+        ):
+            if CUE.search(body):
+                rec.issues.add("constraint")
+            couple = previous = None
+            listing = False
+            rec.lists.clear()
+            continue
         if NEG.search(body):
             if len(people) == 2:
                 left, right = people
@@ -379,7 +389,10 @@ def parse_record(source, rec):
             join = folded(source[first.end : second.start]).strip(" —–-,:")
             if join in {"сын", "дочь", "ребенок"}:
                 assert_fact("parent", second, first)
-            if join in {"отец", "мать", "родитель", "был отцом", "была матерью"}:
+            if join in {"отец", "мать", "родитель", "был отцом", "была матерью"} and not (
+                rec.revision >= 2
+                and re.search(r"\b(?:отец|мать)\b", folded(source[start : first.start]))
+            ):
                 assert_fact("parent", first, second)
             if re.fullmatch(
                 r"(?:биологический отец|биологическая мать|биологический родитель)", join
@@ -462,9 +475,13 @@ def parse_record(source, rec):
                 for pos, child in enumerate(people[2:], 2):
                     if pos > 2:
                         bridge_text = folded(source[people[pos - 1].end : child.start])
-                        if re.search(
-                            r"\b(?:жена|муж|мать|отец|свадьба|брак|женат|жила|а также их внук)\b",
-                            bridge_text,
+                        if (
+                            re.search(
+                                r"\b(?:жена|муж|мать|отец|свадьба|брак|женат|жила|а также их внук)\b",
+                                bridge_text,
+                            )
+                            or rec.revision >= 2
+                            and re.search(r"\b(?:свидетел|сосед|архивист|гост)", bridge_text)
                         ):
                             rec.issues.add("parent")
                             break
@@ -520,7 +537,11 @@ def parse_record(source, rec):
                 rec.issues.add("parent")
                 continue
             parents, low = couple
-            if re.search(r"\b(?:жена|муж|мать|отец|супруги|племянник|внук|брат|сестра)\b", body):
+            if (
+                re.search(r"\b(?:жена|муж|мать|отец|супруги|племянник|внук|брат|сестра)\b", body)
+                or rec.revision >= 2
+                and re.search(r"\b(?:свидетел|сосед|архивист|гост)", body)
+            ):
                 rec.issues.add("parent")
                 couple = None
                 listing = False
@@ -1099,6 +1120,7 @@ def verify_alternatives(source, record):
         clause = folded(source[start:end]).strip().strip(".!")
         if (
             NEG.search(clause)
+            or (record.revision >= 2 and UNCERTAINTY.search(clause))
             or ARCHIVE.search(clause)
             or re.search("приемн|усынов|удочер|опекун|отчим|мачех|сводн|развод|растор", clause)
         ):
