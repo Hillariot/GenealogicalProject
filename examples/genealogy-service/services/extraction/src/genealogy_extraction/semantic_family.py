@@ -78,6 +78,7 @@ def family_evidence(text, rec):
     pair_start = rec.start
     parent_role = None
     annotations = []
+    qualifiers = set()
     biographies = []
     observed = {f[:4] for f in rec.claims}
     resolved = set()
@@ -233,16 +234,35 @@ def family_evidence(text, rec):
                 )
                 continue
         compact = grammar.ANNOTATION.sub(r"\1", body)
+        # A parenthesized date qualifies the mention. It is not a birth
+        # without an explicit event label, and is never the date of the union.
+        note_dates = [dates[int(i[2][1:-1])][:2] for i in grammar.ANNOTATION.finditer(body)]
+        registered = grammar.REGISTERED.fullmatch(compact)
+        certificate = grammar.CERTIFICATE.fullmatch(compact)
+        if len(people) == 2 and (registered or certificate):
+            pair = people
+            pair_start = start
+            add("spouse", *pair)
+            if registered:
+                event("marriage_date", pair[0], registered[1] or registered[2], pair[1])
+            # A certificate can be issued long after the wedding.
+            qualifiers.update(note_dates)
+            resolved.add("marriage")
+            continue
         roles = grammar.ANNOTATED_ROLES.fullmatch(compact)
         household = grammar.NAMED_FAMILY.fullmatch(compact)
         named = grammar.NAMED_PARENTS.fullmatch(compact)
+        family = grammar.FAMILY.fullmatch(compact)
         if (
             roles
             and roles[2] != roles[4]
+            or grammar.ORIGIN.fullmatch(compact)
+            or grammar.ROLES.fullmatch(compact)
             or re.fullmatch(r"(?:в записи о детях указаны )?оба родителя: @0@ и @1@", body)
         ):
             pair = people
             pair_start = start
+            qualifiers.update(note_dates)
             annotations = [
                 (people[int(i[1][1:-1])], dates[int(i[2][1:-1])][2], start)
                 for i in grammar.ANNOTATION.finditer(body)
@@ -307,13 +327,13 @@ def family_evidence(text, rec):
             pair_start = start
             annotations.clear()
             continue
-        listed = GROUP.fullmatch(body)
-        if named or household:
+        listed = GROUP.fullmatch(body) or grammar.DESCENDANTS.fullmatch(body)
+        if named or household or family:
             pair = people[:2]
             pair_start = start
             if named and named["spouse"] or household and household["spouses"]:
                 add("spouse", *pair)
-            tail = (named or household)["tail"]
+            tail = (named or household or family)["tail"]
         elif pair and listed:
             tail = listed["tail"]
         else:
@@ -328,31 +348,37 @@ def family_evidence(text, rec):
             ITEM.fullmatch(part) for part in SEPARATOR.split(re.sub(r", (?=родивш|%)", " ", tail))
         ]
         if not all(items) or (
-            listed and listed["count"] and grammar.LIST_LIMITS[listed["count"]] != len(items)
+            listed
+            and listed.groupdict().get("count")
+            and grammar.LIST_LIMITS[listed["count"]] != len(items)
         ):
             gaps.add("parent")
             pair = None
             continue
+        qualifiers.update(note_dates)
         for item in items:
             minor = people[int(item[1])]
             for adult in pair:
                 add("parent", adult, minor, low=pair_start)
             if item[2] is not None:
                 annotations.append((minor, dates[int(item[2])][2], start))
-            if item[3] is not None and (listed and listed["birth"] or "родивш" in item[0]):
+            if item[3] is not None and (
+                listed and listed.groupdict().get("birth") or "родивш" in item[0]
+            ):
                 event("birth_date", minor, item[3])
         # Include the children's dates even though household matching strips annotations.
-        if named or household:
+        if named or household or family:
             annotations.extend(
                 (people[int(i[1][1:-1])], dates[int(i[2][1:-1])][2], start)
                 for i in grammar.ANNOTATION.finditer(body)
             )
         resolved.add("parent")
-        if listed and listed["birth"]:
+        if listed and listed.groupdict().get("birth"):
             resolved.add("marriage")
     if (
         all(
-            any(v == value and lo <= a < b <= hi for _, _, _, v, lo, hi in rec.claims)
+            (a, b) in qualifiers
+            or any(v == value and lo <= a < b <= hi for _, _, _, v, lo, hi in rec.claims)
             for a, b, value in rec.dates
         )
         and rec.dates

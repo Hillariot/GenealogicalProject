@@ -264,3 +264,62 @@ def test_separate_denials_and_confirmed_name():
 def test_uncertainty_and_unrelated_witness(sentence):
     for rec in analyze(sentence):
         assert not any(c[0] == "parent" for c in [*rec.claims, *rec.alternatives])
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        f"Отец — {A} (1898-03-06), мать — {B} (1900-12-15). Их дети:",
+        f"Указаны родители: {B} (1900-12-15) (мать) и {A} (1898-03-06) (отец). Запись относится к следующим их детям:",
+        f"Из воспоминаний о семье: {A} (1898-03-06) и {B} (1900-12-15) воспитывали своих родных детей:",
+    ],
+)
+def test_annotated_households_use_both_roles_without_guessing_birthdays(tmp_path, opening):
+    text = f"{opening} {D} (1932-09-02); {C} (1930-05-01)."
+    result, calls, db = execute(tmp_path, text)
+    assert not calls
+    assert Counter(f.predicate for f in result.facts) == {"parent": 4}
+    expected = Counter(("parent", p, c) for p, c in PAIR)
+    assert Counter(edges_by_occurrence(result, text, 0)) == expected
+    restored, more, _ = execute(tmp_path, text, db=db)
+    assert not more
+    assert Counter(edges_by_occurrence(restored, text, 0)) == expected
+
+
+@pytest.mark.parametrize(
+    "opening,has_event_date",
+    [
+        ("Под датой 1925-05-15 отмечено венчание:", True),
+        ("1925-05-15 зарегистрирован брак между", True),
+        ("Выписка о браке от 1925-05-15: супругами стали", False),
+    ],
+)
+def test_record_issue_date_is_distinct_from_wedding(tmp_path, opening, has_event_date):
+    text = f"{opening} {B} (1900-12-15) и {A} (1898-03-06)."
+    result, _, _ = execute(tmp_path, text)
+    assert list(edges_by_occurrence(result, text, 0)) == [("spouse", 1, 2)]
+    assert [f.value.value for f in result.facts if f.predicate == "marriage_date"] == (
+        ["1925-05-15"] if has_event_date else []
+    )
+    assert all(f.predicate in {"spouse", "marriage_date"} for f in result.facts)
+    if not has_event_date:
+        assert result.diagnostics.semantic_stages["coverage"]["needs_review"]
+
+
+def test_identical_role_labels_do_not_make_a_pair(tmp_path):
+    text = f"Мать — {A} (1898-03-06), мать — {B} (1900-12-15). Их дети: {C} (1930-05-01)."
+    out, _, _ = execute(tmp_path, text)
+    assert not projection(out)
+
+
+def test_archive_locality_is_not_a_participant():
+    text = (
+        "В домовой книге Великом Устюге перечислены дети семьи. "
+        f"Отец — {A}, мать — {B}. Их дети: {C}."
+    )
+    rec = analyze(text)[0]
+    assert [m.name for m in rec.mentions] == [A, B, C]
+    assert {(a, b) for k, a, b, *_ in rec.claims if k == "parent"} == {
+        ("P01", "P03"),
+        ("P02", "P03"),
+    }

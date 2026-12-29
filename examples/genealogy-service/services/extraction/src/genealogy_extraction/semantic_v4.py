@@ -225,6 +225,17 @@ def candidates(source, start, end, revision=2):
             re.I,
         ):
             continue
+        # A two-word locality in the locative can look like a given name
+        # and a surname. Require both the case endings and archival context.
+        if (
+            revision >= 2
+            and re.fullmatch(r"[а-я-]+(?:ом|ем) [а-я-]+е", folded(value))
+            and re.search(
+                r"\b(?:книге|ведомости|описи|городе|селе|деревне) (?:в )?$",
+                folded(source[max(start, a - 22) : a]),
+            )
+        ):
+            continue
         if any(
             folded(word) in {"область", "район", "россия", "книга", "архив", "губерния", "округ"}
             for word in words
