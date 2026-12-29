@@ -15,7 +15,7 @@ from genealogy_extraction.semantic_grounding import (
     sentences,
 )
 
-CONTRACT = "semantic-v4.0/1"
+CONTRACT = "semantic-v4.0/2"
 WORD = r"[А-ЯЁІѢ][а-яёіѣъ-]+"
 NAME = re.compile(
     rf"(?<!\w)(?:[А-ЯЁ]\.\s*(?:[А-ЯЁ]\.\s*)?{WORD}|{WORD}(?:[ \t]+{WORD}){{1,3}})(?!\w)"
@@ -77,6 +77,8 @@ class Record:
     alternatives: list = field(default_factory=list)
     issues: set = field(default_factory=set)
     constraints: list = field(default_factory=list)
+    bindings: dict = field(default_factory=dict)
+    revision: int = 2
     lists: list = field(default_factory=list)
 
 
@@ -157,11 +159,32 @@ def validate_rows(rows, record, kind, counts):
         yield key
 
 
-def candidates(source, start, end):
+def candidates(source, start, end, revision=2):
     for match in NAME.finditer(source, start, end):
         a, b = match.span()
         words = match[0].split()
-        while words and folded(words[0]) in ROLE_WORDS:
+        while words and (
+            folded(words[0]) in ROLE_WORDS
+            or revision >= 2
+            and folded(words[0])
+            in {
+                "данный",
+                "данная",
+                "вдова",
+                "вдовец",
+                "сосед",
+                "семейная",
+                "запись",
+                "метрическая",
+                "архивная",
+                "сводная",
+                "список",
+                "хроника",
+                "город",
+                "область",
+                "улица",
+            }
+        ):
             words.pop(0)
         if not words or (len(words) < 2 and "." not in match[0]):
             continue
@@ -199,7 +222,7 @@ def segments(text, start, end):
             yield cursor, b
 
 
-def analyze(source):
+def analyze(source, revision=2):
     records = []
     counter = 0
     for part in BREAK.finditer(source):
@@ -207,8 +230,9 @@ def analyze(source):
     if not records or records[-1].end < len(source):
         records.append(Record(records[-1].end if records else 0, len(source)))
     for rec in records:
+        rec.revision = revision
         rec.line_count = max(1, len(source[rec.start : rec.end].splitlines()))
-        for name, a, b in candidates(source, rec.start, rec.end):
+        for name, a, b in candidates(source, rec.start, rec.end, revision):
             counter += 1
             rec.mentions.append(Mention(f"P{counter:02}", name, a, b))
         rec.dates = [
@@ -216,6 +240,10 @@ def analyze(source):
             for a, b, d in temporal_evidence(source[rec.start : rec.end])
         ]
         parse_record(source, rec)
+        if revision >= 2:
+            from genealogy_extraction.semantic_family import family_evidence
+
+            family_evidence(source, rec)
         verify_alternatives(source, rec)
     return records
 
@@ -252,6 +280,12 @@ def parse_record(source, rec):
                     kind = "no_marriage"
                 else:
                     kind = "unknown"
+                if (
+                    rec.revision >= 2
+                    and kind == "no_parent"
+                    and re.search(r"\b(?:сын(?:ом)?|дочь|дочерью)\b", body)
+                ):
+                    left, right = right, left
                 rec.constraints.append((kind, left.ref, right.ref, start, end))
             if CUE.search(body):
                 rec.issues.add("constraint")
@@ -537,6 +571,7 @@ def identity_plan(source, records):
         for kind, ref, _, value, *_ in rec.claims:
             if kind in {"birth_date", "birth_place"}:
                 attributes[ref].add((kind, value))
+    bindings = {a: b for r in records for a, b in r.bindings.items()}
     groups = defaultdict(list)
     assigned = {}
     for ref, m in people.items():
@@ -545,6 +580,12 @@ def identity_plan(source, records):
         explicit = re.search(r"(?:тот же|та же|ранее упомянутый|ранее упомянутая)\s+$", prefix)
         matches = []
         possible_groups = groups[key]
+        if ref in bindings and bindings[ref] in assigned:
+            possible_groups = [
+                group
+                for group in groups[identity_key(people[bindings[ref]].name)]
+                if bindings[ref] in group[1]
+            ]
         if explicit and not possible_groups:
             # Partial forms and initials only resolve under an explicit identity cue.
             possible_groups = [
@@ -570,7 +611,7 @@ def identity_plan(source, records):
                 for group in cluster
             ]
         for code, refs in possible_groups:
-            if blocked.intersection([ref, *refs]) or re.search(
+            if (ref not in bindings and blocked.intersection([ref, *refs])) or re.search(
                 r"(?:другой|другая|тезка)\s+$", prefix
             ):
                 continue
@@ -578,7 +619,11 @@ def identity_plan(source, records):
             new = attributes[ref]
             if any(k == j and a != b for k, a in old for j, b in new):
                 continue
-            if (explicit and not NEG.search(prefix.split(".")[-1])) or len(old & new) >= 2:
+            if (
+                bindings.get(ref) in refs
+                or (explicit and not NEG.search(prefix.split(".")[-1]))
+                or len(old & new) >= 2
+            ):
                 matches.append((code, refs))
         if len(matches) == 1:
             code, refs = matches[0]
@@ -603,8 +648,31 @@ def grounded_events(source, records, ids, counts, bounds=None):
 
     forms_by_name = {key: variants_for(key) for key in set(labels.values())}
 
+    modern = bool(records and records[0].revision >= 2)
+    if modern:
+        for record in records:
+            for k, ref, _, value, *_ in record.claims:
+                if k == "birth_date":
+                    dates[ids[ref], k].add(value)
+            for k, one, two, *_ in record.constraints:
+                if k == "no_parent":
+                    veto["parent"].add((two, one))
+                if k == "no_marriage":
+                    veto["spouse"].update([(one, two), (two, one)])
+
     def denied(kind, a, b):
         for left, right in veto[kind]:
+            if modern:
+                if ids[a] == ids[left] and ids[b] == ids[right]:
+                    return True
+                if any(
+                    dates[ids[u], "birth_date"]
+                    and dates[ids[v], "birth_date"]
+                    and dates[ids[u], "birth_date"].isdisjoint(dates[ids[v], "birth_date"])
+                    for u, v in ((a, left), (b, right))
+                ):
+                    continue
+                left, right = labels[left], labels[right]
             first, second = labels[a], labels[b]
             if all(
                 len(x) == len(y)
@@ -616,6 +684,8 @@ def grounded_events(source, records, ids, counts, bounds=None):
 
     for rec in records:
         for kind, a, b, *_ in rec.constraints:
+            if modern:
+                continue
             if kind == "no_parent":
                 veto["parent"].add((labels[b], labels[a]))
                 veto["parent"].add((labels[a], labels[b]))
@@ -920,6 +990,7 @@ def extract_unit(page, w):
         selections = selections[:500]
     return SemanticWindowState(
         version="5",
+        v4_revision=2,
         start=w.start,
         end=w.end,
         source_start=w.start,

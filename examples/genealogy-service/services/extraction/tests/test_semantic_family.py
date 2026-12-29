@@ -3,7 +3,6 @@
 from collections import Counter
 
 import pytest
-
 from genealogy_extraction.semantic_v4 import analyze, grounded_events, identity_plan
 from test_semantic_v4 import execute
 
@@ -99,4 +98,59 @@ def test_roles_replay(tmp_path):
 )
 def test_context_barrier(break_text):
     text = f"{A} и {B} поженились. {break_text} Их дети: {C} и {D}."
+    assert not any(c[0] == "parent" for r in analyze(text) for c in r.claims)
+
+
+def test_biography_names_and_list_extending_across_clauses(tmp_path):
+    text = (
+        f"{A} и {B} вступили в брак 3 июня 1925 года. "
+        f"{B} родилась 21 мая 1903 года. После брака {B} носила фамилию Котова. "
+        f"Их дети: {C}, родившийся 1 мая 1930 года, и {D}, родившаяся 2 сентября 1932 года. "
+        f"Родителями обоих детей названы {A} и {B}."
+    )
+    out, _, _ = execute(tmp_path, text)
+    assert Counter(f.predicate for f in out.facts) == {
+        "spouse": 1,
+        "marriage_date": 1,
+        "parent": 4,
+        "birth_date": 3,
+        "married_surname": 1,
+    }
+    assert len(out.mentions) == 4
+    assert out.diagnostics.semantic_stages["document_identity"]["merged"] == 4
+
+
+def test_second_family_context_does_not_inherit_first_wife(tmp_path):
+    text = (
+        CASES[7][0]
+        + " Второй брак Степана Ильича зарегистрирован 12 января 1933 года с Галиной Львовной Козловой. Их дочь Мария Степановна Круглова родилась 1 мая 1935 года."
+    )
+    out, _, _ = execute(tmp_path, text)
+    assert len(out.mentions) == 5
+    assert Counter(f.predicate for f in out.facts) == {
+        "parent": 4,
+        "spouse": 2,
+        "marriage_date": 2,
+        "divorce": 1,
+        "divorce_date": 1,
+        "birth_date": 2,
+    }
+    assert len({f.subject_id for f in out.facts if f.predicate == "parent"}) == 2
+
+
+def test_only_affirmative_list_dates_and_evidence():
+    text = f"{ROLES}\nИх родные дети:\n{C} (01.05.1930);\n{D} (02.09.1932)."
+    assert not any(c[0] == "birth_date" for r in analyze(text) for c in r.claims)
+
+
+def test_negative_before_or_after_positive():
+    deny = "Степан Ильич Круглов не был отцом Дениса Степановича Круглова."
+    claim = "Степан Ильич Круглов — отец Дениса Степановича Круглова."
+    for text in (deny + "\n\n" + claim, claim + "\n\n" + deny):
+        records = analyze(text)
+        assert not list(grounded_events(text, records, identity_plan(text, records), Counter()))
+
+
+def test_unrelated_kinds_of_raising_children():
+    text = f"{A} и {B} совместно воспитывали приёмных детей: {C} и {D}."
     assert not any(c[0] == "parent" for r in analyze(text) for c in r.claims)

@@ -179,6 +179,7 @@ class SemanticWindowState(Model):
     phase: Literal["extracted", "grounded", "review_pending", "completed"]
     candidates: dict[str, JsonValue]
     v336: bool = False
+    v4_revision: Literal[1, 2] = 1
     v4_pause: Literal["context_limit", "window_limit", "unavailable"] | None = None
     v4_selection: list[tuple[int, int]] = Field(default_factory=list, max_length=500)
     v4_review: list[tuple[str, int, int]] = Field(default_factory=list, max_length=1000)
@@ -208,6 +209,8 @@ class SemanticWindowState(Model):
             data.pop("schema_errors", None)
         if not self.v336:
             data.pop("v336", None)
+        if self.v4_revision == 1:
+            data.pop("v4_revision", None)
         if not self.v4_pause:
             data.pop("v4_pause", None)
         if self.version != "5":

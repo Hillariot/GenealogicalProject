@@ -680,7 +680,28 @@ class Page:
                 if review.semantic_window:
                     counts.update(review.semantic_window.v4_counts)
                     counts["review"] += len(review.semantic_window.v4_review)
-            result.diagnostics.semantic_stages["v4"] = dict(counts)
+            stages = result.diagnostics.semantic_stages
+            stages["v4"] = dict(counts)
+            stages["model_claims"].update(
+                inputs=counts["considered"],
+                supported=counts["supported"],
+                new=counts["new_evidence"],
+                rejected=counts["considered"] - counts["supported"],
+            )
+            stages["document_identity"]["merged"] = len(self.mapping) - len(
+                set(self.mapping.values())
+            )
+            stages["coverage"].update(
+                submitted_chars=counts["submitted_chars"],
+                verified_chars=sum(
+                    r.semantic_window.end - r.semantic_window.start
+                    for r in result.reviews
+                    if r.semantic_window
+                    and r.status == "completed"
+                    and not r.semantic_window.v4_review
+                ),
+                needs_review=counts["review"],
+            )
         result.diagnostics.semantic_seconds = perf_counter() - self.pool.start
         return result
 

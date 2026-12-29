@@ -428,7 +428,7 @@ def window_grounding(request, state, check_cancelled, lexicon=None, *, v4_layout
         from genealogy_extraction.semantic_v4 import analyze, apply_choices, identity_plan, project
 
         if v4_layout is None:
-            records = analyze(request.text)
+            records = analyze(request.text, state.v4_revision)
             ids = identity_plan(request.text, records)
         else:
             records, ids = v4_layout
@@ -547,7 +547,9 @@ def rebuild(request, windows):
             raise QwenInvalidOutput("Mixed Semantic checkpoint contracts")
         from genealogy_extraction.semantic_v4 import analyze, identity_plan
 
-        records = analyze(request.text)
+        if len({s.v4_revision for s in states}) != 1:
+            raise QwenInvalidOutput("Mixed Semantic V4 revisions")
+        records = analyze(request.text, states[0].v4_revision)
         v4_layout = records, identity_plan(request.text, records)
     for state in states:
         if state.phase == "extracted":

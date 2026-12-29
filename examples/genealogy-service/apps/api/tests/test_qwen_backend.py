@@ -744,7 +744,7 @@ def test_v4_worker_keeps_job_version_and_publishes_review_graph(nlp, tmp_path, m
     published = app.client.get(f"/api/v1/jobs/{job['id']}").json()
     assert published["semantic_outcome"] == "completed_with_review"
     assert published["semantic_progress"]["engine"] == "4.0"
-    assert len(prompts) == 1 and "semantic-v4.0/1 constraint" in prompts[0]
+    assert len(prompts) == 1 and "semantic-v4.0/2 constraint" in prompts[0]
     assert published["semantic_progress"]["review_items"][0]["kind"] == "constraint"
     output = artifacts(app, doc)
     extraction = next(row for row in output["artifacts"] if row["kind"] == "extraction")
