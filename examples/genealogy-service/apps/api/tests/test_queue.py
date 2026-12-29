@@ -488,6 +488,17 @@ def worker_process(
                         stderr=subprocess.STDOUT,
                     )
                 else:
+                    # RQ starts the work horse in its own process group. Killing
+                    # the parent group alone leaves the lease heartbeat running.
+                    # A unique session is created above. On Linux, enumerate
+                    # that session even when procfs lacks task/*/children.
+                    for entry in Path("/proc").glob("[0-9]*"):
+                        pid = int(entry.name)
+                        try:
+                            if pid != process.pid and os.getsid(pid) == process.pid:
+                                os.kill(pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
                     os.killpg(process.pid, signal.SIGKILL)
                 process.wait(timeout=15)
 
