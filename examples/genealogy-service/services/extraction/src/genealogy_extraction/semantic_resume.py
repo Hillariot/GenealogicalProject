@@ -46,6 +46,29 @@ RETRYABLE_REJECTIONS = {
 }
 
 
+def verify_saved_projection(page, output):
+    """A stored projection must still follow from this source, including its citations."""
+    from genealogy_extraction.semantic import project_window, window_grounding
+
+    state = output[0].semantic_window
+    if not getattr(page, "v4", False) or state is None:
+        return
+    if state.version != "5" or state.v4_revision != 2:
+        raise ValueError("Incompatible Semantic V4 checkpoint")
+    ground, proofs, unresolved, _ = window_grounding(
+        page.request,
+        state,
+        page.pool.check_cancelled,
+        page.lexicon,
+        v4_layout=(page.records, page.mapping),
+    )
+    identities, claims = project_window(page.request, state, ground, proofs, unresolved)
+    if {m.id: (m, span) for m, span in identities.values()} != output[1] or {
+        f.id: (f, span) for f, span in claims
+    } != output[2]:
+        raise ValueError("Stored Semantic projection differs from source")
+
+
 class Ledger:
     def __init__(self, page, saved_plan):
         self.page = page
@@ -114,6 +137,7 @@ class Ledger:
                         )
                     ):
                         raise ValueError("Invalid deferred projection")
+                    verify_saved_projection(page, output)
                     self.count_partial(w, output)
                     if review.termination_reason in RETRYABLE_REJECTIONS:
                         self.retry_windows.add(w)
@@ -143,6 +167,7 @@ class Ledger:
                     if state.phase != "completed":
                         raise ValueError("Unexpected projection for pending window")
                     page.done[w] = Projection.validate_python(body["output"])
+                    verify_saved_projection(page, page.done[w])
             page.todo.clear()
             page.todo.extend(
                 sorted(self.plan - page.states.keys() - page.done.keys(), key=lambda w: w.start)

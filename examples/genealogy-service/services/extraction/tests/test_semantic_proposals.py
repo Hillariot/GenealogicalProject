@@ -1,0 +1,140 @@
+"""Integration with actual scheduler, strict wire decoder and stored projections."""
+
+import pytest
+from genealogy_extraction.semantic import rebuild
+from genealogy_extraction.semantic_v4 import analyze
+from test_semantic import completion, sample
+from test_semantic_resume import Memory
+from test_semantic_scheduler import config, runtime
+from test_semantic_v4 import execute
+
+TEXT = "Родители Лидии Яковлевны Тумановой — Яков Ефимович Туманов и Роза Львовна Туманова."
+ROWS = [["P02", "P01", "L131"], ["P03", "P01", "L1"]]
+
+
+def test_novel_parent_without_cpu_alternative(tmp_path):
+    rec = analyze(TEXT)[0]
+    assert not rec.claims and not rec.alternatives
+    (tmp_path / "empty").mkdir()
+    empty, _, _ = execute(tmp_path / "empty", TEXT)
+    assert not empty.facts
+    result, calls, db = execute(tmp_path, TEXT, ROWS)
+    assert len(calls) == 1
+    assert len(result.facts) == 2 and all(f.predicate == "parent" for f in result.facts)
+    assert {f.subject_id for f in result.facts} == {result.mentions[0].id}
+    assert result.diagnostics.semantic_stages["model_claims"]["new"] == 2
+    assert result.diagnostics.semantic_stages["v4"]["hint_mismatch"] == 1
+    assert result.diagnostics.semantic_stages["coverage"]["verified_chars"] == len(TEXT)
+    state = result.reviews[0].semantic_window
+    _, rebuilt, _ = rebuild(result.request, [state.model_dump(mode="json")])
+    assert set(rebuilt) == {f.id for f in result.facts}
+    from genealogy_matching.relationships import context_from_extraction, extract_direct_evidence
+
+    assert len(extract_direct_evidence(context_from_extraction(result)).proposals) == 2
+    replay, extra, _ = execute(tmp_path, TEXT, db=db)
+    assert not extra and replay.facts == result.facts
+
+
+@pytest.mark.parametrize(
+    "pos,bad", [(1, "P01"), (2, "P90"), (3, "invented"), (4, 1), (5, len(TEXT) - 1)]
+)
+def test_corrupt_evidence(tmp_path, pos, bad):
+    result, _, _ = execute(tmp_path, TEXT, ROWS)
+    state = result.reviews[0].semantic_window.model_copy(deep=True)
+    row = list(state.v4_evidence[0])
+    row[pos] = bad
+    state.v4_evidence[0] = tuple(row)
+    with pytest.raises(ValueError):
+        rebuild(result.request, [state])
+
+
+def test_repair_only_damaged_slot_without_echo(tmp_path):
+    cfg = config(tmp_path / "db", 1)
+    messages = []
+
+    def respond(host, body):
+        assert body["response_format"]["type"] == "json_object"
+        messages.append(body["messages"][0]["content"])
+        return completion(
+            dict(rows=[ROWS[0], ["PRIVATE-BOGUS", "P01"]] if len(messages) == 1 else [ROWS[1]])
+        )
+
+    engine = runtime(cfg, respond, review=0)
+    engine.client.settings = engine.client.settings.model_copy(update={"semantic_version": "4.0"})
+    engine.semantic_store = Memory(cfg)
+    result = engine.extract(sample(TEXT))
+    assert len(messages) == 2 and "rows.1.0" in messages[1]
+    assert "PRIVATE-BOGUS" not in messages[1]
+    assert '{"rows":[["P02","P01","L1"]]}' in messages[0]
+    assert len(result.facts) == 2
+    assert not result.reviews[0].semantic_window.v4_review
+
+
+@pytest.mark.parametrize(
+    "text,rows",
+    [
+        (TEXT, [["P01", "P02"], ["P02", "P03"]]),
+        ("Возможно, " + TEXT, ROWS),
+        ("По слухам, " + TEXT, ROWS),
+        (
+            "Родители Лидии Яковлевны Тумановой не установлены. Свидетели Яков Ефимович Туманов и Роза Львовна Туманова.",
+            ROWS,
+        ),
+    ],
+)
+def test_unconfirmed_proposal(tmp_path, text, rows):
+    result, _, _ = execute(tmp_path, text, rows)
+    assert not result.facts
+
+
+def test_compound_evidence(tmp_path):
+    text = "Марина Денисовна Петрова упомянута в книге. Её родная мать — Людмила Ильинична Петрова."
+    result, _, _ = execute(tmp_path, text, [["P02", "P01"]])
+    assert [f.predicate for f in result.facts] == ["parent"]
+    assert result.facts[0].source_refs[0].quote == text
+
+
+def test_model_event_and_marriage_require_same_role_and_value(tmp_path):
+    event = "Нина Георгиевна Осина появилась на свет 7 июля 1910 года."
+    result, _, _ = execute(
+        tmp_path,
+        event,
+        [
+            ["birth_date", "P01", "1910-07-07"],
+            ["death_date", "P01", "1910-07-07"],
+            ["birth_date", "P01", "1909-07-07"],
+        ],
+    )
+    assert [f.predicate for f in result.facts] == ["birth_date"]
+    text = "Георгий Антонович Осин стал мужем Веры Антоновны Лосевой 15 апреля 1901 года."
+    result, _, _ = execute(
+        tmp_path, text, [["P02", "P01", "1901-04-15"], ["P01", "P02", "1902-04-15"]]
+    )
+    assert {f.predicate for f in result.facts} == {"spouse", "marriage_date"}
+    assert result.diagnostics.semantic_stages["v4"]["unsupported"] == 1
+
+
+def test_persisted_output_is_reproved(tmp_path):
+    result, _, store = execute(tmp_path, TEXT, ROWS)
+    assert result.facts
+
+    def corrupt(db):
+        unit = db["rows"]["0"]
+        for state in (unit["state"], unit["output"][0]["semantic_window"]):
+            state["v4_evidence"][0][2] = "P02"
+
+    store.update(store.key, corrupt)
+    with pytest.raises(ValueError):
+        execute(tmp_path, TEXT, db=store)
+
+
+def test_persisted_false_quote_is_rejected(tmp_path):
+    _, _, store = execute(tmp_path, TEXT, ROWS)
+
+    def corrupt(db):
+        facts = db["rows"]["0"]["output"][2]
+        next(iter(facts.values()))[0]["source_refs"][0]["quote"] = "altered"
+
+    store.update(store.key, corrupt)
+    with pytest.raises(ValueError):
+        execute(tmp_path, TEXT, db=store)

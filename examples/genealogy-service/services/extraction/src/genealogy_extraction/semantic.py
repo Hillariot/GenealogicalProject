@@ -435,7 +435,13 @@ def window_grounding(request, state, check_cancelled, lexicon=None, *, v4_layout
         proofs, _ = project(
             ground,
             request.text,
-            apply_choices(records, state.v4_selection),
+            apply_choices(
+                records,
+                state.v4_selection,
+                request.text,
+                state.v4_evidence,
+                (state.start, state.end),
+            ),
             state.start,
             state.end,
             ids,

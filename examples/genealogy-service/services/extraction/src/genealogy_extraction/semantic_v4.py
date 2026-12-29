@@ -1,5 +1,6 @@
 """Source-first narrative extraction. Offsets always refer to the unmodified page."""
 
+import json
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -93,21 +94,42 @@ def prompt(source, record, kind):
         marked = marked[:pos] + f"[{m.ref}]" + marked[pos:]
     # Number each piece after insertion. Only source spans enter published citations.
     marked = "\n".join(f"[L{i}]" + line for i, line in enumerate(marked.splitlines(), 1))
+    refs = [m.ref for m in record.mentions]
+    first, second = (refs + ["P01", "P02"])[:2]
+    example = {
+        "parent": [second, first, "L1"],
+        "event": ["birth_date", first, "1901-05-04", "L1"],
+        "marriage": [first, second, None, "L1"],
+        "constraint": ["different", first, second, "L1"],
+    }[kind]
+    schema = json.dumps({"rows": [example]}, separators=(",", ":"))
     return (
-        f"{CONTRACT} {kind}. Только явно подтверждённые события. Проверь отрицания и каждого участника. "
-        f'Ответ {{"rows":[[{SPECIALTIES[kind]}, "L1"]]}}. Используй P-ссылки, даты YYYY-MM-DD. '
-        "Последняя ссылка на фрагмент необязательна. При отсутствии доказательства rows=[].\n"
+        f"{CONTRACT} {kind}. Извлеки только прямо указанные сведения. Учитывай отрицания и смену семьи. "
+        f"Порядок полей: {SPECIALTIES[kind]}, строка. Пример формата {schema}. "
+        "Используй только метки из списка: "
+        + ", ".join(refs)
+        + ". Не меняй цифры и не включай скобки в ID. "
+        'Даты YYYY-MM-DD либо с исходной точностью. Если доказательств нет, верни {"rows":[]}.'
+        + (
+            "\nУкажи каждого явно названного родителя каждого ребёнка отдельно."
+            if kind == "parent"
+            else ""
+        )
+        + "\n"
         + marked
     )
 
 
-def validate_rows(rows, record, kind, counts):
+def validate_rows(rows, record, kind, counts, errors=None):
+    if errors is None:
+        errors = []
     allowed = {m.ref for m in record.mentions}
     width = 2 if kind == "parent" else 3
     seen = set()
-    for row in rows:
+    for index, row in enumerate(rows):
         counts["considered"] += 1
         if not isinstance(row, list) or len(row) not in (width, width + 1):
+            errors.append(f"rows.{index}: shape")
             counts["shape"] += 1
             continue
         if len(row) > width and (
@@ -127,6 +149,10 @@ def validate_rows(rows, record, kind, counts):
         if any(not isinstance(r, str) or r not in allowed for r in refs) or len(set(refs)) != len(
             refs
         ):
+            slot = next(
+                (i for i, r in enumerate(refs) if not isinstance(r, str) or r not in allowed), 1
+            )
+            errors.append(f"rows.{index}.{slot + int(kind in ('constraint', 'event'))}: reference")
             counts["reference"] += 1
             continue
         if kind in {"marriage", "event"}:
@@ -136,6 +162,7 @@ def validate_rows(rows, record, kind, counts):
             if (kind == "event" and (not isinstance(values[-1], str) or not values[-1])) or (
                 values[-1] is not None and not isinstance(values[-1], str)
             ):
+                errors.append(f"rows.{index}.2: empty_event")
                 counts["empty_event"] += 1
                 continue
         if kind in {"constraint", "event"} and (
@@ -147,6 +174,7 @@ def validate_rows(rows, record, kind, counts):
                 else {"birth_date", "death_date", "birth_place", "death_place", "married_surname"}
             )
         ):
+            errors.append(f"rows.{index}: shape")
             counts["shape"] += 1
             continue
         if kind == "marriage":
@@ -242,8 +270,10 @@ def analyze(source, revision=2):
         parse_record(source, rec)
         if revision >= 2:
             from genealogy_extraction.semantic_family import family_evidence
+            from genealogy_extraction.semantic_proposals import gaps
 
             family_evidence(source, rec)
+            gaps(rec, source)
         verify_alternatives(source, rec)
     return records
 
@@ -845,6 +875,7 @@ def extract_unit(page, w):
     counts = Counter()
     issues = []
     selections = []
+    evidence = []
     technical = None
     for rec in records:
         for m in rec.mentions:
@@ -860,6 +891,7 @@ def extract_unit(page, w):
             if saved is not None:
                 counts.update(saved["counts"])
                 selections.extend(saved.get("selections", []))
+                evidence.extend(saved.get("evidence", []))
                 if saved["review"]:
                     issues.append((kind, rec.start, rec.end))
                 counts["restored"] += 1
@@ -894,9 +926,12 @@ def extract_unit(page, w):
                 local["malformed"] += 1
                 reply = SemanticV4Reply(rows=[])
             counts["submitted_chars"] = max(counts["submitted_chars"], rec.end - rec.start)
-            rows = list(validate_rows(reply.rows, rec, kind, local))
+            errors = ["rows: invalid_json"] if local["malformed"] else []
+            rows = list(validate_rows(reply.rows, rec, kind, local, errors))
+            original = set(rows)
+            pending = len(errors)
             # At most one syntax/reference correction. Valid siblings survive.
-            if local["malformed"] or local["shape"] or local["reference"]:
+            if errors:
                 try:
                     follow = page.pool.complete(
                         "",
@@ -908,7 +943,8 @@ def extract_unit(page, w):
                             {
                                 "role": "user",
                                 "content": prompt(page.text, rec, kind)
-                                + "\nИсправь только поврежденные ссылки. Верни строки заново, сохрани направление.",
+                                + "\nИсправь только указанные строки. Сохрани направление. Ошибки: "
+                                + ", ".join(errors[:32]),
                             }
                         ],
                         repair_invalid=False,
@@ -926,27 +962,38 @@ def extract_unit(page, w):
                     local["corrections"] += 1
                     extra = list(validate_rows(follow.rows, rec, kind, local))
                     rows = list(dict.fromkeys([*rows, *extra]))
-                if not rows:
-                    local["no_progress"] += 1
+
             proven = {evidence_key(kind, f) for f in rec.claims}
             if kind == "constraint":
                 proven = {tuple(c[:3]) for c in rec.constraints}
             proven.discard(None)
+            from genealogy_extraction.semantic_proposals import prove
+
             selected = []
+            added = []
+            repaired = 0
             for row in rows:
                 supported = [
                     i for i, f in enumerate(rec.alternatives) if evidence_key(kind, f) == row
                 ]
                 if len(supported) == 1:
                     selected.append((rec.start, supported[0]))
-                    local["supported"] += 1
-                elif row not in proven:
-                    local["unsupported"] += 1
+                    local["selected"] += 1
+                elif row in proven:
+                    local["already_proven"] += 1
+                elif claim := prove(page.text, rec, kind, row):
+                    added.append(claim)
+                    local["new_evidence"] += 1
                 else:
-                    local["supported"] += 1
-            review = not local["supported"] or bool(
-                local["unsupported"] or local["reference"] or local["shape"]
-            )
+                    local["unsupported"] += 1
+                    continue
+                local["supported"] += 1
+                if row not in original and row not in proven:
+                    repaired += 1
+            if pending and not repaired:
+                local["no_progress"] += 1
+            review = not local["supported"] or bool(local["unsupported"] or pending > repaired)
+            evidence.extend(added)
             selections.extend(selected)
             if len(selected) < sum(evidence_key(kind, f) is not None for f in rec.alternatives):
                 review = True
@@ -954,7 +1001,7 @@ def extract_unit(page, w):
             counts.update(local)
             if review:
                 issues.append((kind, rec.start, rec.end))
-            payload = dict(counts=dict(local), review=review, selections=selected)
+            payload = dict(counts=dict(local), review=review, selections=selected, evidence=added)
             durable = page.pool.durable
             if durable:
                 persist = getattr(durable, "save_specialty", None)
@@ -971,7 +1018,7 @@ def extract_unit(page, w):
     list(
         grounded_events(
             page.text,
-            apply_choices(page.records, selections),
+            apply_choices(page.records, selections, page.text, evidence, (w.start, w.end)),
             page.mapping,
             counts,
             (w.start, w.end),
@@ -985,7 +1032,7 @@ def extract_unit(page, w):
         issues.append(("interrupted", w.start, w.end))
     if len(people) > 250:
         return "source_size"
-    if len(selections) > 500:
+    if len(selections) > 500 or len(evidence) > 500:
         issues.append(("boundary", w.start, w.end))
         selections = selections[:500]
     return SemanticWindowState(
@@ -998,6 +1045,7 @@ def extract_unit(page, w):
         candidates=dict(people=list(people.values()), parents=[], marriages=[], surname_changes=[]),
         v4_pause=technical,
         v4_selection=selections,
+        v4_evidence=evidence[:500],
         v4_review=issues,
         v4_counts=dict(counts),
     )
@@ -1049,18 +1097,25 @@ def verify_alternatives(source, record):
                 record.issues.add("event")
 
 
-def apply_choices(records, selections):
+def apply_choices(records, selections, source=None, evidence=(), bounds=None):
     """Reconstruct evidence from source grammar even for a persisted model selection."""
     from dataclasses import replace
 
+    from genealogy_extraction.semantic_proposals import reconstruct
+
+    checked = reconstruct(source, records, evidence, bounds)
     choices = defaultdict(set)
     permitted = {r.start: len(r.alternatives) for r in records}
     for start, number in selections:
-        if not 0 <= number < permitted.get(start, 0):
+        if (
+            not 0 <= number < permitted.get(start, 0)
+            or bounds
+            and not bounds[0] <= start < bounds[1]
+        ):
             raise ValueError("Invalid selected claim")
         choices[start].add(number)
     result = []
     for rec in records:
         extra = [event for i, event in enumerate(rec.alternatives) if i in choices[rec.start]]
-        result.append(replace(rec, claims=rec.claims + extra))
+        result.append(replace(rec, claims=rec.claims + extra + checked.get(rec.start, [])))
     return result

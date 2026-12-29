@@ -197,6 +197,8 @@ class Page:
         if saved is not None:
             _, _, reviews, _ = provider.checkpoint(request, saved)
             restored = [r.semantic_window for r in reviews.values()]
+        if self.v4 and any(s.version != "5" or s.v4_revision != 2 for s in restored):
+            raise QwenInvalidOutput("Resume with the original Semantic V4 contract")
         self.states = {Window(s.start, s.end): s for s in restored}
         for state in [] if self.pool.durable else self.journal.load():
             w = Window(state.start, state.end)

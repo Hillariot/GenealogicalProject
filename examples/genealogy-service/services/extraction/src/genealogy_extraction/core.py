@@ -181,6 +181,9 @@ class SemanticWindowState(Model):
     v336: bool = False
     v4_revision: Literal[1, 2] = 1
     v4_pause: Literal["context_limit", "window_limit", "unavailable"] | None = None
+    v4_evidence: list[tuple[str, str, str | None, str | None, int, int]] = Field(
+        default_factory=list, max_length=500
+    )
     v4_selection: list[tuple[int, int]] = Field(default_factory=list, max_length=500)
     v4_review: list[tuple[str, int, int]] = Field(default_factory=list, max_length=1000)
     v4_counts: dict[str, int] = Field(default_factory=dict)
@@ -209,6 +212,8 @@ class SemanticWindowState(Model):
             data.pop("schema_errors", None)
         if not self.v336:
             data.pop("v336", None)
+        if not self.v4_evidence:
+            data.pop("v4_evidence", None)
         if self.v4_revision == 1:
             data.pop("v4_revision", None)
         if not self.v4_pause:
@@ -223,7 +228,16 @@ class SemanticWindowState(Model):
 
     @model_validator(mode="after")
     def check_progress(self):
+        if (
+            self.v4_revision == 2
+            and self.version != "5"
+            or self.v4_evidence
+            and self.v4_revision != 2
+        ):
+            raise ValueError("Incompatible evidence revision")
         if self.version == "5":
+            if any(not self.start <= a < b <= self.end for *_, a, b in self.v4_evidence):
+                raise ValueError("Out-of-window model evidence")
             if any(not self.start <= a < b <= self.end for _, a, b in self.v4_review):
                 raise ValueError("Semantic V4 review is outside its source window")
             if any(
