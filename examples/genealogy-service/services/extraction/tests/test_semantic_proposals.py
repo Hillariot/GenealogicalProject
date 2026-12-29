@@ -186,3 +186,28 @@ def test_acceptance_resumes_one_cycle_budget_without_repeating(tmp_path, monkeyp
     assert cold["review"] == 3 and cold["plan_complete"]
     assert replay["calls"] == replay["reserved_calls"] == 0
     assert replay["projection_digest"] == cold["projection_digest"]
+
+
+def test_diagnostics_separate_raw_duplicates_rejections_and_publication(tmp_path):
+    result, calls, db = execute(tmp_path, TEXT, [*ROWS, ROWS[0], ["P01", "P03"], ["P03", "P99"]])
+    assert len(calls) == 2
+    for attempt in (result, execute(tmp_path, TEXT, db=db)[0]):
+        stats = attempt.diagnostics.semantic_stages
+        assert stats["cpu_claims"] == {}
+        assert stats["published"] == {"parent": 2}
+        metrics = stats["model_claims"]
+        assert metrics["inputs"] == 10
+        assert metrics["duplicate"] == 5
+        assert metrics["supported"] == 2
+        assert metrics["rejected"] == 3
+        assert stats["v4"]["parent_reference"] == 2
+        assert stats["v4"]["parent_unsupported"] == 1
+        assert stats["v4"]["parent_review_needed"] == 1
+        assert stats["coverage"]["verified_chars"] == 0
+
+
+def test_no_pair_example_with_only_one_mention(tmp_path):
+    result, calls, _ = execute(tmp_path, "По слухам, Яков Ефимович Туманов — отец.")
+    assert not calls and not result.facts
+    assert result.diagnostics.semantic_stages["v4"]["constraint_insufficient_context"] == 1
+    assert result.diagnostics.semantic_stages["coverage"]["needs_review"]

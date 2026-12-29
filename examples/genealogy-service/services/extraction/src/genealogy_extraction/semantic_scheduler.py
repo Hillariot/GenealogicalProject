@@ -684,11 +684,22 @@ class Page:
                     counts["review"] += len(review.semantic_window.v4_review)
             stages = result.diagnostics.semantic_stages
             stages["v4"] = dict(counts)
+            stages["cpu_claims"] = dict(
+                Counter(
+                    name for rec in self.records for name, *_ in [*rec.claims, *rec.constraints]
+                )
+            )
+            stages["published"] = dict(Counter(f.predicate for f in result.facts))
             stages["model_claims"].update(
                 inputs=counts["considered"],
                 supported=counts["supported"],
                 new=counts["new_evidence"],
-                rejected=counts["considered"] - counts["supported"],
+                rejected=counts["rejected"],
+                duplicate=counts["duplicate"],
+                already_proven=counts["already_proven"],
+                selected=counts["selected"],
+                corrected=counts["repaired"],
+                mismatched=counts["hint_mismatch"],
             )
             stages["document_identity"]["merged"] = len(self.mapping) - len(
                 set(self.mapping.values())

@@ -958,7 +958,9 @@ def extract_unit(page, w):
                 counts["restored"] += 1
                 counts["submitted_chars"] = max(counts["submitted_chars"], rec.end - rec.start)
                 continue
-            if not rec.mentions or len(rec.mentions) > 240:
+            minimum = 1 if kind == "event" else 2
+            if len(rec.mentions) < minimum or len(rec.mentions) > 240:
+                counts[f"{kind}_insufficient_context"] += 1
                 issues.append((kind, rec.start, rec.end))
                 continue
             local = Counter()
@@ -1022,6 +1024,7 @@ def extract_unit(page, w):
                 else:
                     local["corrections"] += 1
                     extra = list(validate_rows(follow.rows, rec, kind, local))
+                    local["duplicate"] += len(before_repair.intersection(extra))
                     rows = list(dict.fromkeys([*rows, *extra]))
 
             proven = {evidence_key(kind, f) for f in rec.claims}
@@ -1053,6 +1056,7 @@ def extract_unit(page, w):
                 local["supported"] += 1
                 if row not in before_repair and row not in proven:
                     repaired += 1
+            local["repaired"] = min(repaired, pending)
             if pending and not repaired:
                 local["no_progress"] += 1
             review = not local["supported"] or bool(local["unsupported"] or pending > repaired)
@@ -1061,6 +1065,10 @@ def extract_unit(page, w):
             if len(selected) < sum(evidence_key(kind, f) is not None for f in rec.alternatives):
                 review = True
             local["specialty_ms"] = int((perf_counter() - launched) * 1000)
+            # Count raw rows once, even when a correction repeats a valid sibling.
+            local["rejected"] = local["considered"] - local["supported"] - local["duplicate"]
+            local["review_needed"] = int(review)
+            local.update({f"{kind}_{name}": value for name, value in local.items()})
             counts.update(local)
             if review:
                 issues.append((kind, rec.start, rec.end))

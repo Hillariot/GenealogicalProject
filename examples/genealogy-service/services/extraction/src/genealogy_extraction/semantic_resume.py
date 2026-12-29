@@ -266,7 +266,9 @@ class Ledger:
                         completed=1,
                         covered=window.end - window.start,
                         analyzed_chars=window.end - window.start,
-                        unconfirmed_claims=grounding["rejected"] + grounding["ambiguous"],
+                        unconfirmed_claims=grounding["rejected"]
+                        + grounding["ambiguous"]
+                        + len(state.v4_review),
                         checked_people=values["candidates"],
                         mentions=len(people),
                         checked_claims=grounding["inputs"],
@@ -344,6 +346,7 @@ class Ledger:
                             "unsupported",
                             "reference",
                             "shape",
+                            "empty_event",
                             "malformed",
                             "conflict",
                             "chronology",

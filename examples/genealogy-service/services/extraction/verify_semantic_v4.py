@@ -312,11 +312,22 @@ def one(request, settings, ledger, wire, annotation):
         if d.total_completion_tokens is not None
         else None,
         model_claims=stats.get("model_claims", {}),
+        cpu_claims=stats.get("cpu_claims", {}),
         published=dict(Counter(f.predicate for f in result.facts)),
         graph_edges=dict(Counter(edge.relationship.kind for edge in graph.projection())),
         identity=stats.get("document_identity", {}),
         projection_digest=sha(
-            json.dumps(sorted((s.entity_id, s.start, s.end) for s in result.spans))
+            json.dumps(
+                {
+                    "spans": sorted((s.entity_id, s.start, s.end) for s in result.spans),
+                    "mentions": {m.id: m.model_dump(mode="json") for m in result.mentions},
+                    "facts": {f.id: f.model_dump(mode="json") for f in result.facts},
+                    "edges": sorted(
+                        (e.relationship.kind, e.source, e.target) for e in graph.projection()
+                    ),
+                },
+                sort_keys=True,
+            )
         ),
         phases=stats.get("v4", {}),
         nodes={k: v for k, v in stats.items() if k.startswith("endpoint_")},
