@@ -442,9 +442,10 @@ def window_grounding(request, state, check_cancelled, lexicon=None, *, v4_layout
                 state.v4_evidence,
                 (state.start, state.end),
             ),
-            state.start,
+            state.source_start,
             state.end,
             ids,
+            owner=state.start,
         )
         return ground, proofs, [], len(proofs)
     if recover:

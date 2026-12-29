@@ -138,3 +138,31 @@ def test_persisted_false_quote_is_rejected(tmp_path):
     store.update(store.key, corrupt)
     with pytest.raises(ValueError):
         execute(tmp_path, TEXT, db=store)
+
+
+def test_long_record_keeps_context_and_reads_later_proposals(tmp_path):
+    cfg = config(tmp_path / "long", 1, window_max_chars=128)
+    text = (
+        "Василий Никитич Ломов и Дарья Матвеевна Ломова вступили в брак 25 мая 1911 года. "
+        "Их общий сын Аркадий Васильевич Ломов родился 13 ноября 1913 года. "
+        + "В той же книге есть дополнение. " * 8
+        + TEXT
+    )
+    prompts = []
+
+    def respond(host, body):
+        prompts.append(body["messages"][0]["content"])
+        return completion(dict(rows=[["P05", "P04"], ["P06", "P04"]]))
+
+    worker = runtime(cfg, respond, review=0)
+    worker.client.settings = worker.client.settings.model_copy(update={"semantic_version": "4.0"})
+    worker.semantic_store = Memory(cfg)
+    result = worker.extract(sample(text))
+    assert len(prompts) == 1 and "Ломов" not in prompts[0] and "Туманов" in prompts[0]
+    assert len(result.reviews) > 2
+    assert sum(f.predicate == "parent" for f in result.facts) == 4
+    assert all(f.source_refs[0].quote in text for f in result.facts)
+    assert len(rebuild(result.request, [r.semantic_window for r in result.reviews])[1]) == len(
+        result.facts
+    )
+    assert worker.extract(sample(text)).facts == result.facts and len(prompts) == 1

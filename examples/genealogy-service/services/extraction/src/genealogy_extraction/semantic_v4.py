@@ -790,7 +790,7 @@ def grounded_events(source, records, ids, counts, bounds=None):
         yield proof
 
 
-def project(ground, source, records, low, high, ids):
+def project(ground, source, records, low, high, ids, *, owner=None):
     from genealogy_extraction.semantic_grounding import Occurrence
 
     counts = Counter()
@@ -817,6 +817,8 @@ def project(ground, source, records, low, high, ids):
             ground.observed.add(code)
     accepted = {}
     for proof in grounded_events(source, records, ids, counts, (low, high)):
+        if owner is not None and proof.end <= owner:
+            continue
         if proof.subject not in ground.anchors or (
             proof.related and proof.related not in ground.anchors
         ):
@@ -844,20 +846,46 @@ def schedule_records(page):
 
     limit = page.pool.config.window_max_chars or 3000
     for rec in page.records:
-        if len(page.text[rec.start : rec.end].rstrip()) <= limit and len(rec.mentions) <= 240:
+        if rec.end - rec.start <= limit and len(rec.mentions) <= 240:
             yield Window(rec.start, rec.end)
             continue
+        ends = [b for _, b in sentences(page.text, rec.start, rec.end)]
         cursor = rec.start
-        for a, b in sentences(page.text, rec.start, rec.end):
-            if b - cursor > limit and a > cursor:
-                yield Window(cursor, a)
-                cursor = a
-            if b - cursor > limit:
-                while b - cursor > limit:
-                    yield Window(cursor, cursor + limit)
-                    cursor += limit
-        if cursor < rec.end:
-            yield Window(cursor, rec.end)
+        while cursor < rec.end:
+            stop = min(rec.end, cursor + limit)
+            refs = [m for m in rec.mentions if cursor <= m.start < stop]
+            if len(refs) > 240:
+                stop = refs[240].start
+            if stop < rec.end:
+                stop = max((b for b in ends if cursor < b <= stop), default=stop)
+                inside = next((m for m in refs if cursor < m.start < stop < m.end), None)
+                if inside:
+                    stop = inside.start
+            yield Window(cursor, stop)
+            cursor = stop
+
+
+def scoped_record(source, record, window):
+    """Use only the current slice for generation. Keep document-global P addresses."""
+    from genealogy_extraction.semantic_family import family_evidence
+    from genealogy_extraction.semantic_proposals import gaps
+
+    start, end = window.start, window.end
+    if (start, end) == (record.start, record.end):
+        return record
+    local = Record(start, end, line_count=max(1, len(source[start:end].splitlines())))
+    local.mentions = [m for m in record.mentions if start <= m.start < m.end <= end]
+    local.dates = [d for d in record.dates if start <= d[0] < d[1] <= end]
+    parse_record(source, local)
+    family_evidence(source, local)
+    gaps(local, source)
+    verify_alternatives(source, local)
+    # A truncated clause must never become an independent source of truth.
+    local.claims = [f for f in record.claims if start <= f[-2] < f[-1] <= end]
+    local.constraints = [f for f in record.constraints if start <= f[-2] < f[-1] <= end]
+    local.alternatives = [f for f in record.alternatives if start <= f[-2] < f[-1] <= end]
+    local.issues.intersection_update(record.issues)
+    return local
 
 
 def extract_unit(page, w):
@@ -877,14 +905,26 @@ def extract_unit(page, w):
     selections = []
     evidence = []
     technical = None
-    for rec in records:
-        for m in rec.mentions:
-            if w.start <= m.start < m.end <= w.end:
+    from genealogy_extraction.semantic import MAX_SOURCE_CHARS
+
+    context = w.start
+    for original in records:
+        rec = scoped_record(page.text, original, w)
+        # Bind a composite CPU proof to the window containing its end exactly
+        # once, even if its parent anchors precede the generation window.
+        context = min([w.start, *(lo for *_, lo, hi in original.claims if w.start < hi <= w.end)])
+        if (
+            w.end - context > MAX_SOURCE_CHARS
+            or sum(context <= m.start < w.end for m in original.mentions) > 250
+        ):
+            context = w.start
+            issues.append(("boundary", w.start, w.end))
+        if any(m.start < w.end < m.end for m in original.mentions):
+            issues.append(("boundary", w.start, w.end))
+        for m in original.mentions:
+            if context <= m.start < m.end <= w.end:
                 code = page.mapping[m.ref]
                 people.setdefault(code, [code, m.name, None, None])
-        if rec.start < w.start or rec.end > w.end:
-            issues.append(("boundary", w.start, w.end))
-            continue
         for kind in sorted(rec.issues):
             key = f"v4/{rec.start}/{rec.end}/{kind}"
             saved = page.completed_tasks.get(key)
@@ -928,7 +968,7 @@ def extract_unit(page, w):
             counts["submitted_chars"] = max(counts["submitted_chars"], rec.end - rec.start)
             errors = ["rows: invalid_json"] if local["malformed"] else []
             rows = list(validate_rows(reply.rows, rec, kind, local, errors))
-            original = set(rows)
+            before_repair = set(rows)
             pending = len(errors)
             # At most one syntax/reference correction. Valid siblings survive.
             if errors:
@@ -977,7 +1017,9 @@ def extract_unit(page, w):
                     i for i, f in enumerate(rec.alternatives) if evidence_key(kind, f) == row
                 ]
                 if len(supported) == 1:
-                    selected.append((rec.start, supported[0]))
+                    selected.append(
+                        (rec.start, original.alternatives.index(rec.alternatives[supported[0]]))
+                    )
                     local["selected"] += 1
                 elif row in proven:
                     local["already_proven"] += 1
@@ -988,7 +1030,7 @@ def extract_unit(page, w):
                     local["unsupported"] += 1
                     continue
                 local["supported"] += 1
-                if row not in original and row not in proven:
+                if row not in before_repair and row not in proven:
                     repaired += 1
             if pending and not repaired:
                 local["no_progress"] += 1
@@ -1021,7 +1063,7 @@ def extract_unit(page, w):
             apply_choices(page.records, selections, page.text, evidence, (w.start, w.end)),
             page.mapping,
             counts,
-            (w.start, w.end),
+            (context, w.end),
         )
     )
     if any(counts[key] for key in ("parent_conflict", "date_conflict", "chronology", "conflict")):
@@ -1040,7 +1082,7 @@ def extract_unit(page, w):
         v4_revision=2,
         start=w.start,
         end=w.end,
-        source_start=w.start,
+        source_start=context,
         phase="extracted",
         candidates=dict(people=list(people.values()), parents=[], marriages=[], surname_changes=[]),
         v4_pause=technical,
@@ -1105,15 +1147,14 @@ def apply_choices(records, selections, source=None, evidence=(), bounds=None):
 
     checked = reconstruct(source, records, evidence, bounds)
     choices = defaultdict(set)
-    permitted = {r.start: len(r.alternatives) for r in records}
     for start, number in selections:
-        if (
-            not 0 <= number < permitted.get(start, 0)
-            or bounds
-            and not bounds[0] <= start < bounds[1]
-        ):
+        record = next((r for r in records if r.start <= start < r.end), None)
+        if record is None or not 0 <= number < len(record.alternatives):
             raise ValueError("Invalid selected claim")
-        choices[start].add(number)
+        lo, hi = record.alternatives[number][-2:]
+        if bounds and (start != bounds[0] or not bounds[0] <= lo < hi <= bounds[1]):
+            raise ValueError("Out-of-window alternative")
+        choices[record.start].add(number)
     result = []
     for rec in records:
         extra = [event for i, event in enumerate(rec.alternatives) if i in choices[rec.start]]
