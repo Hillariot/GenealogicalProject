@@ -18,7 +18,12 @@ class Clause:
 def clauses(text, rec):
     from genealogy_extraction.semantic_v4 import folded
 
-    for start, end in grammar.sentences(text, rec.start, rec.end):
+    spans = grammar.sentences(text, rec.start, rec.end)
+    if rec.revision >= 3:
+        from genealogy_extraction.semantic_frames import clause_ranges
+
+        spans = clause_ranges(text, spans)
+    for start, end in spans:
         people = [m for m in rec.mentions if start <= m.start < m.end <= end]
         dates = [d for d in rec.dates if start <= d[0] < d[1] <= end]
         tags = [(m.start, m.end, f"@{i}@") for i, m in enumerate(people)]

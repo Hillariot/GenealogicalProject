@@ -53,7 +53,7 @@ def verify_saved_projection(page, output):
     state = output[0].semantic_window
     if not getattr(page, "v4", False) or state is None:
         return
-    if state.version != "5" or state.v4_revision != 2:
+    if state.version != "5" or state.v4_revision != page.v4_revision:
         raise ValueError("Incompatible Semantic V4 checkpoint")
     ground, proofs, unresolved, _ = window_grounding(
         page.request,
@@ -159,6 +159,10 @@ class Ledger:
                     continue
                 state = SemanticWindowState.model_validate(body["state"])
                 w = Window(state.start, state.end)
+                if getattr(page, "v4", False) and (
+                    state.version != "5" or state.v4_revision != page.v4_revision
+                ):
+                    raise ValueError("Incompatible Semantic V4 checkpoint")
                 if w not in self.plan or w in seen:
                     raise ValueError("Invalid unit")
                 seen.add(w)

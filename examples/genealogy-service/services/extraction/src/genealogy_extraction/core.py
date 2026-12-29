@@ -179,7 +179,7 @@ class SemanticWindowState(Model):
     phase: Literal["extracted", "grounded", "review_pending", "completed"]
     candidates: dict[str, JsonValue]
     v336: bool = False
-    v4_revision: Literal[1, 2] = 1
+    v4_revision: Literal[1, 2, 3] = 1
     v4_pause: Literal["context_limit", "window_limit", "unavailable"] | None = None
     v4_evidence: list[tuple[str, str, str | None, str | None, int, int]] = Field(
         default_factory=list, max_length=500
@@ -229,10 +229,10 @@ class SemanticWindowState(Model):
     @model_validator(mode="after")
     def check_progress(self):
         if (
-            self.v4_revision == 2
+            self.v4_revision >= 2
             and self.version != "5"
             or self.v4_evidence
-            and self.v4_revision != 2
+            and self.v4_revision < 2
         ):
             raise ValueError("Incompatible evidence revision")
         if self.version == "5":

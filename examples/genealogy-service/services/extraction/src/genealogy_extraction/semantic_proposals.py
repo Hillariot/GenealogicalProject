@@ -49,8 +49,17 @@ def omitted_slots(source, rec, kind, claims):
     """Count gaps in a source enumeration without creating any proof from it."""
     if kind == "constraint":
         return 0
-    missing = 0
+    from genealogy_extraction.semantic_v4 import evidence_key
+
     addresses = {claim[:4] for claim in claims}
+    missing = sum(
+        evidence_key(kind, claim) is not None and claim[:4] not in addresses
+        and not (
+            claim[0] == "spouse"
+            and any(k == "marriage_date" and (a, b) == claim[1:3] for k, a, b, _ in addresses)
+        )
+        for claim in rec.proposals
+    )
     for c in clauses(source, rec):
         refs = [m.ref for m in c.people]
         if kind == "parent" and PARENTS_OF.fullmatch(c.body):
@@ -66,13 +75,23 @@ def omitted_slots(source, rec, kind, claims):
 
 def prove(source, rec, kind, row):
     """Return one uniquely located, independently checked source proposition."""
-    from genealogy_extraction.semantic_v4 import NEG
+    from genealogy_extraction.semantic_v4 import NEG, evidence_key
 
     if kind == "constraint":
         return None
     refs = set(row[1:2] if kind == "event" else row[:2])
     if not refs <= {m.ref for m in rec.mentions}:
         return None
+    # These are generated from the source layout, never from cached model output.
+    for claim in rec.proposals:
+        if evidence_key(kind, claim) == row:
+            return claim
+        if (
+            kind == "event" and row[0] in {"birth_place", "death_place"}
+            and claim[:2] == row[:2] and grammar.supported_place(claim[3], row[2])
+        ):
+            # Always materialize the spelling actually printed in the source.
+            return claim
     previous = None
     for c in clauses(source, rec):
         if (

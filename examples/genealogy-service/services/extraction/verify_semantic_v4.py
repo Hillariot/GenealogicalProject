@@ -130,7 +130,16 @@ def evaluate(result, gold):
             fn=sum((exact_sources - evidence).values()),
         )
     # Compare independently labelled per-occurrence spans, including negative assertions.
-    records = analyze(result.request.text)
+    revisions = {
+        review.semantic_window.v4_revision
+        for review in result.reviews
+        if review.semantic_window and review.semantic_window.version == "5"
+    }
+    if len(revisions) > 1:
+        raise ValueError("Mixed Semantic V4 revisions")
+    records = (
+        analyze(result.request.text, revisions.pop()) if revisions else analyze(result.request.text)
+    )
     projected = {}
     groupings = identity_plan(result.request.text, records)
     for review in result.reviews:

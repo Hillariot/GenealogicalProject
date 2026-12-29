@@ -18,6 +18,7 @@ from genealogy_extraction.semantic_grounding import (
 )
 
 CONTRACT = "semantic-v4.0/2"
+LAYOUT_REVISION = 3
 WORD = r"[А-ЯЁІѢ][а-яёіѣъ-]+"
 NAME = re.compile(
     rf"(?<!\w)(?:[А-ЯЁ]\.\s*(?:[А-ЯЁ]\.\s*)?{WORD}|{WORD}(?:[ \t]+{WORD}){{1,3}})(?!\w)"
@@ -80,7 +81,8 @@ class Record:
     issues: set = field(default_factory=set)
     constraints: list = field(default_factory=list)
     bindings: dict = field(default_factory=dict)
-    revision: int = 2
+    revision: int = LAYOUT_REVISION
+    proposals: list = field(default_factory=list)
     lists: list = field(default_factory=list)
 
 
@@ -104,10 +106,20 @@ def prompt(source, record, kind):
         "constraint": ["different", first, second, "L1"],
     }[kind]
     schema = json.dumps({"rows": [example]}, separators=(",", ":"))
+    hints = ""
+    if record.revision >= 3:
+        # Keep the existing wire format. Give actual permitted role names and
+        # source addresses, without supplying any proposed answer or raw reply.
+        hints = {
+            "parent": "Родитель всегда первый. В списке детей учитывай обоих названных родителей.",
+            "event": "Сопоставляй краткое имя с полным в этой записи. Не путай дату выписки с событием.",
+            "marriage": "Учитывай венчание. Не подставляй даты рождения и выдачи справок.",
+            "constraint": "Отсутствие даты не отрицает родство. Для no_parent родитель первый.",
+        }[kind] + " "
     return (
         f"{CONTRACT} {kind}. Извлеки только прямо указанные сведения. Учитывай отрицания и смену семьи. "
         f"Порядок полей: {SPECIALTIES[kind]}, строка. Пример формата {schema}. "
-        "Используй только метки из списка: "
+        f"{hints}Используй только метки из списка: "
         + ", ".join(refs)
         + ". Не меняй цифры и не включай скобки в ID. "
         'Даты YYYY-MM-DD либо с исходной точностью. Если доказательств нет, верни {"rows":[]}.'
@@ -140,6 +152,15 @@ def validate_rows(rows, record, kind, counts, errors=None):
         ):
             counts["hint_mismatch"] += 1
         values = row[:width]
+        if record.revision >= 3:
+            # Echoing a literal [Pnn] tag is unambiguous. Never guess a
+            # different index, renumber IDs, or turn a bare number into a ref.
+            slots = {"parent": (0, 1), "marriage": (0, 1), "event": (1,), "constraint": (1, 2)}
+            for slot in slots[kind]:
+                ref = values[slot]
+                if isinstance(ref, str) and re.fullmatch(r"\[P\d+\]", ref) and ref[1:-1] in allowed:
+                    values[slot] = ref[1:-1]
+                    counts["unwrapped_ref"] += 1
         refs = (
             values[:2]
             if kind in {"parent", "marriage"}
@@ -188,12 +209,18 @@ def validate_rows(rows, record, kind, counts, errors=None):
         yield key
 
 
-def candidates(source, start, end, revision=2):
+def candidates(source, start, end, revision=LAYOUT_REVISION):
     for match in NAME.finditer(source, start, end):
         a, b = match.span()
         words = match[0].split()
         while words and (
             folded(words[0]) in ROLE_WORDS
+            or revision >= 3
+            and (
+                folded(words[0]) in ROLE_PREFIXES
+                or NEG.fullmatch(folded(words[0]))
+                or UNCERTAINTY.fullmatch(words[0])
+            )
             or revision >= 2
             and folded(words[0])
             in {
@@ -219,6 +246,11 @@ def candidates(source, start, end, revision=2):
             continue
         a = match.start() + match[0].find(words[0])
         value = source[a:b]
+        if revision >= 3 and len(words) == 2 and re.search(
+            r"\b(?:сел[ае]|деревн[еи]|город[ае]|пос[её]лк[ае]|станиц[ые])\s+$",
+            source[max(start, a - 22) : a], re.I,
+        ):
+            continue
         if re.search(
             r"\b(?:город|село|деревня|область|район|г\.|с\.)\s+$",
             source[max(start, a - 20) : a],
@@ -236,6 +268,12 @@ def candidates(source, start, end, revision=2):
             )
         ):
             continue
+        if (
+            revision >= 3 and len(words) == 2
+            and re.search(r"из\s+$", source[max(start, a - 5) : a], re.I)
+            and re.fullmatch(r"[а-я-]+(?:ой|ей|ого|его) [а-я-]+(?:и|а|я)", folded(value))
+        ):
+            continue
         if any(
             folded(word) in {"область", "район", "россия", "книга", "архив", "губерния", "округ"}
             for word in words
@@ -247,6 +285,10 @@ def candidates(source, start, end, revision=2):
 
 
 ROLE_WORDS = set(ROLE.pattern[4:-2].split("|"))
+ROLE_PREFIXES = {
+    "соседка", "этот", "эта", "карточка", "свидетельница", "отцом", "матерью",
+    "родителем", "родителями", "сыном", "дочерью", "ребенком", "супругом", "супругой",
+}
 
 
 def segments(text, start, end):
@@ -262,7 +304,7 @@ def segments(text, start, end):
             yield cursor, b
 
 
-def analyze(source, revision=2):
+def analyze(source, revision=LAYOUT_REVISION):
     records = []
     counter = 0
     for part in BREAK.finditer(source):
@@ -287,6 +329,10 @@ def analyze(source, revision=2):
             family_evidence(source, rec)
             gaps(rec, source)
         verify_alternatives(source, rec)
+        if revision >= 3:
+            from genealogy_extraction.semantic_frames import enrich
+
+            enrich(source, rec)
     return records
 
 
@@ -364,7 +410,9 @@ def parse_record(source, rec):
             couple = None
             listing = False
             continue
-        if re.search("развод|развел|расторг", body):
+        if re.search("развод|развел|расторг", body) and not (
+            rec.revision >= 3 and re.match(r"после (?:развода|расторжения)\b", body)
+        ):
             rec.issues.add("marriage")
             if len(people) == 2:
                 pair = people
@@ -905,7 +953,9 @@ def scoped_record(source, record, window):
     start, end = window.start, window.end
     if (start, end) == (record.start, record.end):
         return record
-    local = Record(start, end, line_count=max(1, len(source[start:end].splitlines())))
+    local = Record(
+        start, end, line_count=max(1, len(source[start:end].splitlines())), revision=record.revision
+    )
     local.mentions = [m for m in record.mentions if start <= m.start < m.end <= end]
     local.dates = [d for d in record.dates if start <= d[0] < d[1] <= end]
     parse_record(source, local)
@@ -916,6 +966,10 @@ def scoped_record(source, record, window):
     local.claims = [f for f in record.claims if start <= f[-2] < f[-1] <= end]
     local.constraints = [f for f in record.constraints if start <= f[-2] < f[-1] <= end]
     local.alternatives = [f for f in record.alternatives if start <= f[-2] < f[-1] <= end]
+    local.proposals = [f for f in record.proposals if start <= f[-2] < f[-1] <= end]
+    for kind in SPECIALTIES:
+        if any(evidence_key(kind, f) is not None for f in local.proposals):
+            local.issues.add(kind)
     local.issues.intersection_update(record.issues)
     return local
 
@@ -1061,6 +1115,9 @@ def extract_unit(page, w):
                 elif (claim := prove(page.text, original, kind, row)) and (
                     rec.start <= claim[-2] < claim[-1] <= rec.end
                 ):
+                    if claim in added:
+                        local["duplicate"] += 1
+                        continue
                     added.append(claim)
                     local["new_evidence"] += 1
                 else:
@@ -1124,7 +1181,7 @@ def extract_unit(page, w):
         selections = selections[:500]
     return SemanticWindowState(
         version="5",
-        v4_revision=2,
+        v4_revision=page.v4_revision,
         start=w.start,
         end=w.end,
         source_start=context,

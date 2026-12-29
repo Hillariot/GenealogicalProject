@@ -134,6 +134,15 @@ class Journal:
             previous = digest.copy()
             previous.update(revision.encode())
             self.compatible_keys.append("progress:" + previous.hexdigest())
+        # Only the two exact 4cfdff0 layouts (LF/CRLF) can resume revision 2.
+        self.v4_previous = []
+        for implementation in (
+            "dc9334139c0dda58bd2503a70a3920ac427daff8d00ccd4a80d9a17b89897b99",
+            "847175da2137ced6796f849729302cb7b175764ff327e2186bf7061da86a2689",
+        ):
+            previous = digest.copy()
+            previous.update(implementation.encode())
+            self.v4_previous.append("progress:" + previous.hexdigest())
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -180,16 +189,16 @@ class Page:
         if self.v4:
             from genealogy_extraction.semantic_v4 import (
                 CONTRACT,
+                LAYOUT_REVISION,
                 analyze,
                 identity_plan,
                 schedule_records,
             )
 
-            began = perf_counter()
-            self.records = analyze(self.text)
-            self.mapping = identity_plan(self.text, self.records)
-            self.layout_elapsed = perf_counter() - began
-            self.journal.compatible_keys = []
+            self.journal.compatible_keys = [
+                "progress:" + sha256((key + CONTRACT).encode()).hexdigest()
+                for key in self.journal.v4_previous
+            ]
             self.journal.key = (
                 "progress:" + sha256((self.journal.key + CONTRACT).encode()).hexdigest()
             )
@@ -197,7 +206,7 @@ class Page:
         if saved is not None:
             _, _, reviews, _ = provider.checkpoint(request, saved)
             restored = [r.semantic_window for r in reviews.values()]
-        if self.v4 and any(s.version != "5" or s.v4_revision != 2 for s in restored):
+        if self.v4 and any(s.version != "5" or s.v4_revision < 2 for s in restored):
             raise QwenInvalidOutput("Resume with the original Semantic V4 contract")
         self.states = {Window(s.start, s.end): s for s in restored}
         for state in [] if self.pool.durable else self.journal.load():
@@ -210,6 +219,19 @@ class Page:
             if self.pool.durable
             else (None, [])
         )
+        if self.v4:
+            revision = LAYOUT_REVISION
+            if getattr(self.pool.durable, "key", None) in self.journal.compatible_keys:
+                revision = 2
+            elif restored and not self.pool.durable:
+                revision = restored[0].v4_revision
+            if any(s.v4_revision != revision for s in self.states.values()):
+                raise QwenInvalidOutput("Mixed Semantic V4 revisions")
+            self.v4_revision = revision
+            began = perf_counter()
+            self.records = analyze(self.text, revision)
+            self.mapping = identity_plan(self.text, self.records)
+            self.layout_elapsed = perf_counter() - began
         holes = missing_windows(self.text, [(w.start, w.end) for w in self.states])
         self.todo = (
             deque()
@@ -701,6 +723,17 @@ class Page:
                 corrected=counts["repaired"],
                 mismatched=counts["hint_mismatch"],
             )
+            if self.v4_revision >= 3:
+                # The four rejection reasons are disjoint. Hints, missing
+                # assertions and bracket normalization are separate diagnostics.
+                stages["model_claims"].update(
+                    invalid_reference=counts["reference"],
+                    invalid_shape=counts["shape"],
+                    empty_event=counts["empty_event"],
+                    unsupported=counts["unsupported"],
+                    unwrapped_references=counts["unwrapped_ref"],
+                    omitted=counts["omitted"],
+                )
             stages["document_identity"]["merged"] = len(self.mapping) - len(
                 set(self.mapping.values())
             )
