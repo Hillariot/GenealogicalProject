@@ -186,6 +186,24 @@ def evaluate(result, gold):
     )
 
 
+def meets_relation_thresholds(scores):
+    """Check graph edges and their independently anchored mention IDs."""
+    for category, kind in (("parents", "parent"), ("marriages", "spouse")):
+        for value in (scores["graph"].get(category), scores["by_type"].get(kind)):
+            if value is None:
+                return False
+            if value["recall"] is None:
+                if value["fp"]:
+                    return False
+            elif (
+                (value["precision"] or 0) < 0.99
+                or value["recall"] < 0.95
+                or (value["f1"] or 0) < 0.97
+            ):
+                return False
+    return True
+
+
 def transport(mode, answers):
     if mode == "live":
         return None
@@ -301,9 +319,9 @@ def one(request, settings, ledger, wire, annotation):
         occupancy=occupancy,
         reasons=d.reason_counts,
         graph_nodes=len(graph.nodes),
-        verified=stats["coverage"]["verified_chars"],
+        verified=stats.get("coverage", {}).get("verified_chars"),
         covered=d.semantic_covered_chars,
-        review=stats["coverage"].get("needs_review", 0),
+        review=stats.get("coverage", {}).get("needs_review"),
         cycles=ledger.cycle - first_cycle,
         calls=totals["generation_calls"],
         reserved_calls=after["reserved_calls"] - before["reserved_calls"],
@@ -496,19 +514,9 @@ def main():
                     missing = True
                 else:
                     quality &= row["scores"]["bad_quotes"] == 0
-                    for category in ("parents", "marriages"):
-                        value = row["scores"]["graph"].get(category)
-                        if not value:
-                            missing = True
-                            continue
-                        if value["recall"] is not None:
-                            quality &= (
-                                (value["precision"] or 0) >= 0.99
-                                and value["recall"] >= 0.95
-                                and (value["f1"] or 0) >= 0.97
-                            )
-                        else:
-                            quality &= value["fp"] == 0
+                    if not {"parents", "marriages"} <= row["scores"]["graph"].keys():
+                        missing = True
+                    quality &= meets_relation_thresholds(row["scores"])
                     quality &= not any(
                         item[1] not in {"parent", "spouse"}
                         for item in row["scores"]["discrepancies"]

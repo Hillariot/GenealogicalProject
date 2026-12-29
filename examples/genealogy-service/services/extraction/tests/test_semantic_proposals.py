@@ -211,3 +211,16 @@ def test_no_pair_example_with_only_one_mention(tmp_path):
     assert not calls and not result.facts
     assert result.diagnostics.semantic_stages["v4"]["constraint_insufficient_context"] == 1
     assert result.diagnostics.semantic_stages["coverage"]["needs_review"]
+
+
+def test_acceptance_rejects_correct_totals_with_different_anchor(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    from verify_semantic_v4 import meets_relation_thresholds
+
+    ok = dict(precision=1, recall=1, f1=1, fp=0)
+    scores = dict(graph=dict(parents=ok, marriages=ok), by_type=dict(parent=ok, spouse=ok))
+    assert meets_relation_thresholds(scores)
+    scores["by_type"]["parent"] = dict(precision=0.5, recall=0.5, f1=0.5, fp=1)
+    assert not meets_relation_thresholds(scores)
