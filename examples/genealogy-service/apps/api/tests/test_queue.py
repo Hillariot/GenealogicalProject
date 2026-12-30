@@ -1517,3 +1517,76 @@ def test_semantic_stall_guard_and_uncommitted_save(q):
     state = q.client.get(f"/api/v1/jobs/{job['id']}").json()
     assert state["attempt_count"] == 1
     assert state["attempts"][0]["failure_code"] == "SEMANTIC_EXHAUSTED"
+
+
+def test_semantic_42_progress_inside_window(q, monkeypatch, tmp_path):
+    """A packet can be the only durable progress in one queue delivery."""
+    import json
+    from time import monotonic
+
+    import httpx
+    from genealogy_api import pipeline
+    from genealogy_api.semantic_store import SemanticStore
+    from genealogy_extraction.core import ExtractionRequest
+    from genealogy_extraction.qwen import QwenClient, QwenSettings, SemanticPool
+
+    doc, job = create(q)
+    pool = SemanticPool(
+        database=tmp_path / "unused",
+        endpoints=[dict(url="http://local.invalid")],
+        max_calls=1,
+        max_stalled_cycles=1,
+    )
+    settings = q.settings.model_copy(
+        update={
+            "qwen": QwenSettings(semantic_pool=pool, semantic_version="4.2"),
+            "nlp_extraction_mode": "semantic",
+            "processing_timeout_seconds": 10,
+        }
+    )
+    q.app.state.settings = q.service.settings = settings
+    calls = []
+
+    def handle(req):
+        if req.url.path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "mock"})
+        if req.url.path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1]})
+        assert req.url.path == "/v1/chat/completions"
+        body = json.loads(req.content)
+        calls.append(body["messages"][0]["content"])
+        vote = {"uncertain" if len(calls) == 1 else "confirmed": ["F1"]}
+        return httpx.Response(
+            200,
+            json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(vote)}}]},
+        )
+
+    monkeypatch.setattr(
+        pipeline,
+        "qwen_client",
+        lambda _: QwenClient(settings.qwen, transport=httpx.MockTransport(handle)),
+    )
+    results = []
+
+    async def handler(ctx):
+        req = ExtractionRequest(
+            source_id="source",
+            document_id=doc["id"],
+            page_id=ctx.page_ids[0],
+            input_version_id="v1",
+            document_type="other",
+            text="Виктор Ильич Мишин родился 12 марта 1877 года.",
+        )
+        store = SemanticStore(ctx, pool, monotonic() + 10)
+        results.append(
+            await pipeline.bounded_extract_page(req, None, settings, semantic_store=store)
+        )
+        return HandlerResult(completed=True, stage="extraction")
+
+    for status in ("queued", "completed"):
+        assert run(run_delivery(deliveries(q)[0], q.service, handler))
+        state = q.client.get(f"/api/v1/jobs/{job['id']}").json()
+        assert state["status"] == status and state["attempt_count"] == 1
+        assert not state["semantic_progress"].get("stalls")
+    assert len(calls) == 2 and calls[0] != calls[1]
+    assert len(results) == 1 and len(results[0].facts) == 1

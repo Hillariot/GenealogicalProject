@@ -278,6 +278,11 @@ class SemanticStore:
         async def persist(session, data, now):
             identity = (self.context.job_id, self.key, key)
             if await session.get(SemanticUnit, identity) is None:
+                # A new durable packet advances even an unfinished large window.
+                # A replay or a failed transport must never reset the stall guard.
+                if key.startswith("v42/"):
+                    data.pop("baseline", None)
+                    data["stalls"] = 0
                 session.add(
                     SemanticUnit(
                         job_id=identity[0],

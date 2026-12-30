@@ -176,6 +176,17 @@ class Journal:
             previous = digest.copy()
             previous.update(implementation.encode())
             self.pair_previous.append("progress:" + previous.hexdigest())
+        # f144d485 (LF / CRLF). The request, prompts, vote and layout schemas
+        # remain unchanged. Keep the ledger namespace of an in-flight job.
+        self.resume_previous = []
+        for implementation in (
+            "e08083c571db6b876b0581433f0c5d203f3a08e6c16bf91080323e83f22bf04d",
+            "e0be35d86f021963e1fa9efe61113535cfa694830c5d86f8f7dec28c8d11b396",
+        ):
+            previous = digest.copy()
+            previous.update(implementation.encode())
+            self.resume_previous.append("progress:" + previous.hexdigest())
+        self.compatible_keys.extend(self.resume_previous)
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -268,6 +279,15 @@ class Page:
             for key, layout in ((legacy, 3), (batch, 6), (current, 7)):
                 if key != self.journal.key:
                     prior_layouts[key] = layout
+            for key in self.journal.resume_previous:
+                for suffix, layout in (
+                    (CONTRACT, 3),
+                    ("semantic-v4.1/3", 6),
+                    ("semantic-v4.2/1", 7),
+                ):
+                    prior_layouts["progress:" + sha256((key + suffix).encode()).hexdigest()] = (
+                        layout
+                    )
             self.journal.compatible_keys = list(prior_layouts)
         restored = []
         if saved is not None:
@@ -295,7 +315,7 @@ class Page:
             self.v4_revision = revision
             self.pool.compact = revision == 7
             if revision == 7:
-                self.pool.queue.fast_failover = True
+                self.pool.queue.fast_failover = not self.pool.durable
             if revision >= 4:
                 self.budget = ReviewBudget(
                     self.pool.settings.review_max_calls, parent=provider.review_budget

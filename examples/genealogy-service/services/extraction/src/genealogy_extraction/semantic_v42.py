@@ -152,10 +152,24 @@ def request(page, rec, w, items, key, *, review, discover, depth):
     fingerprint = sha256(
         json.dumps([prompt, data, budget], sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()
+    # f144d485 could freeze a failed packet as an empty result. Keep its
+    # immutable row, but give a replacement its own idempotent checkpoint.
+    previous = page.completed_tasks.get(key)
+    if previous and not previous["votes"] and previous["packet"] == fingerprint:
+        failures = previous["metrics"]
+        # A legacy primary can change the membership of an already frozen
+        # downstream review. Never reinterpret those votes against a new list.
+        frozen_review = not review and key.split("/p", 1)[0] + "/r0" in page.completed_tasks
+        if (not frozen_review or key + "/resume" in page.completed_tasks) and (
+            failures.get("generation_uncertain")
+            or failures.get("unavailable")
+            or (failures.get("review_limit") and not page.budget.disabled)
+        ):
+            key += "/resume"
     if saved := page.completed_tasks.get(key):
         if saved.get("packet") != fingerprint:
             raise ValueError("Semantic 4.2 changed during replay")
-        votes = saved["votes"]
+        votes = dict(saved["votes"])
         if any(fid not in items or vote not in VOTES for fid, vote in votes.items()):
             raise ValueError("Invalid saved vote")
         return votes, [tuple(row) for row in saved["extras"]], Counter(saved["metrics"], restored=1)
@@ -192,6 +206,8 @@ def request(page, rec, w, items, key, *, review, discover, depth):
     except BudgetExceeded:
         raise  # Yield to the existing durable scheduler, never spend a second page budget here.
     except ReviewLimitReached:
+        if page.pool.durable and not page.budget.disabled:
+            raise BudgetExceeded("Resume review on next delivery") from None
         metrics["review_limit"] += 1
     except QwenGenerationLimit as exc:
         metrics["generation_limit"] += 1
@@ -201,8 +217,12 @@ def request(page, rec, w, items, key, *, review, discover, depth):
     except QwenInvalidOutput:
         metrics["malformed"] += 1
     except GenerationUncertain:
+        if page.pool.durable:
+            raise
         metrics["generation_uncertain"] += 1
     except QwenUnavailable:
+        if page.pool.durable:
+            raise
         metrics["unavailable"] += 1
     metrics["batch_ms"] = round((perf_counter() - started) * 1000)
     votes = decisions(reply, items, metrics)
@@ -337,6 +357,10 @@ def extract_batch(page, w):
             follow.update(answers)
     except BudgetExceeded:
         return "window_limit"
+    except QwenUnavailable:
+        # A failed transmission is not a decision. Leave this packet absent.
+        # Admission pins a lost generation until its original slot is idle.
+        return "unavailable"
 
     final = {}
     for fid in items:

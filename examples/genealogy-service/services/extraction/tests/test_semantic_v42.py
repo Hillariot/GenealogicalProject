@@ -22,11 +22,12 @@ OTHER = "Олег Васильевич Мартынов"
 FAMILY = f"{DAD} и {MOM} поженились. Их дети: {KID} и {OTHER}."
 
 
-def exercise(tmp_path, text, answer, *, n=1, review=10, store=None, **options):
+def exercise(tmp_path, text, answer, *, n=1, review=10, store=None, durable=True, **options):
     pool = config(tmp_path / "db", n, **options)
     worker = runtime(pool, answer, review=review, tokenize=lambda _: 100)
     worker.client.settings = worker.client.settings.model_copy(update={"semantic_version": "4.2"})
-    worker.semantic_store = store or Memory(pool)
+    if durable:
+        worker.semantic_store = store or Memory(pool)
     return worker.extract(sample(text))
 
 
@@ -201,7 +202,7 @@ def test_bad_relations_cannot_be_voted_in(tmp_path, text):
     ],
 )
 def test_technical_failure_keeps_independently_verified_claims(tmp_path, text, expected):
-    result = exercise(tmp_path, text, lambda *_: httpx.Response(503), retries=0)
+    result = exercise(tmp_path, text, lambda *_: httpx.Response(503), retries=0, durable=False)
     assert Counter(f.predicate for f in result.facts) == expected
     assert stats(result)["technical_recovered"] == len(result.facts)
     assert stats(result)["unavailable"] == 1
@@ -214,9 +215,9 @@ def test_unconfirmed_delivery_is_not_resubmitted(tmp_path):
         sent.append(host)
         raise httpx.ReadTimeout("generation")
 
-    result = exercise(tmp_path, BIRTH, timeout, n=2, retries=3)
-    assert len(sent) == 1 and stats(result)["generation_uncertain"] == 1
-    assert len(result.facts) == 1
+    with pytest.raises(ContinueSemantic):
+        exercise(tmp_path, BIRTH, timeout, n=2, retries=3)
+    assert len(sent) == 1
 
 
 def test_two_hosts_work_concurrently(tmp_path):
@@ -297,7 +298,7 @@ def test_precise_date_refines_registration_year(tmp_path):
 
 def test_disputed_lifetime_cannot_be_restored_by_transport_failure(tmp_path):
     text = "Фёдор Никитич Сомов родился 1 июля 1900 года и умер 2 сентября 1899 года."
-    result = exercise(tmp_path, text, lambda *_: httpx.Response(503), retries=0)
+    result = exercise(tmp_path, text, lambda *_: httpx.Response(503), retries=0, durable=False)
     assert not result.facts and not stats(result).get("technical_recovered")
 
 
@@ -368,7 +369,7 @@ def test_deployment_rolls_back_without_restoring_over_live_data(monkeypatch, fai
 
 def test_collective_parent_binding_only_to_named_children(tmp_path):
     text = f"{KID} родилась 2 мая 1911 года, {OTHER} родился 6 марта 1915 года. Родители обоих детей — {DAD} и {MOM}."
-    result = exercise(tmp_path, text, lambda *_: httpx.Response(503), retries=0)
+    result = exercise(tmp_path, text, lambda *_: httpx.Response(503), retries=0, durable=False)
     assert sum(f.predicate == "parent" for f in result.facts) == 4
     assert not any(f.predicate == "spouse" for f in result.facts)
 
@@ -431,3 +432,141 @@ def test_acceptance_rejects_simulation_slow_run_or_failed_reviewer(monkeypatch):
     assert assess([row], False, True)["thresholds_met"] is None
     assert assess([row], True, True)["thresholds_met"] is True
     assert assess([dict(row, seconds=121)], True, True)["thresholds_met"] is False
+
+
+def test_lost_review_waits_for_idle_and_restores_primary(tmp_path):
+    text = "Антон Миронович Белов родился 6 марта 1884 года."
+    pool = config(tmp_path / "loss", 2, retries=0, cooldown_seconds=0.01)
+    calls = []
+    probes = iter([True, False])
+
+    def generate(host, body):
+        calls.append((host, packet(body)["candidates"]))
+        if len(calls) == 1:
+            return completion({"uncertain": ["F1"]})
+        if len(calls) == 2:
+            raise httpx.ReadTimeout("lost review")
+        return accept(host, body)
+
+    def delivery():
+        worker = runtime(pool, generate, slots=lambda: next(probes), tokenize=lambda _: 100)
+        worker.client.settings = worker.client.settings.model_copy(
+            update={"semantic_version": "4.2"}
+        )
+        worker.semantic_store = Memory(pool)
+        return worker.extract(sample(text))
+
+    for _ in range(2):
+        with pytest.raises(ContinueSemantic):
+            delivery()
+        assert len(calls) == 2
+    result = delivery()
+    assert len(calls) == 3 and stats(result)["restored"] == 1
+    assert len(result.facts) == 1 and result.reviews[0].status == "completed"
+
+
+def test_review_budget_resumes_without_confirmed_siblings(tmp_path):
+    source = "Валерий Львович Орлов и Тамара Юрьевна Сомова поженились 9 мая 1912 года."
+    calls = []
+
+    def answer(host, body):
+        calls.append(list(packet(body)["candidates"]))
+        if len(calls) == 1:
+            return completion({"uncertain": ["F1", "F2"]})
+        if len(calls) == 2:
+            return completion('{"confirmed":["F1"],"uncertain":[', "length")
+        return accept(host, body)
+
+    with pytest.raises(ContinueSemantic):
+        exercise(tmp_path, source, answer, review=1)
+    result = exercise(tmp_path, source, answer, review=1)
+    assert len(result.facts) == 2
+    assert calls == [["F1", "F2"], ["F1", "F2"], ["F2"]]
+
+
+def test_long_document_resumes_with_exactly_one_vote_per_record(tmp_path):
+    source = "\n\n".join(
+        f"Павел Игоревич {name} родился 14 апреля {year} года. " + "Сведения из анкеты. " * 50
+        for year, name in enumerate(
+            "Ветров Орлов Лебедев Власов Белов Воронов Минин Захаров Петров Комаров "
+            "Громов Карпов Самойлов Чижов Рыбаков Зимин Данилов Павлов Серов Крылов".split(),
+            1840,
+        )
+    )
+    sent = Counter()
+    hosts = set()
+
+    def answer(host, body):
+        sent[packet(body)["text"]] += 1
+        hosts.add(host)
+        return accept(host, body)
+
+    for _ in range(15):
+        try:
+            result = exercise(tmp_path, source, answer, n=2, max_calls=4)
+            break
+        except ContinueSemantic:
+            continue
+    else:
+        pytest.fail("No completion")
+    assert len(hosts) == 2 and len(sent) == len(result.facts) == 20
+    assert set(sent.values()) == {1}
+    assert result.diagnostics.semantic_covered_chars == len(source)
+    assert all(r.status == "completed" for r in result.reviews)
+    assert all(f.source_refs[0].quote in source for f in result.facts)
+
+
+def test_old_failed_review_checkpoint_is_replaced_once(tmp_path, monkeypatch):
+    from genealogy_extraction import compatibility
+
+    class PreviousStore(Memory):
+        def open(self, key, compatible_keys=()):
+            if hasattr(self, "key"):
+                assert self.key in compatible_keys
+                key = self.key
+            return super().open(key)
+
+    db = PreviousStore(config(tmp_path / "db", 1))
+    source = "Юрий Матвеевич Игнатов родился 20 мая 1882 года."
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            compatibility,
+            "runtime_implementation_digest",
+            lambda: "e08083c571db6b876b0581433f0c5d203f3a08e6c16bf91080323e83f22bf04d",
+        )
+        with pytest.raises(ContinueSemantic):
+            run(tmp_path, source, [{"uncertain": ["F1"]}], version="4.2", store=db, max_calls=1)
+
+    calls = []
+    # Materialize the empty review and model the original transport-failure
+    # marker left in its row before the enclosing window could be committed.
+    run(tmp_path, source, [{}], version="4.2", store=db, max_calls=1)
+
+    def interrupted(state):
+        rows = state["rows"]
+        for key in list(rows):
+            if key.endswith("/r0"):
+                rows[key]["metrics"]["generation_uncertain"] = 1
+            elif "specialty" not in rows[key]:
+                del rows[key]
+
+    db.update(db.key, interrupted)
+    result = run(
+        tmp_path, source, [{"confirmed": ["F1"]}], version="4.2", store=db, calls=calls, max_calls=1
+    )
+    assert len(result.facts) == len(calls) == 1
+    db.update(db.key, interrupted)
+    assert run(tmp_path, source, [], version="4.2", store=db, max_calls=1).facts == result.facts
+
+
+@pytest.mark.parametrize("index,revision", [(21, 6), (22, 7), (24, 6), (25, 7)])
+def test_previous_batch_layout(tmp_path, index, revision):
+    class Prior(Memory):
+        def open(self, key, compatible_keys=()):
+            return super().open(compatible_keys[index])
+
+    store = Prior(config(tmp_path / "db", 1))
+    first = exercise(tmp_path, BIRTH, accept, store=store)
+    assert first.reviews[0].semantic_window.v4_revision == revision
+    replay = exercise(tmp_path, BIRTH, lambda *_: pytest.fail("duplicate"), store=store)
+    assert replay.facts == first.facts

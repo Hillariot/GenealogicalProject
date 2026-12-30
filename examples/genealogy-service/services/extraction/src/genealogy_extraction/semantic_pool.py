@@ -252,7 +252,7 @@ class PoolClient:
             try:
                 values = profile.model_dump()
                 values["timeout_seconds"] = min(
-                    min(profile.timeout_seconds, 60) if self.compact else profile.timeout_seconds,
+                    profile.timeout_seconds,
                     max(0.01, self.deadline - (started - self.start)),
                     max(0.01, self.config.unit_seconds - (started - unit_start)),
                 )
