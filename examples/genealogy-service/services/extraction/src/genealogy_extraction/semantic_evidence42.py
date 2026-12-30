@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from genealogy_extraction import semantic_frames as frames
 from genealogy_extraction import semantic_pairs as pairs
+from genealogy_extraction.semantic_corrections42 import ROLE_VALUE, contradicted
 from genealogy_extraction.semantic_family import clauses
 from genealogy_extraction.semantic_grounding import DENIAL, UNCERTAINTY
 from genealogy_extraction.semantic_life import place_anchor
@@ -230,6 +231,12 @@ def valid_scope(source, rec, row):
         return True
     refs = {m.ref: m for m in rec.mentions if s <= m.start < m.end <= e}
     if a not in refs or b and b not in refs:
+        return False
+    if kind == "married_surname" and (not value or ROLE_VALUE.fullmatch(folded(value))):
+        return False
+    if kind in PARENTS and not pairs.agrees_with_roles(rec, row):
+        return False
+    if kind in PARENTS | COUPLE and contradicted(source, rec, row):
         return False
     if kind in DATES and not supported_date(source, rec, s, e, value, kind, a):
         return False
