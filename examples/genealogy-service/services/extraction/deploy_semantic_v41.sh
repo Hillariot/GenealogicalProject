@@ -9,7 +9,8 @@ if [[ ${1:-} != --apply || ! ${2:-} =~ ^[0-9a-f]{40}$ || $# -gt 3 ]]; then
 fi
 REV=$2
 OLD=ecad6859319335cc2b68c6b504c4341b2e146ee7
-PARENT=a0f1ec2dc0299c422763ffb4456165f0a8d59f82
+PARENT=7e11a9d6963407eff1cf18eecffff4d9654e3c69
+INITIAL=a0f1ec2dc0299c422763ffb4456165f0a8d59f82
 ROOT=/srv/genealogical
 REPO=https://github.com/Hillariot/GenealogicalProject.git
 if [[ -n ${3:-} ]]; then
@@ -29,10 +30,11 @@ mkdir -m 700 "$SRC"
     umask 022
     git -C "$SRC" init -q
     git -C "$SRC" remote add origin "$REPO"
-    git -C "$SRC" fetch --no-tags --depth=3 origin "$REV"
+    git -C "$SRC" fetch --no-tags --depth=4 origin "$REV"
     test "$(git -C "$SRC" rev-parse FETCH_HEAD)" = "$REV"
     test "$(git -C "$SRC" rev-list --parents -n1 FETCH_HEAD)" = "$REV $PARENT"
-    test "$(git -C "$SRC" rev-list --parents -n1 "$PARENT")" = "$PARENT $OLD"
+    test "$(git -C "$SRC" rev-list --parents -n1 "$PARENT")" = "$PARENT $INITIAL"
+    test "$(git -C "$SRC" rev-list --parents -n1 "$INITIAL")" = "$INITIAL $OLD"
     git -C "$SRC" diff --quiet "$OLD" "$REV" -- . ':(exclude)examples/genealogy-service/services/extraction/**'
     git -C "$SRC" -c core.autocrlf=false checkout --detach "$REV"
     git -C "$SRC" diff --stat "$OLD" "$REV"
@@ -60,7 +62,7 @@ lock = (root / '.semantic-deploy.lock').open('a')
 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 old_digest = '62d6effe9f6301208acf7bfd48ab8ca1461cdb342c679de55da3332efa1cfc86'
 
-new_digest = '8b869f81008d0ec8e85ac114fd0faa0d92cdb33c7ca11adb358bad5d150d2fb6'
+new_digest = '110f84dc3a7e8657fe2c2df2f5a3ae57ca769259eaf49ecf33fc876c7c6d73c4'
 
 def require(ok, why):
     if not ok:
@@ -297,7 +299,7 @@ with tempfile.TemporaryDirectory() as td:
     result=deliver()
     if [f.predicate for f in result.facts]!=['birth_date'] or deliver().facts!=result.facts or calls!=[1,2]:
         raise RuntimeError('4.1 resume failure')
-    if result.reviews[0].semantic_window.v4_revision != 5:
+    if result.reviews[0].semantic_window.v4_revision != 6:
         raise RuntimeError('Unexpected evidence layout')
     from genealogy_extraction.semantic_life import place_value
     if place_value('родился в Казани', 'Казани') != 'Казань':

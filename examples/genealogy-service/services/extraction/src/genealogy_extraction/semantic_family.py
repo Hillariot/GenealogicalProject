@@ -77,6 +77,7 @@ SURNAME = re.compile(
 
 def family_evidence(text, rec):
     """Use the existing family grammar with occurrence IDs, before global identity."""
+    from genealogy_extraction.semantic_pairs import UNION_AND_DIVORCE
     from genealogy_extraction.semantic_v4 import ISO, NEG
 
     pair = child = None
@@ -238,6 +239,17 @@ def family_evidence(text, rec):
                     value=text[start:end].strip().rstrip(".!").split()[-1],
                 )
                 continue
+        if rec.revision >= 6 and (combined := UNION_AND_DIVORCE.fullmatch(body)):
+            add("spouse", *people)
+            add("divorce", *people)
+            if combined["wedding"] is not None:
+                event("marriage_date", people[0], combined["wedding"], people[1])
+            before, after = combined["before"], combined["after"]
+            if (before is None) != (after is None):
+                event("divorce_date", people[0], before or after, people[1])
+            pair = child = None
+            resolved.add("marriage")
+            continue
         compact = grammar.ANNOTATION.sub(r"\1", body)
         # A parenthesized date qualifies the mention. It is not a birth
         # without an explicit event label, and is never the date of the union.

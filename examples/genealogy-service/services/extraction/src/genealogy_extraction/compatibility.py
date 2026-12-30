@@ -11,7 +11,7 @@ def semantic_result(data):
         for field in ("cache_hit", "termination_reason", "priority"):
             review.pop(field, None)
         state = review.get("semantic_window") or {}
-        if state.get("v4_revision") in {4, 5}:
+        if state.get("v4_revision") in {4, 5, 6}:
             # Delivery order, hardware timing and retry costs are not evidence.
             counts = state.get("v4_counts", {})
             for key in list(counts):
@@ -60,7 +60,7 @@ def processing_fingerprint(settings, implementation=None):
                 "implementation": implementation or runtime_implementation_digest(),
                 "qwen": settings.qwen.model_dump(mode="json"),
                 **(
-                    {"batch_revision": 5}
+                    {"batch_revision": 6}
                     if settings.nlp_extraction_mode == "semantic"
                     and implementation is None
                     and enabled(settings.qwen)

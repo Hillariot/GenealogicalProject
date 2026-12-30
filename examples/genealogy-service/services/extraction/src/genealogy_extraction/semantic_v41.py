@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, JsonValue, field_validator
 from genealogy_extraction.core import SemanticWindowState
 from genealogy_extraction.qwen import QwenContextExceeded, QwenInvalidOutput, QwenUnavailable
 from genealogy_extraction.review_runtime import ReviewLimitReached
+from genealogy_extraction.semantic_pairs import pair_supported, reversed_parent, surname_supported
 from genealogy_extraction.semantic_pool import BudgetExceeded
 from genealogy_extraction.semantic_v4 import ARCHIVE, CUE, folded, grounded_events, segments
 
@@ -159,6 +160,22 @@ def checked_extra(source, rec, lo, hi, row):
             return None
     elif re.search(r"\b(?:не|нет|никогда|возможно|вероятно|якобы|ошибоч\w*|предполож\w*)\b", lower):
         return None
+    if rec.revision >= 6 and k in RELATIONS | {
+        "no_marriage",
+        "no_parent",
+        "marriage_date",
+        "divorce_date",
+    }:
+        if not pair_supported(source, rec, row):
+            return None
+        if k in {"parent", "biological_parent"} and any(
+            role in {"parent", "biological_parent"} and first == b and second == a
+            for role, first, second, *_ in rec.claims
+        ):
+            return None
+        return tuple(row)
+    if rec.revision >= 6 and k == "married_surname":
+        return tuple(row) if surname_supported(source, rec, row) else None
     if k in RELATIONS | {"no_marriage", "no_parent"}:
         context = list(lower)
         for mention in rec.mentions:
@@ -220,6 +237,20 @@ def checked_extra(source, rec, lo, hi, row):
     return tuple(row)
 
 
+def claim_key(item, revision):
+    kind, a, b, value = item[:4]
+    if revision >= 6 and kind in {
+        "spouse",
+        "marriage_date",
+        "divorce",
+        "divorce_date",
+        "no_marriage",
+        "different",
+    }:
+        a, b = sorted((a, b))
+    return kind, a, b, value
+
+
 def selected_records(source, records, selections, evidence, bounds):
     """Reconstruct only approved source candidates. Never restore all CPU claims implicitly."""
     lo, hi = bounds
@@ -235,9 +266,18 @@ def selected_records(source, records, selections, evidence, bounds):
         ):
             raise ValueError("Invalid selected date")
         chosen.append(item)
+    seen = {claim_key(item, rec.revision) for item in candidates}
     for entry in evidence:
-        if not checked_extra(source, rec, lo, hi, entry):
+        verified = checked_extra(source, rec, lo, hi, entry)
+        if not verified:
             raise ValueError("Invalid batch evidence")
+        if rec.revision >= 6:
+            key = claim_key(verified, rec.revision)
+            if reversed_parent(source, rec, verified):
+                raise ValueError("Inverted parent evidence")
+            if key in seen or verified != tuple(entry):
+                raise ValueError("Duplicate or noncanonical batch evidence")
+            seen.add(key)
         chosen.append(tuple(entry))
     claims = []
     constraints = list(rec.constraints)
@@ -246,8 +286,13 @@ def selected_records(source, records, selections, evidence, bounds):
             constraints.append((k, a, b, s, e))
         else:
             claims.append((k, a, b, v, s, e))
-    # Keep explicit source vetoes and dates in the rest of the document.
-    return [replace(r, claims=claims, constraints=constraints) if r is rec else r for r in records]
+    # Other windows have not necessarily been reviewed. Their rejected candidates
+    # must not veto an approved fact. Reconcile the approved union once available.
+    current = replace(rec, claims=claims, constraints=constraints)
+    return [
+        current if r is rec else replace(r, claims=[]) if rec.revision >= 6 and r.claims else r
+        for r in records
+    ]
 
 
 def decide(reply, allowed, counts):
@@ -334,6 +379,11 @@ def request_batch(page, w, data, key, *, review=False):
             prompt = prompt.replace(
                 "Не путай даты архива и жизни.",
                 "Проверь, к кому относится КАЖДАЯ дата. Разделяй рождение, смерть, выдачу справки, крещение и погребение. Место жительства не означает место рождения. Не достраивай приблизительные даты до точных.",
+            )
+        if page.v4_revision >= 6:
+            prompt = prompt.replace(
+                "У parent первым идёт родитель.",
+                "У parent первым идёт родитель. Свидетель не супруг, крёстный не родитель. Различай брак, заявление на развод и сам развод. Для пары порядок супругов не важен.",
             )
         if review:
             if page.budget.exhausted:
@@ -436,16 +486,16 @@ def extract_batch(page, w):
                 verdicts = decide(reply, candidates, counts)
                 counts["checked"] += len(candidates) - local["missing_votes"]
                 if not offset:
-                    seen = {x[:4] for x in items}
+                    seen = {claim_key(x, rec.revision) for x in items}
                     for claim in extra_rows(reply, source, rec, lo, hi, counts):
-                        if claim[:4] in seen:
+                        if claim_key(claim, rec.revision) in seen:
                             counts["duplicate"] += 1
                             continue
-                        seen.add(claim[:4])
+                        seen.add(claim_key(claim, rec.revision))
                         fid = f"A{len(seen)}"
                         candidates[fid] = claim
                         verdicts[fid] = "uncertain"
-                disputed = conflicting(candidates, verdicts, page.mapping)
+                disputed = conflicting(candidates, verdicts, page.mapping, rec.revision)
                 for fid in disputed:
                     verdicts[fid] = "uncertain"
                 counts["rechecked_conflicts"] += len(disputed)
@@ -467,7 +517,7 @@ def extract_batch(page, w):
                 return "context_limit"
             except QwenUnavailable:
                 return "unavailable"
-            unresolved_conflicts = conflicting(candidates, verdicts, page.mapping)
+            unresolved_conflicts = conflicting(candidates, verdicts, page.mapping, rec.revision)
             for fid, decision in verdicts.items():
                 k, a, _, v, s, e = candidates[fid]
                 if (
@@ -480,6 +530,16 @@ def extract_batch(page, w):
                 if fid in unresolved_conflicts:
                     decision = "uncertain"
                     counts["unresolved_conflicts"] += 1
+                # Keep both directions visible to the second reader. Once it
+                # resolves a conflict, the surviving edge still needs a direction check.
+                if (
+                    decision == "confirmed"
+                    and rec.revision >= 6
+                    and fid.startswith("A")
+                    and reversed_parent(source, rec, candidates[fid])
+                ):
+                    decision = "uncertain"
+                    counts["inverted_parent"] += 1
                 counts["considered"] += 1
                 if decision != "confirmed":
                     counts[decision] += 1
@@ -518,7 +578,7 @@ def extract_batch(page, w):
     )
 
 
-def conflicting(candidates, votes, ids):
+def conflicting(candidates, votes, ids, revision=5):
     """Offer conflicting dates and incompatible roles to the second reader together."""
     dates = defaultdict(list)
     roles = defaultdict(list)
@@ -528,7 +588,11 @@ def conflicting(candidates, votes, ids):
             continue
         x, y = ids[a], ids.get(b)
         if k in DATES:
+            if revision >= 6 and y is not None:
+                x, y = sorted((x, y))
             dates[k, x, y].append((fid, v))
+        if revision >= 6 and k in {"divorce", "divorce_date", "marriage_date"}:
+            k = "spouse"
         if k in RELATIONS | {"no_parent", "no_marriage"}:
             roles[tuple(sorted((x, y)))].append((fid, k, x))
     for group in dates.values():
@@ -549,7 +613,9 @@ def conflicting(candidates, votes, ids):
 def reconcile_page(request, records, ids, states, facts):
     """Revalidate the selected union, including cross-record vetoes and cycles, on replay too."""
     from genealogy_extraction.semantic import grounded_mention, project_fact
+    from genealogy_extraction.semantic_v4 import canonical_mentions
 
+    first = canonical_mentions(records, ids) if records and records[0].revision >= 6 else {}
     joined = {r.start: replace(r, claims=[], constraints=list(r.constraints)) for r in records}
     people = {}
     for state in states:
@@ -567,8 +633,9 @@ def reconcile_page(request, records, ids, states, facts):
             if state.start <= m.start < m.end <= state.end:
                 code = ids[m.ref]
                 if code not in anchors:
-                    person, _ = grounded_mention(request, m.start, m.end)
-                    person.name.value = m.name
+                    origin = first.get(code, m)
+                    person, _ = grounded_mention(request, origin.start, origin.end)
+                    person.name.value = origin.name
                     anchors[code] = person
         for claim in approved.claims:
             people[claim[-2:]] = anchors

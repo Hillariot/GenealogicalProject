@@ -161,6 +161,15 @@ class Journal:
             self.v4_previous[previous_key] = revision
             if implementation in previous_batch:
                 self.v41_previous.append(previous_key)
+        # 97cacae (LF/CRLF) also supported the 4.0 and 4.1 modes.
+        self.life_previous = []
+        for implementation in (
+            "8b869f81008d0ec8e85ac114fd0faa0d92cdb33c7ca11adb358bad5d150d2fb6",
+            "81414728224ca4d01666eeab9f15bd8ea903ac5326b09fc9ea5a9db66c152d02",
+        ):
+            previous = digest.copy()
+            previous.update(implementation.encode())
+            self.life_previous.append("progress:" + previous.hexdigest())
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -224,13 +233,18 @@ class Page:
                 prior_layouts[
                     "progress:" + sha256((key + "semantic-v4.1/1").encode()).hexdigest()
                 ] = 4
+            for key in self.journal.life_previous:
+                prior_layouts["progress:" + sha256((key + CONTRACT).encode()).hexdigest()] = 3
+                prior_layouts[
+                    "progress:" + sha256((key + "semantic-v4.1/2").encode()).hexdigest()
+                ] = 5
             legacy = "progress:" + sha256((self.journal.key + CONTRACT).encode()).hexdigest()
             batch = (
-                "progress:" + sha256((self.journal.key + "semantic-v4.1/2").encode()).hexdigest()
+                "progress:" + sha256((self.journal.key + "semantic-v4.1/3").encode()).hexdigest()
             )
             self.journal.key = batch if neural else legacy
             # A change in the opt-in flag never changes an in-flight job.
-            prior_layouts[legacy if neural else batch] = 3 if neural else 5
+            prior_layouts[legacy if neural else batch] = 3 if neural else 6
             self.journal.compatible_keys = list(prior_layouts)
         restored = []
         if saved is not None:
@@ -251,7 +265,7 @@ class Page:
         )
         if self.v4:
             revision = prior_layouts.get(
-                getattr(self.pool.durable, "key", None), 5 if neural else LAYOUT_REVISION
+                getattr(self.pool.durable, "key", None), 6 if neural else LAYOUT_REVISION
             )
             if restored and not self.pool.durable:
                 revision = restored[0].v4_revision

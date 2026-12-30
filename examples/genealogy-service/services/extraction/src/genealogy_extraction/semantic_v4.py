@@ -3,7 +3,7 @@
 import json
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from time import perf_counter
 
 from pydantic import Field, JsonValue
@@ -376,6 +376,9 @@ def analyze(source, revision=LAYOUT_REVISION):
 
 
 def parse_record(source, rec):
+    if rec.revision >= 6:
+        from genealogy_extraction import semantic_pairs
+
     couple = None
     previous = None
     listing = False
@@ -410,6 +413,14 @@ def parse_record(source, rec):
                     r"другой человек|разные люди|не один и тот же|не отождествлять|не тот же", body
                 ):
                     kind = "different"
+                elif rec.revision >= 6 and semantic_pairs.MISSING.search(body):
+                    kind = "unknown"
+                elif rec.revision >= 6 and re.search(
+                    r"\b(?:не вступал[аи]? в брак|не (?:был[аи]? )?заключен брак|"
+                    r"брак не (?:был )?заключен|не поженились|не заключили брак)\b",
+                    body,
+                ):
+                    kind = "no_marriage"
                 elif re.search("отцом|матерью|отец|мать|родител|сын|доч", body):
                     kind = "no_parent"
                 elif re.search("супруг|браке|женат|замуж", body):
@@ -449,13 +460,32 @@ def parse_record(source, rec):
             couple = None
             listing = False
             continue
-        if re.search("развод|развел|расторг", body) and not (
+        divorce = (
+            semantic_pairs.divorce_event(body)
+            if rec.revision >= 6
+            else re.search("развод|развел|расторг", body)
+        )
+        if divorce and not (
             rec.revision >= 3 and re.match(r"после (?:развода|расторжения)\b", body)
         ):
             rec.issues.add("marriage")
+            # In a compound statement only the family grammar can tell which
+            # event owns a single date.
+            if rec.revision >= 6 and semantic_pairs.UNION.search(body):
+                couple = None
+                listing = False
+                continue
             if len(people) == 2:
                 pair = people
-            elif not people and couple and re.match("они |их брак", body):
+            elif (
+                not people
+                and couple
+                and (
+                    re.match("они |их брак", body)
+                    or rec.revision >= 6
+                    and re.match(r"брак (?:был )?расторгнут\b", body)
+                )
+            ):
                 pair = couple[0]
             else:
                 pair = None
@@ -502,7 +532,16 @@ def parse_record(source, rec):
                 couple = people, start
                 listing = False
                 continue
-            if WEDDING.search(body) and not re.search("родител|сын|дочь", body):
+            if (
+                WEDDING.search(body)
+                and not re.search("родител|сын|дочь", body)
+                and (
+                    rec.revision < 6
+                    or semantic_pairs.WEDDING.search(body)
+                    and not semantic_pairs.NOT_FINAL.search(body)
+                    and not semantic_pairs.ATTENDEES.search(body)
+                )
+            ):
                 couple = people, start
                 listing = False
                 assert_fact("spouse", first, second)
@@ -791,6 +830,15 @@ def identity_plan(source, records):
     return assigned
 
 
+def canonical_mentions(records, ids):
+    """Use one source address per resolved identity across extraction and replay."""
+    first = {}
+    for rec in records:
+        for mention in rec.mentions:
+            first.setdefault(ids[mention.ref], mention)
+    return first
+
+
 def grounded_events(source, records, ids, counts, bounds=None):
     rejected = set()
     inconsistent = set()
@@ -798,6 +846,7 @@ def grounded_events(source, records, ids, counts, bounds=None):
     graph = defaultdict(set)
     ancestry = defaultdict(set)
     neural = bool(records and records[0].revision >= 4)
+    strict_pairs = bool(records and records[0].revision >= 6)
     edges = []
     labels = {m.ref: identity_key(m.name) for rec in records for m in rec.mentions}
     veto = defaultdict(set)
@@ -862,7 +911,11 @@ def grounded_events(source, records, ids, counts, bounds=None):
                 if not bounds or bounds[0] <= start < end <= bounds[1]:
                     counts["conflict"] += 1
                 continue
-            if kind in {"spouse", "marriage_date"} and denied("spouse", a, b):
+            if (
+                kind in {"spouse", "marriage_date"}
+                or strict_pairs
+                and kind in {"divorce", "divorce_date"}
+            ) and denied("spouse", a, b):
                 if not bounds or bounds[0] <= start < end <= bounds[1]:
                     counts["conflict"] += 1
                 continue
@@ -900,12 +953,28 @@ def grounded_events(source, records, ids, counts, bounds=None):
         n = min(len(a), len(b))
         return a[:n] > b[:n]
 
+    incompatible = set()
+    if strict_pairs:
+        # Batches and windows can partition two mutually exclusive roles.
+        couples = {
+            frozenset((p.subject, p.related))
+            for p in edges
+            if p.predicate in {"spouse", "marriage_date", "divorce", "divorce_date"}
+        }
+        incompatible = {
+            frozenset((child, parent))
+            for child, parents in ancestry.items()
+            for parent in parents
+            if frozenset((child, parent)) in couples
+        }
+
     for proof in edges:
         if bounds and not bounds[0] <= proof.start < proof.end <= bounds[1]:
             continue
         x, k, y, _ = proof.key
         if (
             x == y
+            or (incompatible and y is not None and frozenset((x, y)) in incompatible)
             or (x, k, y) in rejected
             or (k == "marriage_date" and ("spouse", x, y) in rejected)
             or (k, x, y) in rejected
@@ -926,10 +995,18 @@ def grounded_events(source, records, ids, counts, bounds=None):
         if (
             neural
             and k in {"marriage_date", "divorce_date"}
-            and any(
-                definitely_after(before, proof.value)
-                for person in (x, y)
-                for before in dates[person, "birth_date"]
+            and (
+                any(
+                    definitely_after(before, proof.value)
+                    for person in (x, y)
+                    for before in dates[person, "birth_date"]
+                )
+                or strict_pairs
+                and any(
+                    definitely_after(proof.value, after)
+                    for person in (x, y)
+                    for after in dates[person, "death_date"]
+                )
             )
         ):
             counts["chronology"] += 1
@@ -964,15 +1041,15 @@ def project(ground, source, records, low, high, ids, *, owner=None):
     ground.anchors.clear()
     ground.observed.clear()
     ground.recovered.clear()
-    for rec in records:
-        for m in rec.mentions:
-            code = ids[m.ref]
-            if code not in ground.people:
-                continue
-            single = frozenset({code})
-            anchor = Occurrence(m.start, m.end, single, single)
-            ground.anchors.setdefault(code, anchor)
-            ground.observed.add(code)
+    for code, m in canonical_mentions(records, ids).items():
+        if code not in ground.people:
+            continue
+        if records[0].revision >= 6:
+            # The later local form may be abbreviated. Keep the name and span together.
+            ground.people[code] = replace(ground.people[code], name=m.name)
+        single = frozenset({code})
+        ground.anchors[code] = Occurrence(m.start, m.end, single, single)
+        ground.observed.add(code)
     accepted = {}
     for proof in grounded_events(source, records, ids, counts, (low, high)):
         if owner is not None and proof.end <= owner:

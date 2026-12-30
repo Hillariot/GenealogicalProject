@@ -255,7 +255,7 @@ def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path, index
 
     class PriorLedger(Memory):
         def open(self, key, compatible_keys=()):
-            assert len(set(compatible_keys)) == 11 and key not in compatible_keys
+            assert len(set(compatible_keys)) == 15 and key not in compatible_keys
             return super().open(compatible_keys[index])
 
     text = f"Карточка Ивана\n{A} и {B} венчались 9 марта 1901 года."

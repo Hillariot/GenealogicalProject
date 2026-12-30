@@ -49,7 +49,7 @@ def test_opt_in_and_explicit_rejection(tmp_path, monkeypatch):
     assert [f.predicate for f in r.facts] == ["spouse"]
     assert len(calls) == 1
     assert r.diagnostics.semantic_stages["semantic_41"]["rejected"] == 1
-    assert r.reviews[0].semantic_window.v4_revision == 5
+    assert r.reviews[0].semantic_window.v4_revision == 6
 
 
 def test_bad_row_and_unknown_id_keep_valid_siblings(tmp_path):
@@ -191,7 +191,7 @@ def test_pinned_batch_even_after_flag_disabled(tmp_path, monkeypatch):
     before = run(tmp_path, BIRTH, [dict(confirmed=["F1"])], store=db, version="4.0")
     monkeypatch.delenv("GP_SEMANTIC_41")
     after = run(tmp_path, BIRTH, [], store=db, version="4.0")
-    assert before.facts == after.facts and after.reviews[0].semantic_window.v4_revision == 5
+    assert before.facts == after.facts and after.reviews[0].semantic_window.v4_revision == 6
 
 
 def test_token_cap_preserves_votes(tmp_path):
