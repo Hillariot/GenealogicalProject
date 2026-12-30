@@ -50,6 +50,15 @@ server {
         add_header Cache-Control "no-cache" always;
     }
 
+    # Missing public SVG assets must never return the SPA HTML.
+    location = /istoki.svg {
+        try_files $uri =404;
+    }
+
+    location = /icons.svg {
+        try_files $uri =404;
+    }
+
     location ^~ /assets/ {
         try_files $uri =404;
     }

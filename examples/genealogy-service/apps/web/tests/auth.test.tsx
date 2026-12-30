@@ -201,8 +201,12 @@ it('keeps actual spaces between login headline words when mobile hides line brea
   expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
     'История семьи начинается с документа.',
   );
-  const icon = window.document.querySelector<HTMLImageElement>('.brand-icon');
-  expect(icon?.getAttribute('src')).toMatch(/istoki\.svg$/);
+  const icon = window.document.querySelector<SVGSVGElement>('svg.brand-icon');
+  expect(icon).toBeInTheDocument();
+  expect(icon).toHaveAttribute('viewBox', '0 0 48 48');
+  expect(icon?.querySelectorAll('circle')).toHaveLength(3);
+  expect(icon?.querySelector('path')).toBeInTheDocument();
+  expect(icon?.querySelector('image, use')).toBeNull();
 });
 
 it('restores the cookie session after reload and reopening without submitting credentials', async () => {
