@@ -246,14 +246,16 @@ def test_quoted_birth_labels_are_required_for_both_dates(tmp_path):
     assert not any(f.predicate == "birth_date" for f in disputed.facts)
 
 
-@pytest.mark.parametrize("index,revision", [(0, 3), (1, 3), (2, 3), (3, 3), (4, 2), (5, 2)])
+@pytest.mark.parametrize(
+    "index,revision", [(0, 3), (1, 3), (2, 3), (3, 3), (4, 3), (5, 3), (6, 2), (7, 2)]
+)
 def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path, index, revision):
     from test_semantic_resume import Memory
     from test_semantic_scheduler import config
 
     class PriorLedger(Memory):
         def open(self, key, compatible_keys=()):
-            assert len(set(compatible_keys)) == 7 and key not in compatible_keys
+            assert len(set(compatible_keys)) == 11 and key not in compatible_keys
             return super().open(compatible_keys[index])
 
     text = f"Карточка Ивана\n{A} и {B} венчались 9 марта 1901 года."

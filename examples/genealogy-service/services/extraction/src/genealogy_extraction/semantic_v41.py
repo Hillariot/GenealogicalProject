@@ -91,7 +91,11 @@ def catalog(record, lo, hi):
     return list(items.values())
 
 
-def supported_date(source, rec, start, end, value):
+def supported_date(source, rec, start, end, value, kind, person, *, additional=False):
+    if rec.revision >= 5:
+        from genealogy_extraction.semantic_life import local_date
+
+        return local_date(source, rec, start, end, kind, person, value, additional=additional)
     # The temporal parser can include a qualifier in the span but return an ISO value.
     # Check the sentence containing that date, not just another event in the quote.
     for i, j, date in rec.dates:
@@ -125,8 +129,15 @@ def checked_extra(source, rec, lo, hi, row):
     quote = source[s:e]
     lower = folded(quote)
     if k in DATES:
-        if not v or not supported_date(source, rec, s, e, v):
+        if not v or not supported_date(source, rec, s, e, v, k, a, additional=True):
             return None
+    elif rec.revision >= 5 and k in {"birth_place", "death_place"}:
+        from genealogy_extraction.semantic_life import place_anchor
+
+        raw = place_anchor(source, rec, k, a, v, s, e)
+        if raw is None:
+            return None
+        row = (k, a, b, raw, s, e)
     elif k in VALUES:
         if not v or len(v) > 128 or not re.search(r"(?<!\w)" + re.escape(v) + r"(?!\w)", quote):
             return None
@@ -155,6 +166,24 @@ def checked_extra(source, rec, lo, hi, row):
                 context[mention.start - s : mention.end - s] = " " * (mention.end - mention.start)
         if not re.search(r"\b[а-яёa-z]{3,}\b", "".join(context)):
             return None
+        if rec.revision >= 5 and k in RELATIONS:
+            context_text = "".join(context)
+            # Other people's births, jobs and observations do not connect this pair.
+            if not re.search(
+                r"\b(?:отец|отц\w*|матер\w*|мать|пап\w*|мам\w*|сын\w*|доч\w*|дет\w*|"
+                r"ребен\w*|родител\w*|усынов\w*|удочер\w*|приемн\w*|супруг\w*|брак\w*|"
+                r"муж\w*|жен\w*|замуж\w*|венча\w*|пожен\w*|обвенча\w*|гименея)\b",
+                context_text,
+            ) and re.search(
+                r"\b(?:работа\w*|сослужив\w*|коллег\w*|друз\w*|знаком\w*|родил(?:ся|ась)|умер\w*)\b",
+                context_text,
+            ):
+                return None
+            if k in {"parent", "biological_parent"} and any(
+                role in {"parent", "biological_parent"} and first == b and second == a
+                for role, first, second, *_ in rec.claims
+            ):
+                return None
         # Exclude contrary evidence, but do not require a fixed family grammar.
         parent = re.search(r"\b(?:родител|родил|дет|сын|доч|матер|мать|отец|отц|пап|мам)", lower)
         marriage = re.search(r"\b(?:брак|супруг|жен|замуж|венча|муж|пожен|обвенча)", lower)
@@ -201,7 +230,9 @@ def selected_records(source, records, selections, evidence, bounds):
         if start != lo or not 0 <= index < len(candidates):
             raise ValueError("Invalid batch decision")
         item = candidates[index]
-        if item[0] in DATES and not supported_date(source, rec, *item[-2:], item[3]):
+        if item[0] in DATES and not supported_date(
+            source, rec, *item[-2:], item[3], item[0], item[1]
+        ):
             raise ValueError("Invalid selected date")
         chosen.append(item)
     for entry in evidence:
@@ -298,11 +329,17 @@ def request_batch(page, w, data, key, *, review=False):
     )
     started = perf_counter()
     try:
+        prompt = PROMPT
+        if page.v4_revision >= 5:
+            prompt = prompt.replace(
+                "Не путай даты архива и жизни.",
+                "Проверь, к кому относится КАЖДАЯ дата. Разделяй рождение, смерть, выдачу справки, крещение и погребение. Место жительства не означает место рождения. Не достраивай приблизительные даты до точных.",
+            )
         if review:
             if page.budget.exhausted:
                 raise ReviewLimitReached()
             reply = page.pool.complete_review(
-                PROMPT.split("Если discover=")[0].replace(',"additional_facts":[]', "")
+                prompt.split("Если discover=")[0].replace(',"additional_facts":[]', "")
                 + "\nВторая независимая проверка. Для каждого спорного F или A установи, подтверждает ли цитата именно этих участников и это значение. При неоднозначности верни uncertain.",
                 data,
                 ReviewVotes,
@@ -312,7 +349,7 @@ def request_batch(page, w, data, key, *, review=False):
             )
             metrics["review_calls"] += 1
         else:
-            content = PROMPT + "\n" + json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            content = prompt + "\n" + json.dumps(data, ensure_ascii=False, separators=(",", ":"))
             reply = page.pool.complete(
                 "", None, Batch, wire_messages=[dict(role="user", content=content)], **args
             )
@@ -432,11 +469,11 @@ def extract_batch(page, w):
                 return "unavailable"
             unresolved_conflicts = conflicting(candidates, verdicts, page.mapping)
             for fid, decision in verdicts.items():
-                k, _, _, v, s, e = candidates[fid]
+                k, a, _, v, s, e = candidates[fid]
                 if (
                     decision == "confirmed"
                     and k in DATES
-                    and not supported_date(source, rec, s, e, v)
+                    and not supported_date(source, rec, s, e, v, k, a)
                 ):
                     decision = "uncertain"
                     counts["unsupported_date"] += 1
@@ -468,7 +505,7 @@ def extract_batch(page, w):
         issues.append(("conflict", lo, hi))
     return SemanticWindowState(
         version="5",
-        v4_revision=4,
+        v4_revision=page.v4_revision,
         start=lo,
         end=hi,
         source_start=lo,

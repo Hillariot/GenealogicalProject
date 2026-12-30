@@ -574,7 +574,7 @@ def rebuild(request, windows):
             people.setdefault(person.id, (person, span))
         for fact, span in projected:
             assertions.setdefault(fact.id, (fact, span))
-    if v4_layout and states[0].v4_revision == 4:
+    if v4_layout and states[0].v4_revision >= 4:
         from genealogy_extraction.semantic_v41 import reconcile_page
 
         reconcile_page(request, *v4_layout, states, assertions)

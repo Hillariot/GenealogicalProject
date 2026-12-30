@@ -137,7 +137,14 @@ class Journal:
         # Exact pre-fix implementations (LF/CRLF). A compatible journal
         # must retain the grammar that produced its evidence and task keys.
         self.v4_previous = {}
+        self.v41_previous = []
+        # a84dbc8 supported both modes with separate ledger namespaces.
+        previous_batch = (
+            "cbe7ef72142908a9b2c03e47f2d578757d99addad8f32a1647689e07082e7ab3",
+            "2ee58e2cddf5144b4e62ea323bd1798dd148f21fd1e89f0c1a2b5249afdb1722",
+        )
         for revision, implementation in (
+            *((3, key) for key in previous_batch),
             # ecad685, LF and CRLF
             (3, "62d6effe9f6301208acf7bfd48ab8ca1461cdb342c679de55da3332efa1cfc86"),
             (3, "893453b34980714bac41f82cfc5159b6202c9958f49a1560912e1747203ef424"),
@@ -150,7 +157,10 @@ class Journal:
         ):
             previous = digest.copy()
             previous.update(implementation.encode())
-            self.v4_previous["progress:" + previous.hexdigest()] = revision
+            previous_key = "progress:" + previous.hexdigest()
+            self.v4_previous[previous_key] = revision
+            if implementation in previous_batch:
+                self.v41_previous.append(previous_key)
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -210,13 +220,17 @@ class Page:
                 "progress:" + sha256((key + CONTRACT).encode()).hexdigest(): revision
                 for key, revision in self.journal.v4_previous.items()
             }
+            for key in self.journal.v41_previous:
+                prior_layouts[
+                    "progress:" + sha256((key + "semantic-v4.1/1").encode()).hexdigest()
+                ] = 4
             legacy = "progress:" + sha256((self.journal.key + CONTRACT).encode()).hexdigest()
             batch = (
-                "progress:" + sha256((self.journal.key + "semantic-v4.1/1").encode()).hexdigest()
+                "progress:" + sha256((self.journal.key + "semantic-v4.1/2").encode()).hexdigest()
             )
             self.journal.key = batch if neural else legacy
             # A change in the opt-in flag never changes an in-flight job.
-            prior_layouts[legacy if neural else batch] = 3 if neural else 4
+            prior_layouts[legacy if neural else batch] = 3 if neural else 5
             self.journal.compatible_keys = list(prior_layouts)
         restored = []
         if saved is not None:
@@ -237,14 +251,14 @@ class Page:
         )
         if self.v4:
             revision = prior_layouts.get(
-                getattr(self.pool.durable, "key", None), 4 if neural else LAYOUT_REVISION
+                getattr(self.pool.durable, "key", None), 5 if neural else LAYOUT_REVISION
             )
             if restored and not self.pool.durable:
                 revision = restored[0].v4_revision
             if any(s.v4_revision != revision for s in self.states.values()):
                 raise QwenInvalidOutput("Mixed Semantic V4 revisions")
             self.v4_revision = revision
-            if revision == 4:
+            if revision >= 4:
                 self.budget = ReviewBudget(
                     self.pool.settings.review_max_calls, parent=provider.review_budget
                 )
@@ -304,7 +318,7 @@ class Page:
 
     def extract(self, w):
         if self.v4:
-            if self.v4_revision == 4:
+            if self.v4_revision >= 4:
                 from genealogy_extraction.semantic_v41 import extract_batch
 
                 return extract_batch(self, w)
@@ -707,7 +721,7 @@ class Page:
             stats.termination_counts = dict(
                 Counter(stats.termination_counts) + Counter(local.termination_counts)
             )
-        if self.v4 and self.v4_revision == 4:
+        if self.v4 and self.v4_revision >= 4:
             from genealogy_extraction.semantic_v41 import reconcile_page
 
             rejected = reconcile_page(
@@ -753,7 +767,7 @@ class Page:
                     counts["review"] += len(review.semantic_window.v4_review)
             stages = result.diagnostics.semantic_stages
             stages["v4"] = dict(counts)
-            if self.v4_revision == 4:
+            if self.v4_revision >= 4:
                 stages["semantic_41"] = dict(
                     counts,
                     confirmed=counts["supported"],

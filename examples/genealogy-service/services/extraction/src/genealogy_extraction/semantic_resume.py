@@ -352,7 +352,7 @@ class Ledger:
                     sum(
                         v
                         for k, v in r.v4_counts.items()
-                        if (r.v4_revision == 4 and k == "rejected")
+                        if (r.v4_revision >= 4 and k == "rejected")
                         or k
                         in {
                             "unsupported",

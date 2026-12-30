@@ -84,6 +84,8 @@ class Record:
     revision: int = LAYOUT_REVISION
     proposals: list = field(default_factory=list)
     lists: list = field(default_factory=list)
+    life: tuple = ()
+    inconsistent_lifetimes: tuple[str, ...] = ()
 
 
 class SemanticV4Reply(Model):
@@ -215,7 +217,7 @@ def candidates(source, start, end, revision=LAYOUT_REVISION):
         words = match[0].split()
         while words and (
             folded(words[0]) in ROLE_WORDS
-            or revision == 4
+            or revision >= 4
             and folded(words[0]) in {"гость", "родитель", "понятой", "крестный", "врач"}
             or revision >= 3
             and (
@@ -248,6 +250,15 @@ def candidates(source, start, end, revision=LAYOUT_REVISION):
             continue
         a = match.start() + match[0].find(words[0])
         value = source[a:b]
+        if (
+            revision >= 5
+            and len(words) == 2
+            and re.search(r"\b(?:в|во)\s+$", source[max(start, a - 6) : a], re.I)
+        ):
+            from genealogy_extraction.semantic_life import place_value
+
+            if place_value(source[max(start, a - 6) : b], value) != value:
+                continue
         if (
             revision >= 3
             and len(words) == 2
@@ -353,10 +364,14 @@ def analyze(source, revision=LAYOUT_REVISION):
             from genealogy_extraction.semantic_frames import enrich
 
             enrich(source, rec)
-        if revision == 4:
+        if revision >= 4:
             from genealogy_extraction.semantic_v41 import enrich_surnames
 
             enrich_surnames(source, rec)
+        if revision >= 5:
+            from genealogy_extraction.semantic_life import enrich_life
+
+            enrich_life(source, rec)
     return records
 
 
@@ -585,8 +600,15 @@ def parse_record(source, rec):
                 listing = False
                 couple = pair, start
                 continue
-        if couple and (CHILDREN.match(body) or listing):
-            if CHILDREN.match(body):
+        child_intro = CHILDREN.match(body)
+        if rec.revision >= 5 and couple and len(people) == 1 and not child_intro:
+            child_intro = re.fullmatch(
+                r"\s*(?:у (?:них|супругов|этой пары)|в (?:этом браке|семье)) "
+                r"(?:родился сын|родилась дочь|родился ребенок)\s*[—:-]?\s*",
+                folded(source[start : people[0].start]),
+            )
+        if couple and (child_intro or listing):
+            if child_intro:
                 rec.lists.clear()
                 listing = not people and body.endswith((":", "—", "-"))
                 list_start = start
@@ -598,7 +620,7 @@ def parse_record(source, rec):
                 continue
             if (
                 listing
-                and not CHILDREN.match(body)
+                and not child_intro
                 and (
                     len(people) != 1
                     or not re.fullmatch(r"[\s0-9.()•–—-]*", source[start : people[0].start])
@@ -771,10 +793,11 @@ def identity_plan(source, records):
 
 def grounded_events(source, records, ids, counts, bounds=None):
     rejected = set()
+    inconsistent = set()
     dates = defaultdict(set)
     graph = defaultdict(set)
     ancestry = defaultdict(set)
-    neural = bool(records and records[0].revision == 4)
+    neural = bool(records and records[0].revision >= 4)
     edges = []
     labels = {m.ref: identity_key(m.name) for rec in records for m in rec.mentions}
     veto = defaultdict(set)
@@ -787,6 +810,8 @@ def grounded_events(source, records, ids, counts, bounds=None):
     modern = bool(records and records[0].revision >= 2)
     if modern:
         for record in records:
+            if record.inconsistent_lifetimes:
+                inconsistent.update(ids[ref] for ref in record.inconsistent_lifetimes)
             for k, ref, _, value, *_ in record.claims:
                 if k == "birth_date":
                     dates[ids[ref], k].add(value)
@@ -851,7 +876,12 @@ def grounded_events(source, records, ids, counts, bounds=None):
                 x, y = sorted((x, y))
             if kind in {"birth_date", "death_date"}:
                 dates[x, kind].add(v)
-            edges.append(Proof(x, kind, v, start, end, source[start:end] if v else None, y))
+            raw = source[start:end] if v else None
+            if rec.revision >= 5 and kind in {"birth_place", "death_place"}:
+                from genealogy_extraction.semantic_life import place_value
+
+                v = place_value(raw, v)
+            edges.append(Proof(x, kind, v, start, end, raw, y))
 
     def cycle(child, parent):
         todo = [parent]
@@ -905,7 +935,8 @@ def grounded_events(source, records, ids, counts, bounds=None):
             counts["chronology"] += 1
             continue
         if k in {"birth_date", "death_date"} and (
-            len(dates[x, k]) > 1
+            x in inconsistent
+            or len(dates[x, k]) > 1
             or any(
                 (definitely_after(a, b) if neural else a > b)
                 for a in dates[x, "birth_date"]
@@ -1295,7 +1326,7 @@ def apply_choices(records, selections, source=None, evidence=(), bounds=None):
 
     from genealogy_extraction.semantic_proposals import reconstruct
 
-    if records and records[0].revision == 4:
+    if records and records[0].revision >= 4:
         from genealogy_extraction.semantic_v41 import selected_records
 
         return selected_records(source, records, selections, evidence, bounds)

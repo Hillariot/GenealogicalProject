@@ -229,14 +229,17 @@ def main():
     os.environ.pop("GP_SEMANTIC_41", None)
     os.umask(0o077)
     private = load(args.private)
-    blind = load(Path(__file__).parent / "tests/fixtures/v41_blind.json")
+    fixtures = Path(__file__).parent / "tests/fixtures"
+    blind = load(fixtures / "v41_blind.json")
+    events = load(fixtures / "v41_events.json")
     if (
         len(private) != 2
         or sorted((len(c["text"]), len(c["gaps"])) for c in private) != [(4950, 3), (9855, 12)]
         or not blind
+        or not events
     ):
         raise ValueError("Incomplete test set")
-    for case in private + blind:
+    for case in private + blind + events:
         validate(case)
     if args.simulate:
         profiles = [
@@ -260,7 +263,7 @@ def main():
     with TemporaryDirectory() as td:
         passed = True
         for version in ("4.0", "4.1"):
-            for name, cases in (("development", private), ("held_out", blind)):
+            for name, cases in (("development", private), ("held_out", blind), ("events", events)):
                 rows = []
                 for idx, case in enumerate(cases, 1):
                     pool = SemanticPool(

@@ -9,6 +9,7 @@ if [[ ${1:-} != --apply || ! ${2:-} =~ ^[0-9a-f]{40}$ || $# -gt 3 ]]; then
 fi
 REV=$2
 OLD=ecad6859319335cc2b68c6b504c4341b2e146ee7
+PARENT=a0f1ec2dc0299c422763ffb4456165f0a8d59f82
 ROOT=/srv/genealogical
 REPO=https://github.com/Hillariot/GenealogicalProject.git
 if [[ -n ${3:-} ]]; then
@@ -28,11 +29,11 @@ mkdir -m 700 "$SRC"
     umask 022
     git -C "$SRC" init -q
     git -C "$SRC" remote add origin "$REPO"
-    git -C "$SRC" fetch --no-tags --depth=2 origin "$REV"
+    git -C "$SRC" fetch --no-tags --depth=3 origin "$REV"
     test "$(git -C "$SRC" rev-parse FETCH_HEAD)" = "$REV"
-    test "$(git -C "$SRC" rev-list --parents -n1 FETCH_HEAD)" = "$REV $OLD"
-    test -z "$(git -C "$SRC" diff --name-only "$OLD" "$REV" | grep -v '^examples/genealogy-service/services/extraction/' || true)"
-    test "$(git -C "$SRC" rev-parse 'FETCH_HEAD^')" = "$OLD"
+    test "$(git -C "$SRC" rev-list --parents -n1 FETCH_HEAD)" = "$REV $PARENT"
+    test "$(git -C "$SRC" rev-list --parents -n1 "$PARENT")" = "$PARENT $OLD"
+    git -C "$SRC" diff --quiet "$OLD" "$REV" -- . ':(exclude)examples/genealogy-service/services/extraction/**'
     git -C "$SRC" -c core.autocrlf=false checkout --detach "$REV"
     git -C "$SRC" diff --stat "$OLD" "$REV"
 )
@@ -59,7 +60,7 @@ lock = (root / '.semantic-deploy.lock').open('a')
 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 old_digest = '62d6effe9f6301208acf7bfd48ab8ca1461cdb342c679de55da3332efa1cfc86'
 
-new_digest = 'cbe7ef72142908a9b2c03e47f2d578757d99addad8f32a1647689e07082e7ab3'
+new_digest = '8b869f81008d0ec8e85ac114fd0faa0d92cdb33c7ca11adb358bad5d150d2fb6'
 
 def require(ok, why):
     if not ok:
@@ -296,6 +297,11 @@ with tempfile.TemporaryDirectory() as td:
     result=deliver()
     if [f.predicate for f in result.facts]!=['birth_date'] or deliver().facts!=result.facts or calls!=[1,2]:
         raise RuntimeError('4.1 resume failure')
+    if result.reviews[0].semantic_window.v4_revision != 5:
+        raise RuntimeError('Unexpected evidence layout')
+    from genealogy_extraction.semantic_life import place_value
+    if place_value('родился в Казани', 'Казани') != 'Казань':
+        raise RuntimeError('Russian morphology missing or incompatible')
     print('SEMANTIC_41_OK')
 """
 docker('run','--rm','-i','--network','none',new['worker'],'python','-',input=smoke,show=True)
