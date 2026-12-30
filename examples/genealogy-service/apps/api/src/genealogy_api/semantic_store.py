@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from genealogy_extraction.semantic_queue import endpoint_id
 from genealogy_extraction.semantic_resume import SemanticExhausted
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from genealogy_api.models import ProcessingJob, SemanticAdmission, SemanticUnit
@@ -21,6 +21,7 @@ class SemanticStore:
         self.context = context
         self.loop = asyncio.get_running_loop()
         self.deadline = deadline
+        self.started = monotonic()
         self.config = config
         self.key = None
         self.enabled = True
@@ -105,6 +106,11 @@ class SemanticStore:
                 pass
 
     async def _admission(self, session, change, now=None):
+        if session.get_bind().dialect.name == "sqlite" and now is None:
+            # close() and release_ticket() do not take the job lock. SQLite
+            # ignores FOR UPDATE, so serialize their read-modify-write with
+            # generation fences or a sibling can lose its writing flag.
+            await session.execute(text("UPDATE semantic_admission SET id=id WHERE id=1"))
         record = await session.get(SemanticAdmission, 1, with_for_update=True)
         state = deepcopy(record.state)
         if now is not None:
@@ -194,6 +200,10 @@ class SemanticStore:
         return self.transact(apply)
 
     def open(self, key, compatible_keys=()):
+        # Report the same pre-open setup time counted by PoolClient, using
+        # the database wall clock and a worker-local monotonic duration.
+        setup_seconds = monotonic() - self.started
+
         async def restore(session, data, now):
             # Reuse an explicitly compatible fingerprint for the exact request
             # and settings. Keep its original ledger and partition.
@@ -265,7 +275,7 @@ class SemanticStore:
             self.retry_epoch = data.get("retry_epoch", 0)
             self.splits = data.get("splits", 0)
             data["phase"] = "restoring"
-            data.setdefault("start", aware(now).timestamp())
+            data.setdefault("start", aware(now).timestamp() - setup_seconds)
             data["cycles"] = data.get("cycles", 0) + 1
             data["baseline"] = [
                 data.get(k, 0) for k in ("completed", "extracted", "total", "checked")

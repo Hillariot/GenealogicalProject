@@ -176,12 +176,14 @@ class Journal:
             previous = digest.copy()
             previous.update(implementation.encode())
             self.pair_previous.append("progress:" + previous.hexdigest())
-        # f144d485 (LF / CRLF). The request, prompts, vote and layout schemas
+        # f144d485 and 6a15e061 (LF / CRLF). The request, prompts, vote and layout schemas
         # remain unchanged. Keep the ledger namespace of an in-flight job.
         self.resume_previous = []
         for implementation in (
             "e08083c571db6b876b0581433f0c5d203f3a08e6c16bf91080323e83f22bf04d",
             "e0be35d86f021963e1fa9efe61113535cfa694830c5d86f8f7dec28c8d11b396",
+            "1a31cfee1ce4a6b290ae872e20b9028053cceb7d8cd514c96b228cd97b10aafa",
+            "a6e56d85097a31e584704e9da6ff160a35b23ef3bac0bda3ab1c66d1d505de32",
         ):
             previous = digest.copy()
             previous.update(implementation.encode())

@@ -157,10 +157,7 @@ def request(page, rec, w, items, key, *, review, discover, depth):
     previous = page.completed_tasks.get(key)
     if previous and not previous["votes"] and previous["packet"] == fingerprint:
         failures = previous["metrics"]
-        # A legacy primary can change the membership of an already frozen
-        # downstream review. Never reinterpret those votes against a new list.
-        frozen_review = not review and key.split("/p", 1)[0] + "/r0" in page.completed_tasks
-        if (not frozen_review or key + "/resume" in page.completed_tasks) and (
+        if (
             failures.get("generation_uncertain")
             or failures.get("unavailable")
             or (failures.get("review_limit") and not page.budget.disabled)
@@ -308,12 +305,24 @@ def extract_batch(page, w):
     votes = {}
     extras = []
     no_retry = set()
+    recovered_ids = set()
     key = f"v42/{lo}/{hi}"
     try:
         if people:
             counts["submitted_chars"] = hi - lo
             for index in range(0, max(1, len(rows)), BATCH_SIZE):
                 group = {fid: items[fid] for fid in list(items)[index : index + BATCH_SIZE]}
+                prior = page.completed_tasks.get(f"{key}/p{index}")
+                if (
+                    prior
+                    and not prior["votes"]
+                    and any(
+                        prior["metrics"].get(k) for k in ("generation_uncertain", "unavailable")
+                    )
+                ):
+                    # The old scheduler excluded exactly these candidates from
+                    # review. Reconstruct that partition before adding new work.
+                    recovered_ids.update(group)
                 primary, new, metrics = ask(
                     page, rec, w, group, f"{key}/p{index}", counts, discover=index == 0
                 )
@@ -332,28 +341,64 @@ def extract_batch(page, w):
             seen.add(claim_key(row, 7))
             fid = f"A{len(seen) - original_count}"
             items[fid] = row
+            if "F1" in recovered_ids:
+                recovered_ids.add(fid)
             classes[fid] = "additional"
             counts["source_additional"] += 1
         # A substantive denial gets a fresh reading of exactly the disputed source.
         disputed = conflicting(
             items, {fid: votes.get(fid, "uncertain") for fid in items}, page.mapping, 7
         )
-        pending = {}
-        for fid, row in items.items():
-            if row[0] in {"no_parent", "no_marriage", "different", "unknown"}:
-                # The original constraints already apply to every selected projection.
-                # A missing vote on a veto must not consume a scarce positive review.
-                continue
-            if classes[fid] == "conflict" or fid in no_retry:
-                continue
-            if votes.get(fid) != "confirmed" or fid in disputed:
-                pending[fid] = row
+
+        def needs_review(fid, conflicts):
+            return (
+                items[fid][0] not in {"no_parent", "no_marriage", "different", "unknown"}
+                and classes[fid] != "conflict"
+                and fid not in no_retry
+                and (votes.get(fid) != "confirmed" or fid in conflicts)
+            )
+
+        pending = [fid for fid in items if needs_review(fid, disputed)]
         counts["rechecked_conflicts"] += len(disputed)
         counts["review_requested"] += len(pending)
         follow = {}
+        if recovered_ids:
+            # Old review indices refer to the pre-recovery list. Rebuild it
+            # from the saved primaries and validate every packet fingerprint
+            # in request(). Never shift r0 onto a newly recovered candidate.
+            original = {
+                fid: row
+                for fid, row in items.items()
+                if not (fid.startswith("A") and fid in recovered_ids)
+            }
+            old_disputes = conflicting(
+                original,
+                {
+                    fid: "uncertain" if fid in recovered_ids else votes.get(fid, "uncertain")
+                    for fid in original
+                },
+                page.mapping,
+                7,
+            )
+            old = [
+                fid
+                for fid in original
+                if fid not in recovered_ids and needs_review(fid, old_disputes)
+            ]
+            for index in range(0, len(old), BATCH_SIZE):
+                review_key = f"{key}/r{index}"
+                if review_key not in page.completed_tasks:
+                    break
+                group = {fid: items[fid] for fid in old[index : index + BATCH_SIZE]}
+                answers, _, _ = ask(page, rec, w, group, review_key, counts, review=True)
+                follow.update(answers)
+            pending = [fid for fid in pending if fid not in follow]
+            prefix = f"{key}/recovery/r"
+        else:
+            prefix = f"{key}/r"
         for index in range(0, len(pending), BATCH_SIZE):
-            group = {fid: pending[fid] for fid in list(pending)[index : index + BATCH_SIZE]}
-            answers, _, _ = ask(page, rec, w, group, f"{key}/r{index}", counts, review=True)
+            group = {fid: items[fid] for fid in pending[index : index + BATCH_SIZE]}
+            answers, _, _ = ask(page, rec, w, group, f"{prefix}{index}", counts, review=True)
             follow.update(answers)
     except BudgetExceeded:
         return "window_limit"

@@ -57,6 +57,17 @@ def test_comparison_restarts_after_disconnect_and_preserves_facts(tmp_path, comp
     restored = compare.run_stage(stage, "4.2", source, cfg, httpx.MockTransport(handle))
     assert restored["raw"]["facts"] == result["raw"]["facts"]
     assert len(attempts) == 2
+    assert restored["cycles"] == 3
+    assert restored["attempt_metrics"] == result["attempt_metrics"]
+    assert sum(n["errors"] for n in restored["attempt_metrics"]["nodes"].values()) == 1
+    assert restored["attempt_metrics"]["attempt_seconds"] > 0
+    assert set(result["cycle_metrics"]) <= set(restored["cycle_metrics"])
+    full = next(
+        json.loads(p.read_bytes())
+        for p in stage.glob("attempt-*.json")
+        if json.loads(p.read_bytes())["complete_read"]
+    )
+    assert json.loads((stage / full["response"]).read_bytes())["choices"]
     for p in stage.glob("*.json"):
         compare.verify(p)
 
@@ -115,3 +126,103 @@ c.child()
     row = json.loads(out.read_bytes())
     assert row["sha"] == sha and row["raw"]["request"]["text"] == source.read_text()
     assert row["report"]["reserved_calls"] > 0
+
+
+def test_read_timeout_captures_partial_body_without_headers(tmp_path, compare):
+    class Cut(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b'{"choices":['
+            raise httpx.ReadTimeout("private exception text")
+
+    trace = compare.Trace(
+        tmp_path,
+        httpx.MockTransport(
+            lambda _: httpx.Response(200, stream=Cut(), headers={"Set-Cookie": "secret"})
+        ),
+        7,
+    )
+    with httpx.Client(transport=trace) as client, pytest.raises(httpx.ReadTimeout):
+        client.post(
+            "http://one.invalid/v1/chat/completions",
+            json={"model": "mock", "messages": ["private input"]},
+            headers={"Authorization": "secret"},
+        )
+    event = json.loads(next(tmp_path.glob("attempt-*.json")).read_bytes())
+    raw = tmp_path / event["response"]
+    compare.verify(raw)
+    assert raw.read_bytes() == b'{"choices":[' and compare.digest(raw) == event["sha256"]
+    assert event["cycle"] == 7 and event["error"] == "ReadTimeout" and not event["complete_read"]
+    for item in tmp_path.glob("*.json"):
+        assert b"secret" not in item.read_bytes() and b"private" not in item.read_bytes()
+
+
+def test_postflight_resumes_and_blocks_changed_hardware(tmp_path, compare, monkeypatch):
+    from verify_semantic_v41 import simulator
+
+    source = tmp_path / "doc.txt"
+    source.write_text("Елизавета Кирилловна Зорина родилась 8 марта 1890 года.", encoding="utf-8")
+    config = {
+        "model_sha256": "synthetic",
+        "nodes": [{"profile": {"url": f"http://host{i}.invalid"}} for i in range(2)],
+    }
+    monkeypatch.setattr(compare.time, "sleep", lambda _: None)
+    monkeypatch.setattr(compare, "hardware", lambda _: "same")
+    calls = []
+
+    def defaults(_):
+        calls.append("probe")
+        if 1 < len(calls) <= 5:
+            raise httpx.ReadTimeout("temporary")
+        return "settings"
+
+    monkeypatch.setattr(compare, "preflight", defaults)
+    stage = tmp_path / "v" / compare.digest(source)
+    launches = []
+
+    def run():
+        launches.append(1)
+        row = compare.run_stage(stage, "4.2", source, config, simulator())
+        compare.publish(
+            stage / "result.json",
+            dict(row, sha="commit", document=stage.name, model_sha="synthetic"),
+        )
+
+    def step():
+        return compare.process_stage(stage, "commit", "4.2", config, ("same", "settings"), run)
+
+    assert not step() and (stage / "pending-verification.json").exists()
+    before = compare.digest(stage / "result.json")
+    assert step() and step() and launches == [1]
+    assert compare.digest(stage / "result.json") == before and len(calls) == 6
+    stage = tmp_path / "other" / compare.digest(source)
+    stage.mkdir(parents=True)
+    run()
+    monkeypatch.setattr(compare, "hardware", lambda _: "different")
+    with pytest.raises(ValueError, match="Changed GPU"):
+        step()
+    assert (stage / "failed.json").exists() and not (stage / "verified.json").exists()
+
+
+def test_transient_probes_and_balanced_order(compare, monkeypatch):
+    attempts = []
+
+    def device(_):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise subprocess.CalledProcessError(1, ["nvidia-smi"])
+        if len(attempts) == 2:
+            raise httpx.HTTPStatusError(
+                "503",
+                request=httpx.Request("GET", "http://test.invalid/props"),
+                response=httpx.Response(503),
+            )
+        return [1, 2]
+
+    monkeypatch.setattr(compare, "hardware", device)
+    monkeypatch.setattr(compare, "preflight", lambda _: "defaults")
+    monkeypatch.setattr(compare.time, "sleep", lambda _: None)
+    assert compare.probe({}) == ([1, 2], "defaults") and len(attempts) == 3
+    pins = dict(compare.PINS, candidate="sha")
+    orders = [compare.order_for(i, pins) for i in range(4)]
+    assert all(set(col) == set(pins) for col in zip(*orders, strict=True))
+    assert len({(row[j], row[j + 1]) for row in orders for j in range(3)}) == 12

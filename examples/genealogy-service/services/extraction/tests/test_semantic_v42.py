@@ -559,7 +559,9 @@ def test_old_failed_review_checkpoint_is_replaced_once(tmp_path, monkeypatch):
     assert run(tmp_path, source, [], version="4.2", store=db, max_calls=1).facts == result.facts
 
 
-@pytest.mark.parametrize("index,revision", [(21, 6), (22, 7), (24, 6), (25, 7)])
+@pytest.mark.parametrize(
+    "index,revision", [(21, 6), (22, 7), (24, 6), (25, 7), (27, 6), (28, 7), (30, 6), (31, 7)]
+)
 def test_previous_batch_layout(tmp_path, index, revision):
     class Prior(Memory):
         def open(self, key, compatible_keys=()):
@@ -570,3 +572,43 @@ def test_previous_batch_layout(tmp_path, index, revision):
     assert first.reviews[0].semantic_window.v4_revision == revision
     replay = exercise(tmp_path, BIRTH, lambda *_: pytest.fail("duplicate"), store=store)
     assert replay.facts == first.facts
+
+
+def test_legacy_failed_primary_does_not_freeze_unrelated_review(tmp_path, monkeypatch):
+    from genealogy_extraction import semantic_v42
+
+    monkeypatch.setattr(semantic_v42, "BATCH_SIZE", 1)
+    db = Memory(config(tmp_path / "db", 1))
+    source = "Нина Викторовна Озерова и Олег Петрович Корнев поженились 4 мая 1908 года."
+    run(
+        tmp_path,
+        source,
+        [{"confirmed": ["F1"]}, {"uncertain": ["F2"]}, {"confirmed": ["F2"]}],
+        version="4.2",
+        store=db,
+        max_calls=3,
+    )
+
+    def legacy(state):
+        rows = state["rows"]
+        for key in list(rows):
+            if key.endswith("/p0"):
+                rows[key].update(votes={}, metrics={"generation_uncertain": 1})
+            elif "specialty" not in rows[key]:
+                del rows[key]
+
+    db.update(db.key, legacy)
+    sent = []
+
+    def recover(host, body):
+        sent.append(list(packet(body)["candidates"]))
+        return completion({"uncertain" if len(sent) == 1 else "confirmed": ["F1"]})
+
+    result = exercise(tmp_path, source, recover, store=db, review=8, max_calls=3)
+    assert sent == [["F1"], ["F1"]]
+    assert len(result.facts) == 2
+    db.update(db.key, legacy)
+    assert (
+        exercise(tmp_path, source, recover, store=db, review=8, max_calls=3).facts == result.facts
+    )
+    assert len(sent) == 2
