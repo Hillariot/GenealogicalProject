@@ -59,7 +59,7 @@ def check_nodes(profiles):
                 raise RuntimeError("Busy")
 
 
-def evaluate(result, gold):
+def evaluate(result, gold, *, unique=False):
     # Independent mention alignment: the human key is an exact original span.
     labels = {
         (start, end): pid for pid, ranges in gold["mentions"].items() for start, end in ranges
@@ -92,6 +92,8 @@ def evaluate(result, gold):
         )
         actual[key] += 1
         evidence[(*key, start, end)] += 1
+    if unique:
+        actual = Counter(actual.keys())
     scores = {}
     expected = Counter(tuple(item) for item in gold["facts"])
     for kind in sorted(set(gold["categories"])):
@@ -192,6 +194,7 @@ def evaluate(result, gold):
         constraints=constraints,
         bad_quotes=citations,
         discrepancies=mismatches,
+        **({"matched": list((expected & actual).keys())} if unique else {}),
     )
 
 

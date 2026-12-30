@@ -118,7 +118,7 @@ class SemanticPool(BaseModel):
 
 
 class QwenSettings(ModelProfile):
-    semantic_version: Literal["3.3.6", "3.3.8", "4.0"] = Field(default="3.3.8", exclude=True)
+    semantic_version: Literal["3.3.6", "3.3.8", "4.0", "4.1"] = Field(default="3.3.8", exclude=True)
     semantic_pool: SemanticPool | None = None
 
     retries: int = Field(default=1, ge=0, le=3)

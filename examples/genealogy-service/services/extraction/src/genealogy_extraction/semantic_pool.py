@@ -116,6 +116,7 @@ class PoolClient:
 
         previous = set()
         callback = kwargs.pop("telemetry", None)
+        node_timer = kwargs.pop("node_timer", None)
         repair_invalid = kwargs.pop("repair_invalid", True)
         window = kwargs.pop("window", None)
         operation = sha256(
@@ -242,6 +243,8 @@ class PoolClient:
                         self.served.add(profile.model)
                 if callback:
                     callback(event)
+                if node_timer and "generation_seconds" in event:
+                    node_timer(trace["endpoint"], event["generation_seconds"])
 
             try:
                 values = profile.model_dump()

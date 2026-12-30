@@ -20,7 +20,11 @@ def rows(result):
             f.predicate,
             participants[f.subject_id],
             next(
-                (participants[i] for i in f.depends_on_ids if i in participants and i != f.subject_id),
+                (
+                    participants[i]
+                    for i in f.depends_on_ids
+                    if i in participants and i != f.subject_id
+                ),
                 None,
             ),
         )
@@ -33,15 +37,17 @@ def test_dated_heading_and_parent_proposal_replay(tmp_path):
         f"Запись 8. Метрическая книга 1900 года\r\n{C} родилась 4 марта 1898 года "
         f"в селе Красный Яр. Отцом записан {A}, матерью — {B}."
     )
-    result, _, db = execute(
-        tmp_path, text, [["[P02]", "P01"], ["P03", "P01"], ["P01", "P02"]]
-    )
+    result, _, db = execute(tmp_path, text, [["[P02]", "P01"], ["P03", "P01"], ["P01", "P02"]])
     assert {m.name.value for m in result.mentions} == {A, B, C}
     assert rows(result) == {
-        ("birth_place", C, None), ("birth_date", C, None), ("parent", C, A), ("parent", C, B)
+        ("birth_place", C, None),
+        ("birth_date", C, None),
+        ("parent", C, A),
+        ("parent", C, B),
     }
     assert {f.value.value for f in result.facts if f.predicate.startswith("birth")} == {
-        "1898-03-04", "Красный Яр"
+        "1898-03-04",
+        "Красный Яр",
     }
     assert all("1900" not in f.source_refs[0].quote for f in result.facts)
     claims = result.diagnostics.semantic_stages["model_claims"]
@@ -102,7 +108,8 @@ def test_overlapping_birth_and_wedding_dates(tmp_path):
     text = f"{A}, родившийся 2 июня 1891 года, и {B} поженились 20 апреля 1919 года."
     out, _, _ = execute(tmp_path, text)
     assert {f.predicate: f.value.value for f in out.facts if f.predicate.endswith("_date")} == {
-        "birth_date": "1891-06-02", "marriage_date": "1919-04-20"
+        "birth_date": "1891-06-02",
+        "marriage_date": "1919-04-20",
     }
 
 
@@ -114,14 +121,18 @@ def test_next_family_starts_after_divorce(tmp_path):
         f"Их сын {D} родился 19 мая 1924 года."
     )
     out, _, _ = execute(
-        tmp_path, text,
+        tmp_path,
+        text,
         [["P01", "P03", "1923-03-09"], ["P01", "P04"], ["P02", "P04"], ["P03", "P04"]],
     )
-    assert {r for r in rows(out) if r[0] == "parent"} == {
-        ("parent", D, A), ("parent", D, other)
-    }
+    assert {r for r in rows(out) if r[0] == "parent"} == {("parent", D, A), ("parent", D, other)}
     assert Counter(f.predicate for f in out.facts) == {
-        "parent": 2, "birth_date": 1, "spouse": 1, "marriage_date": 1, "divorce": 1, "divorce_date": 1
+        "parent": 2,
+        "birth_date": 1,
+        "spouse": 1,
+        "marriage_date": 1,
+        "divorce": 1,
+        "divorce_date": 1,
     }
 
 
@@ -147,7 +158,10 @@ def test_two_families_do_not_exchange_children(tmp_path):
     )
     result, _, _ = execute(tmp_path, text)
     assert {r for r in rows(result) if r[0] == "parent"} == {
-        ("parent", C, other), ("parent", C, wife), ("parent", D, A), ("parent", D, B)
+        ("parent", C, other),
+        ("parent", C, wife),
+        ("parent", D, A),
+        ("parent", D, B),
     }
 
 
@@ -221,27 +235,25 @@ def test_implicit_surname_does_not_follow_male_subject():
 
 
 def test_quoted_birth_labels_are_required_for_both_dates(tmp_path):
-    base = (
-        f"{A} и {B} венчались. Их дети: {C} — 1 марта 1910 года; "
-        f"{D} — 3 мая 1912 года."
-    )
+    base = f"{A} и {B} венчались. Их дети: {C} — 1 марта 1910 года; {D} — 3 мая 1912 года."
     label = " Напротив обоих детей писарь указал слова «родился» и «родилась»."
     dated, _, _ = execute(tmp_path, base + label)
     assert {f.value.value for f in dated.facts if f.predicate == "birth_date"} == {
-        "1910-03-01", "1912-05-03"
+        "1910-03-01",
+        "1912-05-03",
     }
     disputed, _, _ = execute(tmp_path, base + label.replace("указал", "не указал"))
     assert not any(f.predicate == "birth_date" for f in disputed.facts)
 
 
-@pytest.mark.parametrize("index,revision", [(0, 3), (1, 3), (2, 2), (3, 2)])
+@pytest.mark.parametrize("index,revision", [(0, 3), (1, 3), (2, 3), (3, 3), (4, 2), (5, 2)])
 def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path, index, revision):
     from test_semantic_resume import Memory
     from test_semantic_scheduler import config
 
     class PriorLedger(Memory):
         def open(self, key, compatible_keys=()):
-            assert len(set(compatible_keys)) == 4 and key not in compatible_keys
+            assert len(set(compatible_keys)) == 7 and key not in compatible_keys
             return super().open(compatible_keys[index])
 
     text = f"Карточка Ивана\n{A} и {B} венчались 9 марта 1901 года."

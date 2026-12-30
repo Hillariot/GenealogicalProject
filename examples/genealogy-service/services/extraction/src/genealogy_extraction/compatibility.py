@@ -10,6 +10,19 @@ def semantic_result(data):
     for review in value.get("reviews", []):
         for field in ("cache_hit", "termination_reason", "priority"):
             review.pop(field, None)
+        state = review.get("semantic_window") or {}
+        if state.get("v4_revision") == 4:
+            # Delivery order, hardware timing and retry costs are not evidence.
+            counts = state.get("v4_counts", {})
+            for key in list(counts):
+                if key.endswith("_ms") or key in {
+                    "restored",
+                    "generation_calls",
+                    "prompt_tokens",
+                    "completion_tokens",
+                    "review_calls",
+                }:
+                    counts.pop(key)
     value["limitations"] = [
         s
         for s in value.get("limitations", [])
@@ -39,11 +52,20 @@ def processing_fingerprint(settings, implementation=None):
     import hashlib
     import json
 
+    from genealogy_extraction.semantic_v41 import enabled
+
     return hashlib.sha256(
         json.dumps(
             {
                 "implementation": implementation or runtime_implementation_digest(),
                 "qwen": settings.qwen.model_dump(mode="json"),
+                **(
+                    {"batch_revision": 4}
+                    if settings.nlp_extraction_mode == "semantic"
+                    and implementation is None
+                    and enabled(settings.qwen)
+                    else {}
+                ),
                 **(
                     {"semantic_version": settings.qwen.semantic_version}
                     if settings.nlp_extraction_mode == "semantic"

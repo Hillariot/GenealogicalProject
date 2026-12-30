@@ -215,6 +215,8 @@ def candidates(source, start, end, revision=LAYOUT_REVISION):
         words = match[0].split()
         while words and (
             folded(words[0]) in ROLE_WORDS
+            or revision == 4
+            and folded(words[0]) in {"гость", "родитель", "понятой", "крестный", "врач"}
             or revision >= 3
             and (
                 folded(words[0]) in ROLE_PREFIXES
@@ -246,9 +248,14 @@ def candidates(source, start, end, revision=LAYOUT_REVISION):
             continue
         a = match.start() + match[0].find(words[0])
         value = source[a:b]
-        if revision >= 3 and len(words) == 2 and re.search(
-            r"\b(?:сел[ае]|деревн[еи]|город[ае]|пос[её]лк[ае]|станиц[ые])\s+$",
-            source[max(start, a - 22) : a], re.I,
+        if (
+            revision >= 3
+            and len(words) == 2
+            and re.search(
+                r"\b(?:сел[ае]|деревн[еи]|город[ае]|пос[её]лк[ае]|станиц[ые])\s+$",
+                source[max(start, a - 22) : a],
+                re.I,
+            )
         ):
             continue
         if re.search(
@@ -269,7 +276,8 @@ def candidates(source, start, end, revision=LAYOUT_REVISION):
         ):
             continue
         if (
-            revision >= 3 and len(words) == 2
+            revision >= 3
+            and len(words) == 2
             and re.search(r"из\s+$", source[max(start, a - 5) : a], re.I)
             and re.fullmatch(r"[а-я-]+(?:ой|ей|ого|его) [а-я-]+(?:и|а|я)", folded(value))
         ):
@@ -286,8 +294,20 @@ def candidates(source, start, end, revision=LAYOUT_REVISION):
 
 ROLE_WORDS = set(ROLE.pattern[4:-2].split("|"))
 ROLE_PREFIXES = {
-    "соседка", "этот", "эта", "карточка", "свидетельница", "отцом", "матерью",
-    "родителем", "родителями", "сыном", "дочерью", "ребенком", "супругом", "супругой",
+    "соседка",
+    "этот",
+    "эта",
+    "карточка",
+    "свидетельница",
+    "отцом",
+    "матерью",
+    "родителем",
+    "родителями",
+    "сыном",
+    "дочерью",
+    "ребенком",
+    "супругом",
+    "супругой",
 }
 
 
@@ -333,6 +353,10 @@ def analyze(source, revision=LAYOUT_REVISION):
             from genealogy_extraction.semantic_frames import enrich
 
             enrich(source, rec)
+        if revision == 4:
+            from genealogy_extraction.semantic_v41 import enrich_surnames
+
+            enrich_surnames(source, rec)
     return records
 
 
@@ -749,6 +773,8 @@ def grounded_events(source, records, ids, counts, bounds=None):
     rejected = set()
     dates = defaultdict(set)
     graph = defaultdict(set)
+    ancestry = defaultdict(set)
+    neural = bool(records and records[0].revision == 4)
     edges = []
     labels = {m.ref: identity_key(m.name) for rec in records for m in rec.mentions}
     veto = defaultdict(set)
@@ -819,6 +845,8 @@ def grounded_events(source, records, ids, counts, bounds=None):
                 x, y = y, x
                 if kind != "adoptive_parent":
                     graph[x].add(y)
+                if neural:
+                    ancestry[x].add(y)
             if kind in {"spouse", "marriage_date"}:
                 x, y = sorted((x, y))
             if kind in {"birth_date", "death_date"}:
@@ -834,8 +862,13 @@ def grounded_events(source, records, ids, counts, bounds=None):
                 return True
             if current not in seen:
                 seen.add(current)
-                todo.extend(graph[current])
+                todo.extend(ancestry[current] if neural else graph[current])
         return False
+
+    def definitely_after(a, b):
+        # ISO year and month prefixes overlap a more precise date in that period.
+        n = min(len(a), len(b))
+        return a[:n] > b[:n]
 
     for proof in edges:
         if bounds and not bounds[0] <= proof.start < proof.end <= bounds[1]:
@@ -854,16 +887,30 @@ def grounded_events(source, records, ids, counts, bounds=None):
                 counts["parent_conflict"] += 1
                 continue
             if any(
-                a >= b
+                (len(a) == len(b) == 10 and a >= b) or (neural and definitely_after(a, b))
                 for a in dates[y, "birth_date"]
                 for b in dates[x, "birth_date"]
-                if len(a) == len(b) == 10
             ):
                 counts["chronology"] += 1
                 continue
+        if (
+            neural
+            and k in {"marriage_date", "divorce_date"}
+            and any(
+                definitely_after(before, proof.value)
+                for person in (x, y)
+                for before in dates[person, "birth_date"]
+            )
+        ):
+            counts["chronology"] += 1
+            continue
         if k in {"birth_date", "death_date"} and (
             len(dates[x, k]) > 1
-            or any(a > b for a in dates[x, "birth_date"] for b in dates[x, "death_date"])
+            or any(
+                (definitely_after(a, b) if neural else a > b)
+                for a in dates[x, "birth_date"]
+                for b in dates[x, "death_date"]
+            )
         ):
             counts["date_conflict"] += 1
             continue
@@ -1248,6 +1295,10 @@ def apply_choices(records, selections, source=None, evidence=(), bounds=None):
 
     from genealogy_extraction.semantic_proposals import reconstruct
 
+    if records and records[0].revision == 4:
+        from genealogy_extraction.semantic_v41 import selected_records
+
+        return selected_records(source, records, selections, evidence, bounds)
     checked = reconstruct(source, records, evidence, bounds)
     choices = defaultdict(set)
     for start, number in selections:

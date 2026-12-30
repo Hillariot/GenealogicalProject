@@ -574,6 +574,10 @@ def rebuild(request, windows):
             people.setdefault(person.id, (person, span))
         for fact, span in projected:
             assertions.setdefault(fact.id, (fact, span))
+    if v4_layout and states[0].v4_revision == 4:
+        from genealogy_extraction.semantic_v41 import reconcile_page
+
+        reconcile_page(request, *v4_layout, states, assertions)
     return (
         people,
         assertions,
@@ -649,7 +653,7 @@ class SemanticExtractor(QwenExtractor):
     checkpoint_observer = None
 
     def extract(self, request):
-        if getattr(self.client.settings, "semantic_version", None) == "4.0":
+        if getattr(self.client.settings, "semantic_version", None) in {"4.0", "4.1"}:
             if not self.client.settings.semantic_pool:
                 raise ValueError("Semantic 4.0 requires semantic_pool")
             from genealogy_extraction.semantic_scheduler import schedule
