@@ -263,6 +263,8 @@ def test_quoted_birth_labels_are_required_for_both_dates(tmp_path):
         (23, 3),
         (26, 3),
         (29, 3),
+        (32, 3),
+        (35, 3),
     ],
 )
 def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path, index, revision):
@@ -272,7 +274,7 @@ def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path, index
     class PriorLedger(Memory):
         def open(self, key, compatible_keys=()):
             assert (
-                len(compatible_keys) == len(set(compatible_keys)) == 32
+                len(compatible_keys) == len(set(compatible_keys)) == 38
                 and key not in compatible_keys
             )
             return super().open(compatible_keys[index])

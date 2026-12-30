@@ -233,7 +233,12 @@ def valid_scope(source, rec, row):
         return False
     if kind in DATES and not supported_date(source, rec, s, e, value, kind, a):
         return False
-    if kind in COUPLE and row not in (*rec.claims, *rec.proposals, *rec.alternatives):
+    if kind in COUPLE and row not in (
+        *rec.claims,
+        *rec.proposals,
+        *rec.alternatives,
+        *rec.review_bindings,
+    ):
         # A reference to somebody else's wedding does not bind the two named people.
         if not any(
             {m.ref for m in c.people} == {a, b}
@@ -251,11 +256,16 @@ def valid_scope(source, rec, row):
             if s < c.end and c.start < e
         ):
             return False
-    if kind in PARENTS and row not in (*rec.claims, *rec.proposals, *rec.alternatives):
+    if kind in PARENTS and row not in (
+        *rec.claims,
+        *rec.proposals,
+        *rec.alternatives,
+        *rec.review_bindings,
+    ):
         # A model-only relation needs a directed link, not just a role somewhere
         # in a quote. Reject reversed adoption and child-first expressions too.
         left, right = sorted((refs[a], refs[b]), key=lambda m: m.start)
-        link = folded(source[left.end : right.start]).strip(" ,—–-:")
+        link = " ".join(folded(source[left.end : right.start]).split()).strip(" ,—–-:")
         role = re.fullmatch(
             r"(?:(?:по документам|согласно записи|официально) )?"
             r"(?:(?:был[а]? )?(?:назван[а]?|записан[а]?|указан[а]?|являлся|являлась|"

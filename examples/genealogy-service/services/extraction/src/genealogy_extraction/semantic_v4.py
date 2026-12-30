@@ -86,6 +86,7 @@ class Record:
     lists: list = field(default_factory=list)
     life: tuple = ()
     inconsistent_lifetimes: tuple[str, ...] = ()
+    review_bindings: tuple = ()
 
 
 class SemanticV4Reply(Model):
@@ -373,9 +374,13 @@ def analyze(source, revision=LAYOUT_REVISION):
 
             enrich_life(source, rec)
         if revision >= 7:
+            from genealogy_extraction.semantic_bindings42 import bindings
             from genealogy_extraction.semantic_evidence42 import enrich as enrich_roles
 
             enrich_roles(source, rec)
+            # Separate, append-only review input. Never shift the F catalog
+            # or include these in the automatic source recovery path.
+            rec.review_bindings = tuple(bindings(source, rec))
     return records
 
 

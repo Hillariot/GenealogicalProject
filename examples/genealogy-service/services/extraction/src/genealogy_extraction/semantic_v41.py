@@ -164,13 +164,16 @@ def checked_extra(source, rec, lo, hi, row):
             return None
     elif re.search(r"\b(?:не|нет|никогда|возможно|вероятно|якобы|ошибоч\w*|предполож\w*)\b", lower):
         return None
+    # Exact independent role binding, including both complete source
+    # addresses and the unmodified value. Recomputed by analyze on replay.
+    bound = rec.revision == 7 and tuple(row) in rec.review_bindings
     if rec.revision >= 6 and k in RELATIONS | {
         "no_marriage",
         "no_parent",
         "marriage_date",
         "divorce_date",
     }:
-        if not pair_supported(source, rec, row):
+        if not bound and not pair_supported(source, rec, row):
             return None
         if k in {"parent", "biological_parent"} and any(
             role in {"parent", "biological_parent"} and first == b and second == a
@@ -179,7 +182,7 @@ def checked_extra(source, rec, lo, hi, row):
             return None
         return tuple(row)
     if rec.revision >= 6 and k == "married_surname":
-        return tuple(row) if surname_supported(source, rec, row) else None
+        return tuple(row) if bound or surname_supported(source, rec, row) else None
     if k in RELATIONS | {"no_marriage", "no_parent"}:
         context = list(lower)
         for mention in rec.mentions:
@@ -328,16 +331,16 @@ def decide(reply, allowed, counts):
     return result
 
 
-def extra_rows(reply, source, rec, lo, hi, counts):
+def extra_rows(reply, source, rec, lo, hi, counts, limit=BATCH_SIZE):
     rows = reply.additional_facts
     if rows is None:
         return
     if not isinstance(rows, list):
         counts["shape"] += 1
         return
-    if len(rows) > BATCH_SIZE:
-        counts["overflow"] += len(rows) - BATCH_SIZE
-    for i, row in enumerate(rows[:BATCH_SIZE]):
+    if len(rows) > limit:
+        counts["overflow"] += len(rows) - limit
+    for i, row in enumerate(rows[:limit]):
         if (
             not isinstance(row, list)
             or len(row) != 5

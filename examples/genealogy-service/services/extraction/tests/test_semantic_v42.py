@@ -560,7 +560,21 @@ def test_old_failed_review_checkpoint_is_replaced_once(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "index,revision", [(21, 6), (22, 7), (24, 6), (25, 7), (27, 6), (28, 7), (30, 6), (31, 7)]
+    "index,revision",
+    [
+        (21, 6),
+        (22, 7),
+        (24, 6),
+        (25, 7),
+        (27, 6),
+        (28, 7),
+        (30, 6),
+        (31, 7),
+        (33, 6),
+        (34, 7),
+        (36, 6),
+        (37, 7),
+    ],
 )
 def test_previous_batch_layout(tmp_path, index, revision):
     class Prior(Memory):
