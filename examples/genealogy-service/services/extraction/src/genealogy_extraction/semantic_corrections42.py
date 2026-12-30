@@ -39,18 +39,31 @@ ARTIFACT = re.compile(
 )
 
 
-def denied_event(subject, action):
+def negated(predicate):
+    # Only predicates may precede the negative auxiliary. In particular, a
+    # nominative subject in "отец не был ..." does not negate fatherhood.
+    return rf"(?:{COPULA}(?:{predicate})|(?:{predicate}) не был[аои]?(?=$|[,;:!?—–]| никогда\b))"
+
+
+def denied_event(subject, action, predicate, *, event_predicate=None):
     """Negative assertion, predicate negation, or explicit correction of the event."""
+    status = r"(?:подтвержден|совершен|оформлен|зарегистрирован|произведен)[аоы]?"
+    if event_predicate:
+        status = rf"(?:{status}|{event_predicate})"
     return re.compile(
         rf"\b(?:{ABSENT} (?:факта )?{MODIFIERS}{subject}|"
         rf"(?:{QUALITY}|опровержение) (?:факт\w* )?{subject}|"
         rf"{CORRECTION}{subject} (?:(?:между ними|так и|никогда|был[аои]?|признан[аыо]?) ){{0,2}}"
-        rf"(?:{QUALITY}|{ABSENT}|{COPULA}(?:подтвержд\w*|подтверд\w*|произош\w*|соверш\w*|состоял(?:ся|ась|ось|ись)|оформ\w*|зарегистр\w*|{action}))|"
-        rf"{COPULA}(?:{action}))\b"
+        rf"(?:{QUALITY}|{ABSENT}|{negated(status)}|{COPULA}(?:подтвержд\w*|подтверд\w*|произош\w*|соверш\w*|состоял(?:ся|ась|ось|ись)|оформ\w*|зарегистр\w*|{action}))|"
+        rf"{negated(predicate)}|{COPULA}(?:{action}))\b"
     )
 
 
-PARENT_DENIED = denied_event(r"(?:отцовств\w*|материнств\w*|родительств\w*)", rf"{MODIFIERS}{KIN}")
+PARENT_DENIED = denied_event(
+    r"(?:отцовств\w*|материнств\w*|родительств\w*)",
+    rf"{MODIFIERS}{KIN}",
+    rf"{MODIFIERS}(?:отцом|матерью|родителем|родителями|сыном|дочерью|ребенком)",
+)
 ROLE_CORRECTION = re.compile(
     rf"\b(?:{KIN} (?:указан[аы]?|записан[аы]?|назван[аы]?) {QUALITY}|"
     rf"{QUALITY} (?:указан[аы]?|записан[аы]?|назван[аы]?) {KIN})\b"
@@ -58,11 +71,17 @@ ROLE_CORRECTION = re.compile(
 UNION_DENIED = denied_event(
     r"(?:брак(?:а|е|ом)?|супружеств\w*)",
     r"(?:заключ\w* брак|состоя\w* в браке|в браке|супруг\w*|мужем|женой|пожен\w*|женил\w*|вступ\w* в брак)",
+    r"(?:супругами|супругом|супругой|мужем|женой|в браке)",
+    event_predicate=r"заключен[аоы]?",
 )
 DIVORCE_DENIED = denied_event(
-    r"(?:развод(?:а|е|ом)?|расторжени\w* брака)", r"(?:развел\w*|разводил\w*|расторг\w*)"
+    r"(?:развод(?:а|е|ом)?|расторжени\w* брака)",
+    r"(?:развел\w*|разводил\w*|расторг\w*)",
+    r"расторгнут[аоы]?",
 )
-ADOPTION_DENIED = denied_event(r"(?:усыновлени\w*|удочерени\w*)", r"(?:усынов\w*|удочер\w*)")
+ADOPTION_DENIED = denied_event(
+    r"(?:усыновлени\w*|удочерени\w*)", r"(?:усынов\w*|удочер\w*)", r"(?:усыновлен|удочерен)[аоы]?"
+)
 # A registered union is an event, registration of a person is not.
 UNION_ACTION = re.compile(r"\bбрак (?:между ними )?(?:так и )?не (?:был )?заключ\w*\b")
 MAX_FOLLOWING = 4

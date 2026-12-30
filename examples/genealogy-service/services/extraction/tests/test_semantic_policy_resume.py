@@ -20,7 +20,15 @@ class Previous(Memory):
         return super().open(key)
 
 
-@pytest.mark.parametrize("digest", [LF, CRLF])
+@pytest.mark.parametrize(
+    "digest",
+    [
+        LF,
+        CRLF,
+        "c2d673ec1ced9f4ba363f8dc88d8b1e9ab41ddefd477ec63e2e318f612997a82",
+        "72f53e7bf3c0479f800d2aacf3f0951bf546ea5666364591183d0593edd58754",
+    ],
+)
 @pytest.mark.parametrize("completed", [True, False])
 def test_only_primary_is_compatible(tmp_path, monkeypatch, digest, completed):
     db = Previous(config(tmp_path / "db", 1))

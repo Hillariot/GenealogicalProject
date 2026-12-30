@@ -254,3 +254,46 @@ def test_scoped_delayed_correction(tmp_path, case, tail, expected):
 def test_other_predicate_or_record(tmp_path, case, tail):
     text, _, _, expected = CASES[case]
     assert sorted(facts(tmp_path, text + " " + tail)) == sorted(expected)
+
+
+@pytest.mark.parametrize(
+    "case,subject,predicate,aux,remaining",
+    [
+        ("divorce", "Брак", "расторгнут", "был", UNION),
+        ("divorce", "Развод", "оформлен", "был", UNION),
+        ("formal", "Развод", "зарегистрирован", "был", UNION),
+        ("register", "Он её", "отцом", "был", [(P, CHILD, MOTHER)]),
+        ("register", "Она её", "матерью", "была", [(P, CHILD, FATHER)]),
+        ("pair", "Брак", "заключён", "был", []),
+        ("pair", "Они", "супругами", "были", []),
+        ("passive", "Удочерение", "произведено", "было", []),
+        ("son", "Усыновление", "оформлено", "было", []),
+        ("son", "Он", "усыновлён", "был", []),
+    ],
+)
+@pytest.mark.parametrize("inverted", [False, True])
+@pytest.mark.parametrize("negative", [False, True])
+def test_predicate_order(tmp_path, case, subject, predicate, aux, remaining, inverted, negative):
+    text, _, _, expected = CASES[case]
+    verb = ("не " if negative else "") + aux
+    phrase = f"{predicate} {verb}" if inverted else f"{verb} {predicate}"
+    assert sorted(facts(tmp_path, f"{text} {subject} {phrase}.")) == sorted(
+        remaining if negative else expected
+    )
+
+
+@pytest.mark.parametrize(
+    "case,tail",
+    [
+        ("register", "Отец зарегистрирован не был."),
+        ("register", "С отцом не был знаком."),
+        ("pair", "В браке не были счастливы."),
+        ("register", "Её отец не был членом общества."),
+        ("passive", "Документ об удочерении оформлен не был."),
+        ("divorce", "Дубликат свидетельства о разводе выдан не был."),
+        ("pair", "Супруг в городе зарегистрирован не был."),
+    ],
+)
+def test_inversion_other_predicate(tmp_path, case, tail):
+    text, _, _, expected = CASES[case]
+    assert sorted(facts(tmp_path, text + " " + tail)) == sorted(expected)

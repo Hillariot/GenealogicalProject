@@ -151,7 +151,7 @@ def packet(page, rec, w, items, discover):
 
 def request(page, rec, w, items, key, *, review, discover, depth):
     if review and page.primary_only:
-        key = key.replace("v42/", "v42/context2/", 1)
+        key = key.replace("v42/", "v42/context3/", 1)
     data = packet(page, rec, w, items, discover)
     prompt = INSTRUCTION + (REVIEW if review else DISCOVER if discover else "")
     if not page.legacy_packets:

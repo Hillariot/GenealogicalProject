@@ -192,11 +192,13 @@ class Journal:
             previous.update(implementation.encode())
             self.resume_previous.append("progress:" + previous.hexdigest())
         self.compatible_keys.extend(self.resume_previous)
-        # 054b7cf LF/CRLF: identical 4.2 primary packets, different evidence policy.
+        # 054b7cf and ba22407 LF/CRLF: identical 4.2 primary packets, different evidence policy.
         self.primary_only = set()
         for implementation in (
             "53221615b854dae2bee064337e8b681ed2a605cfea032c956f5e27b9f1a4aad4",
             "842622608d1e4e429adf1820088a35641e541f947153ba6d0209d5fc93f0cb35",
+            "c2d673ec1ced9f4ba363f8dc88d8b1e9ab41ddefd477ec63e2e318f612997a82",
+            "72f53e7bf3c0479f800d2aacf3f0951bf546ea5666364591183d0593edd58754",
         ):
             previous = digest.copy()
             previous.update(implementation.encode())
@@ -352,11 +354,11 @@ class Page:
                         [
                             u
                             for u in units
-                            if ("specialty" not in u and u.get("policy") == "context2")
+                            if ("specialty" not in u and u.get("policy") == "context3")
                             or re.fullmatch(
                                 r"v42/\d+/\d+/p\d+(?:\.\d+)*(?:/resume)?", u.get("specialty", "")
                             )
-                            or u.get("specialty", "").startswith("v42/context2/")
+                            or u.get("specialty", "").startswith("v42/context3/")
                         ],
                     )
             if revision >= 4:
