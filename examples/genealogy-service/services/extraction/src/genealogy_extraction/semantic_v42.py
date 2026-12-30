@@ -150,6 +150,8 @@ def packet(page, rec, w, items, discover):
 
 
 def request(page, rec, w, items, key, *, review, discover, depth):
+    if review and page.primary_only:
+        key = key.replace("v42/", "v42/context2/", 1)
     data = packet(page, rec, w, items, discover)
     prompt = INSTRUCTION + (REVIEW if review else DISCOVER if discover else "")
     if not page.legacy_packets:
@@ -175,7 +177,20 @@ def request(page, rec, w, items, key, *, review, discover, depth):
         votes = dict(saved["votes"])
         if any(fid not in items or vote not in VOTES for fid, vote in votes.items()):
             raise ValueError("Invalid saved vote")
-        return votes, [tuple(row) for row in saved["extras"]], Counter(saved["metrics"], restored=1)
+        extras = [tuple(row) for row in saved["extras"]]
+        restored = Counter(saved["metrics"], restored=1)
+        if page.primary_only and not review:
+            # The packet hash and allowed IDs above protect the primary vote.
+            # F decisions are separately gated by the current classify() result.
+            checked = [
+                row
+                for row in extras
+                if checked_extra(page.text, rec, w.start, w.end, row) == row
+                and valid_scope(page.text, rec, row)
+            ]
+            restored["migration_veto"] += len(extras) - len(checked)
+            extras = checked
+        return votes, extras, restored
     metrics = Counter()
 
     def observe(event):

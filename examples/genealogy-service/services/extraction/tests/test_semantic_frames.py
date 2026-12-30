@@ -274,7 +274,7 @@ def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path, index
     class PriorLedger(Memory):
         def open(self, key, compatible_keys=()):
             assert (
-                len(compatible_keys) == len(set(compatible_keys)) == 38
+                len(compatible_keys) == len(set(compatible_keys)) == 40
                 and key not in compatible_keys
             )
             return super().open(compatible_keys[index])

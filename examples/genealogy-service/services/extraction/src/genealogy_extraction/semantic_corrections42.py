@@ -4,7 +4,7 @@ import re
 
 from genealogy_extraction.semantic_family import clauses, matches
 from genealogy_extraction.semantic_grounding import PARAGRAPHS
-from genealogy_extraction.semantic_pairs import ADOPTION, MISSING, NOT_FINAL, WEDDING
+from genealogy_extraction.semantic_pairs import ADOPTION, MISSING, NOT_FINAL
 from genealogy_extraction.semantic_v4 import folded
 
 ROLE_VALUE = re.compile(
@@ -20,21 +20,52 @@ REDIRECT = re.compile(
 )
 DIVORCE = re.compile(r"\b(?:развод\w*|развел\w*|разведен\w*|расторж\w*|расторг\w*)\b")
 OTHER_SUBJECT = re.compile(
-    r"\b(?:друг\w* (?:пар\w*|супруг\w*|брак\w*|семь\w*|люд\w*)|"
+    r"\b(?:друг\w* (?:семь\w*|семе\w*|пар\w*|супруг\w*|брак\w*|люд\w*)|"
     r"(?:их|его|ее) (?:дети|родители|друзья|соседи)|(?:у|для) другого ребенка)\b"
 )
-METADATA = re.compile(r"\b(?:дат[ауы]|место|свидетельств[оа]|документ\w*|номер|копи[яю])\b")
-NEGATED = re.compile(
-    r"\b(?:не (?:был[аои]?|явля\w*|приход\w*|стал[аи]?) (?:ее |его |их |родн\w* |биологическ\w* )*"
-    r"(?:отц\w*|матер\w*|родител\w*|сыном|дочерью|супруг\w*|мужем|женой|усынов\w*|удочер\w*|"
-    r"заключ\w*|расторг\w*|зарегистр\w*|оформ\w*|подтвержд\w*|в браке)|"
-    r"не (?:был[аои]?(?=$|[,;:—-]| (?:а |но |это |запись |сведени|на самом деле|в действительности))|"
-    r"состоя\w*|оформ\w*|соверша\w*|производ\w*|заключ\w*|регистр\w*|зарегистр\w*|"
-    r"расторг\w*|развел\w*|развод\w*|усынов\w*|удочер\w*|произош\w*|подтверд\w*|"
-    r"подтвержд\w*|имел\w*|супруг\w*|муж\w*|жен\w*|отец|отц\w*|мать|матер\w*|родител\w*|"
-    r"родн\w*|биологическ\w*|его|ее|их|заключен\w*|пожен\w*|сын|дочь)|нет(?=$|,)|"
-    r"ошиб\w*|невер\w*|опровер\w*|ложн\w*|отмен\w*|недействител\w*|фиктив\w*|вымышл\w*)\b"
+# Bind a negative operator to the event head. A participant label elsewhere in
+# the clause is not the grammatical object of a denial.
+KIN = r"(?:отец|отц(?:ом|а)|мать|матерью|родител\w*|сын(?:ом)?|дочь|дочерью|ребенком)"
+QUALITY = r"(?:ошибоч\w*|неверн\w*|опровер\w*|ложн\w*|отмен\w*|недействител\w*|фиктив\w*|вымышл\w*)"
+ABSENT = r"(?:отсутств\w*|не было|нет|не имел[ои]? места|не состоял(?:ся|ась|ось|ись)|не произошло)"
+COPULA = r"не (?:(?:был[аои]?|явля\w*|приход\w*|стал[аи]?) )?"
+MODIFIERS = r"(?:(?:ее|его|их|ему|ей|этого|указанного|родн\w*|биологическ\w*) ){0,3}"
+CORRECTION = r"(?:(?:сведения|запись|информация|данные) (?:о|об) |факт )?"
+# An invalid certificate is not an invalid event. Exclude the nominal group
+# headed by the artifact, retaining any subsequent assertion about the event.
+ARTIFACT = re.compile(
+    r"\b(?:дат[ауы]|место|свидетельств[оаеу]|документ\w*|справк\w*|номер|копи[яюи]|подтверждени\w*) "
+    r"(?:(?:о|об|на) )?(?:факте )?(?:развод\w*|расторжении брака|брак\w*|усынов\w*|удочер\w*|отцовств\w*|материнств\w*)\b"
 )
+
+
+def denied_event(subject, action):
+    """Negative assertion, predicate negation, or explicit correction of the event."""
+    return re.compile(
+        rf"\b(?:{ABSENT} (?:факта )?{MODIFIERS}{subject}|"
+        rf"(?:{QUALITY}|опровержение) (?:факт\w* )?{subject}|"
+        rf"{CORRECTION}{subject} (?:(?:между ними|так и|никогда|был[аои]?|признан[аыо]?) ){{0,2}}"
+        rf"(?:{QUALITY}|{ABSENT}|{COPULA}(?:подтвержд\w*|подтверд\w*|произош\w*|соверш\w*|состоял(?:ся|ась|ось|ись)|оформ\w*|зарегистр\w*|{action}))|"
+        rf"{COPULA}(?:{action}))\b"
+    )
+
+
+PARENT_DENIED = denied_event(r"(?:отцовств\w*|материнств\w*|родительств\w*)", rf"{MODIFIERS}{KIN}")
+ROLE_CORRECTION = re.compile(
+    rf"\b(?:{KIN} (?:указан[аы]?|записан[аы]?|назван[аы]?) {QUALITY}|"
+    rf"{QUALITY} (?:указан[аы]?|записан[аы]?|назван[аы]?) {KIN})\b"
+)
+UNION_DENIED = denied_event(
+    r"(?:брак(?:а|е|ом)?|супружеств\w*)",
+    r"(?:заключ\w* брак|состоя\w* в браке|в браке|супруг\w*|мужем|женой|пожен\w*|женил\w*|вступ\w* в брак)",
+)
+DIVORCE_DENIED = denied_event(
+    r"(?:развод(?:а|е|ом)?|расторжени\w* брака)", r"(?:развел\w*|разводил\w*|расторг\w*)"
+)
+ADOPTION_DENIED = denied_event(r"(?:усыновлени\w*|удочерени\w*)", r"(?:усынов\w*|удочер\w*)")
+# A registered union is an event, registration of a person is not.
+UNION_ACTION = re.compile(r"\bбрак (?:между ними )?(?:так и )?не (?:был )?заключ\w*\b")
+MAX_FOLLOWING = 4
 
 
 def parent_role(text, rec, adult, start, end):
@@ -62,11 +93,13 @@ def contradicted(source, rec, row):
     if len(people) != 2:
         return True
     adult = next(m for m in people if m.ref == a)
+    remaining = MAX_FOLLOWING
     for c in clauses(source, rec):
         if c.start < e:
             continue
-        if PARAGRAPHS.search(source, e, c.start):
+        if not remaining or PARAGRAPHS.search(source, e, c.start):
             break
+        remaining -= 1
         # The temporal parser can mask missing-information phrases as dates.
         body = c.body
         for index, (lo, hi, *_) in enumerate(c.dates):
@@ -74,30 +107,25 @@ def contradicted(source, rec, row):
         redirect = REDIRECT.search(body) and re.search(
             r"относ\w*|каса\w*|другого ребенка|другой семьи", body
         )
-        if not redirect and any(not any(matches(m, p) for p in people) for m in c.people):
+        if any(not any(matches(m, p) for p in people) for m in c.people):
             break
-        if OTHER_SUBJECT.search(body) or METADATA.search(body):
+        if OTHER_SUBJECT.search(body):
             break
-        # A circumstance such as “после развода” is not the negated predicate.
-        if re.match(
-            r"^(?:после|до|со дня|с момента) (?:развода|удочерения|усыновления|брака)\b", body
-        ):
-            break
-        denial = NEGATED.search(body)
-        divorce = DIVORCE.search(body)
+        body = ARTIFACT.sub("носитель", body)
         if kind in {"spouse", "marriage_date", "divorce", "divorce_date"}:
-            if divorce:
-                if kind.startswith("divorce"):
-                    return bool(denial or NOT_FINAL.search(body))
-                # A positive dissolution may sit between the marriage and its correction.
-                if not denial and not c.people and c.start <= e + 2:
-                    continue
-                break
-            if WEDDING.search(body) and denial:
+            if DIVORCE.search(body):
+                if kind.startswith("divorce") and (
+                    DIVORCE_DENIED.search(body) or NOT_FINAL.search(body)
+                ):
+                    return True
+                continue
+            if UNION_DENIED.search(body) or UNION_ACTION.search(body):
                 return True
-            return False
+            continue
         if kind == "adoptive_parent":
-            return bool(ADOPTION.search(body) and (denial or NOT_FINAL.search(body)))
+            if ADOPTION_DENIED.search(body) or (ADOPTION.search(body) and NOT_FINAL.search(body)):
+                return True
+            continue
         father, mother = FATHER.search(body), MOTHER.search(body)
         if (
             redirect
@@ -105,19 +133,23 @@ def contradicted(source, rec, row):
             and re.search(r"\b(?:запись|данные|сведения|строка)\b", body)
         ):
             return True
-        if father or mother or PARENT.search(body) or SUBSTITUTE.search(body):
-            role = parent_role(source, rec, adult, s, e)
-            if (father and not mother and role == "мать") or (
-                mother and not father and role == "отец"
-            ):
-                return False
-            if ADOPTION.search(body) or WEDDING.search(body) or divorce:
-                return False
-            substitute = (
-                SUBSTITUTE.search(body)
-                and not MISSING.search(body)
-                and not re.search(r"\bне (?:был[а]? )?(?:крестн|опекун|отчим|мачех)", body)
+        if not (father or mother or PARENT.search(body) or SUBSTITUTE.search(body)):
+            continue
+        role = parent_role(source, rec, adult, s, e)
+        if (father and not mother and role == "мать") or (mother and not father and role == "отец"):
+            continue
+        if PARENT_DENIED.search(body) or ROLE_CORRECTION.search(body) or redirect:
+            return True
+        # An additional responsibility (guardian, godparent) alone does not
+        # negate parenthood. Require a replacement or an explicit qualification.
+        if (
+            SUBSTITUTE.search(body)
+            and not MISSING.search(body)
+            and not re.search(r"\bне (?:был[а]? )?(?:крестн|опекун|отчим|мачех)", body)
+            and re.search(
+                r"\b(?:только|лишь|вместо|на самом деле|это|фактически|в действительности)\b|(?:был[а]? |[—–-] )(?:крестн|отчим|мачех)",
+                body,
             )
-            return bool(denial or redirect or substitute)
-        break
+        ):
+            return True
     return False

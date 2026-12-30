@@ -1,5 +1,6 @@
 """Parallel I/O, source-ordered allocation of scarce review calls, single-writer snapshots."""
 
+import re
 from collections import Counter, deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from copy import copy
@@ -191,6 +192,18 @@ class Journal:
             previous.update(implementation.encode())
             self.resume_previous.append("progress:" + previous.hexdigest())
         self.compatible_keys.extend(self.resume_previous)
+        # 054b7cf LF/CRLF: identical 4.2 primary packets, different evidence policy.
+        self.primary_only = set()
+        for implementation in (
+            "53221615b854dae2bee064337e8b681ed2a605cfea032c956f5e27b9f1a4aad4",
+            "842622608d1e4e429adf1820088a35641e541f947153ba6d0209d5fc93f0cb35",
+        ):
+            previous = digest.copy()
+            previous.update(implementation.encode())
+            key = "progress:" + previous.hexdigest()
+            self.primary_only.add(
+                "progress:" + sha256((key + "semantic-v4.2/1").encode()).hexdigest()
+            )
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -294,6 +307,9 @@ class Page:
                     prior_layouts[previous_key] = layout
                     if layout == 7:
                         prior_packets.add(previous_key)
+            for key in sorted(self.journal.primary_only):
+                if key != self.journal.key:
+                    prior_layouts[key] = 7
             self.journal.compatible_keys = list(prior_layouts)
         restored = []
         if saved is not None:
@@ -322,7 +338,27 @@ class Page:
             self.pool.compact = revision == 7
             if revision == 7:
                 self.pool.queue.fast_failover = not self.pool.durable
-                self.legacy_packets = getattr(self.pool.durable, "key", None) in prior_packets
+                ledger_key = getattr(self.pool.durable, "key", None)
+                self.legacy_packets = ledger_key in prior_packets
+                self.primary_only = (
+                    ledger_key != self.journal.key and ledger_key in self.journal.primary_only
+                )
+                if self.primary_only:
+                    # Keep the original partition and immutable packet identities.
+                    # Neither pre-policy projections nor old review votes may bypass revalidation.
+                    plan_rows, units = saved_plan
+                    saved_plan = (
+                        plan_rows,
+                        [
+                            u
+                            for u in units
+                            if ("specialty" not in u and u.get("policy") == "context2")
+                            or re.fullmatch(
+                                r"v42/\d+/\d+/p\d+(?:\.\d+)*(?:/resume)?", u.get("specialty", "")
+                            )
+                            or u.get("specialty", "").startswith("v42/context2/")
+                        ],
+                    )
             if revision >= 4:
                 self.budget = ReviewBudget(
                     self.pool.settings.review_max_calls, parent=provider.review_budget
