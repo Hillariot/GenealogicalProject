@@ -179,7 +179,7 @@ class SemanticWindowState(Model):
     phase: Literal["extracted", "grounded", "review_pending", "completed"]
     candidates: dict[str, JsonValue]
     v336: bool = False
-    v4_revision: Literal[1, 2, 3, 4, 5, 6] = 1
+    v4_revision: Literal[1, 2, 3, 4, 5, 6, 7] = 1
     v4_pause: Literal["context_limit", "window_limit", "unavailable"] | None = None
     v4_evidence: list[tuple[str, str, str | None, str | None, int, int]] = Field(
         default_factory=list, max_length=500

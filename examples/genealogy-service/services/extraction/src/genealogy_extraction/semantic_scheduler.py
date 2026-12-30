@@ -111,6 +111,7 @@ class Journal:
 
     def __init__(self, pool, request):
         from genealogy_extraction.compatibility import (
+            PRE_42,
             SEMANTIC_PREVIOUS_IMPLEMENTATIONS,
             runtime_implementation_digest,
         )
@@ -170,6 +171,11 @@ class Journal:
             previous = digest.copy()
             previous.update(implementation.encode())
             self.life_previous.append("progress:" + previous.hexdigest())
+        self.pair_previous = []
+        for implementation in PRE_42:
+            previous = digest.copy()
+            previous.update(implementation.encode())
+            self.pair_previous.append("progress:" + previous.hexdigest())
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -213,7 +219,7 @@ class Page:
         self.journal = Journal(self.pool, request)
         from genealogy_extraction.semantic_v41 import enabled
 
-        self.v4 = getattr(self.pool.settings, "semantic_version", None) in {"4.0", "4.1"}
+        self.v4 = getattr(self.pool.settings, "semantic_version", None) in {"4.0", "4.1", "4.2"}
         neural = enabled(self.pool.settings)
         self.completed_tasks = {}
         if self.v4:
@@ -242,9 +248,26 @@ class Page:
             batch = (
                 "progress:" + sha256((self.journal.key + "semantic-v4.1/3").encode()).hexdigest()
             )
-            self.journal.key = batch if neural else legacy
+            current = (
+                "progress:" + sha256((self.journal.key + "semantic-v4.2/1").encode()).hexdigest()
+            )
+            for key in self.journal.pair_previous:
+                prior_layouts["progress:" + sha256((key + CONTRACT).encode()).hexdigest()] = 3
+                prior_layouts[
+                    "progress:" + sha256((key + "semantic-v4.1/3").encode()).hexdigest()
+                ] = 6
+            revision = (
+                7
+                if self.pool.settings.semantic_version == "4.2"
+                else 6
+                if neural
+                else LAYOUT_REVISION
+            )
+            self.journal.key = {3: legacy, 6: batch, 7: current}[revision]
             # A change in the opt-in flag never changes an in-flight job.
-            prior_layouts[legacy if neural else batch] = 3 if neural else 6
+            for key, layout in ((legacy, 3), (batch, 6), (current, 7)):
+                if key != self.journal.key:
+                    prior_layouts[key] = layout
             self.journal.compatible_keys = list(prior_layouts)
         restored = []
         if saved is not None:
@@ -264,14 +287,15 @@ class Page:
             else (None, [])
         )
         if self.v4:
-            revision = prior_layouts.get(
-                getattr(self.pool.durable, "key", None), 6 if neural else LAYOUT_REVISION
-            )
+            revision = prior_layouts.get(getattr(self.pool.durable, "key", None), revision)
             if restored and not self.pool.durable:
                 revision = restored[0].v4_revision
             if any(s.v4_revision != revision for s in self.states.values()):
                 raise QwenInvalidOutput("Mixed Semantic V4 revisions")
             self.v4_revision = revision
+            self.pool.compact = revision == 7
+            if revision == 7:
+                self.pool.queue.fast_failover = True
             if revision >= 4:
                 self.budget = ReviewBudget(
                     self.pool.settings.review_max_calls, parent=provider.review_budget
@@ -280,6 +304,10 @@ class Page:
             began = perf_counter()
             self.records = analyze(self.text, revision)
             self.mapping = identity_plan(self.text, self.records)
+            if revision == 7:
+                from genealogy_extraction.semantic_evidence42 import consistency_index
+
+                self.consistent_claims = consistency_index(self.text, self.records, self.mapping)
             self.layout_elapsed = perf_counter() - began
         holes = missing_windows(self.text, [(w.start, w.end) for w in self.states])
         self.todo = (
@@ -332,6 +360,10 @@ class Page:
 
     def extract(self, w):
         if self.v4:
+            if self.v4_revision == 7:
+                from genealogy_extraction.semantic_v42 import extract_batch
+
+                return extract_batch(self, w)
             if self.v4_revision >= 4:
                 from genealogy_extraction.semantic_v41 import extract_batch
 
@@ -782,7 +814,7 @@ class Page:
             stages = result.diagnostics.semantic_stages
             stages["v4"] = dict(counts)
             if self.v4_revision >= 4:
-                stages["semantic_41"] = dict(
+                stages["semantic_42" if self.v4_revision == 7 else "semantic_41"] = dict(
                     counts,
                     confirmed=counts["supported"],
                     additional=counts["new_evidence"],
@@ -791,7 +823,8 @@ class Page:
                     document_conflict=stats.termination_counts.get("document_conflict", 0),
                     published=len(result.facts),
                 )
-                result.limitations.append("Semantic 4.1 / neural batch review")
+                version = "4.2" if self.v4_revision == 7 else "4.1"
+                result.limitations.append(f"Semantic {version} / neural batch review")
             stages["cpu_claims"] = dict(
                 Counter(
                     name for rec in self.records for name, *_ in [*rec.claims, *rec.constraints]

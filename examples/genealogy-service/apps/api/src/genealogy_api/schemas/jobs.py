@@ -52,15 +52,58 @@ class SemanticReasons(BaseModel):
 class ReviewLocation(BaseModel):
     # The source stays in the authorized extraction artifact.
     kind: Literal[
-        "parent", "marriage", "constraint", "event", "boundary", "conflict", "interrupted"
+        "parent",
+        "marriage",
+        "constraint",
+        "event",
+        "boundary",
+        "conflict",
+        "interrupted",
+        "uncertain",
     ]
     start: int = Field(ge=0)
     end: int = Field(gt=0)
 
 
+class SemanticVerification(BaseModel):
+    candidates: int = 0
+    neural_confirmed: int = 0
+    rejected: int = 0
+    uncertain: int = 0
+    technical_recovered: int = 0
+    review_calls: int = 0
+    review_success: int = 0
+    additional_proposed: int = 0
+    new_evidence: int = 0
+    generation_limit: int = 0
+    malformed: int = 0
+    unavailable: int = 0
+    generation_uncertain: int = 0
+    context_limit: int = 0
+    review_limit: int = 0
+    source_veto: int = 0
+    missing_votes: int = 0
+    conflicting_votes: int = 0
+    reference: int = 0
+    shape: int = 0
+    invalid_quote: int = 0
+    unsupported: int = 0
+
+
+class SemanticNode(BaseModel):
+    generation_calls: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    tokenization_seconds: float = 0
+    generation_seconds: float = 0
+    errors: int = 0
+
+
 class SemanticProgress(BaseModel):
+    verification: SemanticVerification | None = None
+    model_nodes: list[SemanticNode] | None = None
     cpu_layout_seconds: float = 0
-    engine: Literal["3.3.6", "3.3.8", "4.0"] | None = None
+    engine: Literal["3.3.6", "3.3.8", "4.0", "4.1", "4.2"] | None = None
     submitted_chars: int = 0
     v4_submitted_chars: int = 0
     verified_chars: int = 0

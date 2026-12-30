@@ -249,6 +249,8 @@ class SemanticStore:
                     "analyzed_chars",
                     "v4_submitted_chars",
                     "v4_rejected",
+                    "verification",
+                    "model_nodes",
                     "unconfirmed_claims",
                     "restored_tasks",
                     "unfinished_windows",
@@ -333,10 +335,12 @@ class SemanticStore:
             )
             data["active_seconds"] += max(0, elapsed - previous)
             data["metrics_cycle"] = data["cycles"]
-            if data.get("engine") == "4.0":
+            if data.get("engine") in {"4.0", "4.1", "4.2"}:
                 if progress.get("final_facts") is not None:
                     progress["verified_facts"] = progress["final_facts"]
-            if data.get("engine") == "4.0" and getattr(self, "source_version", None):
+            if data.get("engine") in {"4.0", "4.1", "4.2"} and getattr(
+                self, "source_version", None
+            ):
                 data["source_version"] = str(self.source_version)
             data.update(progress)
             if data.get("baseline") == [

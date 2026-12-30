@@ -11,7 +11,7 @@ def semantic_result(data):
         for field in ("cache_hit", "termination_reason", "priority"):
             review.pop(field, None)
         state = review.get("semantic_window") or {}
-        if state.get("v4_revision") in {4, 5, 6}:
+        if state.get("v4_revision") in {4, 5, 6, 7}:
             # Delivery order, hardware timing and retry costs are not evidence.
             counts = state.get("v4_counts", {})
             for key in list(counts):
@@ -38,6 +38,13 @@ def runtime_implementation_digest():
     return implementation_digest()
 
 
+# Baseline 6fe821b, LF and CRLF. Preserve both the batch and legacy namespaces.
+PRE_42 = (
+    "110f84dc3a7e8657fe2c2df2f5a3ae57ca769259eaf49ecf33fc876c7c6d73c4",
+    "8aeec9e6887e738d7a824f94c7928fae64fa6ad936832a5e4ed013fbabf27852",
+)
+
+
 SEMANTIC_PREVIOUS_IMPLEMENTATIONS = (
     # 00484ba with LF and CRLF source checkouts, respectively.
     "fb3927a0a12801cf62af51a967ad3382cf3decaadb899389589ff1f859a9ca02",
@@ -60,17 +67,17 @@ def processing_fingerprint(settings, implementation=None):
                 "implementation": implementation or runtime_implementation_digest(),
                 "qwen": settings.qwen.model_dump(mode="json"),
                 **(
-                    {"batch_revision": 6}
+                    {"batch_revision": 7 if settings.qwen.semantic_version == "4.2" else 6}
                     if settings.nlp_extraction_mode == "semantic"
-                    and implementation is None
-                    and enabled(settings.qwen)
+                    and (implementation is None or implementation in PRE_42)
+                    and (enabled(settings.qwen) or settings.qwen.semantic_version == "4.2")
                     else {}
                 ),
                 **(
                     {"semantic_version": settings.qwen.semantic_version}
                     if settings.nlp_extraction_mode == "semantic"
                     and settings.qwen.semantic_version != "3.3.8"
-                    and implementation is None
+                    and (implementation is None or implementation in PRE_42)
                     else {}
                 ),
                 "mode": settings.nlp_extraction_mode,

@@ -37,7 +37,7 @@ def test_allowed_image_formats(api, extension, format):
 @pytest.mark.parametrize(
     "filename,payload,message",
     [
-        ("scan.pdf", b"%PDF-1.7", "Неподдерживаемый формат файла"),
+        ("scan.pdf", b"%PDF-1.7", "Файл повреждён или не является корректным PDF"),
         ("scan.gif", image_bytes("GIF"), "Неподдерживаемый формат файла"),
         ("scan.exe", image_bytes(), "Неподдерживаемый формат файла"),
         ("scan.png", b"", "Файл пустой"),

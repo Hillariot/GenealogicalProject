@@ -119,11 +119,17 @@ def incomplete_extraction(result):
 
 def compatible_extraction(data, settings):
     from genealogy_extraction.compatibility import (
+        PRE_42,
         SEMANTIC_PREVIOUS_IMPLEMENTATIONS,
         processing_fingerprint,
     )
 
     fingerprints = {processing_fingerprint(settings)}
+    if settings.nlp_extraction_mode == "semantic" and settings.qwen.semantic_version in {
+        "4.0",
+        "4.1",
+    }:
+        fingerprints.update(processing_fingerprint(settings, version) for version in PRE_42)
     if settings.nlp_extraction_mode == "semantic" and settings.qwen.semantic_version == "3.3.6":
         fingerprints.add(processing_fingerprint(settings, SEMANTIC_PREVIOUS_IMPLEMENTATIONS[0]))
         fingerprints.add(processing_fingerprint(settings, SEMANTIC_PREVIOUS_IMPLEMENTATIONS[1]))
@@ -401,17 +407,29 @@ async def process(context):
         document = await DocumentRepository(session).get(context.document_id)
         job = await session.get(ProcessingJob, context.job_id)
         if settings.nlp_extraction_mode == "semantic":
-            pinned = (job.semantic_progress or {}).get("engine", "3.3.8")
-            if pinned == "4.0":
+            progress = job.semantic_progress or {}
+            pinned = progress.get("engine", "3.3.8")
+            if pinned in {"4.0", "4.1", "4.2"}:
                 from genealogy_extraction.semantic_v4 import CONTRACT
 
-                progress = job.semantic_progress
-                if progress.get("engine_contract") != CONTRACT and (
-                    progress.get("engine_contract") or progress.get("key") or progress.get("cycles")
+                # Explicit 4.1 jobs predate the API contract marker. The journal
+                # still has to match their original implementation and plan.
+                contract = progress.get("engine_contract")
+                legacy_41 = (
+                    pinned == "4.1" and not progress.get("engine_pinned") and contract is None
+                )
+                if (
+                    not legacy_41
+                    and contract != CONTRACT
+                    and (contract or progress.get("key") or progress.get("cycles"))
                 ):
                     raise PermanentProcessingError("Resume with the original Semantic V4 contract")
             settings = settings.model_copy(
-                update={"qwen": settings.qwen.model_copy(update={"semantic_version": pinned})}
+                update={
+                    "qwen": settings.qwen.for_semantic_job(
+                        pinned, pinned=bool(progress.get("engine_pinned"))
+                    )
+                }
             )
         frozen = list(job.input_version_ids or [])
         ocr_only = context.kind == "recognition"

@@ -3291,7 +3291,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "parent" | "marriage" | "constraint" | "event" | "boundary" | "conflict" | "interrupted";
+            kind: "parent" | "marriage" | "constraint" | "event" | "boundary" | "conflict" | "interrupted" | "uncertain";
             /** Start */
             start: number;
         };
@@ -3502,6 +3502,39 @@ export interface components {
              */
             wait_seconds: number;
         };
+        /** SemanticNode */
+        SemanticNode: {
+            /**
+             * Completion Tokens
+             * @default 0
+             */
+            completion_tokens: number;
+            /**
+             * Errors
+             * @default 0
+             */
+            errors: number;
+            /**
+             * Generation Calls
+             * @default 0
+             */
+            generation_calls: number;
+            /**
+             * Generation Seconds
+             * @default 0
+             */
+            generation_seconds: number;
+            /**
+             * Prompt Tokens
+             * @default 0
+             */
+            prompt_tokens: number;
+            /**
+             * Tokenization Seconds
+             * @default 0
+             */
+            tokenization_seconds: number;
+        };
         /** SemanticProgress */
         SemanticProgress: {
             /**
@@ -3570,7 +3603,7 @@ export interface components {
              */
             cycles: number;
             /** Engine */
-            engine?: ("3.3.6" | "3.3.8" | "4.0") | null;
+            engine?: ("3.3.6" | "3.3.8" | "4.0" | "4.1" | "4.2") | null;
             /** Exhausted Reason */
             exhausted_reason?: ("calls" | "tokens" | "cycles" | "stalls" | "splits") | null;
             /**
@@ -3600,6 +3633,8 @@ export interface components {
              */
             mentions: number;
             metrics?: components["schemas"]["SemanticMetrics"] | null;
+            /** Model Nodes */
+            model_nodes?: components["schemas"]["SemanticNode"][] | null;
             /**
              * Needs Review
              * @default 0
@@ -3678,6 +3713,7 @@ export interface components {
              * @default 0
              */
             v4_submitted_chars: number;
+            verification?: components["schemas"]["SemanticVerification"] | null;
             /**
              * Verified Chars
              * @default 0
@@ -3756,6 +3792,119 @@ export interface components {
              * @default 0
              */
             unknown_participant: number;
+        };
+        /** SemanticVerification */
+        SemanticVerification: {
+            /**
+             * Additional Proposed
+             * @default 0
+             */
+            additional_proposed: number;
+            /**
+             * Candidates
+             * @default 0
+             */
+            candidates: number;
+            /**
+             * Conflicting Votes
+             * @default 0
+             */
+            conflicting_votes: number;
+            /**
+             * Context Limit
+             * @default 0
+             */
+            context_limit: number;
+            /**
+             * Generation Limit
+             * @default 0
+             */
+            generation_limit: number;
+            /**
+             * Generation Uncertain
+             * @default 0
+             */
+            generation_uncertain: number;
+            /**
+             * Invalid Quote
+             * @default 0
+             */
+            invalid_quote: number;
+            /**
+             * Malformed
+             * @default 0
+             */
+            malformed: number;
+            /**
+             * Missing Votes
+             * @default 0
+             */
+            missing_votes: number;
+            /**
+             * Neural Confirmed
+             * @default 0
+             */
+            neural_confirmed: number;
+            /**
+             * New Evidence
+             * @default 0
+             */
+            new_evidence: number;
+            /**
+             * Reference
+             * @default 0
+             */
+            reference: number;
+            /**
+             * Rejected
+             * @default 0
+             */
+            rejected: number;
+            /**
+             * Review Calls
+             * @default 0
+             */
+            review_calls: number;
+            /**
+             * Review Limit
+             * @default 0
+             */
+            review_limit: number;
+            /**
+             * Review Success
+             * @default 0
+             */
+            review_success: number;
+            /**
+             * Shape
+             * @default 0
+             */
+            shape: number;
+            /**
+             * Source Veto
+             * @default 0
+             */
+            source_veto: number;
+            /**
+             * Technical Recovered
+             * @default 0
+             */
+            technical_recovered: number;
+            /**
+             * Unavailable
+             * @default 0
+             */
+            unavailable: number;
+            /**
+             * Uncertain
+             * @default 0
+             */
+            uncertain: number;
+            /**
+             * Unsupported
+             * @default 0
+             */
+            unsupported: number;
         };
         /** SessionRead */
         SessionRead: {

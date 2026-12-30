@@ -653,9 +653,11 @@ class SemanticExtractor(QwenExtractor):
     checkpoint_observer = None
 
     def extract(self, request):
-        if getattr(self.client.settings, "semantic_version", None) in {"4.0", "4.1"}:
+        if getattr(self.client.settings, "semantic_version", None) in {"4.0", "4.1", "4.2"}:
             if not self.client.settings.semantic_pool:
-                raise ValueError("Semantic 4.0 requires semantic_pool")
+                raise ValueError(
+                    f"Semantic {self.client.settings.semantic_version} requires semantic_pool"
+                )
             from genealogy_extraction.semantic_scheduler import schedule
 
             try:

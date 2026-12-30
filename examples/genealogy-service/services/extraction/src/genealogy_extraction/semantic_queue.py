@@ -98,6 +98,8 @@ def endpoint_id(profile):
 class Admission:
     """Give older reviewers precedence after a bounded extraction head start."""
 
+    fast_failover = False
+
     def __init__(self, config, store, transport, check):
         self.store = store
         self.profiles = {endpoint_id(p): p for p in config.endpoints}
@@ -155,6 +157,11 @@ class Admission:
                 )
             )
         if not choices:
+            if self.fast_failover and all(
+                not slots[h].get("owner") and slots[h].get("until", 0) > now + 1
+                for h in item["hosts"]
+            ):
+                raise QwenUnavailable("Model endpoints cooling down")
             return None
         *_, host = min(choices)
         slot = slots[host]

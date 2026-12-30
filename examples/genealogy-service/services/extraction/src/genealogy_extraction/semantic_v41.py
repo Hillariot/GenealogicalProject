@@ -55,7 +55,11 @@ class ReviewVotes(BaseModel):
 
 def enabled(settings):
     version = getattr(settings, "semantic_version", None)
-    return version == "4.1" or (version == "4.0" and os.getenv("GP_SEMANTIC_41") == "1")
+    return version == "4.1" or (
+        version == "4.0"
+        and not getattr(settings, "_semantic_pinned", False)
+        and os.getenv("GP_SEMANTIC_41") == "1"
+    )
 
 
 def enrich_surnames(text, rec):
@@ -279,6 +283,11 @@ def selected_records(source, records, selections, evidence, bounds):
                 raise ValueError("Duplicate or noncanonical batch evidence")
             seen.add(key)
         chosen.append(tuple(entry))
+    if rec.revision >= 7:
+        from genealogy_extraction.semantic_evidence42 import valid_scope
+
+        if any(not valid_scope(source, rec, row) for row in chosen):
+            raise ValueError("Invalid source binding")
     claims = []
     constraints = list(rec.constraints)
     for k, a, b, v, s, e in chosen:

@@ -39,7 +39,7 @@ DISPATCH_ERRORS = {
 
 
 def semantic_outcome(status, progress):
-    if not progress or progress.get("engine") != "4.0":
+    if not progress or progress.get("engine") not in {"4.0", "4.1", "4.2"}:
         return None
     if status in {"queued", "running"}:
         return "processing"
@@ -181,10 +181,14 @@ class JobQueueService:
                 "phase": "segmentation",
                 "engine": self.settings.qwen.semantic_version,
             }
-            if self.settings.qwen.semantic_version == "4.0":
+            if self.settings.qwen.semantic_version in {"4.0", "4.1", "4.2"}:
                 from genealogy_extraction.semantic_v4 import CONTRACT
+                from genealogy_extraction.semantic_v41 import enabled
 
                 job.semantic_progress["engine_contract"] = CONTRACT
+                job.semantic_progress["engine_pinned"] = True
+                if enabled(self.settings.qwen):
+                    job.semantic_progress["engine"] = "4.1"
         job.max_attempts = self.settings.processing_max_attempts
         job.created_at = await repository.now()
         job, attempt = await ProcessingJobService(session)._locked(job.id)
@@ -236,7 +240,7 @@ class JobQueueService:
             else None,
             semantic_progress=progress,
             semantic_source_version=progress.get("source_version")
-            if progress and progress.get("engine") == "4.0"
+            if progress and progress.get("engine") in {"4.0", "4.1", "4.2"}
             else None,
             semantic_outcome=semantic_outcome(job.status, progress),
             relationship_progress=job.relationship_progress,

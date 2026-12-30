@@ -370,6 +370,52 @@ class Ledger:
                     for r in reviews
                 ),
             )
+            if self.page.v4_revision >= 4:
+                total = Counter()
+                for state in reviews:
+                    total.update(state.v4_counts)
+                keys = (
+                    "candidates",
+                    "neural_confirmed",
+                    "rejected",
+                    "uncertain",
+                    "technical_recovered",
+                    "review_calls",
+                    "review_success",
+                    "additional_proposed",
+                    "new_evidence",
+                    "generation_limit",
+                    "malformed",
+                    "unavailable",
+                    "generation_uncertain",
+                    "context_limit",
+                    "review_limit",
+                    "source_veto",
+                    "missing_votes",
+                    "conflicting_votes",
+                    "reference",
+                    "shape",
+                    "invalid_quote",
+                    "unsupported",
+                )
+                if self.page.v4_revision < 7:
+                    total["neural_confirmed"] = total["supported"]
+                v4["verification"] = {k: total[k] for k in keys}
+                with pool.lock:
+                    v4["model_nodes"] = [
+                        {
+                            k: m[k]
+                            for k in (
+                                "generation_calls",
+                                "prompt_tokens",
+                                "completion_tokens",
+                                "generation_seconds",
+                                "tokenization_seconds",
+                                "errors",
+                            )
+                        }
+                        for m in pool.metrics.values()
+                    ]
         self.store.save(
             rows,
             [

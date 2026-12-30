@@ -35,7 +35,7 @@ def simulator():
         if path != "/v1/chat/completions":
             return httpx.Response(404)
         reply = {"rows": []}
-        if content.startswith("Semantic 4.1"):
+        if content.startswith(("Semantic 4.1", "Semantic 4.2")):
             payload = json.loads(
                 data["messages"][-1]["content"].removesuffix("\n/no_think").splitlines()[-1]
             )
@@ -140,6 +140,7 @@ def run_case(case, settings, wire):
     ):
         raise ValueError("Non-idempotent resume")
     d = result.diagnostics
+    stage = "semantic_42" if settings.semantic_version == "4.2" else "semantic_41"
     return dict(
         chars=len(request.text),
         raw_facts=len(result.facts),
@@ -151,13 +152,13 @@ def run_case(case, settings, wire):
         usage=report["metrics"],
         review_diagnostics={
             k: v
-            for k, v in d.semantic_stages.get("semantic_41", {}).items()
+            for k, v in d.semantic_stages.get(stage, {}).items()
             if not k.startswith(("decision_", "endpoint_"))
             and not k.removeprefix("additional_").split("_")[0].isdigit()
         },
         node_generation_ms={
             k: v
-            for k, v in d.semantic_stages.get("semantic_41", {}).items()
+            for k, v in d.semantic_stages.get(stage, {}).items()
             if k.startswith("endpoint_") and k.endswith("_ms")
         },
         performance_target_seconds=(120 if len(request.text) <= 5000 else 300)

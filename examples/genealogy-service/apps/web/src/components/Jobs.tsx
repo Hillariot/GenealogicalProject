@@ -81,13 +81,15 @@ function StopAnalysis({ job }: { job: Job }) {
 function SemanticStatus({ job }: { job: Job }) {
   const p = job.semantic_progress;
   if (!p) return null;
+  const v4 = p.engine?.startsWith('4.');
+  const votes = p.verification;
   return (
     <div className="semantic-progress" role="status">
-      {p.engine !== '4.0' && <strong>{semanticPhases[p.phase]}</strong>}
-      {p.engine === '4.0' && (
+      {!v4 && <strong>{semanticPhases[p.phase]}</strong>}
+      {v4 && (
         <>
           <p>
-            Semantic 4.0 ·{' '}
+            Semantic {p.engine} ·{' '}
             {job.semantic_outcome === 'completed_with_review'
               ? 'Сведения доступны, есть вопросы для проверки'
               : job.semantic_outcome === 'partial'
@@ -103,9 +105,40 @@ function SemanticStatus({ job }: { job: Job }) {
             {p.completed} из {p.total}
           </small>
           <small>
-            Незавершённых окон {p.unfinished_windows} · отклонено {p.v4_rejected} · требуют проверки{' '}
+            Незавершённых окон {p.unfinished_windows} · замечаний {p.v4_rejected} · требуют проверки{' '}
             {p.needs_review}
           </small>
+          {votes && (
+            <details>
+              <summary>Нейросетевая проверка · подтверждено {votes.neural_confirmed}</summary>
+              <small>
+                Исходных кандидатов {votes.candidates} · отклонено {votes.rejected} · без решения{' '}
+                {votes.uncertain} · восстановлено по источнику после сбоя{' '}
+                {votes.technical_recovered}
+              </small>
+              <small>
+                Повторных запросов с полным ответом {votes.review_success} из {votes.review_calls} ·
+                принято дополнительных фактов {votes.new_evidence} из {votes.additional_proposed}
+              </small>
+              <small>
+                Лимит генерации {votes.generation_limit} · лимит контекста {votes.context_limit} ·
+                лимит проверок {votes.review_limit} · узел недоступен {votes.unavailable} · потеря
+                связи при генерации {votes.generation_uncertain} · ошибки ответа{' '}
+                {votes.malformed + votes.shape} · пропущено ответов {votes.missing_votes} ·
+                противоречивых ответов {votes.conflicting_votes} · неверных ссылок {votes.reference}{' '}
+                · неверные цитаты {votes.invalid_quote} · отклонено при проверке источника{' '}
+                {votes.source_veto + votes.unsupported}
+              </small>
+              {p.model_nodes?.map((node, i) => (
+                <small key={i}>
+                  Узел {i + 1} за цикл · запросов {node.generation_calls} · токенизация{' '}
+                  {node.tokenization_seconds.toFixed(1)} с · входных токенов {node.prompt_tokens} ·
+                  выходных {node.completion_tokens} · генерация {node.generation_seconds.toFixed(1)}{' '}
+                  с · ошибок {node.errors}
+                </small>
+              ))}
+            </details>
+          )}
           {p.review_items?.map((item, i) => (
             <details key={[item.start, item.end, item.kind, i].join('-')}>
               <summary>
@@ -119,6 +152,7 @@ function SemanticStatus({ job }: { job: Job }) {
                       event: 'событие',
                       boundary: 'границу записи',
                       conflict: 'противоречие',
+                      uncertain: 'неподтверждённое утверждение',
                       interrupted: 'прерванную проверку',
                     } as Record<string, string>
                   )[String(item.kind)]
@@ -133,7 +167,7 @@ function SemanticStatus({ job }: { job: Job }) {
       {(job.status === 'queued' || job.status === 'running') && job.stage !== 'relationships' && (
         <StopAnalysis job={job} />
       )}
-      {p.engine !== '4.0' && (
+      {!v4 && (
         <p>
           Проверено фрагментов страницы {p.completed} из {p.total} · Покрыто символов {p.covered} из{' '}
           {p.chars}

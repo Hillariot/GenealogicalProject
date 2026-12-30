@@ -6405,7 +6405,8 @@
               "event",
               "boundary",
               "conflict",
-              "interrupted"
+              "interrupted",
+              "uncertain"
             ],
             "title": "Kind",
             "type": "string"
@@ -7060,6 +7061,42 @@
         "title": "SemanticMetrics",
         "type": "object"
       },
+      "SemanticNode": {
+        "properties": {
+          "completion_tokens": {
+            "default": 0,
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "errors": {
+            "default": 0,
+            "title": "Errors",
+            "type": "integer"
+          },
+          "generation_calls": {
+            "default": 0,
+            "title": "Generation Calls",
+            "type": "integer"
+          },
+          "generation_seconds": {
+            "default": 0,
+            "title": "Generation Seconds",
+            "type": "number"
+          },
+          "prompt_tokens": {
+            "default": 0,
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "tokenization_seconds": {
+            "default": 0,
+            "title": "Tokenization Seconds",
+            "type": "number"
+          }
+        },
+        "title": "SemanticNode",
+        "type": "object"
+      },
       "SemanticProgress": {
         "properties": {
           "active_seconds": {
@@ -7133,7 +7170,9 @@
                 "enum": [
                   "3.3.6",
                   "3.3.8",
-                  "4.0"
+                  "4.0",
+                  "4.1",
+                  "4.2"
                 ],
                 "type": "string"
               },
@@ -7223,6 +7262,20 @@
                 "type": "null"
               }
             ]
+          },
+          "model_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SemanticNode"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Nodes"
           },
           "needs_review": {
             "default": 0,
@@ -7331,6 +7384,16 @@
             "title": "V4 Submitted Chars",
             "type": "integer"
           },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanticVerification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "verified_chars": {
             "default": 0,
             "title": "Verified Chars",
@@ -7417,6 +7480,122 @@
           }
         },
         "title": "SemanticReasons",
+        "type": "object"
+      },
+      "SemanticVerification": {
+        "properties": {
+          "additional_proposed": {
+            "default": 0,
+            "title": "Additional Proposed",
+            "type": "integer"
+          },
+          "candidates": {
+            "default": 0,
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "conflicting_votes": {
+            "default": 0,
+            "title": "Conflicting Votes",
+            "type": "integer"
+          },
+          "context_limit": {
+            "default": 0,
+            "title": "Context Limit",
+            "type": "integer"
+          },
+          "generation_limit": {
+            "default": 0,
+            "title": "Generation Limit",
+            "type": "integer"
+          },
+          "generation_uncertain": {
+            "default": 0,
+            "title": "Generation Uncertain",
+            "type": "integer"
+          },
+          "invalid_quote": {
+            "default": 0,
+            "title": "Invalid Quote",
+            "type": "integer"
+          },
+          "malformed": {
+            "default": 0,
+            "title": "Malformed",
+            "type": "integer"
+          },
+          "missing_votes": {
+            "default": 0,
+            "title": "Missing Votes",
+            "type": "integer"
+          },
+          "neural_confirmed": {
+            "default": 0,
+            "title": "Neural Confirmed",
+            "type": "integer"
+          },
+          "new_evidence": {
+            "default": 0,
+            "title": "New Evidence",
+            "type": "integer"
+          },
+          "reference": {
+            "default": 0,
+            "title": "Reference",
+            "type": "integer"
+          },
+          "rejected": {
+            "default": 0,
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "review_calls": {
+            "default": 0,
+            "title": "Review Calls",
+            "type": "integer"
+          },
+          "review_limit": {
+            "default": 0,
+            "title": "Review Limit",
+            "type": "integer"
+          },
+          "review_success": {
+            "default": 0,
+            "title": "Review Success",
+            "type": "integer"
+          },
+          "shape": {
+            "default": 0,
+            "title": "Shape",
+            "type": "integer"
+          },
+          "source_veto": {
+            "default": 0,
+            "title": "Source Veto",
+            "type": "integer"
+          },
+          "technical_recovered": {
+            "default": 0,
+            "title": "Technical Recovered",
+            "type": "integer"
+          },
+          "unavailable": {
+            "default": 0,
+            "title": "Unavailable",
+            "type": "integer"
+          },
+          "uncertain": {
+            "default": 0,
+            "title": "Uncertain",
+            "type": "integer"
+          },
+          "unsupported": {
+            "default": 0,
+            "title": "Unsupported",
+            "type": "integer"
+          }
+        },
+        "title": "SemanticVerification",
         "type": "object"
       },
       "SessionRead": {

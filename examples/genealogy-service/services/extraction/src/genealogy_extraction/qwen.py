@@ -13,7 +13,15 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from genealogy_extraction.raw_responses import ResponseCapture
 from genealogy_extraction.review_runtime import ReviewCache
@@ -118,7 +126,10 @@ class SemanticPool(BaseModel):
 
 
 class QwenSettings(ModelProfile):
-    semantic_version: Literal["3.3.6", "3.3.8", "4.0", "4.1"] = Field(default="3.3.8", exclude=True)
+    semantic_version: Literal["3.3.6", "3.3.8", "4.0", "4.1", "4.2"] = Field(
+        default="3.3.8", exclude=True
+    )
+    _semantic_pinned: bool = PrivateAttr(default=False)
     semantic_pool: SemanticPool | None = None
 
     retries: int = Field(default=1, ge=0, le=3)
@@ -145,6 +156,11 @@ class QwenSettings(ModelProfile):
     @classmethod
     def reviewer_json(cls, value):
         return json.loads(value) if isinstance(value, str) and value else value
+
+    def for_semantic_job(self, version, *, pinned):
+        settings = self.model_copy(update={"semantic_version": version})
+        settings._semantic_pinned = pinned
+        return settings
 
     def reviewer_settings(self):
         if self.reviewer is None:
@@ -296,6 +312,7 @@ def _local_tokenizer(path):
 
 
 class QwenClient:
+    compact = False
     metadata_cache = None
     prompt_cache = None
     drain_generation = False
@@ -329,6 +346,8 @@ class QwenClient:
         drain = self.drain_generation and path == "/v1/chat/completions"
         trace = self.generation_trace if drain else None
         extensions = {"trace": trace} if trace else None
+        if self.compact and not drain:
+            extensions = dict(extensions or {}, timeout=self._preflight_timeout())
         with client.stream("POST", path, json=data, extensions=extensions) as response:
             if self.telemetry:
                 self.telemetry({"http_status": response.status_code})
@@ -359,6 +378,13 @@ class QwenClient:
                 raise QwenJSONError("Некорректный JSON ответа API") from None
             raise
 
+    def _preflight_timeout(self):
+        # Metadata and tokenization must not inherit a minutes-long generation timeout.
+        return httpx.Timeout(
+            min(6, self.settings.timeout_seconds),
+            connect=min(3, self.settings.connect_timeout_seconds),
+        ).as_dict()
+
     def _context_limit(self, client):
         settings = self.settings
         if not settings.discover_context:
@@ -373,7 +399,8 @@ class QwenClient:
                 return limit
         if self.telemetry:
             self.telemetry({"metadata_path": path})
-        with client.stream("GET", path) as response:
+        extensions = {"timeout": self._preflight_timeout()} if self.compact else None
+        with client.stream("GET", path, extensions=extensions) as response:
             if self.telemetry:
                 self.telemetry({"http_status": response.status_code})
             response.raise_for_status()
@@ -409,14 +436,21 @@ class QwenClient:
         # context admission even on a hit, and never caches estimated counts.
         cache, ttl, profile = self.prompt_cache
         key = sha256(profile + _wire_json(template).encode()).digest()
-        entry = cache.get(self.settings.url)
+        if self.compact:
+            # One request per physical endpoint under Admission. Cache digests only.
+            cache = cache.setdefault(self.settings.url, {})
+            entry = cache.get(key)
+        else:
+            entry = cache.get(self.settings.url)
         if entry and entry[0] == key and perf_counter() < entry[1]:
             if self.telemetry:
                 self.telemetry({"tokenization_hits": 1})
             return entry[2]
         answer = self._prompt_tokens(post, template)
         if not answer[1]:
-            cache[self.settings.url] = (key, perf_counter() + ttl, answer)
+            if self.compact and len(cache) >= 32:
+                cache.pop(next(iter(cache)))
+            cache[key if self.compact else self.settings.url] = (key, perf_counter() + ttl, answer)
         return answer
 
     def _prompt_tokens(self, post, template):
@@ -449,10 +483,16 @@ class QwenClient:
                 raise QwenInvalidOutput(
                     "Configured tokenizer has no compatible chat template"
                 ) from exc
-        elif settings.protocol == "llama_cpp" and settings.tokenizer == "auto":
+        elif settings.protocol == "llama_cpp" and (settings.tokenizer == "auto" or self.compact):
             prompt = post("/apply-template", template)["prompt"]
             if not isinstance(prompt, str) or not prompt:
                 raise QwenInvalidOutput("Qwen chat template did not return a prompt")
+            # Explicit estimate mode for byte-level BPE. Count the *rendered*
+            # template, including framing. Near the limit always ask the server.
+            if self.compact and settings.tokenizer == "estimate":
+                bound = len(prompt.encode("utf-8")) + 64
+                if bound + settings.max_tokens <= settings.context_tokens // 2:
+                    return bound, True, settings.context_tokens
             ids = post("/tokenize", {"content": prompt, "add_special": True})["tokens"]
         else:
             # Generic OpenAI endpoints do not expose the tokenizer or the server template.
@@ -533,8 +573,11 @@ class QwenClient:
         schema = None
         if wire_messages is None:
             schema = _wire_schema(
-                response_type.model_json_schema(), strict=openai and json_mode == "schema"
+                response_type.model_json_schema(),
+                strict=(openai or self.compact) and json_mode == "schema",
             )
+            if self.compact:
+                no_think = settings.disable_qwen_thinking is not False and not openai
             if settings.prompt_suffix:
                 instruction += "\n" + settings.prompt_suffix
             if json_mode != "schema":
@@ -611,7 +654,14 @@ class QwenClient:
                         if not preflight_done:
                             preflight_started = perf_counter()
                             context_limit = self._context_limit(client)
-                            count, estimated, tokenizer_limit = self._count_prompt(post, template)
+                            token_start = perf_counter()
+                            try:
+                                count, estimated, tokenizer_limit = self._count_prompt(
+                                    post, template
+                                )
+                            finally:
+                                if self.compact:
+                                    emit({"tokenization_seconds": perf_counter() - token_start})
                             context_limit = min(context_limit, tokenizer_limit)
                             emit(
                                 {
@@ -620,6 +670,13 @@ class QwenClient:
                                     "context_limit": context_limit,
                                 }
                             )
+                            if (
+                                self.compact
+                                and count + output_tokens > context_limit
+                                and context_limit - count >= 128
+                            ):
+                                output_tokens = context_limit - count
+                                payload[settings.output_token_parameter] = output_tokens
                             if count + output_tokens > context_limit:
                                 raise QwenContextExceeded(
                                     "Record exceeds the configured context budget"
@@ -689,7 +746,10 @@ class QwenClient:
                             reason = choice["finish_reason"]
                             if reason == "length":
                                 raise QwenGenerationLimit(
-                                    f"Ответ оборван лимитом генерации ({output_tokens} токенов)"
+                                    f"Ответ оборван лимитом генерации ({output_tokens} токенов)",
+                                    choice["message"].get("content")
+                                    if self.compact and not choice["message"].get("refusal")
+                                    else None,
                                 )
                             if reason != "stop":
                                 raise QwenInvalidOutput("Model response did not finish normally")

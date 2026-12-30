@@ -1,0 +1,372 @@
+"""Independent, conservative source checks for the 4.2 recovery path."""
+
+import re
+from collections import Counter
+from dataclasses import replace
+
+from genealogy_extraction import semantic_frames as frames
+from genealogy_extraction import semantic_pairs as pairs
+from genealogy_extraction.semantic_family import clauses
+from genealogy_extraction.semantic_grounding import DENIAL, UNCERTAINTY
+from genealogy_extraction.semantic_life import place_anchor
+from genealogy_extraction.semantic_v4 import folded, grounded_events, identity_key
+from genealogy_extraction.semantic_v41 import DATES, NEGATIVES, catalog, claim_key, supported_date
+
+PARENTS = {"parent", "biological_parent", "adoptive_parent"}
+COUPLE = {"marriage_date", "divorce_date", "spouse", "divorce"}
+OUTSIDER = re.compile(
+    r"\b(?:крестн\w*|восприемни\w*|свидетел(?:ь|и|я|ем|ями|ей)|поручител\w*|гост[ьи]|"
+    r"опекун\w*|отчим\w*|мачех\w*|вну[кч]\w*|племян\w*|сосед(?:а|ями|ка|и|ей|ом|ку)?|пасын\w*|падчер\w*)\b"
+)
+SIMPLE = re.compile(
+    r"@0@(?:\s*[-—–:]\s*| )(?:(?:это|был|была|является|приходится|доводится|"
+    r"назван[а]?|указан[а]?|записан[а]?) )?"
+    r"(?P<qual>биологическ\w+ |кровн\w+ |приемн\w+ |родн\w+ )?"
+    r"(?P<role>отец|отцом|мать|матерью|родитель|родителем|папой|мамой|"
+    r"сын|сыном|дочь|дочерью|ребенок|ребенком|(?:официально )?(?:усыновил|удочерил)а?) @1@"
+)
+PAIR = re.compile(
+    r"(?:@0@ и @1@ (?:состоят|состояли) в браке|"
+    r"(?:супруги|родители|отец и мать)\s*[—–:-]?\s*@0@ и @1@|"
+    r"@0@ и @1@ [—–-] (?:супруги|родители)|"
+    r"(?:вдовец |вдова )?@0@ (?:повторно |вторично )?(?:женился на|вышла замуж за|заключил[а]? брак с|"
+    r"вступил[а]? в брак с) @1@(?: %0%)?|брак @0@ и @1@ (?:заключен|зарегистрирован)(?: %0%)?)"
+)
+DIVORCE = re.compile(
+    r"(?:брак @0@ и @1@ (?:был )?расторгнут|@0@ и @1@ (?:развелись|расторгли брак))(?: %0%)?"
+)
+LIST = re.compile(
+    r"(?:у них (?:родились|было (?:двое|трое|четверо) детей)|их (?:сыновья|дочери)|"
+    r"дети (?:этой пары|супругов))\s*[:—–-]?\s+(?P<items>.+)"
+)
+INLINE = re.compile(
+    r"@0@ и @1@\s*[-—–:]?\s*(?P<role>биологические |приемные )?"
+    r"(?:родители|стали родителями|имели детей)(?: детей| ребенка)?[ :—–-]+(?P<items>.+)"
+)
+
+
+def role_edges(source, rec):
+    """Match complete clauses with occurrence IDs. Never infer spouses from co-parenthood."""
+    pair = previous = prior_clause = divorced = None
+    for clause in clauses(source, rec):
+        former, divorced = divorced, None
+        before, prior_clause = prior_clause, clause
+        body = frames.INTRO.sub("", clause.body)
+        people = clause.people
+        start, end = clause.start, clause.end
+        old, previous = previous, None
+        clean = pairs.ADOPTION.sub("", body)
+        if (
+            pair
+            and not people
+            and re.fullmatch(
+                r"(?:самой )?дат[аы] (?:их )?(?:брака|бракосочетания) (?:нет|не заполнена|не указана)",
+                body,
+            )
+        ):
+            continue
+        if (
+            DENIAL.search(clean)
+            or UNCERTAINTY.search(clean)
+            or OUTSIDER.search(body)
+            or pairs.NOT_FINAL.search(body)
+        ):
+            pair = None
+            continue
+        if (
+            pair
+            and not people
+            and (frames.CHANGE.fullmatch(body) or frames.DATE_OF_UNION.fullmatch(body))
+        ):
+            continue
+        if pair and not people and (short := frames.SHORT_BIRTH.fullmatch(body)):
+            if frames.named(pair[0], short["who"]) or short["who"] in {"ее муж", "его жена"}:
+                continue
+        if (
+            before
+            and len(people) == 2
+            and re.fullmatch(
+                r"(?:родители обоих детей\s*[—–:-]|родителями обоих детей (?:указаны|названы)|"
+                r"обоим детям (?:в [а-я -]+ )?(?:прямо )?указаны) @0@ и @1@",
+                body,
+            )
+        ):
+            children = frames.child_group(before)
+            if len(children) == 2 and not OUTSIDER.search(before.body):
+                for child in children:
+                    for adult in people:
+                        yield "parent", adult.ref, child.ref, None, before.start, end
+            pair = None
+            continue
+        if (
+            former
+            and len(people) == 1
+            and (
+                again := re.fullmatch(
+                    r"после развода ([а-я-]+) (?:снова |повторно )?вступил[а]? в брак с @0@(?: %0%)?",
+                    clause.body,
+                )
+            )
+        ):
+            adult = frames.named(former.people, again[1])
+            if adult:
+                pair = [adult, people[0]], former.start
+                yield "spouse", adult.ref, people[0].ref, None, former.start, end
+                if len(clause.dates) == 1:
+                    yield (
+                        "marriage_date",
+                        adult.ref,
+                        people[0].ref,
+                        clause.dates[0][2],
+                        former.start,
+                        end,
+                    )
+            continue
+        if len(people) == 1 and re.fullmatch(
+            r"(?:[а-я -]+ )?@0@,? (?:родился|родилась|родивш\w+) %0%(?: в [а-я -]+)?", body
+        ):
+            previous = people[0]
+            pair = None
+            continue
+        if len(people) == 2:
+            a, b = people
+            if direct := SIMPLE.fullmatch(body):
+                role = direct["role"]
+                if role.startswith(("сын", "доч", "ребен")):
+                    a, b = b, a
+                kind = (
+                    "adoptive_parent"
+                    if pairs.ADOPTION.search(body)
+                    else "biological_parent"
+                    if (direct["qual"] or "").startswith(("биолог", "кров"))
+                    else "parent"
+                )
+                yield kind, a.ref, b.ref, None, start, end
+                pair = None
+                continue
+            if DIVORCE.fullmatch(body):
+                divorced = clause
+                yield "divorce", a.ref, b.ref, None, start, end
+                if len(clause.dates) == 1:
+                    yield "divorce_date", a.ref, b.ref, clause.dates[0][2], start, end
+                pair = None
+                continue
+            if frames.ROLE_PAIR.fullmatch(body) or re.fullmatch(
+                r"(?:его|ее) родители\s*[:—–-]?\s*@0@ и @1@", body
+            ):
+                if old and re.match(r"(?:его|ее|отцом|матерью) ", body):
+                    for adult in people:
+                        yield "parent", adult.ref, old.ref, None, old.start, end
+                pair = people, start
+                continue
+            if (
+                frames.WEDDING.fullmatch(body)
+                or frames.SPOUSES.fullmatch(body)
+                or PAIR.fullmatch(body)
+            ):
+                pair = people, start
+                if not re.search(r"родители|отец и мать", body):
+                    yield "spouse", a.ref, b.ref, None, start, end
+                    if len(clause.dates) == 1 and "родивш" not in body:
+                        yield "marriage_date", a.ref, b.ref, clause.dates[0][2], start, end
+                continue
+        if len(people) == 3 and frames.PLURAL.fullmatch(body):
+            for adult in people[1:]:
+                yield "parent", adult.ref, people[0].ref, None, start, end
+            pair = None
+            continue
+        inline = frames.PARENTS.fullmatch(body) or INLINE.fullmatch(body)
+        if inline:
+            pair = people[:2], start
+        listing = inline or frames.LIST.fullmatch(body) or LIST.fullmatch(body)
+        if not pair or not listing:
+            pair = None
+            continue
+        adults, low = pair
+        tail = re.sub(r" в (?:селе |городе |деревне )?[а-я-]+$", "", listing["items"])
+        tail = re.sub(r"^(?:два сына|две дочери|двое детей|трое детей)\s*[:—-]\s*", "", tail)
+        items = frames.children(tail)
+        children = [people[int(item["child"])] for item in items]
+        number = re.search(r"\b(двое|два|две|трое|четверо) (?:детей|сына|дочери)", body)
+        if number and len(children) != {"трое": 3, "четверо": 4}.get(number[1], 2):
+            pair = None
+            continue
+        if not items or children != people[2 if inline else 0 :]:
+            pair = None
+            continue
+        qualifier = listing.groupdict().get("role")
+        kind = {"биологические ": "biological_parent", "приемные ": "adoptive_parent"}.get(
+            qualifier, "parent"
+        )
+        for child in children:
+            for adult in adults:
+                yield kind, adult.ref, child.ref, None, low, end
+
+
+def enrich(source, rec):
+    existing = {claim_key(row, 7) for row in (*rec.claims, *rec.proposals, *rec.alternatives)}
+    for row in role_edges(source, rec):
+        key = claim_key(row, 7)
+        # A labelled full date for this very pair can refine a year in the
+        # marriage clause. Do not introduce the year as a competing event.
+        if (
+            key[0] in DATES
+            and key[3]
+            and any(
+                old[:3] == key[:3] and old[3] and old[3].startswith(key[3] + "-")
+                for old in existing
+            )
+        ):
+            continue
+        if key not in existing and (row[0] not in DATES or row[3]):
+            rec.proposals.append(row)
+            existing.add(key)
+
+
+def valid_scope(source, rec, row):
+    """Common vetoes, also applied on reconstruction and to neural confirmations."""
+    kind, a, b, value, s, e = row
+    if kind in NEGATIVES:
+        return True
+    refs = {m.ref: m for m in rec.mentions if s <= m.start < m.end <= e}
+    if a not in refs or b and b not in refs:
+        return False
+    if kind in DATES and not supported_date(source, rec, s, e, value, kind, a):
+        return False
+    if kind in COUPLE and row not in (*rec.claims, *rec.proposals, *rec.alternatives):
+        # A reference to somebody else's wedding does not bind the two named people.
+        if not any(
+            {m.ref for m in c.people} == {a, b}
+            and (
+                DIVORCE.fullmatch(c.body)
+                if kind.startswith("divorce")
+                else re.search(
+                    r"\b(?:обвенчались|поженились|венчались|вступил[аи]? в брак|"
+                    r"зарегистрировал[аи]? брак|заключил[аи]? брак|женился|вышла замуж|"
+                    r"супруг(?:и|ом|ой)|мужем|женой|состоял[аи]? в браке)\b",
+                    c.body,
+                )
+            )
+            for c in clauses(source, rec)
+            if s < c.end and c.start < e
+        ):
+            return False
+    if kind in PARENTS and row not in (*rec.claims, *rec.proposals, *rec.alternatives):
+        # A model-only relation needs a directed link, not just a role somewhere
+        # in a quote. Reject reversed adoption and child-first expressions too.
+        left, right = sorted((refs[a], refs[b]), key=lambda m: m.start)
+        link = folded(source[left.end : right.start]).strip(" ,—–-:")
+        role = re.fullmatch(
+            r"(?:(?:по документам|согласно записи|официально) )?"
+            r"(?:(?:был[а]? )?(?:назван[а]?|записан[а]?|указан[а]?|являлся|являлась|"
+            r"является|приходится|доводится|был|была) )?"
+            r"(?:родн\w* |биологическ\w* |приемн\w* )?"
+            r"(?P<who>отец|отцом|мать|матерью|родителем|папой|мамой|сын|сыном|дочь|дочерью|"
+            r"ребенком|усыновил[а]?|удочерил[а]?)",
+            link,
+        )
+        if not role or (role["who"].startswith(("сын", "доч", "ребен")) != (left.ref == b)):
+            return False
+    if kind in PARENTS | COUPLE:
+        quote = folded(source[s:e])
+        if kind == "adoptive_parent":
+            quote = pairs.ADOPTION.sub("", quote)
+        if pairs.reversed_parent(source, rec, row) or identity_key(refs[a].name) == identity_key(
+            refs[b].name
+        ):
+            return False
+        # A clipped quote may hide a negation, a witness or a prospective event.
+        for c in clauses(source, rec):
+            if c.start >= e or c.end <= s:
+                continue
+            check = pairs.ADOPTION.sub("", c.body) if kind == "adoptive_parent" else c.body
+            if not any(m.ref in (a, b) for m in c.people) and not re.search(
+                r"брак|развод|расторг|пожен|дети|родител", check
+            ):
+                continue
+            if re.fullmatch(
+                r"(?:самой )?дат[аы] (?:их )?(?:брака|бракосочетания) (?:нет|не заполнена|не указана)",
+                check,
+            ):
+                continue
+            # A contrast about where a list appears does not negate parenthood.
+            if not c.people and re.fullmatch(
+                r"их (?:родные |общие )?дети (?:перечислены|указаны|записаны) [а-я -]+, а не в [а-я -]+",
+                check,
+            ):
+                continue
+            if DENIAL.search(check) or UNCERTAINTY.search(check) or OUTSIDER.search(check):
+                return False
+            if kind in COUPLE and (pairs.NOT_FINAL.search(check) or pairs.ATTENDEES.search(check)):
+                return False
+            if kind in {"parent", "biological_parent"} and pairs.OTHER_ROLE.search(check):
+                return False
+        if (
+            kind in {"parent", "biological_parent"}
+            and not pairs.PARENT.search(quote)
+            and "родил" not in quote
+        ):
+            return False
+    return True
+
+
+def consistency_index(source, records, ids):
+    # Include incompatible siblings even when their network request failed.
+    projected = [
+        replace(r, claims=[row for row in catalog(r, r.start, r.end) if row[0] not in NEGATIVES])
+        for r in records
+    ]
+    return {
+        (p.predicate, p.subject, p.related, p.start, p.end)
+        for p in grounded_events(source, projected, ids, Counter())
+    }
+
+
+def classify(page, rec, items):
+    """Require a second source binding and full-document consistency for fallback."""
+    source = page.text
+    roles = list(role_edges(source, rec))
+    mentions = {m.ref: m for m in rec.mentions}
+    ids = page.mapping
+    safe = page.consistent_claims
+    result = {}
+    for fid, row in items.items():
+        kind, a, b, value, s, e = row
+        x, y = ids[a], ids.get(b)
+        if kind in PARENTS:
+            x, y = y, x
+        elif kind in {"spouse", "marriage_date"}:
+            x, y = sorted((x, y))
+        if not valid_scope(source, rec, row) or (
+            kind not in NEGATIVES and (kind, x, y, s, e) not in safe
+        ):
+            result[fid] = "conflict"
+            continue
+        result[fid] = "ambiguous"
+        if any(
+            len(identity_key(mentions[ref].name)) < 2
+            or "." in mentions[ref].name
+            or source[mentions[ref].start : mentions[ref].end] != mentions[ref].name
+            for ref in (a, b)
+            if ref
+        ):
+            continue
+        if kind in PARENTS | COUPLE:
+            certain = any(
+                claim_key(r, 7) == claim_key(row, 7) and s <= r[4] and r[5] <= e for r in roles
+            )
+        elif kind in {"birth_date", "death_date"}:
+            certain = any(
+                ev.person == a
+                and ev.kind + "_date" == kind
+                and s <= ev.cue < e
+                and any(s <= i < j <= e and date == value for i, j, date in ev.dates)
+                for ev in rec.life
+            )
+        elif kind in {"birth_place", "death_place"}:
+            certain = place_anchor(source, rec, kind, a, value, s, e) is not None
+        else:
+            certain = kind == "married_surname" and pairs.surname_supported(source, rec, row)
+        if certain:
+            result[fid] = "proven"
+    return result

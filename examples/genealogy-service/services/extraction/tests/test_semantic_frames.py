@@ -247,7 +247,8 @@ def test_quoted_birth_labels_are_required_for_both_dates(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "index,revision", [(0, 3), (1, 3), (2, 3), (3, 3), (4, 3), (5, 3), (6, 2), (7, 2)]
+    "index,revision",
+    [(0, 3), (1, 3), (2, 3), (3, 3), (4, 3), (5, 3), (6, 2), (7, 2), (14, 3), (16, 3)],
 )
 def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path, index, revision):
     from test_semantic_resume import Memory
@@ -255,7 +256,7 @@ def test_previous_layout_is_rebuilt_from_the_selected_ledger_key(tmp_path, index
 
     class PriorLedger(Memory):
         def open(self, key, compatible_keys=()):
-            assert len(set(compatible_keys)) == 15 and key not in compatible_keys
+            assert len(set(compatible_keys)) == 20 and key not in compatible_keys
             return super().open(compatible_keys[index])
 
     text = f"Карточка Ивана\n{A} и {B} венчались 9 марта 1901 года."

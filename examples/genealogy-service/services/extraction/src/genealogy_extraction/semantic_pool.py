@@ -26,6 +26,7 @@ ADDITIVE = {
     "token_reservation",
     "generation_seconds",
     "preflight_seconds",
+    "tokenization_seconds",
     "parse_seconds",
     "validation_seconds",
     "prompt_tokens",
@@ -57,6 +58,8 @@ class BudgetExceeded(QwenUnavailable):
 
 
 class PoolClient:
+    compact = False
+
     def __init__(self, provider):
         original = provider.client
         self.settings = original.settings
@@ -249,7 +252,7 @@ class PoolClient:
             try:
                 values = profile.model_dump()
                 values["timeout_seconds"] = min(
-                    profile.timeout_seconds,
+                    min(profile.timeout_seconds, 60) if self.compact else profile.timeout_seconds,
                     max(0.01, self.deadline - (started - self.start)),
                     max(0.01, self.config.unit_seconds - (started - unit_start)),
                 )
@@ -264,6 +267,7 @@ class PoolClient:
                     telemetry=observe,
                 )
                 client.drain_generation = True
+                client.compact = self.compact
                 if self.durable:
                     # Never probe a revoked ticket while its request could
                     # still be written after the probe. Fence at the wire.
@@ -278,11 +282,12 @@ class PoolClient:
                             self.queue.received(host, ticket)
 
                     client.generation_trace = generation_trace
-                if self.config.metadata_ttl_seconds:
-                    client.metadata_cache = self.metadata, self.config.metadata_ttl_seconds
+                ttl = self.config.metadata_ttl_seconds or (30 if self.compact else 0)
+                if ttl:
+                    client.metadata_cache = self.metadata, ttl
                     client.prompt_cache = (
                         self.prompt_counts,
-                        self.config.metadata_ttl_seconds,
+                        ttl,
                         profile.model_dump_json().encode(),
                     )
                 invoke = client.complete_review if role == "review" else client.complete
@@ -314,7 +319,7 @@ class PoolClient:
                 reason = trace["outcome"] = "uncertain" if uncertain else "unavailable"
                 self.metadata.pop(profile.url, None)
                 self.prompt_counts.pop(profile.url, None)
-                if attempt == self.config.retries:
+                if attempt == self.config.retries or (self.compact and uncertain):
                     raise
             except (QwenInvalidOutput, QwenContextExceeded) as exc:
                 trace.setdefault("exception", type(exc).__name__)
@@ -385,7 +390,7 @@ class PoolClient:
                     metrics["errors"] += int(failed)
                     metrics["uncertain"] += int(uncertain)
                     self.active -= 1
-                if trace["outcome"] != "success":
+                if trace["outcome"] != "success" and not self.compact:
                     self.prompt_counts.pop(profile.url, None)
                 if failed:
                     self.metadata.pop(profile.url, None)
@@ -443,6 +448,18 @@ class PoolClient:
                 diagnostics.semantic_stages[step] = dict(seconds=self.totals[step + "_seconds"])
             for index, (host, m) in enumerate(metrics.items()):
                 diagnostics.semantic_stages[f"endpoint_{index}"] = dict(
-                    m, **states[host], utilization=m["execution_seconds"] / elapsed
+                    m,
+                    **states[host],
+                    utilization=m["execution_seconds"] / elapsed,
+                    **(
+                        {
+                            "output_tokens_per_second": m["completion_tokens"]
+                            / m["generation_seconds"]
+                            if m["generation_seconds"]
+                            else 0
+                        }
+                        if self.compact
+                        else {}
+                    ),
                 )
             return self.totals.copy(), self.served.copy()

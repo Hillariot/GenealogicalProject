@@ -769,3 +769,70 @@ def test_v4_worker_keeps_job_version_and_publishes_review_graph(
     assert sorted(f["predicate"] for f in extraction["payload"]["data"]["facts"]) == expected
     matches = app.client.get("/api/v1/relationships?include_low_confidence=true").json()["items"]
     assert sorted(item["type"] for item in matches) == expected
+
+
+@pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
+@pytest.mark.parametrize("version", ["4.1", "4.2"])
+def test_worker_pins_neural_revision_and_reports_safe_metrics(nlp, tmp_path, monkeypatch, version):
+    from genealogy_extraction.qwen import SemanticPool
+
+    app = nlp
+    app.ocr_texts = ["Лев Петрович Громов и Анна Ильинична Громова поженились."]
+    cfg = app.settings.qwen.model_copy(
+        update={
+            "semantic_version": version,
+            "review_max_calls": 1,
+            "semantic_pool": SemanticPool(
+                endpoints=[dict(url="http://fixture.invalid", model="test")],
+                database=tmp_path / "v42.sqlite",
+            ),
+        }
+    )
+    settings = app.settings.model_copy(update={"nlp_extraction_mode": "semantic", "qwen": cfg})
+    app.settings = app.service.settings = app.results.settings = app.app.state.settings = settings
+
+    def answer(request):
+        if request.url.path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "template"})
+        if request.url.path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1] * 16})
+        assert request.url.path == "/v1/chat/completions"
+        return httpx.Response(
+            200,
+            json={
+                "model": "test",
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps({"uncertain": ["F1"]})},
+                    }
+                ],
+                "usage": {"prompt_tokens": 60, "completion_tokens": 12},
+            },
+        )
+
+    monkeypatch.setattr(
+        pipeline,
+        "qwen_client",
+        lambda qwen: QwenClient(qwen, transport=httpx.MockTransport(answer)),
+    )
+    doc = document(app, replay=False, kind="metric_book")
+    response = app.client.post(
+        f"/api/v1/documents/{doc['id']}/process", json={"kind": "integration"}
+    )
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["semantic_progress"]["engine"] == version
+    changed = settings.model_copy(
+        update={"qwen": cfg.model_copy(update={"semantic_version": "4.0"})}
+    )
+    app.settings = app.service.settings = app.results.settings = app.app.state.settings = changed
+    assert run(worker.run_delivery(delivery(app, job["id"]), app.service))
+    published = app.client.get(f"/api/v1/jobs/{job['id']}").json()
+    progress = published["semantic_progress"]
+    assert progress["engine"] == version and progress["verification"]["uncertain"] == 1
+    assert progress["review_items"][0]["kind"] == "uncertain"
+    assert progress["model_nodes"][0]["prompt_tokens"] == 120
+    assert not any(
+        token in str(progress) for token in ("fixture.invalid", "Громов", "engine_contract")
+    )

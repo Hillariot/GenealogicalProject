@@ -372,6 +372,10 @@ def analyze(source, revision=LAYOUT_REVISION):
             from genealogy_extraction.semantic_life import enrich_life
 
             enrich_life(source, rec)
+        if revision >= 7:
+            from genealogy_extraction.semantic_evidence42 import enrich as enrich_roles
+
+            enrich_roles(source, rec)
     return records
 
 
@@ -780,6 +784,32 @@ def identity_plan(source, records):
                 group
                 for group in groups[identity_key(people[bindings[ref]].name)]
                 if bindings[ref] in group[1]
+            ]
+        if (
+            explicit
+            and records[0].revision >= 7
+            and len(key) == 3
+            and "." not in m.name
+            and ref not in bindings
+        ):
+            # A full repeated name may change case. Include *all* compatible
+            # clusters so an exact spelling cannot silently win a namesake tie.
+            possible_groups = [
+                group
+                for words, cluster in groups.items()
+                if len(words) == 3
+                and (
+                    words == key
+                    or all(
+                        actual in record_name_forms(expected)
+                        for actual, expected in zip(key, words, strict=True)
+                    )
+                    or all(
+                        expected in record_name_forms(actual)
+                        for actual, expected in zip(key, words, strict=True)
+                    )
+                )
+                for group in cluster
             ]
         if explicit and not possible_groups:
             # Partial forms and initials only resolve under an explicit identity cue.
