@@ -4,7 +4,7 @@ import re
 
 from genealogy_extraction.semantic_family import clauses, matches
 from genealogy_extraction.semantic_grounding import PARAGRAPHS
-from genealogy_extraction.semantic_pairs import ADOPTION, MISSING, NOT_FINAL
+from genealogy_extraction.semantic_pairs import MISSING, NOT_FINAL
 from genealogy_extraction.semantic_v4 import folded
 
 ROLE_VALUE = re.compile(
@@ -105,11 +105,32 @@ def parent_role(text, rec, adult, start, end):
     return None
 
 
+SURNAME_ACTION = r"не (?:менял|сменил|изменил|брал|взял|принял)а?"
+SURNAME_DENIAL = re.compile(
+    rf"(?:(?:на самом деле|фактически|в действительности|однако|но|выяснилось, что),? )?"
+    rf"(?:(?:(?:он|она|@0@) )?{SURNAME_ACTION} (?:свою )?фамилию|"
+    rf"(?:(?:он|она|@0@) )?фамилию (?:(?:он|она|@0@) )?{SURNAME_ACTION}|"
+    r"фамилия (?:не (?:была )?(?:изменена|сменена|менялась)|(?:изменена|сменена) не была)|"
+    r"смены фамилии не было)(?: (?:на )?(?P<name>[а-я-]+))?"
+)
+
+
+def surname_denied(body, person, value):
+    # The owner must be the same mention or a compatible local pronoun.
+    name = folded(person.name)
+    if re.search(r"\b\w+(?:вна|вны|вной|ична)\b", name) and re.search(r"\bон\b", body):
+        return False
+    if re.search(r"\b\w+(?:вич|вича|вичем)\b", name) and re.search(r"\bона\b", body):
+        return False
+    hit = SURNAME_DENIAL.fullmatch(body)
+    return bool(hit and (not hit["name"] or hit["name"] == folded(value)))
+
+
 def contradicted(source, rec, row):
     """Resolve a local correction only inside this record and paragraph."""
     kind, a, b, _, s, e = row
     people = [m for m in rec.mentions if m.ref in (a, b)]
-    if len(people) != 2:
+    if len(people) != (1 if kind == "married_surname" else 2):
         return True
     adult = next(m for m in people if m.ref == a)
     remaining = MAX_FOLLOWING
@@ -131,6 +152,10 @@ def contradicted(source, rec, row):
         if OTHER_SUBJECT.search(body):
             break
         body = ARTIFACT.sub("носитель", body)
+        if kind == "married_surname":
+            if surname_denied(body, adult, row[3]):
+                return True
+            continue
         if kind in {"spouse", "marriage_date", "divorce", "divorce_date"}:
             if DIVORCE.search(body):
                 if kind.startswith("divorce") and (
@@ -141,10 +166,6 @@ def contradicted(source, rec, row):
             if UNION_DENIED.search(body) or UNION_ACTION.search(body):
                 return True
             continue
-        if kind == "adoptive_parent":
-            if ADOPTION_DENIED.search(body) or (ADOPTION.search(body) and NOT_FINAL.search(body)):
-                return True
-            continue
         father, mother = FATHER.search(body), MOTHER.search(body)
         if (
             redirect
@@ -152,10 +173,29 @@ def contradicted(source, rec, row):
             and re.search(r"\b(?:запись|данные|сведения|строка)\b", body)
         ):
             return True
-        if not (father or mother or PARENT.search(body) or SUBSTITUTE.search(body)):
-            continue
-        role = parent_role(source, rec, adult, s, e)
+        role = (
+            parent_role(source, rec, adult, s, e) if father or mother or "указан" in body else None
+        )
         if (father and not mother and role == "мать") or (mother and not father and role == "отец"):
+            continue
+        if kind == "adoptive_parent":
+            if ADOPTION_DENIED.search(body) or (
+                re.search(r"\b(?:усынов|удочер)\w*", body) and NOT_FINAL.search(body)
+            ):
+                return True
+            if re.search(
+                r"\b(?:биологическ|родн|кровн)\w* (?:отец|отц\w*|мать|матер\w*|родител\w*)\b", body
+            ):
+                continue
+            if re.fullmatch(r"(?:он |она )?указан[а]? ошибочно", body):
+                if not (
+                    role == "отец" and "указана" in body or role == "мать" and "указан " in body
+                ):
+                    return True
+            # Apply the same directed denial and reassignment checks as for
+            # parent fields, without treating a biological denial as adoption.
+            body = re.sub(r"\bприемн\w* (?=отец|отц|мать|матер|родител)", "", body)
+        if not (father or mother or PARENT.search(body) or SUBSTITUTE.search(body)):
             continue
         if PARENT_DENIED.search(body) or ROLE_CORRECTION.search(body) or redirect:
             return True

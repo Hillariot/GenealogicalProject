@@ -418,7 +418,7 @@ class Ledger:
                     ]
         if getattr(self.page, "primary_only", False):
             for row in rows.values():
-                row["policy"] = "context4"
+                row["policy"] = "context5"
         self.store.save(
             rows,
             [

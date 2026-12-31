@@ -31,6 +31,7 @@ from genealogy_extraction.semantic_v41 import (
     checked_extra,
     claim_key,
     conflicting,
+    divorce_key,
     extra_rows,
     selected_records,
 )
@@ -210,7 +211,7 @@ def packet(page, rec, w, items, discover):
 
 def request(page, rec, w, items, key, *, review, discover, depth):
     if review and page.primary_only:
-        key = key.replace("v42/", "v42/context4/", 1)
+        key = key.replace("v42/", "v42/context5/", 1)
     data = packet(page, rec, w, items, discover)
     prompt = INSTRUCTION + (REVIEW if review else DISCOVER if discover else "")
     if not page.legacy_packets:
@@ -607,6 +608,21 @@ def extract_batch(page, w):
         else:
             final[fid] = "uncertain"
     unresolved = conflicting(items, final, page.mapping, 7)
+    divorces = {
+        divorce_key(row)
+        for fid, row in items.items()
+        if row[0] == "divorce"
+        and fid not in unresolved
+        and final[fid] in {"confirmed", "recovered"}
+    }
+    for fid, row in items.items():
+        if (
+            row[0] == "divorce_date"
+            and final[fid] in {"confirmed", "recovered"}
+            and divorce_key(row) not in divorces
+        ):
+            final[fid] = "uncertain"
+            counts["orphan_divorce_date"] += 1
     selected = []
     added = []
     for fid, decision in final.items():

@@ -262,6 +262,12 @@ def claim_key(item, revision):
     return kind, a, b, value
 
 
+def divorce_key(row):
+    """A date belongs to this particular assertion, not any union of these people."""
+    _, a, b, _, start, end = row
+    return (*sorted((a, b)), start, end)
+
+
 def selected_records(source, records, selections, evidence, bounds):
     """Reconstruct only approved source candidates. Never restore all CPU claims implicitly."""
     lo, hi = bounds
@@ -293,6 +299,8 @@ def selected_records(source, records, selections, evidence, bounds):
     if rec.revision >= 7:
         from genealogy_extraction.semantic_evidence42 import valid_scope
 
+        divorces = {divorce_key(row) for row in chosen if row[0] == "divorce"}
+        chosen = [row for row in chosen if row[0] != "divorce_date" or divorce_key(row) in divorces]
         if any(not valid_scope(source, rec, row) for row in chosen):
             raise ValueError("Invalid source binding")
     claims = []

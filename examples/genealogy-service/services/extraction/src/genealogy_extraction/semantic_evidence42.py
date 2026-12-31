@@ -236,7 +236,7 @@ def valid_scope(source, rec, row):
         return False
     if kind in PARENTS and not pairs.agrees_with_roles(rec, row):
         return False
-    if kind in PARENTS | COUPLE and contradicted(source, rec, row):
+    if kind in PARENTS | COUPLE | {"married_surname"} and contradicted(source, rec, row):
         return False
     if kind in DATES and not supported_date(source, rec, s, e, value, kind, a):
         return False

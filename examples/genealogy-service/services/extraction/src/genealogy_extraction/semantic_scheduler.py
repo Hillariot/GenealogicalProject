@@ -192,22 +192,33 @@ class Journal:
             previous.update(implementation.encode())
             self.resume_previous.append("progress:" + previous.hexdigest())
         self.compatible_keys.extend(self.resume_previous)
+
         # 054b7cf, ba22407 and 900535f LF/CRLF: retain original primary packets.
-        self.primary_only = set()
-        for implementation in (
-            "53221615b854dae2bee064337e8b681ed2a605cfea032c956f5e27b9f1a4aad4",
-            "842622608d1e4e429adf1820088a35641e541f947153ba6d0209d5fc93f0cb35",
-            "c2d673ec1ced9f4ba363f8dc88d8b1e9ab41ddefd477ec63e2e318f612997a82",
-            "72f53e7bf3c0479f800d2aacf3f0951bf546ea5666364591183d0593edd58754",
-            "ec7215a9510f0aaf4b35ef2dce43ca2a6eb8e69841110435d7023ae4844e23da",
-            "6bf585812682329ddb112c4da4c1aae27f2bb6b9ab3b18abcf7403dd299d99bc",
-        ):
+        def primary_key(implementation):
             previous = digest.copy()
             previous.update(implementation.encode())
             key = "progress:" + previous.hexdigest()
-            self.primary_only.add(
-                "progress:" + sha256((key + "semantic-v4.2/1").encode()).hexdigest()
+            return "progress:" + sha256((key + "semantic-v4.2/1").encode()).hexdigest()
+
+        self.original_primary = {
+            primary_key(version)
+            for version in (
+                "53221615b854dae2bee064337e8b681ed2a605cfea032c956f5e27b9f1a4aad4",
+                "842622608d1e4e429adf1820088a35641e541f947153ba6d0209d5fc93f0cb35",
+                "c2d673ec1ced9f4ba363f8dc88d8b1e9ab41ddefd477ec63e2e318f612997a82",
+                "72f53e7bf3c0479f800d2aacf3f0951bf546ea5666364591183d0593edd58754",
+                "ec7215a9510f0aaf4b35ef2dce43ca2a6eb8e69841110435d7023ae4844e23da",
+                "6bf585812682329ddb112c4da4c1aae27f2bb6b9ab3b18abcf7403dd299d99bc",
             )
+        }
+        # 02f1cfa uses the current per-packet primary schema but stale review rules.
+        self.primary_only = self.original_primary | {
+            primary_key(version)
+            for version in (
+                "4954ae8ecc71e5113d750fb35cf4d6b66e730df53e1d5600dfec484ffe441671",
+                "fa214f5acd6372e43dfa187f1a321ce8c0e1c0faa6ab9c4423561d18be8f7000",
+            )
+        }
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -344,7 +355,7 @@ class Page:
                 self.pool.queue.fast_failover = not self.pool.durable
                 ledger_key = getattr(self.pool.durable, "key", None)
                 self.legacy_packets = ledger_key in prior_packets
-                self.original_primary = ledger_key in self.journal.primary_only
+                self.original_primary = ledger_key in self.journal.original_primary
                 self.primary_only = (
                     ledger_key != self.journal.key and ledger_key in self.journal.primary_only
                 )
@@ -357,11 +368,11 @@ class Page:
                         [
                             u
                             for u in units
-                            if ("specialty" not in u and u.get("policy") == "context4")
+                            if ("specialty" not in u and u.get("policy") == "context5")
                             or re.fullmatch(
                                 r"v42/\d+/\d+/p\d+(?:\.\d+)*(?:/resume)?", u.get("specialty", "")
                             )
-                            or u.get("specialty", "").startswith("v42/context4/")
+                            or u.get("specialty", "").startswith("v42/context5/")
                         ],
                     )
             if revision >= 4:
