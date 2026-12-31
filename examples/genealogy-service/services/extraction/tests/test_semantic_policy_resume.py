@@ -25,6 +25,8 @@ class Previous(Memory):
     [
         LF,
         CRLF,
+        "f78c92a24e955f939150de59668c7d3039786f5aa6341ccf882c1491cc3d7de1",
+        "1ea1f84eea8c5cddd09d30443bd149b782dadd3ba9e416458e1cfda07f42ee69",
         "4954ae8ecc71e5113d750fb35cf4d6b66e730df53e1d5600dfec484ffe441671",
         "fa214f5acd6372e43dfa187f1a321ce8c0e1c0faa6ab9c4423561d18be8f7000",
         "c2d673ec1ced9f4ba363f8dc88d8b1e9ab41ddefd477ec63e2e318f612997a82",

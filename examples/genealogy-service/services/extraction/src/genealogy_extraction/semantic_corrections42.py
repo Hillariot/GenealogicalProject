@@ -130,7 +130,7 @@ def contradicted(source, rec, row):
     """Resolve a local correction only inside this record and paragraph."""
     kind, a, b, _, s, e = row
     people = [m for m in rec.mentions if m.ref in (a, b)]
-    if len(people) != (1 if kind == "married_surname" else 2):
+    if len(people) != (1 if kind in {"married_surname", "maiden_surname"} else 2):
         return True
     adult = next(m for m in people if m.ref == a)
     remaining = MAX_FOLLOWING
@@ -152,7 +152,13 @@ def contradicted(source, rec, row):
         if OTHER_SUBJECT.search(body):
             break
         body = ARTIFACT.sub("носитель", body)
-        if kind == "married_surname":
+        if kind in {"married_surname", "maiden_surname"}:
+            if kind == "maiden_surname":
+                if re.search(r"девичь|девичеств|урожденн", body) and re.search(
+                    r"\bне\b|ошибоч|друг", body
+                ):
+                    return True
+                continue
             if surname_denied(body, adult, row[3]):
                 return True
             continue

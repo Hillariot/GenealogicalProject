@@ -87,6 +87,7 @@ class Record:
     life: tuple = ()
     inconsistent_lifetimes: tuple[str, ...] = ()
     review_bindings: tuple = ()
+    supplemental: frozenset = frozenset()
 
 
 class SemanticV4Reply(Model):
@@ -348,6 +349,8 @@ def analyze(source, revision=LAYOUT_REVISION):
         rec.line_count = max(1, len(source[rec.start : rec.end].splitlines()))
         for name, a, b in candidates(source, rec.start, rec.end, revision):
             counter += 1
+            if revision == 7 and "\t" in name:
+                continue
             rec.mentions.append(Mention(f"P{counter:02}", name, a, b))
         rec.dates = [
             (rec.start + a, rec.start + b, d.value)
@@ -381,6 +384,11 @@ def analyze(source, revision=LAYOUT_REVISION):
             # Separate, append-only review input. Never shift the F catalog
             # or include these in the automatic source recovery path.
             rec.review_bindings = tuple(bindings(source, rec))
+    if revision == 7:
+        from genealogy_extraction.semantic_discovery42 import index
+
+        for rec in records:
+            counter = index(source, rec, counter)
     return records
 
 
@@ -778,7 +786,11 @@ def identity_plan(source, records):
     bindings = {a: b for r in records for a, b in r.bindings.items()}
     groups = defaultdict(list)
     assigned = {}
+    supplemental = {ref for rec in records for ref in rec.supplemental}
     for ref, m in people.items():
+        if ref in supplemental:
+            assigned[ref] = int(ref[1:])
+            continue
         key = identity_key(m.name)
         prefix = folded(source[max(0, m.start - 80) : m.start])
         explicit = re.search(r"(?:тот же|та же|ранее упомянутый|ранее упомянутая)\s+$", prefix)
@@ -1067,7 +1079,10 @@ def project(ground, source, records, low, high, ids, *, owner=None):
     # Candidate labels are untrusted even on replay. Recreate them from the frozen source.
     expected = {}
     for rec in records:
+        used = {ref for row in rec.claims for ref in row[1:3]}
         for mention in rec.mentions:
+            if mention.ref in rec.supplemental and mention.ref not in used:
+                continue
             if low <= mention.start < mention.end <= high:
                 expected.setdefault(ids[mention.ref], mention.name)
     if {code: person.name for code, person in ground.people.items()} != expected:

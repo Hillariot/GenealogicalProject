@@ -78,6 +78,7 @@ TYPES = (
     "marriage_date",
     "divorce_date",
     "married_surname",
+    "maiden_surname",
     "birth_place",
     "death_place",
 )
@@ -211,11 +212,27 @@ def packet(page, rec, w, items, discover):
 
 def request(page, rec, w, items, key, *, review, discover, depth):
     if review and page.primary_only:
-        key = key.replace("v42/", "v42/context5/", 1)
+        key = key.replace("v42/", "v42/context6/", 1)
     data = packet(page, rec, w, items, discover)
     prompt = INSTRUCTION + (REVIEW if review else DISCOVER if discover else "")
     if not page.legacy_packets:
         prompt += GUIDE + (OUTPUT if discover else "")
+    if (
+        not review
+        and page.previous_schema
+        and any(ref not in rec.supplemental for ref in data["persons"])
+    ):
+        data["persons"] = {
+            ref: v for ref, v in data["persons"].items() if ref not in rec.supplemental
+        }
+    if discover and not page.previous_schema and not page.legacy_packets:
+        prompt += " Осмотри каждую строку, включая короткие имена. Девичья фамилия — maiden_surname. В q можно вместо цитаты вернуть её ключ S из passages (границы в text)."
+        data["passages"] = {
+            f"S{i}": [m.start(), m.end()]
+            for i, m in enumerate(re.finditer(r"[^.!?;\r\n]+[.!?]?", data["text"]), 1)
+            if i <= 64
+            and any(m.start() <= a < b <= m.end() for _, a, b in data["persons"].values())
+        }
     response_type = Discovery if discover else Votes
     if not page.legacy_packets and (review or not page.original_primary):
         prompt += WIRE_GUIDE
@@ -337,6 +354,16 @@ def request(page, rec, w, items, key, *, review, discover, depth):
                 for v in values
             ]
             if not page.legacy_packets:
+                for row in values[:limit]:
+                    if (
+                        isinstance(row, list)
+                        and len(row) == 5
+                        and isinstance(row[4], str)
+                        and row[4] in data.get("passages", {})
+                    ):
+                        a, b = data["passages"][row[4]]
+                        row[4] = data["text"][a:b].strip()
+                        metrics["passage_reference"] += 1
                 values = [
                     normalized
                     for row in values[:limit]
@@ -459,6 +486,9 @@ def extract_batch(page, w):
     counts = Counter(candidates=len(items))
     counts.update("source_" + v for v in classes.values())
     counts.update("catalog_" + row[0] for row in rows)
+    counts["provisional_mentions"] = sum(
+        m.ref in rec.supplemental and lo <= m.start < m.end <= hi for m in rec.mentions
+    )
     counts["mention_occurrences"] = sum(lo <= m.start < m.end <= hi for m in rec.mentions)
     issues = []
     if (lo, hi) != (rec.start, rec.end):
@@ -495,6 +525,8 @@ def extract_batch(page, w):
             issues.append(("event", lo, hi))
         seen = {claim_key(row, 7) for row in rows}
         original_count = len(seen)
+        discovery_keys = {claim_key(row, 7) for row in extras} - seen
+        counts["discovery_unique"] = len(discovery_keys)
         if not page.legacy_packets and not no_retry:
             for row in rec.review_bindings:
                 if not lo <= row[4] < row[5] <= hi or claim_key(row, 7) in seen:
@@ -502,6 +534,7 @@ def extract_batch(page, w):
                 if checked_extra(page.text, rec, lo, hi, row) and valid_scope(page.text, rec, row):
                     extras.append(row)
                     counts["bound_proposals"] += 1
+                    counts["binding_" + row[0]] += 1
                 else:
                     counts["binding_veto"] += 1
         for row in extras:
@@ -631,6 +664,8 @@ def extract_batch(page, w):
             decision = "uncertain"
         if fid.startswith("A"):
             counts[f"additional_{decision}"] += 1
+            stage = "discovery" if claim_key(items[fid], 7) in discovery_keys else "binding"
+            counts[f"{stage}_{decision}_{items[fid][0]}"] += 1
         counts["considered"] += 1
         if decision not in {"confirmed", "recovered"}:
             counts[decision] += 1
@@ -687,6 +722,9 @@ def extract_batch(page, w):
     ):
         issues.append(("uncertain", lo, hi))
     projected = selected_records(page.text, page.records, selected, added, (lo, hi))
+    used = {ref for r in projected for row in r.claims for ref in row[1:3]}
+    for ref in rec.supplemental - used:
+        people.pop(page.mapping[ref], None)
     proofs = list(grounded_events(page.text, projected, page.mapping, counts, (lo, hi)))
     counts["grounded_unique"] = len({proof.key for proof in proofs})
     if any(

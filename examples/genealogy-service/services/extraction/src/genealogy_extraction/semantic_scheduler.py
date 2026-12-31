@@ -211,10 +211,12 @@ class Journal:
                 "6bf585812682329ddb112c4da4c1aae27f2bb6b9ab3b18abcf7403dd299d99bc",
             )
         }
-        # 02f1cfa uses the current per-packet primary schema but stale review rules.
+        # 02f1cfa and a50d5f0 used the prior per-packet schema and review rules.
         self.primary_only = self.original_primary | {
             primary_key(version)
             for version in (
+                "f78c92a24e955f939150de59668c7d3039786f5aa6341ccf882c1491cc3d7de1",
+                "1ea1f84eea8c5cddd09d30443bd149b782dadd3ba9e416458e1cfda07f42ee69",
                 "4954ae8ecc71e5113d750fb35cf4d6b66e730df53e1d5600dfec484ffe441671",
                 "fa214f5acd6372e43dfa187f1a321ce8c0e1c0faa6ab9c4423561d18be8f7000",
             )
@@ -355,6 +357,7 @@ class Page:
                 self.pool.queue.fast_failover = not self.pool.durable
                 ledger_key = getattr(self.pool.durable, "key", None)
                 self.legacy_packets = ledger_key in prior_packets
+                self.previous_schema = ledger_key in self.journal.primary_only
                 self.original_primary = ledger_key in self.journal.original_primary
                 self.primary_only = (
                     ledger_key != self.journal.key and ledger_key in self.journal.primary_only
@@ -368,11 +371,11 @@ class Page:
                         [
                             u
                             for u in units
-                            if ("specialty" not in u and u.get("policy") == "context5")
+                            if ("specialty" not in u and u.get("policy") == "context6")
                             or re.fullmatch(
                                 r"v42/\d+/\d+/p\d+(?:\.\d+)*(?:/resume)?", u.get("specialty", "")
                             )
-                            or u.get("specialty", "").startswith("v42/context5/")
+                            or u.get("specialty", "").startswith("v42/context6/")
                         ],
                     )
             if revision >= 4:

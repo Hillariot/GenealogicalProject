@@ -234,9 +234,40 @@ def valid_scope(source, rec, row):
         return False
     if kind == "married_surname" and (not value or ROLE_VALUE.fullmatch(folded(value))):
         return False
+    if rec.supplemental.intersection((a, b)) and tuple(row) not in rec.review_bindings:
+        # No partial relation across a record or a third person's assertion.
+        if kind in PARENTS | COUPLE:
+            owners = [c for c in clauses(source, rec) if c.start < e and s < c.end]
+            if len(owners) != 1 or {m.ref for m in owners[0].people} != {a, b}:
+                return False
+            body = owners[0].body
+            if kind == "spouse" and not re.fullmatch(
+                r"@0@ (?:женился на|вышла замуж за|вступил[аи]? в брак с|состоял[аи]? в браке с|"
+                r"(?:был[а]? )?(?:мужем|женой|супругом|супругой)) @1@|"
+                r"@0@ и @1@ (?:поженились|обвенчались|заключили брак)",
+                body,
+            ):
+                return False
+            if kind in PARENTS:
+                from genealogy_extraction.semantic_discovery42 import given
+
+                if not re.fullmatch(r"@0@ .+ @1@", body):
+                    return False
+                first, last = sorted((refs[a], refs[b]), key=lambda m: m.start)
+                if first.ref in rec.supplemental and not given(first.name.split()[0], "nomn"):
+                    return False
+                case = "accs" if re.search(r"усыновил|удочерил", body) else "gent"
+                if last.ref in rec.supplemental and not given(last.name.split()[0], case):
+                    return False
+                if kind == "parent" and re.search(
+                    r"биологическ|родн|кровн|приемн|усынов|удочер", body
+                ):
+                    return False
     if kind in PARENTS and not pairs.agrees_with_roles(rec, row):
         return False
-    if kind in PARENTS | COUPLE | {"married_surname"} and contradicted(source, rec, row):
+    if kind in PARENTS | COUPLE | {"married_surname", "maiden_surname"} and contradicted(
+        source, rec, row
+    ):
         return False
     if kind in DATES and not supported_date(source, rec, s, e, value, kind, a):
         return False

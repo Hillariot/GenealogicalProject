@@ -126,6 +126,14 @@ def checked_extra(source, rec, lo, hi, row):
         return None
     if type(s) is not int or type(e) is not int or not lo <= s < e <= hi:
         return None
+    if k == "maiden_surname" and rec.revision == 7:
+        from genealogy_extraction.semantic_corrections42 import ROLE_VALUE
+
+        return (
+            tuple(row)
+            if v and not ROLE_VALUE.fullmatch(folded(v)) and tuple(row) in rec.review_bindings
+            else None
+        )
     if k not in PAIR | DATES | VALUES or (k in PAIR) != (b is not None) or a == b:
         return None
     refs = {m.ref for m in rec.mentions if s <= m.start < m.end <= e}
