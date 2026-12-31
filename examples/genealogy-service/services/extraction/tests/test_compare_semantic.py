@@ -20,8 +20,9 @@ def compare(monkeypatch):
     return compare_semantic
 
 
-def test_export_is_write_once(tmp_path, compare):
-    out = tmp_path / "raw.json"
+@pytest.mark.parametrize("filename", ["raw.json", "Семья.json"])
+def test_export_is_write_once(tmp_path, compare, filename):
+    out = tmp_path / filename
     compare.publish(out, {"value": "Факт"})
     compare.verify(out)
     with pytest.raises(ValueError, match="Artifact mismatch"):
@@ -163,7 +164,7 @@ c.child()
     out = stage / "result.json"
     compare.verify(out)
     row = json.loads(out.read_bytes())
-    assert row["sha"] == sha and row["raw"]["request"]["text"] == source.read_text()
+    assert row["sha"] == sha and row["raw"]["request"]["text"] == source.read_text(encoding="utf-8")
     assert row["report"]["reserved_calls"] > 0
     if version == "candidate43":
         assert row["complete"] and row["version"] == "4.3"

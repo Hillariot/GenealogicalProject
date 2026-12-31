@@ -86,7 +86,8 @@ def publish_bytes(path, data):
 
 def verify(path):
     require(
-        path.with_suffix(".sha256").read_text() == digest(path) + "  " + path.name + "\n",
+        path.with_suffix(".sha256").read_text(encoding="utf-8")
+        == digest(path) + "  " + path.name + "\n",
         "Invalid checksum",
     )
 
