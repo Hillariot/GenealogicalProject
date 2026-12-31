@@ -239,7 +239,11 @@ def test_postflight_resumes_and_blocks_changed_hardware(tmp_path, compare, monke
     assert compare.digest(stage / "result.json") == before and len(calls) == 6
     stage = tmp_path / "other" / compare.digest(source)
     stage.mkdir(parents=True)
+    compare.publish(
+        stage / "launch-intent.json", dict(sha="commit", document=stage.name, version="4.2")
+    )
     run()
+    compare.publish(stage / "child-exit.json", dict(returncode=0))
     monkeypatch.setattr(compare, "hardware", lambda _: "different")
     with pytest.raises(ValueError, match="Changed GPU"):
         step()
@@ -269,3 +273,180 @@ def test_transient_probes_and_balanced_order(compare, monkeypatch):
     orders = [compare.order_for(i, pins) for i in range(4)]
     assert all(set(col) == set(pins) for col in zip(*orders, strict=True))
     assert len({(row[j], row[j + 1]) for row in orders for j in range(3)}) == 12
+
+
+def test_plan_continues_after_child_failure_and_never_reuses_failed_ledger(
+    tmp_path, compare, monkeypatch
+):
+    from verify_semantic_v41 import simulator
+
+    inputs = {}
+    for i, name in enumerate(("Александр", "Пётр", "Андрей", "Семён", "Иван")):
+        path = tmp_path / f"synthetic{i}.txt"
+        path.write_text(f"{name} Никитич Рыков родился 3 мая 1895 года.", encoding="utf-8")
+        inputs[compare.digest(path)] = path
+    config = {
+        "model_sha256": "synthetic",
+        "nodes": [{"profile": {"url": f"http://node-{i}.invalid"}} for i in range(2)],
+    }
+    out = tmp_path / "out"
+    monkeypatch.setattr(compare, "snapshot", lambda *_: None)
+    monkeypatch.setattr(compare, "probe", lambda *_: ("same", "settings"))
+    launches = []
+    pins = dict(compare.PINS, candidate="test-candidate")
+    failed_key = list(inputs)[2]
+
+    def launch(folder, stage, source, version, sha, lock):
+        launches.append((stage.parent.name, stage.name))
+        row = compare.run_stage(stage, "4.2", source, config, simulator())
+        if stage.parent.name == "4.2" and stage.name == failed_key:
+            # Model traffic already happened, but the child raises after it.
+            try:
+                raise ValueError("private synthetic input and token=secret")
+            except ValueError as exc:
+                compare.publish(stage / "failure-test.json", compare.safe_failure(exc))
+            raise subprocess.CalledProcessError(1, ["private source path"])
+        compare.publish(
+            stage / "result.json",
+            dict(
+                row,
+                version=version,
+                sha=sha,
+                document=stage.name,
+                model_sha="synthetic",
+                elapsed_all_runs=1,
+            ),
+        )
+
+    monkeypatch.setattr(compare, "launch_child", launch)
+    compare.compare_all(out, pins, inputs, config, ("same", "settings"), None)
+    rows = compare.summarize(out, pins, inputs, config, "4.3")
+    assert len(launches) == len(rows) == 20
+    assert sum(r["state"] == "verified" for r in rows) == 19
+    assert sum(not r["complete"] for r in rows) == 1
+    failure = next(r for r in rows if r["state"] == "failed")
+    assert failure["failure"]["returncode"] == 1
+    assert failure["child_failures"][0]["error"] == "ValueError"
+    assert sum(n["attempts"] for n in failure["attempt_metrics"]["nodes"].values()) > 0
+    assert "private" not in json.dumps(failure) and "secret" not in json.dumps(failure)
+    compare.compare_all(out, pins, inputs, config, ("same", "settings"), None)
+    assert len(launches) == 20
+    assert rows == compare.summarize(out, pins, inputs, config, "4.3")
+
+
+def test_interrupted_child_is_not_replayed(tmp_path, compare):
+    stage = tmp_path / "v" / "doc"
+    stage.mkdir(parents=True)
+    compare.publish(
+        stage / "launch-intent.json", dict(sha="commit", document=stage.name, version="4.2")
+    )
+    (stage / "resume.db").write_bytes(b"partial")
+
+    def launch():
+        pytest.fail("Interrupted child must not start again")
+
+    assert not compare.process_stage(stage, "commit", "4.2", {}, None, launch)
+    assert json.loads((stage / "failed.json").read_bytes())["state"] == "interrupted_child"
+
+
+def test_resume_rejects_unverified_artifacts(tmp_path, compare):
+    stage = tmp_path / "v" / "doc"
+    stage.mkdir(parents=True)
+    (stage / "resume.db").write_bytes(b"old")
+    with pytest.raises(ValueError, match="Unverified previous child artifacts"):
+        compare.process_stage(
+            stage, "commit", "4.2", {}, None, lambda: pytest.fail("unsafe replay")
+        )
+    assert not (stage / "verified.json").exists()
+
+
+def test_safe_child_error_contains_no_validation_payload(compare):
+    from pydantic import BaseModel, ValidationError
+
+    class TestModel(BaseModel):
+        amount: int
+
+    with pytest.raises(ValidationError) as exc:
+        TestModel(amount="private secret value")
+    diagnostic = compare.safe_failure(exc.value)
+    assert diagnostic["error"] == "ValidationError"
+    assert len(diagnostic["traceback"]) <= 16
+    assert "private secret value" not in json.dumps(diagnostic)
+    assert all(set(frame) == {"file", "function", "line"} for frame in diagnostic["traceback"])
+
+
+def test_pending_preflight_and_verified_results_resume_exactly(tmp_path, compare, monkeypatch):
+    from verify_semantic_v41 import simulator
+
+    source = tmp_path / "synthetic.txt"
+    source.write_text("Александр Ильич Котов родился 5 мая 1900 года.", encoding="utf-8")
+    inputs = {compare.digest(source): source}
+    pins = dict(compare.PINS, candidate="test-candidate")
+    config = {
+        "model_sha256": "synthetic",
+        "nodes": [{"profile": {"url": f"http://node-{i}.invalid"}} for i in range(2)],
+    }
+    out = tmp_path / "out"
+    monkeypatch.setattr(compare, "snapshot", lambda *_: None)
+    launches = []
+    blocked = True
+
+    def probe(_config, _expected, stage):
+        if blocked and stage.parent.name == "4.2":
+            raise compare.ProbeUnavailable("transient")
+
+    def launch(folder, stage, source, version, sha, lock):
+        launches.append(stage.parent.name)
+        row = compare.run_stage(stage, "4.2", source, config, simulator())
+        compare.publish(
+            stage / "result.json",
+            dict(
+                row,
+                version=version,
+                sha=sha,
+                document=stage.name,
+                model_sha="synthetic",
+                elapsed_all_runs=1,
+            ),
+        )
+
+    monkeypatch.setattr(compare, "probe", probe)
+    monkeypatch.setattr(compare, "launch_child", launch)
+    compare.compare_all(out, pins, inputs, config, None, None)
+    first = compare.summarize(out, pins, inputs, config, "4.3")
+    assert len(launches) == 3
+    assert {r["state"] for r in first} == {"verified", "pending"}
+    blocked = False
+    compare.compare_all(out, pins, inputs, config, None, None)
+    second = compare.summarize(out, pins, inputs, config, "4.3")
+    assert len(launches) == 4 and all(r["state"] == "verified" for r in second)
+    assert all(r in second for r in first if r["state"] == "verified")
+
+
+def test_stage_launch_identity_is_frozen(tmp_path, compare):
+    stage = tmp_path / "version" / "doc"
+    stage.mkdir(parents=True)
+    compare.publish(
+        stage / "launch-intent.json", dict(sha="old", document=stage.name, version="4.2")
+    )
+    with pytest.raises(ValueError, match="Launch identity mismatch"):
+        compare.process_stage(stage, "new", "4.2", {}, None, lambda: pytest.fail("stale launch"))
+    assert not (stage / "verified.json").exists()
+
+
+def test_timeout_records_terminal_failure_without_rerunning(tmp_path, compare, monkeypatch):
+    stage = tmp_path / "version" / "doc"
+    monkeypatch.setattr(compare, "probe", lambda *_: None)
+    launches = []
+
+    def launch():
+        launches.append(True)
+        raise subprocess.TimeoutExpired(["private data"], 1)
+
+    for _ in range(2):
+        assert not compare.process_stage(stage, "commit", "4.2", {}, None, launch)
+    assert len(launches) == 1
+    failure = json.loads((stage / "failed.json").read_bytes())
+    assert failure["error"] == "TimeoutExpired"
+    assert failure["returncode"] is None
+    assert "private data" not in json.dumps(failure)

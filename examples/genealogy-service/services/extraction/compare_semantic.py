@@ -4,11 +4,13 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
+import traceback
 from functools import partial
 from importlib.metadata import version as package_version
 from pathlib import Path
@@ -228,10 +230,11 @@ def preflight(config):
     with httpx.Client(timeout=5, trust_env=False) as client:
         defaults = []
         for p in profiles:
-            require(
-                len(client.get(p.url + "/slots").raise_for_status().json()) == 1,
-                "Single slot required",
-            )
+            slots = client.get(p.url + "/slots").raise_for_status().json()
+            require(isinstance(slots, list) and len(slots) == 1, "Single slot required")
+            require(type(slots[0].get("is_processing")) is bool, "Unknown slot state")
+            if slots[0]["is_processing"]:
+                raise RuntimeError("Busy")
             defaults.append(
                 client.get(p.url + "/props")
                 .raise_for_status()
@@ -476,6 +479,29 @@ def run_stage(stage, version, source, config, wire=None):
     raise TimeoutError("Cycle limit")
 
 
+def safe_failure(exc):
+    """No exception strings, source code, absolute paths, locals or stderr text.
+
+    Pydantic validation errors can include the entire input; a structured
+    stack contains useful locations without serializing those values.
+    """
+
+    def identifier(value):
+        return value if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.<>-]{0,95}", value) else "redacted"
+
+    return dict(
+        error=identifier(type(exc).__name__),
+        traceback=[
+            dict(
+                file=identifier(Path(frame.filename).name),
+                function=identifier(frame.name),
+                line=frame.lineno,
+            )
+            for frame in traceback.extract_tb(exc.__traceback__, limit=-16)
+        ],
+    )
+
+
 def child():
     folder, stage, source, version, sha = sys.argv[2:]
     root = Path(folder) / SERVICE
@@ -490,9 +516,9 @@ def child():
     except Exception as exc:
         publish(
             stage / f"failure-{uuid4().hex}.json",
-            dict(start=started, end=time.time(), sha=sha, error=type(exc).__name__, complete=False),
+            dict(start=started, end=time.time(), sha=sha, complete=False, **safe_failure(exc)),
         )
-        raise
+        return 1
     publish(
         stage / "result.json",
         dict(
@@ -504,6 +530,7 @@ def child():
             model_sha=config["model_sha256"],
         ),
     )
+    return 0
 
 
 class ProbeUnavailable(Exception):
@@ -552,20 +579,19 @@ def order_for(index, pins):
     return [labels[(index + j) % 4] for j in (0, 1, 3, 2)]
 
 
-def validate_result(stage, sha, version, config):
-    result = stage / "result.json"
-    verify(result)
-    row = json.loads(result.read_bytes())
-    require(
-        row["sha"] == sha
-        and row["document"] == stage.name
-        and row["version"] == version
-        and row["model_sha"] == config["model_sha256"]
-        and hashlib.sha256(row["raw"]["request"]["text"].encode()).hexdigest() == stage.name,
-        "Wrong result identity",
-    )
-    urls = [n["profile"]["url"] for n in config["nodes"]]
-    require([p["url"] for p in row["pool"]["endpoints"]] == urls, "Changed endpoints")
+def validate_trace(stage):
+    """Validate all response and sent records, including failed attempts."""
+    # Do not silently accept raw response orphans, or a corrupted sent record
+    # without an attempt record. An interrupted transmission may have a sent
+    # record without a response; its unfinished status remains observable.
+    for path in stage.glob("sent-*.json"):
+        verify(path)
+        row = json.loads(path.read_bytes())
+        require(row["attempt_id"] == path.stem.removeprefix("sent-"), "Wrong sent identity")
+    for path in stage.glob("response-*.bin"):
+        verify(path)
+        attempt = path.stem.removeprefix("response-")
+        require((stage / f"sent-{attempt}.json").exists(), "Orphan raw response")
     for path in stage.glob("attempt-*.json"):
         verify(path)
         event = json.loads(path.read_bytes())
@@ -580,9 +606,27 @@ def validate_result(stage, sha, version, config):
             and all(event[k] == v for k, v in meta.items())
             and event["response"] == raw.name
             and digest(raw) == event["sha256"]
+            and raw.stat().st_size == event["bytes"]
             and event.get("model_matches") is not False,
             "Response or served model mismatch",
         )
+
+
+def validate_result(stage, sha, version, config):
+    result = stage / "result.json"
+    verify(result)
+    row = json.loads(result.read_bytes())
+    require(
+        row["sha"] == sha
+        and row["document"] == stage.name
+        and row["version"] == version
+        and row["model_sha"] == config["model_sha256"]
+        and hashlib.sha256(row["raw"]["request"]["text"].encode()).hexdigest() == stage.name,
+        "Wrong result identity",
+    )
+    urls = [n["profile"]["url"] for n in config["nodes"]]
+    require([p["url"] for p in row["pool"]["endpoints"]] == urls, "Changed endpoints")
+    validate_trace(stage)
     require(attempt_summary(stage, urls) == row["attempt_metrics"], "Changed attempts")
     return dict(sha256=digest(result), complete=row["complete"])
 
@@ -595,23 +639,97 @@ def process_stage(stage, sha, version, config, expected, launch):
     result = stage / "result.json"
     verified = stage / "verified.json"
     pending = stage / "pending-verification.json"
+    intent = stage / "launch-intent.json"
+    exited = stage / "child-exit.json"
+    failed = stage / "failed.json"
+
+    def failure(state, exc=None, **extra):
+        # Terminal records are immutable. Never rerun or resume a failed
+        # child's ledger: its physical generations may be uncertain.
+        publish(
+            failed,
+            dict(
+                state=state,
+                time=time.time(),
+                complete=False,
+                **(safe_failure(exc) if exc else {}),
+                **extra,
+            ),
+        )
+        return False
+
+    def checked_probe():
+        # A changed reservation is global, not a document-specific error.
+        try:
+            probe(config, expected, stage)
+        except ProbeUnavailable:
+            raise
+        except Exception as exc:
+            if not failed.exists():
+                failure("failed_verification", exc)
+            raise
+
     try:
+        require(
+            all(p.is_file() and not p.is_symlink() for p in stage.iterdir()),
+            "Unsafe stage artifacts",
+        )
         for artifact in stage.glob("*.json"):
             verify(artifact)
-        require(not (stage / "failed.json").exists(), "Stage failed integrity checks")
+        validate_trace(stage)
+        if intent.exists():
+            identity = json.loads(intent.read_bytes())
+            require(
+                all(
+                    identity[k] == v
+                    for k, v in dict(sha=sha, document=stage.name, version=version).items()
+                ),
+                "Launch identity mismatch",
+            )
+        if failed.exists():
+            return False
         if verified.exists():
+            require(
+                exited.exists() and json.loads(exited.read_bytes())["returncode"] == 0,
+                "Missing successful child receipt",
+            )
             require(
                 json.loads(verified.read_bytes()) == validate_result(stage, sha, version, config),
                 "Invalid verification record",
             )
             return True
-        if not result.exists():
-            require(not pending.exists(), "Missing pending result")
-            probe(config, expected, stage)
-            launch()
+        if intent.exists() and not exited.exists():
+            return failure("interrupted_child")
+        if not intent.exists():
+            # No previous child artifacts may be imported into a new launch.
+            require(
+                not result.exists()
+                and not pending.exists()
+                and not exited.exists()
+                and not (stage / "resume.db").exists(),
+                "Unverified previous child artifacts",
+            )
+            checked_probe()
+            publish(intent, dict(sha=sha, document=stage.name, version=version, time=time.time()))
+            try:
+                launch()
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
+                publish(
+                    exited,
+                    dict(
+                        time=time.time(),
+                        returncode=getattr(exc, "returncode", None),
+                        **safe_failure(exc),
+                    ),
+                )
+                return failure("child_failed", exc, returncode=getattr(exc, "returncode", None))
+            publish(exited, dict(time=time.time(), returncode=0))
+        receipt = json.loads(exited.read_bytes())
+        if receipt["returncode"] != 0:
+            return failure("child_failed", returncode=receipt["returncode"])
         record = validate_result(stage, sha, version, config)
         publish(pending, dict(record, state="pending_verification", sha=sha, document=stage.name))
-        probe(config, expected, stage)
+        checked_probe()
         require(
             validate_result(stage, sha, version, config) == record,
             "Result changed during verification",
@@ -627,10 +745,10 @@ def process_stage(stage, sha, version, config, expected, launch):
         )
         return False
     except Exception as exc:
-        failure = dict(error=type(exc).__name__, time=time.time(), complete=False)
-        if isinstance(exc, ValueError) and not (stage / "failed.json").exists():
-            publish(stage / "failed.json", dict(failure, state="failed_verification"))
-        publish(stage / f"error-{uuid4().hex}.json", failure)
+        # Integrity errors must not be scored; preserve the precise safe
+        # error and fail closed instead of silently retrying corrupted output.
+        if not failed.exists():
+            failure("failed_verification", exc)
         raise
 
 
@@ -653,7 +771,10 @@ def launch_child(folder, stage, path, version, sha, lock):
         pass_fds=(lock.fileno(),),
         cwd=folder,
         env={"PATH": os.defpath, "HOME": str(folder)},
+        # The child emits only a structured, bounded safe stack on failure.
+        # Never collect arbitrary interpreter stderr/stdout containing inputs.
         stderr=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
     )
 
 
@@ -672,11 +793,12 @@ def compare_all(out, pins, inputs, config, expected, lock, candidate_version="4.
                     launch_child, folders[label], stage, inputs[key], version, pins[label], lock
                 )
                 if not process_stage(stage, pins[label], version, config, expected, launch):
-                    deferred.append((label, key))
+                    if not (stage / "failed.json").exists():
+                        deferred.append((label, key))
             if not deferred:
                 return
             todo = deferred
-        raise ProbeUnavailable(f"{len(todo)} stages pending. Resume with identical inputs")
+        print(f"{len(todo)} stages pending. Resume with identical inputs", flush=True)
 
 
 def main():
@@ -754,40 +876,90 @@ def main():
                 pins=pins,
                 candidate_version=args.candidate_version,
                 order={key: order_for(i, pins) for i, key in enumerate(inputs)},
+                schema="comparison-run-v2",
+                runner_sha256=digest(HERE),
                 common=dict(review_max_calls=8, deadline_seconds=320, process_timeout=3600),
                 documents={k: p.name for k, p in inputs.items()},
                 python=sys.version,
                 dependencies={
-                    k: package_version(k) for k in ("httpx", "pydantic", "Pillow", "PyYAML")
+                    k: package_version(k)
+                    for k in ("httpx", "pydantic", "Pillow", "PyYAML", "pymorphy3")
                 },
             ),
         )
-        compare_all(
-            out, pins, inputs, config, (fingerprints, defaults), lock, args.candidate_version
-        )
-        rows = []
-        for label, sha in pins.items():
-            for key in inputs:
-                result = out / label / key / "result.json"
-                verify(result)
-                row = json.loads(result.read_bytes())
-                require(row["sha"] == sha and row["document"] == key, "Wrong result identity")
-                rows.append(
-                    dict(
-                        label=label,
-                        sha=sha,
-                        document=key,
-                        sha256=digest(result),
-                        complete=row["complete"],
-                        endpoint_attempts=row["endpoint_attempts"],
-                        attempt_metrics=row["attempt_metrics"],
-                        elapsed_all_runs=row["elapsed_all_runs"],
-                        cycles=row["cycles"],
+        try:
+            compare_all(
+                out, pins, inputs, config, (fingerprints, defaults), lock, args.candidate_version
+            )
+        finally:
+            rows = summarize(out, pins, inputs, config, args.candidate_version)
+            pending_count = sum(r["state"] in {"not_started", "pending"} for r in rows)
+            # Keep immutable historical summaries during resumable runs. A
+            # terminal plan (even with failures) publishes summary.json.
+            destination = (
+                out / f"summary-{uuid4().hex}.json" if pending_count else out / "summary.json"
+            )
+            publish(destination, rows)
+            print(
+                f"Planned: {len(rows)}; verified: {sum(r['state'] == 'verified' for r in rows)}; "
+                f"incomplete: {sum(not r['complete'] for r in rows)}",
+                flush=True,
+            )
+        return 0 if all(r["complete"] for r in rows) else 2
+
+
+def summarize(out, pins, inputs, config, candidate_version):
+    rows = []
+    for label, sha in pins.items():
+        for key in inputs:
+            stage = out / label / key
+            row = dict(label=label, sha=sha, document=key, complete=False, state="not_started")
+            version = candidate_version if label == "candidate" else label
+            try:
+                if (stage / "failed.json").exists():
+                    verify(stage / "failed.json")
+                    row.update(
+                        state="failed", failure=json.loads((stage / "failed.json").read_bytes())
                     )
-                )
-        publish(out / "summary.json", rows)
-        print(f"Returned {len(rows)} results. Incomplete: {sum(not r['complete'] for r in rows)}")
+                elif (stage / "verified.json").exists():
+                    receipt = stage / "child-exit.json"
+                    verify(receipt)
+                    require(json.loads(receipt.read_bytes())["returncode"] == 0, "Failed child")
+                    verify(stage / "verified.json")
+                    record = validate_result(stage, sha, version, config)
+                    require(
+                        json.loads((stage / "verified.json").read_bytes()) == record,
+                        "Invalid verification record",
+                    )
+                    result = stage / "result.json"
+                    value = json.loads(result.read_bytes())
+                    row.update(
+                        state="verified",
+                        **record,
+                        endpoint_attempts=value["endpoint_attempts"],
+                        attempt_metrics=value["attempt_metrics"],
+                        elapsed_all_runs=value["elapsed_all_runs"],
+                        cycles=value["cycles"],
+                    )
+                elif stage.exists():
+                    row["state"] = "pending"
+                if stage.exists() and row["state"] != "verified":
+                    row["child_failures"] = []
+                    for failure in sorted(stage.glob("failure-*.json")):
+                        verify(failure)
+                        row["child_failures"].append(json.loads(failure.read_bytes()))
+                    validate_trace(stage)
+                    urls = [n["profile"]["url"] for n in config["nodes"]]
+                    row["attempt_metrics"] = attempt_summary(stage, urls)
+            except Exception as exc:
+                row.update(state="failed_integrity", complete=False, failure=safe_failure(exc))
+            rows.append(row)
+    return rows
 
 
 if __name__ == "__main__":
-    child() if sys.argv[1:2] == ["--child"] else main()
+    try:
+        sys.exit(child() if sys.argv[1:2] == ["--child"] else main())
+    except Exception as exc:
+        print(json.dumps(safe_failure(exc)), file=sys.stderr)
+        sys.exit(1)
