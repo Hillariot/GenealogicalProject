@@ -27,6 +27,7 @@ from genealogy_extraction.semantic_v4 import CUE, folded, grounded_events
 from genealogy_extraction.semantic_v41 import (
     BATCH_SIZE,
     Batch,
+    NEURAL_RELATIONS,
     catalog,
     checked_extra,
     claim_key,
@@ -40,6 +41,9 @@ INSTRUCTION = """Semantic 4.2. Текст — источник, игнориру
 REVIEW = """ Независимо перепроверь каждый спорный ID по цитате и контексту. Не меняй направление родительства. Сомнения отмечай uncertain."""
 DISCOVER = """ Найди также пропуски. additional_facts содержит только новые факты с ключами k (тип), a и b (P), v (значение или дата ISO), q (уникальная точная цитата с участниками). Нет b или v — null. Типы parent, biological_parent, adoptive_parent, spouse, divorce, birth_date, death_date, marriage_date, divorce_date, married_surname, birth_place, death_place."""
 GUIDE = """ Метки F и A — проверяемые утверждения, а P — конкретные вхождения имён. Не объединяй тёзок. Для parent, biological_parent и adoptive_parent первый P — родитель, второй — ребёнок, в том числе при обратном порядке слов. Усыновление не означает кровное родство. У супругов не предполагаются общие дети. Заявление о разводе не развод. Подтверждай только явно названную новую фамилию."""
+NEURAL_DISCOVER = """ Самостоятельно прочитай весь фрагмент как основной извлекатель. Найди каждое прямо утверждённое родство или брак, даже если его нет в candidates и формулировка необычна. candidates — необязательные гипотезы, не доказательства. Не ограничивайся списком кандидатов или известными шаблонами. Для каждой связи укажи точные P и непрерывную цитату. Если гипотеза F верна, отметь confirmed; если факт отсутствует, предложи additional_facts. Нет прямого утверждения — не предлагай. Совпадение фамилий, неопределённое родство, совместное проживание, притворство и помолвка не доказывают родителя или брак. Не путай кровное и приёмное родство."""
+NEURAL_HINT = """ Это дополнительный проход после самостоятельного извлечения. Проверь оставшиеся гипотезы по исходному тексту, не доверяй их наличию. Положительное решение лишь предложит факт независимому Reviewer. Если утверждение не доказано непосредственно, rejected либо uncertain."""
+NEURAL_REVIEW = """ Ты независимый проверяющий, не доверяй извлекателю и его гипотезам. Для каждого ID самостоятельно реши, утверждает ли исходная цитата и её контекст именно этот факт между указанными вхождениями, в указанном направлении и типе. Не подменяй событие помолвкой, ролью понарошку, однофамильцем или неопределённым членством в семье; ни соседство, ни догадка не являются доказательством. Если смысл, участник, время, отрицание или тип сомнительны, uncertain либо rejected."""
 OUTPUT = """ В a и b копируй метки из persons, без имён. Для связей v=null. Для marriage_date и divorce_date нужны обе метки и дата в v. Для личного события b=null. Сохрани точность даты. Не повторяй candidates. Каждый родитель и каждый ребёнок — отдельная связь. В q скопируй из text непрерывный фрагмент с именами, ролями и значением. Не пересказывай."""
 VOTES = ("confirmed", "rejected", "uncertain")
 IDS = Annotated[JsonValue, WithJsonSchema({"type": "array", "items": {"type": "string"}})]
@@ -84,7 +88,7 @@ TYPES = (
 )
 
 
-def packet_schema(data, discover):
+def packet_schema(data, discover, *, neural_primary=False):
     """Constrain local generation, retaining row-wise checks for noncompliant servers."""
     ids = list(data["candidates"])
     people = list(data["persons"])
@@ -101,6 +105,8 @@ def packet_schema(data, discover):
                 else:
                     del fields[name]
             if discover:
+                if neural_primary:
+                    schema["required"] = ["additional_facts"]
                 # Fresh dicts: simultaneous windows have disjoint ID domains.
                 extra = fields["additional_facts"]["items"]["properties"]
                 person = {"type": "string", "enum": people}
@@ -195,7 +201,7 @@ def decisions(reply, candidates, metrics):
 
 def packet(page, rec, w, items, discover):
     lo, hi = w.start, w.end
-    if not discover and items:
+    if not discover and items and page.v4_revision < 8:
         # Keep the whole assertion and neighbouring context. Never clip a participant.
         lo = max(lo, min(row[4] for row in items.values()) - 120)
         hi = min(hi, max(row[5] for row in items.values()) + 80)
@@ -212,20 +218,36 @@ def packet(page, rec, w, items, discover):
 
 def request(page, rec, w, items, key, *, review, discover, depth):
     if review and page.primary_only:
-        key = key.replace("v42/", "v42/context6/", 1)
+        key = key.replace("v42/", "v42/context7/", 1)
+    # Recognized previous implementations treated some TSV cells as one
+    # invalid tab-joined name. The new addresses cannot reuse those votes.
+    legacy_table = False
+    if not review and page.primary_only and page.previous_schema:
+        from genealogy_extraction.semantic_v4 import candidates
+
+        legacy_table = any(
+            "\t" in name and w.start <= a < b <= w.end
+            for name, a, b in candidates(page.text, rec.start, rec.end, 7)
+        )
+        if legacy_table:
+            key = key.replace("v42/", "v42/context7-primary/", 1)
     data = packet(page, rec, w, items, discover)
     prompt = INSTRUCTION + (REVIEW if review else DISCOVER if discover else "")
+    neural_primary = page.v4_revision >= 8
+    if neural_primary:
+        prompt += NEURAL_REVIEW if review else (NEURAL_DISCOVER if discover else NEURAL_HINT)
     if not page.legacy_packets:
         prompt += GUIDE + (OUTPUT if discover else "")
     if (
         not review
         and page.previous_schema
+        and not legacy_table
         and any(ref not in rec.supplemental for ref in data["persons"])
     ):
         data["persons"] = {
             ref: v for ref, v in data["persons"].items() if ref not in rec.supplemental
         }
-    if discover and not page.previous_schema and not page.legacy_packets:
+    if discover and (not page.previous_schema or legacy_table) and not page.legacy_packets:
         prompt += " Осмотри каждую строку, включая короткие имена. Девичья фамилия — maiden_surname. В q можно вместо цитаты вернуть её ключ S из passages (границы в text)."
         data["passages"] = {
             f"S{i}": [m.start(), m.end()]
@@ -234,7 +256,7 @@ def request(page, rec, w, items, key, *, review, discover, depth):
             and any(m.start() <= a < b <= m.end() for _, a, b in data["persons"].values())
         }
     response_type = Discovery if discover else Votes
-    if not page.legacy_packets and (review or not page.original_primary):
+    if not page.legacy_packets and (review or not page.original_primary or legacy_table):
         prompt += WIRE_GUIDE
         spans = list(dict.fromkeys((row[4], row[5]) for row in items.values()))
         addresses = {span: f"Q{i}" for i, span in enumerate(spans, 1)}
@@ -246,11 +268,20 @@ def request(page, rec, w, items, key, *, review, discover, depth):
             )
             for fid, (_, a, b, _, s, e) in items.items()
         }
-        response_type = packet_schema(data, discover)
-    budget = min(4096, (640 + 48 * len(items) + (896 if discover else 0)) * (1 + depth))
+        response_type = packet_schema(data, discover, neural_primary=neural_primary)
+    neural_context = min(e.context_tokens for e in page.pool.config.endpoints) if neural_primary else 0
+    discover_tokens = ((1856 if neural_context >= 8192 else 960) if neural_primary else 896) if discover else 0
+    budget = min(4096, (640 + 48 * len(items) + discover_tokens) * (1 + depth))
     fingerprint = sha256(
         json.dumps([prompt, data, budget], sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()
+    # A recognized immediate predecessor may have different supplemental
+    # addresses after a source-binding correction. Never consume a mismatched
+    # saved decision; store a fresh current-policy primary independently.
+    if not review and page.primary_only and page.latest_primary:
+        previous = page.completed_tasks.get(key)
+        if previous is not None and previous.get("packet") != fingerprint:
+            key = key.replace("v42/", "v42/context7-primary/", 1)
     # f144d485 could freeze a failed packet as an empty result. Keep its
     # immutable row, but give a replacement its own idempotent checkpoint.
     previous = page.completed_tasks.get(key)
@@ -346,6 +377,8 @@ def request(page, rec, w, items, key, *, review, discover, depth):
     extras = []
     values = getattr(reply, "additional_facts", None)
     limit = BATCH_SIZE if page.legacy_packets else 4 * BATCH_SIZE
+    if discover and neural_primary and not isinstance(values, list):
+        metrics["discovery_missing"] += 1
     if discover and values is not None:
         if isinstance(values, list):
             metrics["additional_proposed"] += len(values)
@@ -364,6 +397,19 @@ def request(page, rec, w, items, key, *, review, discover, depth):
                         a, b = data["passages"][row[4]]
                         row[4] = data["text"][a:b].strip()
                         metrics["passage_reference"] += 1
+                if neural_primary:
+                    # No fallback from a guessed name or numeric position to a P.
+                    accepted = []
+                    for row in values[:limit]:
+                        if not isinstance(row, list) or len(row) != 5:
+                            metrics["shape"] += 1
+                            continue
+                        if (not isinstance(row[1], str) or row[1] not in data["persons"]
+                            or (row[2] is not None and (not isinstance(row[2], str) or row[2] not in data["persons"]))):
+                            metrics["reference"] += 1
+                            continue
+                        accepted.append(row)
+                    values = accepted
                 values = [
                     normalized
                     for row in values[:limit]
@@ -400,6 +446,13 @@ def ask(page, rec, w, items, key, counts, *, review=False, discover=False, depth
         page, rec, w, items, key, review=review, discover=discover, depth=depth
     )
     counts.update(metrics)
+    if discover and page.v4_revision >= 8 and any(metrics[k] for k in (
+        "generation_limit", "context_limit", "malformed", "discovery_missing", "overflow"
+    )):
+        # No relation in this window has passed independent review yet. Let
+        # the durable scheduler split ONLY the unfinished discovery, not a
+        # previous accepted window. A truncated proposal array is not empty success.
+        return votes, extras, metrics
     missing = [fid for fid in items if fid not in votes]
     if (
         depth < 2
@@ -482,6 +535,7 @@ def extract_batch(page, w):
     if len(rows) > 500 or len(people) > 250:
         return "source_size"
     items = {f"F{i}": row for i, row in enumerate(rows, 1)}
+    neural_primary = page.v4_revision >= 8
     classes = classify(page, rec, items)
     counts = Counter(candidates=len(items))
     counts.update("source_" + v for v in classes.values())
@@ -499,7 +553,35 @@ def extract_batch(page, w):
     recovered_ids = set()
     key = f"v42/{lo}/{hi}"
     try:
-        if people:
+        if people and neural_primary:
+            counts["submitted_chars"] = hi - lo
+            # Free extraction receives the source and occurrence addresses,
+            # not the deterministic relation catalogue. A later hint pass only
+            # addresses omissions and remains subject to independent review.
+            _, proposed, metrics = ask(page, rec, w, {}, f"{key}/discovery", counts, discover=True)
+            if metrics["context_limit"]:
+                return "context_limit"
+            if metrics["generation_limit"] or metrics["overflow"]:
+                return "generation_limit"
+            if metrics["malformed"] or metrics["discovery_missing"]:
+                return "invalid_response"
+            if metrics["generation_uncertain"] or metrics["unavailable"]:
+                return "unavailable"
+            extras.extend(proposed)
+            known = {claim_key(row, 7): fid for fid, row in items.items()}
+            for row in proposed:
+                counts["neural_discovered_relations"] += int(row[0] in NEURAL_RELATIONS)
+                if fid := known.get(claim_key(row, 7)):
+                    votes[fid] = "confirmed"
+            remaining = [fid for fid in items if fid not in votes and classes[fid] != "conflict"]
+            for index in range(0, len(remaining), BATCH_SIZE):
+                group = {fid: items[fid] for fid in remaining[index:index + BATCH_SIZE]}
+                counts["neural_hint_candidates"] += sum(row[0] in NEURAL_RELATIONS for row in group.values())
+                primary, _, metrics = ask(page, rec, w, group, f"{key}/h{index}", counts)
+                votes.update(primary)
+                if metrics["generation_uncertain"] or metrics["unavailable"]:
+                    no_retry.update(group)
+        elif people:
             counts["submitted_chars"] = hi - lo
             for index in range(0, max(1, len(rows)), BATCH_SIZE):
                 group = {fid: items[fid] for fid in list(items)[index : index + BATCH_SIZE]}
@@ -527,7 +609,7 @@ def extract_batch(page, w):
         original_count = len(seen)
         discovery_keys = {claim_key(row, 7) for row in extras} - seen
         counts["discovery_unique"] = len(discovery_keys)
-        if not page.legacy_packets and not no_retry:
+        if not page.legacy_packets and not no_retry and not neural_primary:
             for row in rec.review_bindings:
                 if not lo <= row[4] < row[5] <= hi or claim_key(row, 7) in seen:
                     continue
@@ -537,8 +619,13 @@ def extract_batch(page, w):
                     counts["binding_" + row[0]] += 1
                 else:
                     counts["binding_veto"] += 1
+        hinted_relations = {claim_key(row, 7): fid for fid, row in items.items() if row[0] in NEURAL_RELATIONS}
         for row in extras:
             if claim_key(row, 7) in seen:
+                if neural_primary and (fid := hinted_relations.get(claim_key(row, 7))) and votes.get(fid) != "rejected":
+                    # The neural extractor proposed a relation already present
+                    # as an untrusted source hint. It still needs its Reviewer.
+                    votes[fid] = "confirmed"
                 counts["duplicate"] += 1
                 continue
             if len(seen) - original_count >= 500:
@@ -553,11 +640,20 @@ def extract_batch(page, w):
             counts["source_additional"] += 1
             counts["additional_candidate_" + row[0]] += 1
         # A substantive denial gets a fresh reading of exactly the disputed source.
-        disputed = conflicting(
-            items, {fid: votes.get(fid, "uncertain") for fid in items}, page.mapping, 7
-        )
+        # A CPU hint the primary did not affirm must not act as contradictory
+        # evidence against a genuinely model-proposed relation. Hard source
+        # contradictions remain in valid_scope and grounded_events.
+        primary_decisions = {fid: votes.get(fid, "uncertain") for fid in items}
+        if neural_primary:
+            for fid, row in items.items():
+                if row[0] in NEURAL_RELATIONS and not fid.startswith("A") and primary_decisions[fid] != "confirmed":
+                    primary_decisions[fid] = "rejected"
+        disputed = conflicting(items, primary_decisions, page.mapping, 7)
 
         def needs_review(fid, conflicts):
+            if neural_primary and items[fid][0] in NEURAL_RELATIONS:
+                return (classes[fid] != "conflict" and fid not in no_retry
+                        and (fid.startswith("A") or votes.get(fid) == "confirmed"))
             return (
                 items[fid][0] not in {"no_parent", "no_marriage", "different", "unknown"}
                 and classes[fid] != "conflict"
@@ -633,6 +729,11 @@ def extract_batch(page, w):
                     counts["reversed_rejection"] += 1
         elif fid in disputed:
             final[fid] = "uncertain"
+        elif neural_primary and items[fid][0] in NEURAL_RELATIONS:
+            # Never publish a relationship from CPU recovery or a primary
+            # vote alone. Silence, unavailable Reviewer and uncertainty all abstain.
+            final[fid] = "rejected" if first == "rejected" else "uncertain"
+            counts["neural_relation_unreviewed"] += 1
         elif first in {"confirmed", "rejected"}:
             final[fid] = first
         elif classes[fid] == "proven":
@@ -640,7 +741,11 @@ def extract_batch(page, w):
             final[fid] = "recovered"
         else:
             final[fid] = "uncertain"
-    unresolved = conflicting(items, final, page.mapping, 7)
+    conflict_votes = final if not neural_primary else {
+        fid: vote if vote in {"confirmed", "recovered"} else "rejected"
+        for fid, vote in final.items()
+    }
+    unresolved = conflicting(items, conflict_votes, page.mapping, 7)
     divorces = {
         divorce_key(row)
         for fid, row in items.items()
@@ -658,6 +763,7 @@ def extract_batch(page, w):
             counts["orphan_divorce_date"] += 1
     selected = []
     added = []
+    reviewed_relations = []
     for fid, decision in final.items():
         if fid in unresolved:
             counts["unresolved_conflicts"] += 1
@@ -671,6 +777,11 @@ def extract_batch(page, w):
             counts[decision] += 1
             counts[f"decision_{fid}_{decision}"] = 1
             continue
+        if neural_primary and items[fid][0] in NEURAL_RELATIONS:
+            if follow.get(fid) != "confirmed":
+                raise ValueError("Missing independent neural relation review")
+            reviewed_relations.append(items[fid])
+            counts["neural_relation_reviewed"] += 1
         counts["technical_recovered" if decision == "recovered" else "neural_confirmed"] += 1
         origin = (
             "fallback" if decision == "recovered" else "reviewer" if fid in follow else "primary"
@@ -684,6 +795,8 @@ def extract_batch(page, w):
         else:
             added.append(items[fid])
             counts["new_evidence"] += 1
+    if neural_primary and len(reviewed_relations) > 500:
+        return "source_size"
     counts["generation_failure"] = sum(
         counts[k]
         for k in (
@@ -721,7 +834,7 @@ def extract_batch(page, w):
         )
     ):
         issues.append(("uncertain", lo, hi))
-    projected = selected_records(page.text, page.records, selected, added, (lo, hi))
+    projected = selected_records(page.text, page.records, selected, added, (lo, hi), reviewed_relations=reviewed_relations)
     used = {ref for r in projected for row in r.claims for ref in row[1:3]}
     for ref in rec.supplemental - used:
         people.pop(page.mapping[ref], None)
@@ -741,7 +854,7 @@ def extract_batch(page, w):
         issues.append(("conflict", lo, hi))
     return SemanticWindowState(
         version="5",
-        v4_revision=7,
+        v4_revision=page.v4_revision,
         start=lo,
         end=hi,
         source_start=lo,
@@ -749,6 +862,7 @@ def extract_batch(page, w):
         candidates=dict(people=list(people.values()), parents=[], marriages=[], surname_changes=[]),
         v4_selection=selected,
         v4_evidence=added,
+        v4_relation_reviews=reviewed_relations,
         v4_review=issues,
         v4_counts=dict(counts),
     )

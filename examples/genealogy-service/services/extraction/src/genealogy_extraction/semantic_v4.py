@@ -349,7 +349,7 @@ def analyze(source, revision=LAYOUT_REVISION):
         rec.line_count = max(1, len(source[rec.start : rec.end].splitlines()))
         for name, a, b in candidates(source, rec.start, rec.end, revision):
             counter += 1
-            if revision == 7 and "\t" in name:
+            if revision >= 7 and "\t" in name:
                 continue
             rec.mentions.append(Mention(f"P{counter:02}", name, a, b))
         rec.dates = [
@@ -384,7 +384,7 @@ def analyze(source, revision=LAYOUT_REVISION):
             # Separate, append-only review input. Never shift the F catalog
             # or include these in the automatic source recovery path.
             rec.review_bindings = tuple(bindings(source, rec))
-    if revision == 7:
+    if revision >= 7:
         from genealogy_extraction.semantic_discovery42 import index
 
         for rec in records:
@@ -1126,21 +1126,55 @@ def evidence_key(kind, claim):
     return None
 
 
+NEURAL_CONTINUATION = re.compile(
+    r"\s*(?:их|его|ее|они|он[а]?|у (?:них|супругов|этой пары)|"
+    r"дети|родители|отец|мать|сын|дочь|дата их|дата брака)\b", re.I
+)
+
+
+def neural_boundary(text, offset, end):
+    return not NEURAL_CONTINUATION.match(folded(text[offset:min(end, offset + 160)]))
+
+
+def neural_split(text, window):
+    from genealogy_extraction.semantic import Window
+
+    # Preserve a directly referenced antecedent rather than cutting a child
+    # list from its owner merely to satisfy the context limit.
+    positions = [
+        end for _, end in sentences(text, window.start, window.end)
+        if end < window.end and neural_boundary(text, end, window.end)
+    ]
+    if not positions:
+        return []
+    midpoint = (window.start + window.end) // 2
+    at = min(positions, key=lambda offset: abs(offset - midpoint))
+    return [Window(window.start, at), Window(at, window.end)]
+
+
 def schedule_records(page):
     from genealogy_extraction.semantic import Window
 
     limit = page.pool.config.window_max_chars or 3000
+    # The neural-primary protocol sends all text and occurrence addresses;
+    # cap the context independently from the legacy grammar's density.
+    neural_primary = getattr(page, "v4_revision", 0) >= 8
+    if neural_primary:
+        context = min(e.context_tokens for e in page.pool.config.endpoints)
+        limit = min(limit, 2000 if context >= 8192 else 1200)
+    person_limit = (80 if context >= 8192 else 48) if neural_primary else 240
     for rec in page.records:
-        if rec.end - rec.start <= limit and len(rec.mentions) <= 240:
+        if rec.end - rec.start <= limit and len(rec.mentions) <= person_limit:
             yield Window(rec.start, rec.end)
             continue
-        ends = [b for _, b in sentences(page.text, rec.start, rec.end)]
+        ends = [b for _, b in sentences(page.text, rec.start, rec.end)
+                if not neural_primary or neural_boundary(page.text, b, rec.end)]
         cursor = rec.start
         while cursor < rec.end:
             stop = min(rec.end, cursor + limit)
             refs = [m for m in rec.mentions if cursor <= m.start < stop]
-            if len(refs) > 240:
-                stop = refs[240].start
+            if len(refs) > person_limit:
+                stop = refs[person_limit].start
             if stop < rec.end:
                 stop = max((b for b in ends if cursor < b <= stop), default=stop)
                 inside = next((m for m in refs if cursor < m.start < stop < m.end), None)
@@ -1447,7 +1481,7 @@ def verify_alternatives(source, record):
                 record.issues.add("event")
 
 
-def apply_choices(records, selections, source=None, evidence=(), bounds=None):
+def apply_choices(records, selections, source=None, evidence=(), bounds=None, *, reviewed_relations=()):
     """Reconstruct evidence from source grammar even for a persisted model selection."""
     from dataclasses import replace
 
@@ -1456,7 +1490,7 @@ def apply_choices(records, selections, source=None, evidence=(), bounds=None):
     if records and records[0].revision >= 4:
         from genealogy_extraction.semantic_v41 import selected_records
 
-        return selected_records(source, records, selections, evidence, bounds)
+        return selected_records(source, records, selections, evidence, bounds, reviewed_relations=reviewed_relations)
     checked = reconstruct(source, records, evidence, bounds)
     choices = defaultdict(set)
     for start, number in selections:

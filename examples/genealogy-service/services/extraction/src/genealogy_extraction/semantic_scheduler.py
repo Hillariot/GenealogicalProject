@@ -221,6 +221,19 @@ class Journal:
                 "fa214f5acd6372e43dfa187f1a321ce8c0e1c0faa6ab9c4423561d18be8f7000",
             )
         }
+        # 27f473c (LF/CRLF) introduced short-name/passage discovery packets.
+        # Primary packets may be reused only when their exact fingerprint is
+        # unchanged; all prior review decisions must be revalidated.
+        self.latest_primary = {
+            primary_key(version)
+            for version in (
+                "b51641360be3c79f8f9b39a1c325f2bafaf763f682789cf35e347b8147d3a6b6",
+                "319fd5f7565176375ce992deb867bc761dc62228207426b545484b6a2ebf9c2f",
+                "c27acec3d6b5604e269db146c4d99ad68d942e32677655b6ae9c101a62e39a78",
+                "2bc028e7d5611cdea7958a7cee4b7e802a90a3334560459d104309f39a3f6d7f",
+            )
+        }
+        self.primary_only.update(self.latest_primary)
         digest.update(runtime_implementation_digest().encode())
         self.key = "progress:" + digest.hexdigest()
 
@@ -264,7 +277,7 @@ class Page:
         self.journal = Journal(self.pool, request)
         from genealogy_extraction.semantic_v41 import enabled
 
-        self.v4 = getattr(self.pool.settings, "semantic_version", None) in {"4.0", "4.1", "4.2"}
+        self.v4 = getattr(self.pool.settings, "semantic_version", None) in {"4.0", "4.1", "4.2", "4.3"}
         neural = enabled(self.pool.settings)
         self.completed_tasks = {}
         if self.v4:
@@ -301,14 +314,16 @@ class Page:
                 prior_layouts[
                     "progress:" + sha256((key + "semantic-v4.1/3").encode()).hexdigest()
                 ] = 6
+            neural_primary_key = "progress:" + sha256((self.journal.key + "semantic-v4.3/1").encode()).hexdigest()
             revision = (
-                7
+                8 if self.pool.settings.semantic_version == "4.3"
+                else 7
                 if self.pool.settings.semantic_version == "4.2"
                 else 6
                 if neural
                 else LAYOUT_REVISION
             )
-            self.journal.key = {3: legacy, 6: batch, 7: current}[revision]
+            self.journal.key = {3: legacy, 6: batch, 7: current, 8: neural_primary_key}[revision]
             # A change in the opt-in flag never changes an in-flight job.
             for key, layout in ((legacy, 3), (batch, 6), (current, 7)):
                 if key != self.journal.key:
@@ -327,11 +342,17 @@ class Page:
             for key in sorted(self.journal.primary_only):
                 if key != self.journal.key:
                     prior_layouts[key] = 7
+            # A neural-primary job never trusts a projection from an older
+            # publication policy or transfers a previous approval by index.
+            if revision == 8:
+                prior_layouts = {}
             self.journal.compatible_keys = list(prior_layouts)
         restored = []
         if saved is not None:
             _, _, reviews, _ = provider.checkpoint(request, saved)
             restored = [r.semantic_window for r in reviews.values()]
+        if self.pool.settings.semantic_version == "4.3" and any(s.v4_revision != 8 for s in restored):
+            raise QwenInvalidOutput("Start neural-primary Semantic 4.3 with a new checkpoint")
         if self.v4 and any(s.version != "5" or s.v4_revision < 2 for s in restored):
             raise QwenInvalidOutput("Resume with the original Semantic V4 contract")
         self.states = {Window(s.start, s.end): s for s in restored}
@@ -352,12 +373,15 @@ class Page:
             if any(s.v4_revision != revision for s in self.states.values()):
                 raise QwenInvalidOutput("Mixed Semantic V4 revisions")
             self.v4_revision = revision
-            self.pool.compact = revision == 7
-            if revision == 7:
+            self.pool.compact = revision >= 7
+            if revision >= 7:
                 self.pool.queue.fast_failover = not self.pool.durable
                 ledger_key = getattr(self.pool.durable, "key", None)
                 self.legacy_packets = ledger_key in prior_packets
-                self.previous_schema = ledger_key in self.journal.primary_only
+                self.latest_primary = ledger_key in self.journal.latest_primary
+                self.previous_schema = (
+                    ledger_key in self.journal.primary_only and not self.latest_primary
+                )
                 self.original_primary = ledger_key in self.journal.original_primary
                 self.primary_only = (
                     ledger_key != self.journal.key and ledger_key in self.journal.primary_only
@@ -371,11 +395,12 @@ class Page:
                         [
                             u
                             for u in units
-                            if ("specialty" not in u and u.get("policy") == "context6")
+                            if ("specialty" not in u and u.get("policy") == "context7")
                             or re.fullmatch(
                                 r"v42/\d+/\d+/p\d+(?:\.\d+)*(?:/resume)?", u.get("specialty", "")
                             )
-                            or u.get("specialty", "").startswith("v42/context6/")
+                            or u.get("specialty", "").startswith("v42/context7/")
+                            or u.get("specialty", "").startswith("v42/context7-primary/")
                         ],
                     )
             if revision >= 4:
@@ -386,7 +411,7 @@ class Page:
             began = perf_counter()
             self.records = analyze(self.text, revision)
             self.mapping = identity_plan(self.text, self.records)
-            if revision == 7:
+            if revision >= 7:
                 from genealogy_extraction.semantic_evidence42 import consistency_index
 
                 self.consistent_claims = consistency_index(self.text, self.records, self.mapping)
@@ -442,7 +467,7 @@ class Page:
 
     def extract(self, w):
         if self.v4:
-            if self.v4_revision == 7:
+            if self.v4_revision >= 7:
                 from genealogy_extraction.semantic_v42 import extract_batch
 
                 return extract_batch(self, w)
@@ -584,10 +609,15 @@ class Page:
                 self.ledger.write("grounding", w)
             return
         if value == "invalid_response":
+            if self.v4 and self.v4_revision >= 8:
+                from genealogy_extraction.semantic_v4 import neural_split
+                possible_parts = neural_split(self.text, w)
+            else:
+                possible_parts = repair_partition(self.text, w)
             if (
                 not (self.ledger and w in self.ledger.reprocessing)
                 and w not in self.recovery_children
-                and (parts := repair_partition(self.text, w))
+                and (parts := possible_parts)
             ):
                 self.recovery_children.update(parts)
                 self.stats.termination_counts["invalid_response_split"] = (
@@ -596,13 +626,19 @@ class Page:
                 self.partition(w, parts)
                 return
             value = "invalid_output"
+        def context_split():
+            if self.v4 and self.v4_revision >= 8:
+                from genealogy_extraction.semantic_v4 import neural_split
+                return neural_split(self.text, w)
+            return w.split(self.text)
+
         if (
             value in ("context_limit", "generation_limit", "source_size")
             and not (self.ledger and w in self.ledger.reprocessing)
             and (value != "generation_limit" or w not in self.recovery_children)
             and (self.ledger or self.pool.totals["generation_calls"] < self.pool.config.max_calls)
             and (self.ledger or self.splits < self.pool.config.max_calls)
-            and (parts := w.split(self.text))
+            and (parts := context_split())
         ):
             self.stats.termination_counts[value] = self.stats.termination_counts.get(value, 0) + 1
             if value == "generation_limit" or w in self.recovery_children:
@@ -896,7 +932,7 @@ class Page:
             stages = result.diagnostics.semantic_stages
             stages["v4"] = dict(counts)
             if self.v4_revision >= 4:
-                stages["semantic_42" if self.v4_revision == 7 else "semantic_41"] = dict(
+                stages[{8: "semantic_43", 7: "semantic_42"}.get(self.v4_revision, "semantic_41")] = dict(
                     counts,
                     confirmed=counts["supported"],
                     additional=counts["new_evidence"],
@@ -905,7 +941,7 @@ class Page:
                     document_conflict=stats.termination_counts.get("document_conflict", 0),
                     published=len(result.facts),
                 )
-                version = "4.2" if self.v4_revision == 7 else "4.1"
+                version = {8: "4.3", 7: "4.2"}.get(self.v4_revision, "4.1")
                 result.limitations.append(f"Semantic {version} / neural batch review")
             stages["cpu_claims"] = dict(
                 Counter(
@@ -949,7 +985,7 @@ class Page:
                 ),
                 needs_review=counts["review"],
             )
-            if self.v4_revision == 7:
+            if self.v4_revision >= 7:
                 # Job completion measures work, not the absence of evidentiary gaps.
                 stages["coverage"].update(
                     completed_windows=sum(r.status == "completed" for r in result.reviews),

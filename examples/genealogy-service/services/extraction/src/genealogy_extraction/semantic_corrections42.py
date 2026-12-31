@@ -2,7 +2,7 @@
 
 import re
 
-from genealogy_extraction.semantic_family import clauses, matches
+from genealogy_extraction.semantic_family import clauses, local_name_match, matches
 from genealogy_extraction.semantic_grounding import PARAGRAPHS
 from genealogy_extraction.semantic_pairs import MISSING, NOT_FINAL
 from genealogy_extraction.semantic_v4 import folded
@@ -126,6 +126,65 @@ def surname_denied(body, person, value):
     return bool(hit and (not hit["name"] or hit["name"] == folded(value)))
 
 
+MAIDEN = r"(?:девичья фамилия|фамилия в девичестве)"
+MAIDEN_PREFIX = r"(?:(?:на самом деле|фактически|в действительности|однако|но),? )?"
+MAIDEN_OWNER = r"(?:(?:его|ее) )?"
+MAIDEN_LABEL = rf"{MAIDEN_OWNER}{MAIDEN}(?: @\d+@)?"
+MAIDEN_SEP = r"(?:\s*[-—–:]\s*| )"
+MAIDEN_DENIAL = re.compile(
+    rf"^{MAIDEN_PREFIX}(?:(?:это )?не {MAIDEN_LABEL}|"
+    rf"{MAIDEN_LABEL}{MAIDEN_SEP}не (?P<different>[а-я-]+)|"
+    rf"{MAIDEN_LABEL}(?: (?P<erroneous>[а-я-]+))? (?:была )?(?:указана|записана|названа) {QUALITY}|"
+    rf"{MAIDEN_LABEL} (?:(?:оказалась|была|признана) )?{QUALITY}|"
+    rf"(?P<inverse>[а-я-]+){MAIDEN_SEP}не (?:была )?(?:{MAIDEN_OWNER}{MAIDEN}|девичьей фамилией)|"
+    rf"(?:указание|запись|сведения) (?:о )?(?:девичьей фамилии|фамилии в девичестве) {QUALITY})$"
+)
+
+
+def maiden_denied(body, person, value):
+    # Absence of a copy, certificate or entry is not a denied surname. A
+    # named correction must address the same surname, not a different alias.
+    if not (hit := MAIDEN_DENIAL.fullmatch(body)):
+        return False
+    if possessive := re.search(r"\b(его|ее) (?:девичья фамилия|фамилия в девичестве)", body):
+        from genealogy_extraction.semantic_discovery42 import possessive_owner
+
+        other = "ее" if possessive[1] == "его" else "его"
+        if possessive_owner(person.name, other):
+            return False
+    named = hit["different"] or hit["erroneous"] or hit["inverse"]
+    return not named or named == folded(value)
+
+
+def linked_correction(clause, scope, people):
+    """Return same, sibling, ambiguous or outside for occurrence-local review.
+
+    Never merge people. A short repeat must identify a unique occurrence
+    within the original assertion. A different child in a known role group
+    is not a contradiction of this child, nor a new family boundary.
+    """
+    if not clause.people:
+        return "same"
+    if re.search(r"\b(?:друг(?:ой|ая|ого|ую|ому|ой)|иной|иная|тезка) @\d+@", clause.body):
+        return "outside"
+    ids = {p.ref for p in people}
+    resolved = set()
+    ambiguous = False
+    for mention in clause.people:
+        found = [p for p in scope if local_name_match(mention, p)]
+        if not found:
+            return "outside"
+        if len(found) > 1:
+            if any(p.ref in ids for p in found):
+                ambiguous = True
+            else:
+                return "sibling"
+        resolved.update(p.ref for p in found)
+    if ambiguous:
+        return "ambiguous"
+    return "same" if resolved <= ids else "sibling"
+
+
 def contradicted(source, rec, row):
     """Resolve a local correction only inside this record and paragraph."""
     kind, a, b, _, s, e = row
@@ -133,6 +192,11 @@ def contradicted(source, rec, row):
     if len(people) != (1 if kind in {"married_surname", "maiden_surname"} else 2):
         return True
     adult = next(m for m in people if m.ref == a)
+    if kind == "maiden_surname" and ("?" in source[s:e] or re.match(r"\s*\?", source[e:rec.end])):
+        return True
+    scope = [m for m in rec.mentions if s <= m.start < m.end <= e]
+    # Only use short names in a bounded local correction; ordinary full-name
+    # identity rules and the immutable source spans remain untouched.
     remaining = MAX_FOLLOWING
     for c in clauses(source, rec):
         if c.start < e:
@@ -147,16 +211,38 @@ def contradicted(source, rec, row):
         redirect = REDIRECT.search(body) and re.search(
             r"относ\w*|каса\w*|другого ребенка|другой семьи", body
         )
-        if any(not any(matches(m, p) for p in people) for m in c.people):
+        if kind in {"parent", "biological_parent", "adoptive_parent"} and (
+            any(len(m.name.split()) == 1 for m in c.people)
+            or any(len(m.name.split()) == 1 for m in people)
+        ):
+            linkage = linked_correction(c, scope, people)
+            if linkage == "outside":
+                break
+            if linkage == "same" and kind in {"parent", "biological_parent", "adoptive_parent"}:
+                # In a short child-named correction, the possessive belongs
+                # to the adult. "Павел не её сын" cannot deny his father's
+                # relation in the preceding assertion.
+                possessive = re.search(r"\b(его|ее) (?:сын(?:ом)?|дочь|дочерью|ребенком)\b", body)
+                child = next((p for p in people if p.ref == b), None)
+                if possessive and child and any(local_name_match(m, child) for m in c.people):
+                    from genealogy_extraction.semantic_discovery42 import possessive_owner
+                    other = "ее" if possessive[1] == "его" else "его"
+                    if possessive_owner(adult.name, other):
+                        continue
+            if linkage == "sibling":
+                # Continue only for a correction of a known sibling; its
+                # independent facts are never removed from the current row.
+                if PARENT_DENIED.search(body) or ROLE_CORRECTION.search(body) or ADOPTION_DENIED.search(body):
+                    continue
+                break
+        elif any(not any(matches(m, p) for p in people) for m in c.people):
             break
         if OTHER_SUBJECT.search(body):
             break
         body = ARTIFACT.sub("носитель", body)
         if kind in {"married_surname", "maiden_surname"}:
             if kind == "maiden_surname":
-                if re.search(r"девичь|девичеств|урожденн", body) and re.search(
-                    r"\bне\b|ошибоч|друг", body
-                ):
+                if maiden_denied(body, adult, row[3]):
                     return True
                 continue
             if surname_denied(body, adult, row[3]):

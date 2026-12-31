@@ -441,13 +441,14 @@ def window_grounding(request, state, check_cancelled, lexicon=None, *, v4_layout
                 request.text,
                 state.v4_evidence,
                 (state.start, state.end),
+                reviewed_relations=state.v4_relation_reviews,
             ),
             state.source_start,
             state.end,
             ids,
             owner=state.start,
         )
-        if state.v4_revision == 7:
+        if state.v4_revision >= 7:
             from genealogy_extraction.semantic_v42 import decision_origins
 
             ground.decision_origins = decision_origins(state, records, ids)
@@ -657,7 +658,7 @@ class SemanticExtractor(QwenExtractor):
     checkpoint_observer = None
 
     def extract(self, request):
-        if getattr(self.client.settings, "semantic_version", None) in {"4.0", "4.1", "4.2"}:
+        if getattr(self.client.settings, "semantic_version", None) in {"4.0", "4.1", "4.2", "4.3"}:
             if not self.client.settings.semantic_pool:
                 raise ValueError(
                     f"Semantic {self.client.settings.semantic_version} requires semantic_pool"

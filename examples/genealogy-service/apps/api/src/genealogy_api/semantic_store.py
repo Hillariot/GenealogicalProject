@@ -350,10 +350,10 @@ class SemanticStore:
             )
             data["active_seconds"] += max(0, elapsed - previous)
             data["metrics_cycle"] = data["cycles"]
-            if data.get("engine") in {"4.0", "4.1", "4.2"}:
+            if data.get("engine") in {"4.0", "4.1", "4.2", "4.3"}:
                 if progress.get("final_facts") is not None:
                     progress["verified_facts"] = progress["final_facts"]
-            if data.get("engine") in {"4.0", "4.1", "4.2"} and getattr(
+            if data.get("engine") in {"4.0", "4.1", "4.2", "4.3"} and getattr(
                 self, "source_version", None
             ):
                 data["source_version"] = str(self.source_version)

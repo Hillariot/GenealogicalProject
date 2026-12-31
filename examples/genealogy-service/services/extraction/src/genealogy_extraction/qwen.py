@@ -126,7 +126,7 @@ class SemanticPool(BaseModel):
 
 
 class QwenSettings(ModelProfile):
-    semantic_version: Literal["3.3.6", "3.3.8", "4.0", "4.1", "4.2"] = Field(
+    semantic_version: Literal["3.3.6", "3.3.8", "4.0", "4.1", "4.2", "4.3"] = Field(
         default="3.3.8", exclude=True
     )
     _semantic_pinned: bool = PrivateAttr(default=False)

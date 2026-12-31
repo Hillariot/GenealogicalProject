@@ -3603,7 +3603,7 @@ export interface components {
              */
             cycles: number;
             /** Engine */
-            engine?: ("3.3.6" | "3.3.8" | "4.0" | "4.1" | "4.2") | null;
+            engine?: ("3.3.6" | "3.3.8" | "4.0" | "4.1" | "4.2" | "4.3") | null;
             /** Exhausted Reason */
             exhausted_reason?: ("calls" | "tokens" | "cycles" | "stalls" | "splits") | null;
             /**

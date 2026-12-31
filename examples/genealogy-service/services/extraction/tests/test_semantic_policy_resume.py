@@ -33,6 +33,10 @@ class Previous(Memory):
         "72f53e7bf3c0479f800d2aacf3f0951bf546ea5666364591183d0593edd58754",
         "ec7215a9510f0aaf4b35ef2dce43ca2a6eb8e69841110435d7023ae4844e23da",
         "6bf585812682329ddb112c4da4c1aae27f2bb6b9ab3b18abcf7403dd299d99bc",
+        "b51641360be3c79f8f9b39a1c325f2bafaf763f682789cf35e347b8147d3a6b6",
+        "319fd5f7565176375ce992deb867bc761dc62228207426b545484b6a2ebf9c2f",
+        "c27acec3d6b5604e269db146c4d99ad68d942e32677655b6ae9c101a62e39a78",
+        "2bc028e7d5611cdea7958a7cee4b7e802a90a3334560459d104309f39a3f6d7f",
     ],
 )
 @pytest.mark.parametrize("completed", [True, False])
@@ -102,3 +106,24 @@ def test_changed_primary_packet_fails_closed(tmp_path, monkeypatch):
     db.update(db.key, corrupt)
     with pytest.raises(ValueError, match="changed during replay"):
         run(tmp_path, PAIR, [], version="4.2", store=db, max_calls=1)
+
+
+def test_old_tab_joined_packet_restarts_only_affected_primary(tmp_path, monkeypatch):
+    from test_semantic_discovery42 import check, run as discover
+
+    db = Previous(config(tmp_path / "db", 1))
+    source = "Сын\tОтец\nПавел\tИлья"
+    with monkeypatch.context() as patch:
+        patch.setattr(compatibility, "runtime_implementation_digest", lambda: LF)
+        assert discover(tmp_path, source, store=db)[0].facts
+    # Simulate the old tab-joined mention fingerprint; the saved response and
+    # any old review remain untrusted. Non-TSV corruption still fails closed.
+    def old_packet(state):
+        next(v for k, v in state["rows"].items() if k.endswith("/p0"))["packet"] = "old-tab-joined"
+    db.update(db.key, old_packet)
+    result, calls = discover(tmp_path, source, store=db)
+    check(result, [("parent", "Павел", "Илья")])
+    assert len(calls) == 2  # one fresh primary + one independent review
+    result, calls = discover(tmp_path, source, store=db)
+    check(result, [("parent", "Павел", "Илья")])
+    assert not calls

@@ -100,7 +100,7 @@ def agrees_with_roles(rec, item):
     """A clipped model quote cannot reverse or retype a complete local assertion."""
     kind, a, b = item[:3]
     parents = {"parent", "adoptive_parent", "biological_parent"}
-    if rec.revision != 7 or kind not in parents:
+    if rec.revision < 7 or kind not in parents:
         return True
     evidence = [row for row in rec.review_bindings if row[0] in parents]
     if not evidence:
@@ -119,7 +119,7 @@ def pair_supported(text, rec, item):
     kind, left, right, value, start, end = item
     if not agrees_with_roles(rec, item):
         return False
-    if rec.revision == 7 and tuple(item) in rec.review_bindings:
+    if rec.revision >= 7 and tuple(item) in rec.review_bindings:
         # Multi-clause fields and joint events have their own complete grammar.
         # Require the exact ordered tuple and the common context checks on replay.
         from genealogy_extraction.semantic_evidence42 import valid_scope

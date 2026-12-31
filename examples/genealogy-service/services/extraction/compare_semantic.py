@@ -631,7 +631,7 @@ def launch_child(folder, stage, path, version, sha, lock):
     )
 
 
-def compare_all(out, pins, inputs, config, expected, lock):
+def compare_all(out, pins, inputs, config, expected, lock, candidate_version="4.3"):
     with tempfile.TemporaryDirectory() as tmp:
         folders = {label: Path(tmp) / label for label in pins}
         for label, sha in pins.items():
@@ -641,7 +641,7 @@ def compare_all(out, pins, inputs, config, expected, lock):
             deferred = []
             for label, key in todo:
                 stage = out / label / key
-                version = "4.2" if label == "candidate" else label
+                version = candidate_version if label == "candidate" else label
                 launch = partial(
                     launch_child, folders[label], stage, inputs[key], version, pins[label], lock
                 )
@@ -660,6 +660,7 @@ def main():
     for name in ("documents", "reservation", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--candidate", required=True)
+    parser.add_argument("--candidate-version", choices=("4.2", "4.3"), default="4.3")
     args = parser.parse_args()
     require(sys.flags.isolated and sys.flags.dont_write_bytecode, "Use python -IB")
     os.umask(0o077)
@@ -714,7 +715,8 @@ def main():
             require(
                 frozen["hardware"] == fingerprints
                 and frozen["defaults"] == defaults
-                and frozen["config"] == config,
+                and frozen["config"] == config
+                and frozen.get("candidate_version", "4.2") == args.candidate_version,
                 "Changed model, GPU process or reservation",
             )
         publish(
@@ -724,6 +726,7 @@ def main():
                 hardware=fingerprints,
                 defaults=defaults,
                 pins=pins,
+                candidate_version=args.candidate_version,
                 order={key: order_for(i, pins) for i, key in enumerate(inputs)},
                 common=dict(review_max_calls=8, deadline_seconds=320, process_timeout=3600),
                 documents={k: p.name for k, p in inputs.items()},
@@ -733,7 +736,7 @@ def main():
                 },
             ),
         )
-        compare_all(out, pins, inputs, config, (fingerprints, defaults), lock)
+        compare_all(out, pins, inputs, config, (fingerprints, defaults), lock, args.candidate_version)
         rows = []
         for label, sha in pins.items():
             for key in inputs:

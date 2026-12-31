@@ -103,7 +103,7 @@ class SemanticProgress(BaseModel):
     verification: SemanticVerification | None = None
     model_nodes: list[SemanticNode] | None = None
     cpu_layout_seconds: float = 0
-    engine: Literal["3.3.6", "3.3.8", "4.0", "4.1", "4.2"] | None = None
+    engine: Literal["3.3.6", "3.3.8", "4.0", "4.1", "4.2", "4.3"] | None = None
     submitted_chars: int = 0
     v4_submitted_chars: int = 0
     verified_chars: int = 0

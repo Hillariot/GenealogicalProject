@@ -45,6 +45,41 @@ def given(word, case=None):
         return False
 
 
+@lru_cache(maxsize=4096)
+def possessive_owner(word, possessive):
+    """An explicit singular antecedent must agree with the possessive.
+
+    This is only a local evidence check, not an identity merge. An ambiguous
+    dictionary reading (e.g. Sasha) cannot certify a new relation.
+    """
+    expected = {"его": "masc", "ее": "femn"}.get(folded(possessive))
+    if expected is None:
+        return False
+    from genealogy_extraction.semantic_v4 import identity_key
+
+    try:
+        analyzer = _russian_morphology()
+        first = identity_key(word)[0]
+        readings = [p for p in analyzer.parse(first) if p.is_known and "Name" in p.tag]
+        nominative = [p for p in readings if p.tag.case == "nomn"]
+        genders = {p.tag.gender for p in nominative or readings}
+        # A confidently parsed patronymic can disambiguate a unisex given name.
+        patronymics = {
+            p.tag.gender
+            for item in word.split()[1:]
+            for p in analyzer.parse(item)
+            if p.is_known and "Patr" in p.tag and p.tag.gender
+        }
+        if len(patronymics) == 1:
+            if genders == {None}:
+                genders = patronymics
+            else:
+                genders &= patronymics
+    except (ImportError, IndexError):
+        return False
+    return genders == {expected}
+
+
 def surname(value):
     try:
         return any("Surn" in p.tag and p.is_known for p in _russian_morphology().parse(value))
@@ -73,6 +108,9 @@ def assertions(raw):
     # A possessive following a single explicit antecedent forms one unit.
     pieces = list(re.finditer(r"[^.!?;\r\n]+", raw))
     for i, m in enumerate(pieces):
+        # Do not silently remove the interrogative operator from a claim.
+        if raw[m.end():m.end() + 1] == "?":
+            continue
         yield m.start(), m[0]
         if i and re.match(r" *(?:Его|Её|Ее|Их) ", m[0]):
             prev = pieces[i - 1]
@@ -151,6 +189,7 @@ def frames(raw):
                 not label
                 or (folded(m[2]) == "их") != bool(re.search(",| и ", m[1]))
                 or (folded(m[2]) == "их" and label != "child")
+                or (folded(m[2]) != "их" and not possessive_owner(m[1], m[2]))
             ):
                 continue
             yield (
@@ -209,6 +248,36 @@ def probes(raw):
         for match in re.finditer(rf"(?<![\w-]){NAME}(?![\w-])", unit[0]):
             if given(match[0].split()[0]) and len(match[0]) <= 200:
                 yield unit.start() + match.start(), match[0]
+
+
+def neural_probes(raw):
+    """Occurrence addresses are independent of any relationship keyword.
+
+    Find all dictionary-known given names and attach at most two contiguous
+    surname/patronymic tokens. Never invent or merge a person. Fields, tables,
+    uncommon names already detected by the older tokenizer remain available.
+    """
+    try:
+        analyzer = _russian_morphology()
+    except ImportError:
+        return
+    tokens = list(re.finditer(WORD, raw))
+    consumed = 0
+    for i, token in enumerate(tokens):
+        if token.start() < consumed or not given(token[0]):
+            continue
+        end = token.end()
+        for later in tokens[i + 1:i + 3]:
+            if not re.fullmatch(r" +", raw[end:later.start()]):
+                break
+            readings = [p for p in analyzer.parse(later[0]) if p.is_known]
+            if not any("Surn" in p.tag or "Patr" in p.tag for p in readings):
+                break
+            if any("Name" in p.tag for p in readings) and not any("Patr" in p.tag for p in readings):
+                break  # do not swallow the next independently plausible person
+            end = later.end()
+        consumed = end
+        yield token.start(), raw[token.start():end]
 
 
 def index(source, rec, counter):
@@ -270,7 +339,8 @@ def index(source, rec, counter):
                 continue
             for kind, adult in adults:
                 rows.extend((kind, adult.ref, c.ref, None, s, e) for c in children)
-    for offset, name in probes(source[rec.start : rec.end]):
+    discover = neural_probes if rec.revision >= 8 else probes
+    for offset, name in discover(source[rec.start : rec.end]):
         a = rec.start + offset
         b = a + len(name)
         if any(i < b and a < j for i, j in (*original, *bank)):

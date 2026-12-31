@@ -39,7 +39,7 @@ DISPATCH_ERRORS = {
 
 
 def semantic_outcome(status, progress):
-    if not progress or progress.get("engine") not in {"4.0", "4.1", "4.2"}:
+    if not progress or progress.get("engine") not in {"4.0", "4.1", "4.2", "4.3"}:
         return None
     if status in {"queued", "running"}:
         return "processing"
@@ -181,7 +181,7 @@ class JobQueueService:
                 "phase": "segmentation",
                 "engine": self.settings.qwen.semantic_version,
             }
-            if self.settings.qwen.semantic_version in {"4.0", "4.1", "4.2"}:
+            if self.settings.qwen.semantic_version in {"4.0", "4.1", "4.2", "4.3"}:
                 from genealogy_extraction.semantic_v4 import CONTRACT
                 from genealogy_extraction.semantic_v41 import enabled
 
@@ -240,7 +240,7 @@ class JobQueueService:
             else None,
             semantic_progress=progress,
             semantic_source_version=progress.get("source_version")
-            if progress and progress.get("engine") in {"4.0", "4.1", "4.2"}
+            if progress and progress.get("engine") in {"4.0", "4.1", "4.2", "4.3"}
             else None,
             semantic_outcome=semantic_outcome(job.status, progress),
             relationship_progress=job.relationship_progress,

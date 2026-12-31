@@ -72,7 +72,7 @@ def test_comparison_restarts_after_disconnect_and_preserves_facts(tmp_path, comp
         compare.verify(p)
 
 
-@pytest.mark.parametrize("version", ["4.0", "4.1", "4.2", "candidate"])
+@pytest.mark.parametrize("version", ["4.0", "4.1", "4.2", "candidate", "candidate43"])
 def test_archived_entry_point(tmp_path, version, compare):
     sha = compare.PINS.get(version, compare.git("rev-parse", "HEAD"))
     if subprocess.run(["git", "cat-file", "-e", sha], cwd=compare.HERE.parent).returncode:
@@ -101,7 +101,22 @@ import compare_semantic as c
 original = c.run_stage
 def offline(*args):
     from verify_semantic_v4 import transport
-    return original(*args, wire=transport("synthetic",{}))
+    if args[1] != "4.3":
+        return original(*args, wire=transport("synthetic",{}))
+    import httpx, json
+    raw = transport("synthetic", {})
+    def respond(req):
+        if req.url.path != "/v1/chat/completions":
+            return raw.handle_request(req)
+        body = json.loads(req.content)
+        packet = json.loads(body["messages"][-1]["content"].removesuffix("\\n/no_think"))
+        if "additional_facts" in body["response_format"]["schema"]["properties"]:
+            refs = {v[0]: k for k, v in packet["persons"].items()}
+            answer = dict(additional_facts=[dict(k="parent",a=refs["Борис Денисович Котов"],b=refs["Марии Борисовны Котовой"],v=None,q=packet["text"])])
+        else:
+            answer = dict(confirmed=list(packet["candidates"]))
+        return httpx.Response(200,json=dict(model=body["model"],choices=[dict(finish_reason="stop",message=dict(role="assistant",content=json.dumps(answer,ensure_ascii=False)))]))
+    return original(*args, wire=httpx.MockTransport(respond))
 c.run_stage = offline
 c.child()
 """
@@ -115,7 +130,7 @@ c.child()
             str(folder),
             str(stage),
             str(source),
-            "4.2" if version == "candidate" else version,
+            {"candidate":"4.2","candidate43":"4.3"}.get(version,version),
             sha,
         ],
         check=True,
@@ -126,6 +141,9 @@ c.child()
     row = json.loads(out.read_bytes())
     assert row["sha"] == sha and row["raw"]["request"]["text"] == source.read_text()
     assert row["report"]["reserved_calls"] > 0
+    if version == "candidate43":
+        assert row["complete"] and row["version"] == "4.3"
+        assert len(row["raw"]["facts"]) == 1
 
 
 def test_read_timeout_captures_partial_body_without_headers(tmp_path, compare):
