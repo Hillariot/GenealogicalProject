@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from genealogy_extraction.evidence_values import _russian_morphology, temporal_value
 from genealogy_extraction.semantic_grounding import DENIAL, UNCERTAINTY
-from genealogy_extraction.semantic_v4 import ARCHIVE, folded, segments
+from genealogy_extraction.semantic_v4 import ARCHIVE, CUE, folded, segments
 
 # Stop the current event at the next predicate. In particular, "родился …,
 # переехал в …" does not name a birthplace.
@@ -172,10 +172,83 @@ def _statements(text, rec):
         yield lo, b, people[first:]
 
 
+# A contrast may separately negate an unrelated, explicitly named activity.
+# Restrict this recovery to a complete, simple negative clause with a known
+# non-life predicate; never treat arbitrary text after "но" as irrelevant.
+_ACTIVITY = r"(?:работал[аи]?|служил[аи]?|учился|училась|учились|обучался|обучалась|обучались|участвовал[аи]?|посещал[аи]?)"
+_ADJUNCT = r"(?:в|во|на|с|по|при) [а-я-]+(?: [а-я-]+){0,4}"
+_UNRELATED_NEGATIVE = re.compile(
+    rf"(?:он |она )?(?:{_ADJUNCT} )?не {_ACTIVITY}(?: {_ADJUNCT})?[.!]?"
+)
+_CONTRAST = re.compile(r"[,;]\s*(?:а|но)\s+", re.I)
+_LIFE_REFERENCE = re.compile(
+    r"\b(?:родил\w*|родив\w*|рожден\w*|рождени\w*|появил\w* на свет|"
+    r"умер\w*|скончал\w*|погиб\w*|смерт\w*|почил\w*|уш(?:ел|ла) из жизни)\b"
+)
+
+
+def _positive_before_unrelated_denial(text, start, end, people):
+    """Return a narrower original span only for a locally scoped non-life denial."""
+    for boundary in _CONTRAST.finditer(text, start, end):
+        cut = boundary.start()
+        first = [m for m in people if m.end <= cut]
+        rest = [m for m in people if m.start >= boundary.end()]
+        # No clipped mention, ambiguous owner, or unnamed relative inference.
+        if len(first) != 1 or len(rest) > 1 or len(first) + len(rest) != len(people):
+            continue
+        tail_start = boundary.end()
+        if rest:
+            if text[tail_start : rest[0].start].strip():
+                continue
+            tail_start = rest[0].end
+        prefix = folded(text[start:cut])
+        tail = folded(text[tail_start:end]).strip()
+        # The complete remaining clause must be solely a negative activity.
+        # Further denial, uncertainty, archive/family/life references, and
+        # any additional predicate keep the original fail-closed behavior.
+        markers = list(EVENT.finditer(prefix))
+        tail_markers = list(EVENT.finditer(tail))
+        if (
+            len(markers) != 1
+            or markers[0].lastgroup not in {"birth", "death"}
+            or DENIAL.search(prefix)
+            or UNCERTAINTY.search(prefix)
+            or not _UNRELATED_NEGATIVE.fullmatch(tail)
+            or len(list(DENIAL.finditer(tail))) != 1
+            or UNCERTAINTY.search(tail)
+            or CUE.search(tail)
+            or ARCHIVE.search(tail)
+            or any(m.lastgroup != "other" for m in tail_markers)
+            or len(tail_markers) > 1
+        ):
+            continue
+        return start + len(text[start:cut].rstrip()), first
+    return None
+
+
 def _events(text, rec):
     previous = None
+    life_denials = None
     for a, b, people in _statements(text, rec):
         clause = folded(text[a:b])
+        clipped = False
+        if rec.revision >= 8 and DENIAL.search(clause) and _CONTRAST.search(clause):
+            # Other explicit negative life statements in this record may
+            # be unbound corrections. Abstain rather than guess ownership.
+            # Build the index only once if a candidate needs this recovery.
+            if life_denials is None:
+                life_denials = {
+                    (lo, hi)
+                    for lo, hi in segments(text, rec.start, rec.end)
+                    if DENIAL.search(folded(text[lo:hi]))
+                    and _LIFE_REFERENCE.search(folded(text[lo:hi]))
+                }
+            if len(life_denials) <= int((a, b) in life_denials):
+                scope = _positive_before_unrelated_denial(text, a, b, people)
+                if scope:
+                    b, people = scope
+                    clause = folded(text[a:b])
+                    clipped = True
         owner = people[0] if len(people) == 1 else None
         prior, previous = previous, None
         markers = list(EVENT.finditer(clause))
@@ -211,7 +284,13 @@ def _events(text, rec):
                 dates,
                 places,
             )
-            if not other and mark.lastgroup == "birth" and len(markers) == 1 and people:
+            if (
+                not clipped
+                and not other
+                and mark.lastgroup == "birth"
+                and len(markers) == 1
+                and people
+            ):
                 previous = owner
 
 

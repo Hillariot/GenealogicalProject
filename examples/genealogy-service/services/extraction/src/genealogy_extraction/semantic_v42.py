@@ -489,7 +489,7 @@ def ask(page, rec, w, items, key, counts, *, review=False, discover=False, depth
             )
             votes.update(answers)
     elif (
-        review
+        (review or (page.v4_revision >= 8 and not discover))
         and not page.legacy_packets
         and not depth
         and len(items) > 1
@@ -502,17 +502,29 @@ def ask(page, rec, w, items, key, counts, *, review=False, discover=False, depth
             or metrics["conflicting_votes"]
         )
     ):
-        # One narrower request after a mixed packet. Never reopen an explicit yes/no.
-        unresolved = [fid for fid in items if votes.get(fid) in (None, "uncertain")]
+        # One narrower read after a mixed packet. A valid response can omit
+        # IDs without shape/reference errors. Missing decisions are not
+        # denials. Never reopen an explicit yes/no, and for primary hints
+        # leave even an explicit uncertain unchanged. A recovered primary
+        # relation still requires the separate independent Reviewer.
+        unresolved = [
+            fid for fid in items if fid not in votes or (review and votes[fid] == "uncertain")
+        ]
         if (
             0 < len(unresolved) <= 4
             and len(unresolved) < len(items)
-            and (metrics["reference"] or metrics["shape"] or "uncertain" in votes.values())
+            and (
+                (page.v4_revision >= 8 and metrics["missing_votes"])
+                or (
+                    review
+                    and (metrics["reference"] or metrics["shape"] or "uncertain" in votes.values())
+                )
+            )
         ):
             group = {fid: items[fid] for fid in unresolved}
-            counts["focused_review"] += len(group)
+            counts["focused_review" if review else "focused_hint"] += len(group)
             follow, _, focus_metrics = request(
-                page, rec, w, group, key + "/focus", review=True, discover=False, depth=1
+                page, rec, w, group, key + "/focus", review=review, discover=False, depth=1
             )
             # Account for the checkpoint on every delivery.
             counts.update(focus_metrics)
