@@ -51,12 +51,37 @@ def publish_bytes(path, data):
         if dest.exists():
             require(dest.read_bytes() == content, "Artifact mismatch")
             continue
-        with tempfile.NamedTemporaryFile(dir=path.parent) as tmp:
-            tmp.write(content)
-            tmp.flush()
-            os.fsync(tmp.fileno())
-            os.fchmod(tmp.fileno(), 0o400)
-            os.link(tmp.name, dest)
+        if os.name == "nt":
+            # Windows cannot fchmod or link a NamedTemporaryFile opened for
+            # automatic deletion. Close it before publishing; rename on Windows
+            # fails if the destination exists, so it remains write-once.
+            # chmod sets the read-only attribute; the directory's ACL applies.
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+                temporary = Path(tmp.name)
+                try:
+                    tmp.write(content)
+                    tmp.flush()
+                    os.fsync(tmp.fileno())
+                except BaseException:
+                    tmp.close()
+                    temporary.unlink()
+                    raise
+            try:
+                temporary.chmod(0o400)
+                os.rename(temporary, dest)
+            finally:
+                # On success the temporary name is gone. On failure it may
+                # be read-only; only restore permissions on this private temp.
+                if temporary.exists():
+                    temporary.chmod(0o600)
+                    temporary.unlink()
+        else:
+            with tempfile.NamedTemporaryFile(dir=path.parent) as tmp:
+                tmp.write(content)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+                os.fchmod(tmp.fileno(), 0o400)
+                os.link(tmp.name, dest)
 
 
 def verify(path):

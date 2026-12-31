@@ -1,6 +1,8 @@
 """Synthetic, CPU-only tests. Never sends an HTTP request."""
 
 import json
+import os
+import stat
 import subprocess
 import sys
 
@@ -25,6 +27,28 @@ def test_export_is_write_once(tmp_path, compare):
     with pytest.raises(ValueError, match="Artifact mismatch"):
         compare.publish(out, {"value": "Changed"})
     assert json.loads(out.read_bytes()) == {"value": "Факт"}
+    # The published file and checksum must both be read-only, with no temp
+    # left behind (including Windows, where an open temp cannot be renamed).
+    for path in (out, out.with_suffix(".sha256")):
+        assert not path.stat().st_mode & stat.S_IWUSR
+    assert set(tmp_path.iterdir()) == {out, out.with_suffix(".sha256")}
+
+
+def test_export_does_not_replace_competing_destination(tmp_path, compare, monkeypatch):
+    out = tmp_path / "raw.json"
+    method = "rename" if os.name == "nt" else "link"
+    original = getattr(compare.os, method)
+
+    def race(source, dest):
+        if dest == out:
+            out.write_bytes(b"competing")
+        return original(source, dest)
+
+    monkeypatch.setattr(compare.os, method, race)
+    with pytest.raises(FileExistsError):
+        compare.publish(out, {"value": "new"})
+    assert out.read_bytes() == b"competing"
+    assert list(tmp_path.iterdir()) == [out]
 
 
 def test_comparison_restarts_after_disconnect_and_preserves_facts(tmp_path, compare):
