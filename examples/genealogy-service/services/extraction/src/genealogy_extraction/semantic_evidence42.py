@@ -338,32 +338,39 @@ def neural_relation_scope(source, rec, row, refs):
     if len(refs) != 2 or end - start > 1000 or re.search(r"\n[ \t]*\n", source[start:end]):
         return False
     quote = folded(source[start:end])
-    if "?" in quote or re.match(r"\s*\?", source[end:rec.end]):
+    if "?" in quote or re.match(r"\s*\?", source[end : rec.end]):
         return False
     # An occurrence must match the source byte-for-character, not merely a
     # spelling guessed by the model. Both IDs are independent source anchors.
-    if any(source[m.start:m.end] != m.name for m in (refs[a], refs[b])):
+    if any(source[m.start : m.end] != m.name for m in (refs[a], refs[b])):
         return False
     owners = [c for c in clauses(source, rec) if c.start < end and start < c.end]
     if not 1 <= len(owners) <= 3:
         return False
     masked = list(source[start:end])
     for m in refs.values():
-        masked[m.start - start:m.end - start] = " " * (m.end - m.start)
+        masked[m.start - start : m.end - start] = " " * (m.end - m.start)
     if not re.search(r"\b[а-яa-z]{3,}\b", folded("".join(masked))):
         return False  # names and punctuation alone are not a proposition
     # A third named participant outside the chosen quote but inside its
     # grammatical clause can change which person a relationship concerns.
     if {m.ref for c in owners for m in c.people} - {a, b}:
         return False
-    if len(owners) > 1 and not re.search(r"\b(?:его|ее|их|он|она|они|ему|ей|эт[аои]\w*|указанн\w*)\b", quote):
+    if len(owners) > 1 and not re.search(
+        r"\b(?:его|ее|их|он|она|они|ему|ей|эт[аои]\w*|указанн\w*)\b", quote
+    ):
         return False  # separate statements without a source-local reference
     for c in owners:
         body = c.body
         if (
-            "?" in source[c.start:c.end]
-            or DENIAL.search(body) or UNCERTAINTY.search(pairs.ADOPTION.sub("", body) if kind == "adoptive_parent" else body)
-            or pairs.MISSING.search(body) or OUTSIDER.search(body) or NON_FAMILY_ROLE.search(body)
+            "?" in source[c.start : c.end]
+            or DENIAL.search(body)
+            or UNCERTAINTY.search(
+                pairs.ADOPTION.sub("", body) if kind == "adoptive_parent" else body
+            )
+            or pairs.MISSING.search(body)
+            or OUTSIDER.search(body)
+            or NON_FAMILY_ROLE.search(body)
             or pairs.NOT_FINAL.search(body)
         ):
             return False
@@ -382,7 +389,9 @@ def neural_relation_scope(source, rec, row, refs):
         return False
     if kind == "biological_parent" and not re.search(r"\b(?:биологическ|кровн|родн)\w*\b", quote):
         return False
-    if kind == "parent" and (pairs.ADOPTION.search(quote) or re.search(r"\b(?:биологическ|кровн)\w*\b", quote)):
+    if kind == "parent" and (
+        pairs.ADOPTION.search(quote) or re.search(r"\b(?:биологическ|кровн)\w*\b", quote)
+    ):
         return False
     if kind in COUPLE and pairs.ADOPTION.search(quote):
         return False
@@ -401,13 +410,19 @@ def valid_scope(source, rec, row):
         return False
     known = tuple(row) in (*rec.claims, *rec.proposals, *rec.alternatives, *rec.review_bindings)
     open_neural = rec.revision >= 8 and kind in PARENTS | COUPLE and not known
-    if rec.revision >= 8 and kind in PARENTS | COUPLE and (
-        "?" in source[s:e] or re.match(r"\s*\?", source[e:rec.end])
+    if (
+        rec.revision >= 8
+        and kind in PARENTS | COUPLE
+        and ("?" in source[s:e] or re.match(r"\s*\?", source[e : rec.end]))
     ):
         return False
     if open_neural and not neural_relation_scope(source, rec, row, refs):
         return False
-    if not open_neural and rec.supplemental.intersection((a, b)) and tuple(row) not in rec.review_bindings:
+    if (
+        not open_neural
+        and rec.supplemental.intersection((a, b))
+        and tuple(row) not in rec.review_bindings
+    ):
         # No partial relation across a record or a third person's assertion.
         if kind in PARENTS | COUPLE:
             owners = [c for c in clauses(source, rec) if c.start < e and s < c.end]
@@ -480,7 +495,9 @@ def valid_scope(source, rec, row):
         )
         # A recognized explicit direction may veto a reversed edge, but the
         # 4.3 neural candidate is not required to match this fixed grammar.
-        if (not role and not open_neural) or (role and (role["who"].startswith(("сын", "доч", "ребен")) != (left.ref == b))):
+        if (not role and not open_neural) or (
+            role and (role["who"].startswith(("сын", "доч", "ребен")) != (left.ref == b))
+        ):
             return False
     if kind in PARENTS | COUPLE:
         quote = folded(source[s:e])

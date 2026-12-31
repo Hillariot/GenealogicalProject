@@ -1128,12 +1128,13 @@ def evidence_key(kind, claim):
 
 NEURAL_CONTINUATION = re.compile(
     r"\s*(?:их|его|ее|они|он[а]?|у (?:них|супругов|этой пары)|"
-    r"дети|родители|отец|мать|сын|дочь|дата их|дата брака)\b", re.I
+    r"дети|родители|отец|мать|сын|дочь|дата их|дата брака)\b",
+    re.I,
 )
 
 
 def neural_boundary(text, offset, end):
-    return not NEURAL_CONTINUATION.match(folded(text[offset:min(end, offset + 160)]))
+    return not NEURAL_CONTINUATION.match(folded(text[offset : min(end, offset + 160)]))
 
 
 def neural_split(text, window):
@@ -1142,7 +1143,8 @@ def neural_split(text, window):
     # Preserve a directly referenced antecedent rather than cutting a child
     # list from its owner merely to satisfy the context limit.
     positions = [
-        end for _, end in sentences(text, window.start, window.end)
+        end
+        for _, end in sentences(text, window.start, window.end)
         if end < window.end and neural_boundary(text, end, window.end)
     ]
     if not positions:
@@ -1167,8 +1169,11 @@ def schedule_records(page):
         if rec.end - rec.start <= limit and len(rec.mentions) <= person_limit:
             yield Window(rec.start, rec.end)
             continue
-        ends = [b for _, b in sentences(page.text, rec.start, rec.end)
-                if not neural_primary or neural_boundary(page.text, b, rec.end)]
+        ends = [
+            b
+            for _, b in sentences(page.text, rec.start, rec.end)
+            if not neural_primary or neural_boundary(page.text, b, rec.end)
+        ]
         cursor = rec.start
         while cursor < rec.end:
             stop = min(rec.end, cursor + limit)
@@ -1481,7 +1486,9 @@ def verify_alternatives(source, record):
                 record.issues.add("event")
 
 
-def apply_choices(records, selections, source=None, evidence=(), bounds=None, *, reviewed_relations=()):
+def apply_choices(
+    records, selections, source=None, evidence=(), bounds=None, *, reviewed_relations=()
+):
     """Reconstruct evidence from source grammar even for a persisted model selection."""
     from dataclasses import replace
 
@@ -1490,7 +1497,9 @@ def apply_choices(records, selections, source=None, evidence=(), bounds=None, *,
     if records and records[0].revision >= 4:
         from genealogy_extraction.semantic_v41 import selected_records
 
-        return selected_records(source, records, selections, evidence, bounds, reviewed_relations=reviewed_relations)
+        return selected_records(
+            source, records, selections, evidence, bounds, reviewed_relations=reviewed_relations
+        )
     checked = reconstruct(source, records, evidence, bounds)
     choices = defaultdict(set)
     for start, number in selections:

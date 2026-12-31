@@ -277,7 +277,12 @@ class Page:
         self.journal = Journal(self.pool, request)
         from genealogy_extraction.semantic_v41 import enabled
 
-        self.v4 = getattr(self.pool.settings, "semantic_version", None) in {"4.0", "4.1", "4.2", "4.3"}
+        self.v4 = getattr(self.pool.settings, "semantic_version", None) in {
+            "4.0",
+            "4.1",
+            "4.2",
+            "4.3",
+        }
         neural = enabled(self.pool.settings)
         self.completed_tasks = {}
         if self.v4:
@@ -314,9 +319,12 @@ class Page:
                 prior_layouts[
                     "progress:" + sha256((key + "semantic-v4.1/3").encode()).hexdigest()
                 ] = 6
-            neural_primary_key = "progress:" + sha256((self.journal.key + "semantic-v4.3/1").encode()).hexdigest()
+            neural_primary_key = (
+                "progress:" + sha256((self.journal.key + "semantic-v4.3/1").encode()).hexdigest()
+            )
             revision = (
-                8 if self.pool.settings.semantic_version == "4.3"
+                8
+                if self.pool.settings.semantic_version == "4.3"
                 else 7
                 if self.pool.settings.semantic_version == "4.2"
                 else 6
@@ -351,7 +359,9 @@ class Page:
         if saved is not None:
             _, _, reviews, _ = provider.checkpoint(request, saved)
             restored = [r.semantic_window for r in reviews.values()]
-        if self.pool.settings.semantic_version == "4.3" and any(s.v4_revision != 8 for s in restored):
+        if self.pool.settings.semantic_version == "4.3" and any(
+            s.v4_revision != 8 for s in restored
+        ):
             raise QwenInvalidOutput("Start neural-primary Semantic 4.3 with a new checkpoint")
         if self.v4 and any(s.version != "5" or s.v4_revision < 2 for s in restored):
             raise QwenInvalidOutput("Resume with the original Semantic V4 contract")
@@ -611,6 +621,7 @@ class Page:
         if value == "invalid_response":
             if self.v4 and self.v4_revision >= 8:
                 from genealogy_extraction.semantic_v4 import neural_split
+
                 possible_parts = neural_split(self.text, w)
             else:
                 possible_parts = repair_partition(self.text, w)
@@ -626,9 +637,11 @@ class Page:
                 self.partition(w, parts)
                 return
             value = "invalid_output"
+
         def context_split():
             if self.v4 and self.v4_revision >= 8:
                 from genealogy_extraction.semantic_v4 import neural_split
+
                 return neural_split(self.text, w)
             return w.split(self.text)
 
@@ -932,7 +945,9 @@ class Page:
             stages = result.diagnostics.semantic_stages
             stages["v4"] = dict(counts)
             if self.v4_revision >= 4:
-                stages[{8: "semantic_43", 7: "semantic_42"}.get(self.v4_revision, "semantic_41")] = dict(
+                stages[
+                    {8: "semantic_43", 7: "semantic_42"}.get(self.v4_revision, "semantic_41")
+                ] = dict(
                     counts,
                     confirmed=counts["supported"],
                     additional=counts["new_evidence"],

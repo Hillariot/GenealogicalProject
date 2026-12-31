@@ -130,7 +130,7 @@ c.child()
             str(folder),
             str(stage),
             str(source),
-            {"candidate":"4.2","candidate43":"4.3"}.get(version,version),
+            {"candidate": "4.2", "candidate43": "4.3"}.get(version, version),
             sha,
         ],
         check=True,

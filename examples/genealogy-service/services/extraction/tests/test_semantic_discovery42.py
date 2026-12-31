@@ -202,20 +202,26 @@ def test_missing_dictionary_abstains(monkeypatch):
     finally:
         discovery.given.cache_clear()
 
+
 # Adversarial reviewer confirmations must not turn a negated local assertion
 # into a fact; a correction of one sibling must retain an uncontradicted sibling.
-@pytest.mark.parametrize("correction", [
-    "Павел не его сын.",
-    "Борис не является отцом Павла.",
-    "Павел — не его сын.",
-])
+@pytest.mark.parametrize(
+    "correction",
+    [
+        "Павел не его сын.",
+        "Борис не является отцом Павла.",
+        "Павел — не его сын.",
+    ],
+)
 def test_local_short_name_denial_retains_other_sibling(tmp_path, correction):
     result, _ = run(tmp_path, "Борис. Его дети: Ольга и Павел. " + correction)
     check(result, [(P, "Ольга", "Борис")])
 
 
 def test_local_short_name_two_denials(tmp_path):
-    result, _ = run(tmp_path, "Борис. Его дети: Ольга и Павел. Ольга не его дочь. Павел не его сын.")
+    result, _ = run(
+        tmp_path, "Борис. Его дети: Ольга и Павел. Ольга не его дочь. Павел не его сын."
+    )
     check(result, [])
 
 
@@ -224,28 +230,34 @@ def test_local_short_name_maternal_denial(tmp_path):
     check(result, [(P, "Ольга", "Инна")])
 
 
-@pytest.mark.parametrize("text", [
-    "Борис. Её дети: Ольга и Павел.",
-    "Инна. Его дети: Ольга и Павел.",
-    "Инна. Его родители: Игорь и Анна.",
-    "Борис. Её родители: Игорь и Анна.",
-    "Саша. Его дети: Ольга и Павел.",
-    "Саша. Её дети: Ольга и Павел.",
-    "Инна Белкина (в девичестве Орлова)? Нет.",
-    "Инна Белкина (в девичестве Орлова). Девичья фамилия указана ошибочно.",
-    "Инна Белкина (в девичестве Орлова). Девичья фамилия не Орлова.",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Борис. Её дети: Ольга и Павел.",
+        "Инна. Его дети: Ольга и Павел.",
+        "Инна. Его родители: Игорь и Анна.",
+        "Борис. Её родители: Игорь и Анна.",
+        "Саша. Его дети: Ольга и Павел.",
+        "Саша. Её дети: Ольга и Павел.",
+        "Инна Белкина (в девичестве Орлова)? Нет.",
+        "Инна Белкина (в девичестве Орлова). Девичья фамилия указана ошибочно.",
+        "Инна Белкина (в девичестве Орлова). Девичья фамилия не Орлова.",
+    ],
+)
 def test_adversarial_gender_or_maiden_assertions(tmp_path, text):
     result, _ = run(tmp_path, text)
     check(result, [])
 
 
-@pytest.mark.parametrize("suffix", [
-    "Копию справки о девичьей фамилии не нашли.",
-    "Девичья фамилия не указана в копии справки.",
-    "Не нашли документы с девичьей фамилией.",
-    "Девичья фамилия Петрова указана ошибочно.",
-])
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "Копию справки о девичьей фамилии не нашли.",
+        "Девичья фамилия не указана в копии справки.",
+        "Не нашли документы с девичьей фамилией.",
+        "Девичья фамилия Петрова указана ошибочно.",
+    ],
+)
 def test_missing_document_is_not_maiden_name_denial(tmp_path, suffix):
     result, _ = run(tmp_path, "Инна Белкина (в девичестве Орлова). " + suffix)
     check(result, [("maiden_surname", "Орлова")])
@@ -263,19 +275,26 @@ def test_ambiguous_short_denial_preserves_no_unproven_homonym(tmp_path):
 
 @pytest.mark.parametrize("pronoun,expected", [("Его", False), ("Её", True)])
 def test_full_name_possessive_uses_same_scope_gate(tmp_path, pronoun, expected):
-    text = "Инна Сергеевна Белкина родилась в 1900 году. " + pronoun + " родители: Игорь Иванович Орлов и Анна Ильинична Орлова."
+    text = (
+        "Инна Сергеевна Белкина родилась в 1900 году. "
+        + pronoun
+        + " родители: Игорь Иванович Орлов и Анна Ильинична Орлова."
+    )
     result, _ = run(tmp_path, text)
     parents = [r for r in published(result) if r[0] == P]
     assert len(parents) == (2 if expected else 0)
 
 
-@pytest.mark.parametrize("correction", [
-    "Девичья фамилия оказалась ошибочной.",
-    "Фамилия в девичестве — не Орлова.",
-    "Орлова — не её девичья фамилия.",
-    "Её девичья фамилия указана неверно.",
-    "Девичья фамилия Ольги Белкиной указана ошибочно.",
-])
+@pytest.mark.parametrize(
+    "correction",
+    [
+        "Девичья фамилия оказалась ошибочной.",
+        "Фамилия в девичестве — не Орлова.",
+        "Орлова — не её девичья фамилия.",
+        "Её девичья фамилия указана неверно.",
+        "Девичья фамилия Ольги Белкиной указана ошибочно.",
+    ],
+)
 def test_maiden_name_denial_binds_to_exact_owner_and_value(tmp_path, correction):
     result, _ = run(tmp_path, "Ольга Белкина (в девичестве Орлова). " + correction)
     check(result, [])

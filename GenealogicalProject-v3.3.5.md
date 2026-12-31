@@ -205,9 +205,13 @@ from genealogy_matching.relationships import InferenceConfig, infer_relationship
 from genealogy_matching.relationships.batches import publication_batches
 from genealogy_matching.relationships import inference
 
-config = InferenceConfig(max_participants=1000, max_hypotheses=5000,
-                         max_evidence=15000, max_context_bytes=20_000_000,
-                         time_budget_seconds=30)
+config = InferenceConfig(
+    max_participants=1000,
+    max_hypotheses=5000,
+    max_evidence=15000,
+    max_context_bytes=20_000_000,
+    time_budget_seconds=30,
+)
 original = inference._Run.temporal
 try:
     for count in (50, 100, 101, 106, 150, 500, 1000):
@@ -220,8 +224,9 @@ try:
             return original(self, *args, **kwargs)
 
         inference._Run.temporal = measured
-        positions = {m.id: i for i, m in enumerate(
-            sorted(context.dataset.mentions, key=lambda m: m.id))}
+        positions = {
+            m.id: i for i, m in enumerate(sorted(context.dataset.mentions, key=lambda m: m.id))
+        }
         crossing = sum(positions[a] // 100 != positions[b] // 100 for a, b in gold)
         tracemalloc.start()
         started = time.perf_counter()

@@ -30,6 +30,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
   const [structured, setStructured] = useState<StructuredResult | null>(null);
   const [structuredError, setStructuredError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [structuredRevision, setStructuredRevision] = useState(-1);
   const [notice, setNotice] = useState('');
   const [reprocessing, setReprocessing] = useState(false);
   const [processError, setProcessError] = useState('');
@@ -65,6 +66,18 @@ export function OcrWorkspace({ document }: { document: Document }) {
   const activeJobs =
     jobs?.some((job) => ['queued', 'running'].includes(job.status)) ||
     (displayedJob && ['queued', 'running'].includes(displayedJob.status));
+  // The retained projection remains readable, but it does not authorize an
+  // edit while a new projection is loading or a processing job may replace it.
+  // Also close the render gap before the completed-job effect requests reload.
+  const completionNeedsReload =
+    initializedJobs.current &&
+    jobs?.some(
+      (job) =>
+        ['completed', 'failed'].includes(job.status) &&
+        !completedJobs.current.has(job.id + ':' + job.attempt_count + ':' + job.status),
+    );
+  const structuredLoading =
+    structuredRevision !== revision || !!activeJobs || !!completionNeedsReload;
   const canStart =
     jobs !== null &&
     !jobsError &&
@@ -81,6 +94,7 @@ export function OcrWorkspace({ document }: { document: Document }) {
     setLoading(true);
     setHistoryError('');
     setStructuredError('');
+    setStructuredRevision(-1);
     void api
       .allResults(document.id, request.signal)
       .then((result) => {
@@ -121,6 +135,9 @@ export function OcrWorkspace({ document }: { document: Document }) {
           if (error instanceof ApiError && [401, 403, 404].includes(error.status))
             setStructured(null);
         }
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setStructuredRevision(revision);
       });
     return () => request.abort();
   }, [document.id, document.pages, revision]);
@@ -394,9 +411,9 @@ export function OcrWorkspace({ document }: { document: Document }) {
         readOnly={!canEdit}
         pageId={page.id}
         pageNumber={page.page_number}
-        data={extracted}
+        data={structuredError ? undefined : extracted}
         textVersionId={current?.id}
-        loading={!structured && !structuredError}
+        loading={structuredLoading}
         revision={revision}
         onRefresh={reload}
         onSource={() => {

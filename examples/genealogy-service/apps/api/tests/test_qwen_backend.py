@@ -798,8 +798,12 @@ def test_worker_pins_neural_revision_and_reports_safe_metrics(nlp, tmp_path, mon
             return httpx.Response(200, json={"tokens": [1] * 16})
         assert request.url.path == "/v1/chat/completions"
         body = json.loads(request.content)
-        discovery = "additional_facts" in body.get("response_format", {}).get("schema", {}).get("properties", {})
-        reply = {"additional_facts": []} if version == "4.3" and discovery else {"uncertain": ["F1"]}
+        discovery = "additional_facts" in body.get("response_format", {}).get("schema", {}).get(
+            "properties", {}
+        )
+        reply = (
+            {"additional_facts": []} if version == "4.3" and discovery else {"uncertain": ["F1"]}
+        )
         return httpx.Response(
             200,
             json={

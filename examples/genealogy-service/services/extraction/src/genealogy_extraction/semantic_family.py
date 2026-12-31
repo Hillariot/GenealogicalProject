@@ -58,8 +58,8 @@ def local_name_match(a, b):
     Incomplete names require a dictionary-backed shared given-name lemma.
     The caller must enforce uniqueness among the original assertion's names.
     """
-    from genealogy_extraction.semantic_v4 import identity_key
     from genealogy_extraction.evidence_values import _russian_morphology
+    from genealogy_extraction.semantic_v4 import identity_key
 
     if a.ref == b.ref or matches(a, b):
         return True

@@ -109,17 +109,20 @@ def test_changed_primary_packet_fails_closed(tmp_path, monkeypatch):
 
 
 def test_old_tab_joined_packet_restarts_only_affected_primary(tmp_path, monkeypatch):
-    from test_semantic_discovery42 import check, run as discover
+    from test_semantic_discovery42 import check
+    from test_semantic_discovery42 import run as discover
 
     db = Previous(config(tmp_path / "db", 1))
     source = "Сын\tОтец\nПавел\tИлья"
     with monkeypatch.context() as patch:
         patch.setattr(compatibility, "runtime_implementation_digest", lambda: LF)
         assert discover(tmp_path, source, store=db)[0].facts
+
     # Simulate the old tab-joined mention fingerprint; the saved response and
     # any old review remain untrusted. Non-TSV corruption still fails closed.
     def old_packet(state):
         next(v for k, v in state["rows"].items() if k.endswith("/p0"))["packet"] = "old-tab-joined"
+
     db.update(db.key, old_packet)
     result, calls = discover(tmp_path, source, store=db)
     check(result, [("parent", "Павел", "Илья")])

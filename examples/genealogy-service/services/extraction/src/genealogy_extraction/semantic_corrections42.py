@@ -192,7 +192,7 @@ def contradicted(source, rec, row):
     if len(people) != (1 if kind in {"married_surname", "maiden_surname"} else 2):
         return True
     adult = next(m for m in people if m.ref == a)
-    if kind == "maiden_surname" and ("?" in source[s:e] or re.match(r"\s*\?", source[e:rec.end])):
+    if kind == "maiden_surname" and ("?" in source[s:e] or re.match(r"\s*\?", source[e : rec.end])):
         return True
     scope = [m for m in rec.mentions if s <= m.start < m.end <= e]
     # Only use short names in a bounded local correction; ordinary full-name
@@ -226,13 +226,18 @@ def contradicted(source, rec, row):
                 child = next((p for p in people if p.ref == b), None)
                 if possessive and child and any(local_name_match(m, child) for m in c.people):
                     from genealogy_extraction.semantic_discovery42 import possessive_owner
+
                     other = "ее" if possessive[1] == "его" else "его"
                     if possessive_owner(adult.name, other):
                         continue
             if linkage == "sibling":
                 # Continue only for a correction of a known sibling; its
                 # independent facts are never removed from the current row.
-                if PARENT_DENIED.search(body) or ROLE_CORRECTION.search(body) or ADOPTION_DENIED.search(body):
+                if (
+                    PARENT_DENIED.search(body)
+                    or ROLE_CORRECTION.search(body)
+                    or ADOPTION_DENIED.search(body)
+                ):
                     continue
                 break
         elif any(not any(matches(m, p) for p in people) for m in c.people):

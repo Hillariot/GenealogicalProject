@@ -109,7 +109,7 @@ def assertions(raw):
     pieces = list(re.finditer(r"[^.!?;\r\n]+", raw))
     for i, m in enumerate(pieces):
         # Do not silently remove the interrogative operator from a claim.
-        if raw[m.end():m.end() + 1] == "?":
+        if raw[m.end() : m.end() + 1] == "?":
             continue
         yield m.start(), m[0]
         if i and re.match(r" *(?:Его|Её|Ее|Их) ", m[0]):
@@ -267,17 +267,19 @@ def neural_probes(raw):
         if token.start() < consumed or not given(token[0]):
             continue
         end = token.end()
-        for later in tokens[i + 1:i + 3]:
-            if not re.fullmatch(r" +", raw[end:later.start()]):
+        for later in tokens[i + 1 : i + 3]:
+            if not re.fullmatch(r" +", raw[end : later.start()]):
                 break
             readings = [p for p in analyzer.parse(later[0]) if p.is_known]
             if not any("Surn" in p.tag or "Patr" in p.tag for p in readings):
                 break
-            if any("Name" in p.tag for p in readings) and not any("Patr" in p.tag for p in readings):
+            if any("Name" in p.tag for p in readings) and not any(
+                "Patr" in p.tag for p in readings
+            ):
                 break  # do not swallow the next independently plausible person
             end = later.end()
         consumed = end
-        yield token.start(), raw[token.start():end]
+        yield token.start(), raw[token.start() : end]
 
 
 def index(source, rec, counter):

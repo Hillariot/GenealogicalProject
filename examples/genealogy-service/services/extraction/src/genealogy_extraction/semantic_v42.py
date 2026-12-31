@@ -26,8 +26,8 @@ from genealogy_extraction.semantic_pool import BudgetExceeded
 from genealogy_extraction.semantic_v4 import CUE, folded, grounded_events
 from genealogy_extraction.semantic_v41 import (
     BATCH_SIZE,
-    Batch,
     NEURAL_RELATIONS,
+    Batch,
     catalog,
     checked_extra,
     claim_key,
@@ -269,8 +269,12 @@ def request(page, rec, w, items, key, *, review, discover, depth):
             for fid, (_, a, b, _, s, e) in items.items()
         }
         response_type = packet_schema(data, discover, neural_primary=neural_primary)
-    neural_context = min(e.context_tokens for e in page.pool.config.endpoints) if neural_primary else 0
-    discover_tokens = ((1856 if neural_context >= 8192 else 960) if neural_primary else 896) if discover else 0
+    neural_context = (
+        min(e.context_tokens for e in page.pool.config.endpoints) if neural_primary else 0
+    )
+    discover_tokens = (
+        ((1856 if neural_context >= 8192 else 960) if neural_primary else 896) if discover else 0
+    )
     budget = min(4096, (640 + 48 * len(items) + discover_tokens) * (1 + depth))
     fingerprint = sha256(
         json.dumps([prompt, data, budget], sort_keys=True, ensure_ascii=False).encode()
@@ -404,8 +408,14 @@ def request(page, rec, w, items, key, *, review, discover, depth):
                         if not isinstance(row, list) or len(row) != 5:
                             metrics["shape"] += 1
                             continue
-                        if (not isinstance(row[1], str) or row[1] not in data["persons"]
-                            or (row[2] is not None and (not isinstance(row[2], str) or row[2] not in data["persons"]))):
+                        if (
+                            not isinstance(row[1], str)
+                            or row[1] not in data["persons"]
+                            or (
+                                row[2] is not None
+                                and (not isinstance(row[2], str) or row[2] not in data["persons"])
+                            )
+                        ):
                             metrics["reference"] += 1
                             continue
                         accepted.append(row)
@@ -446,9 +456,20 @@ def ask(page, rec, w, items, key, counts, *, review=False, discover=False, depth
         page, rec, w, items, key, review=review, discover=discover, depth=depth
     )
     counts.update(metrics)
-    if discover and page.v4_revision >= 8 and any(metrics[k] for k in (
-        "generation_limit", "context_limit", "malformed", "discovery_missing", "overflow"
-    )):
+    if (
+        discover
+        and page.v4_revision >= 8
+        and any(
+            metrics[k]
+            for k in (
+                "generation_limit",
+                "context_limit",
+                "malformed",
+                "discovery_missing",
+                "overflow",
+            )
+        )
+    ):
         # No relation in this window has passed independent review yet. Let
         # the durable scheduler split ONLY the unfinished discovery, not a
         # previous accepted window. A truncated proposal array is not empty success.
@@ -575,8 +596,10 @@ def extract_batch(page, w):
                     votes[fid] = "confirmed"
             remaining = [fid for fid in items if fid not in votes and classes[fid] != "conflict"]
             for index in range(0, len(remaining), BATCH_SIZE):
-                group = {fid: items[fid] for fid in remaining[index:index + BATCH_SIZE]}
-                counts["neural_hint_candidates"] += sum(row[0] in NEURAL_RELATIONS for row in group.values())
+                group = {fid: items[fid] for fid in remaining[index : index + BATCH_SIZE]}
+                counts["neural_hint_candidates"] += sum(
+                    row[0] in NEURAL_RELATIONS for row in group.values()
+                )
                 primary, _, metrics = ask(page, rec, w, group, f"{key}/h{index}", counts)
                 votes.update(primary)
                 if metrics["generation_uncertain"] or metrics["unavailable"]:
@@ -619,10 +642,16 @@ def extract_batch(page, w):
                     counts["binding_" + row[0]] += 1
                 else:
                     counts["binding_veto"] += 1
-        hinted_relations = {claim_key(row, 7): fid for fid, row in items.items() if row[0] in NEURAL_RELATIONS}
+        hinted_relations = {
+            claim_key(row, 7): fid for fid, row in items.items() if row[0] in NEURAL_RELATIONS
+        }
         for row in extras:
             if claim_key(row, 7) in seen:
-                if neural_primary and (fid := hinted_relations.get(claim_key(row, 7))) and votes.get(fid) != "rejected":
+                if (
+                    neural_primary
+                    and (fid := hinted_relations.get(claim_key(row, 7)))
+                    and votes.get(fid) != "rejected"
+                ):
                     # The neural extractor proposed a relation already present
                     # as an untrusted source hint. It still needs its Reviewer.
                     votes[fid] = "confirmed"
@@ -646,14 +675,21 @@ def extract_batch(page, w):
         primary_decisions = {fid: votes.get(fid, "uncertain") for fid in items}
         if neural_primary:
             for fid, row in items.items():
-                if row[0] in NEURAL_RELATIONS and not fid.startswith("A") and primary_decisions[fid] != "confirmed":
+                if (
+                    row[0] in NEURAL_RELATIONS
+                    and not fid.startswith("A")
+                    and primary_decisions[fid] != "confirmed"
+                ):
                     primary_decisions[fid] = "rejected"
         disputed = conflicting(items, primary_decisions, page.mapping, 7)
 
         def needs_review(fid, conflicts):
             if neural_primary and items[fid][0] in NEURAL_RELATIONS:
-                return (classes[fid] != "conflict" and fid not in no_retry
-                        and (fid.startswith("A") or votes.get(fid) == "confirmed"))
+                return (
+                    classes[fid] != "conflict"
+                    and fid not in no_retry
+                    and (fid.startswith("A") or votes.get(fid) == "confirmed")
+                )
             return (
                 items[fid][0] not in {"no_parent", "no_marriage", "different", "unknown"}
                 and classes[fid] != "conflict"
@@ -741,10 +777,14 @@ def extract_batch(page, w):
             final[fid] = "recovered"
         else:
             final[fid] = "uncertain"
-    conflict_votes = final if not neural_primary else {
-        fid: vote if vote in {"confirmed", "recovered"} else "rejected"
-        for fid, vote in final.items()
-    }
+    conflict_votes = (
+        final
+        if not neural_primary
+        else {
+            fid: vote if vote in {"confirmed", "recovered"} else "rejected"
+            for fid, vote in final.items()
+        }
+    )
     unresolved = conflicting(items, conflict_votes, page.mapping, 7)
     divorces = {
         divorce_key(row)
@@ -834,7 +874,9 @@ def extract_batch(page, w):
         )
     ):
         issues.append(("uncertain", lo, hi))
-    projected = selected_records(page.text, page.records, selected, added, (lo, hi), reviewed_relations=reviewed_relations)
+    projected = selected_records(
+        page.text, page.records, selected, added, (lo, hi), reviewed_relations=reviewed_relations
+    )
     used = {ref for r in projected for row in r.claims for ref in row[1:3]}
     for ref in rec.supplemental - used:
         people.pop(page.mapping[ref], None)

@@ -667,7 +667,11 @@ def reconcile_page(request, records, ids, states, facts):
         bounds = state.start, state.end
         rec = next(r for r in records if r.start <= state.start < r.end)
         approved = selected_records(
-            request.text, [rec], state.v4_selection, state.v4_evidence, bounds,
+            request.text,
+            [rec],
+            state.v4_selection,
+            state.v4_evidence,
+            bounds,
             reviewed_relations=state.v4_relation_reviews,
         )[0]
         joined[rec.start].claims.extend(approved.claims)

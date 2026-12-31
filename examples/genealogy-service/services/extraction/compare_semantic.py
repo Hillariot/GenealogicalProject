@@ -736,7 +736,9 @@ def main():
                 },
             ),
         )
-        compare_all(out, pins, inputs, config, (fingerprints, defaults), lock, args.candidate_version)
+        compare_all(
+            out, pins, inputs, config, (fingerprints, defaults), lock, args.candidate_version
+        )
         rows = []
         for label, sha in pins.items():
             for key in inputs:
