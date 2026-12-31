@@ -1,6 +1,8 @@
 """Column recognition through the public page interface with offline backend fixtures."""
 
+import math
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from genealogy_ocr import adapters
@@ -45,6 +47,10 @@ def native_payload(engine, rows):
 def test_columns_keep_text_heading_and_original_coordinates(
     tmp_path, monkeypatch, engine, drop_from_crop, multicolumn
 ):
+    _check_columns(tmp_path, monkeypatch, engine, drop_from_crop, multicolumn)
+
+
+def _check_columns(tmp_path, monkeypatch, engine, drop_from_crop, multicolumn):
     heading = [("ОБЩИЙ ЗАГОЛОВОК", (24, 15, 274, 34))]
     left = [(f"левая строка-{i}", (20, 53 + 19 * i, 133, 66 + 19 * i)) for i in range(5)]
     right = [(f"правая строка-{i}", (168, 54 + 19 * i, 287, 67 + 19 * i)) for i in range(5)]
@@ -144,6 +150,20 @@ def test_columns_keep_text_heading_and_original_coordinates(
         "page" if drop_from_crop else "crop",
         "crop",
     ]
+
+
+def test_column_crop_deadline_never_exceeds_configured_timeout(tmp_path, monkeypatch):
+    # A monotonic clock can return the same tick for the page and crop.
+    # IEEE 754 addition/subtraction at an exponent boundary can round above
+    # the configured duration by one ULP even when no time has elapsed.
+    tick = math.nextafter(128.0, 0.0)
+    assert tick + 120 - tick > 120
+    monkeypatch.setattr(
+        adapters,
+        "time",
+        SimpleNamespace(monotonic=lambda: tick, perf_counter=adapters.time.perf_counter),
+    )
+    _check_columns(tmp_path, monkeypatch, "tesseract", True, True)
 
 
 def test_partial_width_heading_and_full_width_middle_heading():
