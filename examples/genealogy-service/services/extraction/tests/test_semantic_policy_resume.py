@@ -27,6 +27,8 @@ class Previous(Memory):
         CRLF,
         "c2d673ec1ced9f4ba363f8dc88d8b1e9ab41ddefd477ec63e2e318f612997a82",
         "72f53e7bf3c0479f800d2aacf3f0951bf546ea5666364591183d0593edd58754",
+        "ec7215a9510f0aaf4b35ef2dce43ca2a6eb8e69841110435d7023ae4844e23da",
+        "6bf585812682329ddb112c4da4c1aae27f2bb6b9ab3b18abcf7403dd299d99bc",
     ],
 )
 @pytest.mark.parametrize("completed", [True, False])

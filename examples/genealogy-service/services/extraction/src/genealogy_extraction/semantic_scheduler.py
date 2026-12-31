@@ -192,13 +192,15 @@ class Journal:
             previous.update(implementation.encode())
             self.resume_previous.append("progress:" + previous.hexdigest())
         self.compatible_keys.extend(self.resume_previous)
-        # 054b7cf and ba22407 LF/CRLF: identical 4.2 primary packets, different evidence policy.
+        # 054b7cf, ba22407 and 900535f LF/CRLF: retain original primary packets.
         self.primary_only = set()
         for implementation in (
             "53221615b854dae2bee064337e8b681ed2a605cfea032c956f5e27b9f1a4aad4",
             "842622608d1e4e429adf1820088a35641e541f947153ba6d0209d5fc93f0cb35",
             "c2d673ec1ced9f4ba363f8dc88d8b1e9ab41ddefd477ec63e2e318f612997a82",
             "72f53e7bf3c0479f800d2aacf3f0951bf546ea5666364591183d0593edd58754",
+            "ec7215a9510f0aaf4b35ef2dce43ca2a6eb8e69841110435d7023ae4844e23da",
+            "6bf585812682329ddb112c4da4c1aae27f2bb6b9ab3b18abcf7403dd299d99bc",
         ):
             previous = digest.copy()
             previous.update(implementation.encode())
@@ -342,6 +344,7 @@ class Page:
                 self.pool.queue.fast_failover = not self.pool.durable
                 ledger_key = getattr(self.pool.durable, "key", None)
                 self.legacy_packets = ledger_key in prior_packets
+                self.original_primary = ledger_key in self.journal.primary_only
                 self.primary_only = (
                     ledger_key != self.journal.key and ledger_key in self.journal.primary_only
                 )
@@ -354,11 +357,11 @@ class Page:
                         [
                             u
                             for u in units
-                            if ("specialty" not in u and u.get("policy") == "context3")
+                            if ("specialty" not in u and u.get("policy") == "context4")
                             or re.fullmatch(
                                 r"v42/\d+/\d+/p\d+(?:\.\d+)*(?:/resume)?", u.get("specialty", "")
                             )
-                            or u.get("specialty", "").startswith("v42/context3/")
+                            or u.get("specialty", "").startswith("v42/context4/")
                         ],
                     )
             if revision >= 4:
@@ -932,6 +935,21 @@ class Page:
                 ),
                 needs_review=counts["review"],
             )
+            if self.v4_revision == 7:
+                # Job completion measures work, not the absence of evidentiary gaps.
+                stages["coverage"].update(
+                    completed_windows=sum(r.status == "completed" for r in result.reviews),
+                    verified_windows=sum(
+                        r.status == "completed"
+                        and r.semantic_window is not None
+                        and not r.semantic_window.v4_review
+                        for r in result.reviews
+                    ),
+                    unresolved_windows=sum(
+                        bool(r.semantic_window and r.semantic_window.v4_review)
+                        for r in result.reviews
+                    ),
+                )
         result.diagnostics.semantic_seconds = perf_counter() - self.pool.start
         return result
 

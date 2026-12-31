@@ -1,6 +1,7 @@
 """Opt-in Semantic 4.2. Persist each vote set before splitting or rechecking."""
 
 import json
+import re
 from collections import Counter, defaultdict
 from hashlib import sha256
 from time import perf_counter
@@ -64,6 +65,60 @@ class Discovery(Votes):
     additional_facts: Annotated[JsonValue, WithJsonSchema({"type": "array", "items": EXTRA})] = None
 
 
+WIRE_GUIDE = """ Для голосования используй только ключи candidates этого запроса. В evidence для каждого ключа указаны ссылка на цитату в quotes и участники в порядке a,b. Проверяй по всему text. P — адреса, не голоса. Если candidates пуст, верни только additional_facts. Не подтверждай связь по соседству имён."""
+TYPES = (
+    "parent",
+    "biological_parent",
+    "adoptive_parent",
+    "spouse",
+    "divorce",
+    "birth_date",
+    "death_date",
+    "marriage_date",
+    "divorce_date",
+    "married_surname",
+    "birth_place",
+    "death_place",
+)
+
+
+def packet_schema(data, discover):
+    """Constrain local generation, retaining row-wise checks for noncompliant servers."""
+    ids = list(data["candidates"])
+    people = list(data["persons"])
+    base = Discovery if discover else Votes
+
+    class Packet(base):
+        @classmethod
+        def model_json_schema(cls, **kwargs):
+            schema = super().model_json_schema(**kwargs)
+            fields = schema["properties"]
+            for name in VOTES:
+                if ids:
+                    fields[name]["items"] = {"type": "string", "enum": ids}
+                else:
+                    del fields[name]
+            if discover:
+                # Fresh dicts: simultaneous windows have disjoint ID domains.
+                extra = fields["additional_facts"]["items"]["properties"]
+                person = {"type": "string", "enum": people}
+                extra.update(
+                    k={"type": "string", "enum": list(TYPES)},
+                    a=person,
+                    b={"anyOf": [person, {"type": "null"}]},
+                )
+            return schema
+
+    return Packet
+
+
+def address(value):
+    # No positional, bare numeric or P -> F remapping.
+    if isinstance(value, str) and (m := re.fullmatch(r"([FA])([0-9]{1,6})", value.strip(), re.I)):
+        return m[1].upper() + str(int(m[2]))
+    return value
+
+
 def partial_votes(raw):
     """Only whole top-level vote arrays preceding a truncated field are usable."""
     if not isinstance(raw, str) or len(raw) > 65536:
@@ -115,6 +170,10 @@ def decisions(reply, candidates, metrics):
             metrics["shape"] += 1
             continue
         for fid in values:
+            normalized = address(fid)
+            if isinstance(normalized, str) and normalized in candidates and normalized != fid:
+                metrics["normalized_vote"] += 1
+                fid = normalized
             if not isinstance(fid, str) or fid not in candidates:
                 metrics["reference"] += 1
             else:
@@ -151,11 +210,25 @@ def packet(page, rec, w, items, discover):
 
 def request(page, rec, w, items, key, *, review, discover, depth):
     if review and page.primary_only:
-        key = key.replace("v42/", "v42/context3/", 1)
+        key = key.replace("v42/", "v42/context4/", 1)
     data = packet(page, rec, w, items, discover)
     prompt = INSTRUCTION + (REVIEW if review else DISCOVER if discover else "")
     if not page.legacy_packets:
         prompt += GUIDE + (OUTPUT if discover else "")
+    response_type = Discovery if discover else Votes
+    if not page.legacy_packets and (review or not page.original_primary):
+        prompt += WIRE_GUIDE
+        spans = list(dict.fromkeys((row[4], row[5]) for row in items.values()))
+        addresses = {span: f"Q{i}" for i, span in enumerate(spans, 1)}
+        data["quotes"] = {ref: page.text[s:e] for (s, e), ref in addresses.items()}
+        data["evidence"] = {
+            fid: dict(
+                quote=addresses[s, e],
+                participants={ref: data["persons"][ref][0] for ref in (a, b) if ref},
+            )
+            for fid, (_, a, b, _, s, e) in items.items()
+        }
+        response_type = packet_schema(data, discover)
     budget = min(4096, (640 + 48 * len(items) + (896 if discover else 0)) * (1 + depth))
     fingerprint = sha256(
         json.dumps([prompt, data, budget], sort_keys=True, ensure_ascii=False).encode()
@@ -217,10 +290,10 @@ def request(page, rec, w, items, key, *, review, discover, depth):
             if page.budget.exhausted:
                 raise ReviewLimitReached()
             reply = page.pool.complete_review(
-                prompt, data, Votes, reserve=page.budget.reserve, **args
+                prompt, data, response_type, reserve=page.budget.reserve, **args
             )
         else:
-            reply = page.pool.complete(prompt, data, Discovery if discover else Votes, **args)
+            reply = page.pool.complete(prompt, data, response_type, **args)
     except BudgetExceeded:
         raise  # Yield to the existing durable scheduler, never spend a second page budget here.
     except ReviewLimitReached:
@@ -280,7 +353,7 @@ def request(page, rec, w, items, key, *, review, discover, depth):
                 metrics["scope_veto"] += 1
                 metrics["unsupported"] += 1
     # Store only source addresses, canonical decisions and counters, never free response text.
-    saved = dict(packet=fingerprint, votes=votes, extras=extras, metrics=dict(metrics))
+    saved = dict(packet=fingerprint, votes=dict(votes), extras=extras, metrics=dict(metrics))
     if store := page.pool.durable:
         if hasattr(store, "save_specialty"):
             store.save_specialty(key, saved)
@@ -313,7 +386,60 @@ def ask(page, rec, w, items, key, counts, *, review=False, discover=False, depth
                 page, rec, w, part, f"{key}.{i}", counts, review=review, depth=depth + 1
             )
             votes.update(answers)
+    elif (
+        review
+        and not page.legacy_packets
+        and not depth
+        and len(items) > 1
+        and not (
+            metrics["generation_limit"]
+            or metrics["context_limit"]
+            or metrics["review_limit"]
+            or metrics["unavailable"]
+            or metrics["generation_uncertain"]
+            or metrics["conflicting_votes"]
+        )
+    ):
+        # One narrower request after a mixed packet. Never reopen an explicit yes/no.
+        unresolved = [fid for fid in items if votes.get(fid) in (None, "uncertain")]
+        if (
+            0 < len(unresolved) <= 4
+            and len(unresolved) < len(items)
+            and (metrics["reference"] or metrics["shape"] or "uncertain" in votes.values())
+        ):
+            group = {fid: items[fid] for fid in unresolved}
+            counts["focused_review"] += len(group)
+            follow, _, focus_metrics = request(
+                page, rec, w, group, key + "/focus", review=True, discover=False, depth=1
+            )
+            # Account for the checkpoint on every delivery.
+            counts.update(focus_metrics)
+            votes.update(follow)
     return votes, extras, metrics
+
+
+def decision_origins(state, records, ids):
+    """Join published proofs to exact window occurrences, never to a name or value alone."""
+    rec = next(r for r in records if r.start <= state.start < state.end <= r.end)
+    rows = catalog(rec, state.start, state.end)
+    origins = {}
+
+    def put(row, origin):
+        kind, a, b, _, start, end = row
+        x, y = ids[a], ids.get(b)
+        if kind in {"parent", "biological_parent", "adoptive_parent"}:
+            x, y = y, x
+        elif kind in {"spouse", "marriage_date"}:
+            x, y = sorted((x, y))
+        origins.setdefault((kind, x, y, start, end), origin)
+
+    for _, index in state.v4_selection:
+        for stage in ("primary", "reviewer", "fallback"):
+            if state.v4_counts.get(f"decision_F{index + 1}_{stage}"):
+                put(rows[index], stage)
+    for row in state.v4_evidence:
+        put(row, "reviewer")
+    return origins
 
 
 def extract_batch(page, w):
@@ -331,6 +457,8 @@ def extract_batch(page, w):
     classes = classify(page, rec, items)
     counts = Counter(candidates=len(items))
     counts.update("source_" + v for v in classes.values())
+    counts.update("catalog_" + row[0] for row in rows)
+    counts["mention_occurrences"] = sum(lo <= m.start < m.end <= hi for m in rec.mentions)
     issues = []
     if (lo, hi) != (rec.start, rec.end):
         issues.append(("boundary", lo, hi))
@@ -389,6 +517,7 @@ def extract_batch(page, w):
                 recovered_ids.add(fid)
             classes[fid] = "additional"
             counts["source_additional"] += 1
+            counts["additional_candidate_" + row[0]] += 1
         # A substantive denial gets a fresh reading of exactly the disputed source.
         disputed = conflicting(
             items, {fid: votes.get(fid, "uncertain") for fid in items}, page.mapping, 7
@@ -452,6 +581,10 @@ def extract_batch(page, w):
         # Admission pins a lost generation until its original slot is idle.
         return "unavailable"
 
+    if not items and CUE.search(folded(page.text[lo:hi])):
+        counts["cue_without_candidate"] += 1
+        if ("event", lo, hi) not in issues:
+            issues.append(("event", lo, hi))
     final = {}
     for fid in items:
         first = votes.get(fid)
@@ -488,6 +621,11 @@ def extract_batch(page, w):
             counts[f"decision_{fid}_{decision}"] = 1
             continue
         counts["technical_recovered" if decision == "recovered" else "neural_confirmed"] += 1
+        origin = (
+            "fallback" if decision == "recovered" else "reviewer" if fid in follow else "primary"
+        )
+        counts[f"decision_{fid}_{origin}"] = 1
+        counts[f"{origin}_accepted"] += 1
         counts["supported"] += 1
         if fid.startswith("F"):
             selected.append((lo, int(fid[1:]) - 1))
@@ -495,6 +633,22 @@ def extract_batch(page, w):
         else:
             added.append(items[fid])
             counts["new_evidence"] += 1
+    counts["generation_failure"] = sum(
+        counts[k]
+        for k in (
+            "generation_uncertain",
+            "unavailable",
+            "context_limit",
+            "generation_limit",
+            "review_limit",
+        )
+    )
+    counts["format_failure"] = sum(counts[k] for k in ("shape", "malformed"))
+    counts["invalid_address"] = counts["reference"] + counts["unresolved_mention"]
+    counts["unanswered"] = sum(fid not in follow for fid in pending)
+    counts["discovery_unvalidated"] = max(
+        0, counts["additional_proposed"] - counts["additional_validated"]
+    )
     if any(
         counts[k]
         for k in (
@@ -503,6 +657,7 @@ def extract_batch(page, w):
             "missing_votes",
             "conflicting_votes",
             "reference",
+            "unresolved_mention",
             "shape",
             "overflow",
             "unsupported",

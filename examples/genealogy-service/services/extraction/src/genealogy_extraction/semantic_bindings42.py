@@ -11,7 +11,7 @@ from genealogy_extraction.semantic_v4 import folded, identity_key
 # Consume whole assertions. A role somewhere in the vicinity is insufficient.
 SEP = r"\s*[:—–-]\s*"
 FIELD = re.compile(
-    rf"(?P<label>ребенок|сын|дочь|отец|мать|супруг|супруга|муж|жена|"
+    rf"(?P<label>ребенок|сын|дочь|(?:биологический |кровный |приемный )?отец|(?:биологическая |кровная |приемная )?мать|супруг|супруга|муж|жена|"
     rf"усыновитель|усыновительница|усыновленный|удочеренная){SEP}@(?P<i>\d+)@"
 )
 PREFIX = re.compile(
@@ -40,7 +40,7 @@ DISSOLUTION = re.compile(
 OCCASION = r"(?:после (?:заключения брака|регистрации брака|брака|замужества|венчания)|при (?:заключении|регистрации) брака)"
 SURNAME = re.compile(
     rf"(?:(?:{OCCASION} @0@|@0@ {OCCASION}) "
-    rf"(?:(?:принял|взял|получил)а? (?:новую )?фамилию|сменил[а]? (?:свою )?фамилию на) "
+    rf"(?:(?:принял|взял|получил)а? (?:новую )?фамилию|стал[а]? носить фамилию|сменил[а]? (?:свою )?фамилию на) "
     rf"|@0@,? фамилия {OCCASION}{SEP})(?P<name>[а-я-]+)"
 )
 
@@ -59,7 +59,7 @@ def fields(clause):
         if not {"отец", "мать"} <= set(re.findall(r"[а-я]+", body)):
             return ()
         body = "ребенок: " + body
-    parts = re.split(r"[,;]\s*| (?=[а-я]+\s*[:—–-])", body)
+    parts = re.split(r"[,;]\s*|(?<=@) (?=(?:[а-я]+ ){0,1}[а-я]+\s*[:—–-])", body)
     if not 1 <= len(parts) <= 3 or len(parts) != len(clause.people):
         return ()
     pairs = []
@@ -81,14 +81,21 @@ def register(block):
     start, end = block[0][0].start, block[-1][0].end
     keys = roles.keys()
     children = keys & {"ребенок", "сын", "дочь"}
-    parents = keys & {"отец", "мать"}
+    parents = {key for key in keys if key.split()[-1] in {"отец", "мать"}}
+    if len({key.split()[-1] for key in parents}) != len(parents):
+        return
     if len(children) == 1 and parents and children | parents == keys:
         if "ребенок" not in children and (len(parents) != 2 or len(block) != 1):
             return
         child = roles[next(iter(children))]
         for label, person in entries:
             if label in parents:
-                yield "parent", person.ref, child.ref, None, start, end
+                category = "parent"
+                if label.startswith(("кровн", "биологическ")):
+                    category = "biological_parent"
+                elif label.startswith("приемн"):
+                    category = "adoptive_parent"
+                yield category, person.ref, child.ref, None, start, end
     elif keys in ({"муж", "жена"}, {"супруг", "супруга"}):
         yield "spouse", entries[0][1].ref, entries[1][1].ref, None, start, end
     elif (
@@ -118,8 +125,19 @@ def bindings(text, rec):
         if part:
             block.append((c, part))
             continue
-        yield from register(block)
+        registered = list(register(block))
+        yield from registered
         block = []
+        if (
+            len(registered) == 1
+            and registered[0][0] == "spouse"
+            and not people
+            and DISSOLUTION.fullmatch(body)
+        ):
+            _, a, b, _, start, _ = registered[0]
+            yield "divorce", a, b, None, start, c.end
+            if len(c.dates) == 1 and c.dates[0][2]:
+                yield "divorce_date", a, b, c.dates[0][2], start, c.end
         if len(people) > 3 or not distinct(people):
             continue
         if (
@@ -135,6 +153,14 @@ def bindings(text, rec):
                 yield "parent", adult.ref, people[2].ref, None, low, high
             if birth["spouses"]:
                 yield "spouse", people[0].ref, people[1].ref, None, low, high
+        elif (
+            len(people) == 3
+            and re.fullmatch(r"(?:биологические |кровные )?родители @0@" + SEP + r"@1@ и @2@", body)
+            and re.search(r"\b[а-я]+(?:вны|ичны|ича)\b", folded(people[0].name))
+        ):
+            category = "parent" if body.startswith("родители") else "biological_parent"
+            for adult in people[1:]:
+                yield category, adult.ref, people[0].ref, None, low, high
         elif len(people) == 2 and (prefix := PREFIX.fullmatch(body)):
             left, right = people
             role = prefix["role"]
@@ -212,16 +238,24 @@ def canonical_row(source, rec, lo, hi, row, counts):
     def resolve(value):
         if not value:
             return value
-        if re.fullmatch(r"P[0-9]{1,7}", value):
+        original = value
+        value = " ".join(value.split())
+        if re.fullmatch(r"P[0-9]{1,7}", value, re.I):
             key = f"P{int(value[1:]):02}"
             matches = [m for m in mentions if m.ref == key]
         else:
-            matches = [m for m in mentions if m.name == value and "." not in value]
+            matches = [
+                m for m in mentions if " ".join(m.name.split()) == value and "." not in value
+            ]
         if len(matches) != 1:
             counts["unresolved_mention"] += 1
-            return value
-        if matches[0].ref != value:
+            return original
+        if matches[0].ref != original:
             counts["normalized_mention"] += 1
         return matches[0].ref
 
-    return [k, resolve(a), resolve(b), v, quote]
+    before = counts["unresolved_mention"]
+    first, second = resolve(a), resolve(b)
+    if before != counts["unresolved_mention"]:
+        return None
+    return [k, first, second, v, quote]
