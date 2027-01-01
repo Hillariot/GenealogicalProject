@@ -30,7 +30,9 @@ def clause_ranges(text, spans):
             and HEADING.match(line)
             and not re.search(
                 r"[:?!]|родил|умер|скончал|расторг|заключ|вступил|зарегистрир|"
-                r"родител|супруг|венчал|женил|замуж", line, re.I
+                r"родител|супруг|венчал|женил|замуж",
+                line,
+                re.I,
             )
             and not (grammar.DENIAL.search(line) or grammar.UNCERTAINTY.search(line))
         ):
@@ -39,8 +41,8 @@ def clause_ranges(text, spans):
             yield start, cut
             start = cut
         for match in NEW_ASSERTION.finditer(text, start, end):
-            if grammar.UNCERTAINTY.search(text[start:match.start()]) or grammar.DENIAL.search(
-                text[start:match.start()]
+            if grammar.UNCERTAINTY.search(text[start : match.start()]) or grammar.DENIAL.search(
+                text[start : match.start()]
             ):
                 continue
             yield start, match.start()
@@ -95,19 +97,21 @@ INTRO = re.compile(
     r"(?:(?:прямо )?(?:сказано|указано|записано|отмечено), что )?|"
     r"после (?:расторжения (?:первого |предыдущего )?брака|развода) )"
 )
-DATE_OF_UNION = re.compile(r"(?:полная )?дата (?:их )?(?:бракосочетания|брака|регистрации) [—–-] %0%")
+DATE_OF_UNION = re.compile(
+    r"(?:полная )?дата (?:их )?(?:бракосочетания|брака|регистрации) [—–-] %0%"
+)
 CHANGE = re.compile(
     r"(?:после (?:регистрации|венчания|брака|замужества)|в последующих бумагах) "
     r"(?:(?P<who>@0@|[а-я-]+) )?(?:приняла|носила|взяла) фамилию [а-я-]+"
 )
-SHORT_BIRTH = re.compile(
-    r"(?P<who>[а-я-]+|ее муж|его жена) родил(?:ся|ась) %0%(?: в [а-я -]+)?"
-)
+SHORT_BIRTH = re.compile(r"(?P<who>[а-я-]+|ее муж|его жена) родил(?:ся|ась) %0%(?: в [а-я -]+)?")
 
 
 def clean(body):
     return not (
-        grammar.DENIAL.search(body) or grammar.UNCERTAINTY.search(body) or NEG.search(body)
+        grammar.DENIAL.search(body)
+        or grammar.UNCERTAINTY.search(body)
+        or NEG.search(body)
         or re.search(r"\b(?:опекун|отчим|мачех|пасын|падчер|сводн|чуж|воспитан|бывш)\w*", body)
     )
 
@@ -115,7 +119,9 @@ def clean(body):
 def named(pair, word):
     forms = grammar.record_name_forms(word)
     hits = [
-        m for m in pair if identity_key(m.name)[0] in forms
+        m
+        for m in pair
+        if identity_key(m.name)[0] in forms
         or word in grammar.record_name_forms(identity_key(m.name)[0])
     ]
     return hits[0] if len(hits) == 1 else None
@@ -143,9 +149,7 @@ ATTRIBUTION = r"(?:назван[а]?|указан[а]?|записан[а]?|зн�
 ROLE = r"(?P<role>отцом|матерью|родителем|сыном|дочерью|ребенком)"
 DIRECTED = re.compile(rf"@0@ {ATTRIBUTION} {ROLE} @1@")
 INVERTED = re.compile(rf"{ROLE} @0@ {ATTRIBUTION} @1@")
-PLURAL = re.compile(
-    r"родителями @0@ (?:указаны|названы|значатся|записаны) @1@ и @2@"
-)
+PLURAL = re.compile(r"родителями @0@ (?:указаны|названы|значатся|записаны) @1@ и @2@")
 
 
 def attributed_roles(body, people, add):
@@ -197,7 +201,8 @@ def collective_parents(sequence, i, pair, pair_start, add, rec):
     elif len(c.people) == 2 and re.fullmatch(
         r"(?:[а-я -]+: )?(?:отец обоих детей — @0@, мать — @1@|"
         r"обоим детям в родительской строке (?:прямо )?указаны @0@ и @1@|"
-        r"родителями обоих детей (?:названы|указаны) @0@ и @1@)", c.body,
+        r"родителями обоих детей (?:названы|указаны) @0@ и @1@)",
+        c.body,
     ):
         adults = c.people
         start = sequence[i - 1].start
@@ -245,10 +250,7 @@ def spouses(rec, pair):
     if not pair:
         return False
     refs = {p.ref for p in pair}
-    return any(
-        k == "spouse" and {a, b} == refs
-        for k, a, b, *_ in [*rec.claims, *rec.proposals]
-    )
+    return any(k == "spouse" and {a, b} == refs for k, a, b, *_ in [*rec.claims, *rec.proposals])
 
 
 def deferred_list(sequence, index):
@@ -267,7 +269,9 @@ def deferred_list(sequence, index):
         if not (
             clean(nxt.body)
             and re.fullmatch(r"(?:на полях|в примечании) [а-я ,–—-]+", nxt.body)
-            and not re.search(r"брак|супруг|семь|родител|сын|доч|дет|родил|расторг|развод", nxt.body)
+            and not re.search(
+                r"брак|супруг|семь|родител|сын|доч|дет|родил|расторг|развод", nxt.body
+            )
         ):
             break
     return None
@@ -293,9 +297,7 @@ def enrich(text, rec):
         def add(kind, a, b=None, value=None, *, start=c.start, end=c.end, model=False):
             if not a or a == b or (kind.endswith("_date") and not ISO.fullmatch(value or "")):
                 return
-            if not (start <= a.start < a.end <= end) or (
-                b and not start <= b.start < b.end <= end
-            ):
+            if not (start <= a.start < a.end <= end) or (b and not start <= b.start < b.end <= end):
                 return
             x, y = a.ref, b.ref if b else None
             if kind in {"spouse", "marriage_date"}:
@@ -346,15 +348,13 @@ def enrich(text, rec):
         if attributed_roles(body, people, add):
             pair = None
             continue
-        if len(people) == 2 and re.fullmatch(
-            r"брак @0@ (?:и|с) @1@ расторгнут(?: %0%)?", body
-        ):
+        if len(people) == 2 and re.fullmatch(r"брак @0@ (?:и|с) @1@ расторгнут(?: %0%)?", body):
             divorced = c
             pair = None
             continue
-        if former and (again := re.fullmatch(
-            r"после развода ([а-я-]+) вступил[а]? в брак с @0@ %0%", c.body
-        )):
+        if former and (
+            again := re.fullmatch(r"после развода ([а-я-]+) вступил[а]? в брак с @0@ %0%", c.body)
+        ):
             adult = named(former.people, again[1])
             if adult:
                 pair, pair_start = [adult, people[0]], former.start
@@ -368,23 +368,25 @@ def enrich(text, rec):
             continue
         if pair and re.fullmatch(
             r"(?:в приложении [а-я -]+ )?(?:назван[а]?|указан[а]?) их (?:сын|дочь) @0@,"
-            r" родивш\w+ %0%", body
+            r" родивш\w+ %0%",
+            body,
         ):
             for adult in pair:
                 add("parent", adult, people[0], start=pair_start, model=True)
             continue
         if (
-            len(people) == 1 and len(dates) == 1 and not LIST.fullmatch(body)
-            and re.search(
-                r"@0@,? (?:родился|родилась|родивш\w+) %0%(?: в [а-я -]+)?$", body
-            )
+            len(people) == 1
+            and len(dates) == 1
+            and not LIST.fullmatch(body)
+            and re.search(r"@0@,? (?:родился|родилась|родивш\w+) %0%(?: в [а-я -]+)?$", body)
         ):
             if place := location(text, dates[0][1], c.end):
                 add("birth_place", people[0], value=place)
             last_subject = people[0]
             biographies = [*history[-1:], last_subject]
             if (
-                pair and not re.search(r"\b(?:другой|другая|тезка)\b", body)
+                pair
+                and not re.search(r"\b(?:другой|другая|тезка)\b", body)
                 and (prior_member := partner(pair, last_subject))
             ):
                 rec.bindings[last_subject.ref] = prior_member.ref
@@ -402,10 +404,15 @@ def enrich(text, rec):
         if len(people) == 2:
             wedding = WEDDING.fullmatch(body)
             listed_spouses = SPOUSES.fullmatch(body)
-            if wedding or listed_spouses or any(
-                k == "spouse" and {x, y} == {m.ref for m in people}
-                and c.start <= lo < hi <= c.end
-                for k, x, y, _, lo, hi in rec.claims
+            if (
+                wedding
+                or listed_spouses
+                or any(
+                    k == "spouse"
+                    and {x, y} == {m.ref for m in people}
+                    and c.start <= lo < hi <= c.end
+                    for k, x, y, _, lo, hi in rec.claims
+                )
             ):
                 pair, pair_start = people, c.start
                 if wedding or listed_spouses:
@@ -414,12 +421,21 @@ def enrich(text, rec):
                     add("marriage_date", *pair, dates[int(wedding["date"] or 0)][2])
                 continue
 
-        if not people and len(history) == 2 and (witness := re.fullmatch(
-            r"в (?:записи|акте) о (?:венчании|браке) от %0% (?:указано|записано), "
-            r"что ([а-я-]+) и ([а-я-]+) стали супругами",
-            c.body,
-        )):
-            if named(history, witness[1]) == history[0] and named(history, witness[2]) == history[1]:
+        if (
+            not people
+            and len(history) == 2
+            and (
+                witness := re.fullmatch(
+                    r"в (?:записи|акте) о (?:венчании|браке) от %0% (?:указано|записано), "
+                    r"что ([а-я-]+) и ([а-я-]+) стали супругами",
+                    c.body,
+                )
+            )
+        ):
+            if (
+                named(history, witness[1]) == history[0]
+                and named(history, witness[2]) == history[1]
+            ):
                 pair, pair_start = history, history[0].start
                 add("spouse", *pair, start=pair_start, model=True)
                 add("marriage_date", *pair, dates[0][2], start=pair_start, model=True)
@@ -448,7 +464,7 @@ def enrich(text, rec):
 
         if pair and (born := SHORT_BIRTH.fullmatch(body)):
             subject = named(pair, born["who"])
-            if born["who"] == "ее муж" and "вышла замуж за" in folded(text[pair_start:c.start]):
+            if born["who"] == "ее муж" and "вышла замуж за" in folded(text[pair_start : c.start]):
                 subject = pair[1]
             if subject:
                 add("birth_date", subject, value=dates[0][2], start=pair_start, model=True)
@@ -463,14 +479,17 @@ def enrich(text, rec):
             elif not people and prior and re.search(r"родилась|родившаяся", sequence[i - 1].body):
                 subject = prior
             if not change["who"] and not subject and pair and not prior:
-                if "вышла замуж" in folded(text[pair_start:c.start]):
+                if "вышла замуж" in folded(text[pair_start : c.start]):
                     subject = pair[0]
             if subject and (people or pair and subject in pair):
-                surname = text[c.start:c.end].strip().rstrip(".!").split()[-1]
+                surname = text[c.start : c.end].strip().rstrip(".!").split()[-1]
                 if re.fullmatch(r"[А-ЯЁ][а-яё-]+", surname):
                     add(
-                        "married_surname", subject, value=surname,
-                        start=c.start if people else pair_start, model=True,
+                        "married_surname",
+                        subject,
+                        value=surname,
+                        start=c.start if people else pair_start,
+                        model=True,
                     )
                 if pair and (prior_member := partner(pair, subject)) and subject != prior_member:
                     rec.bindings[subject.ref] = prior_member.ref
@@ -495,8 +514,7 @@ def enrich(text, rec):
             pair = None
             continue
         indirect = deferred or any(
-            f[0] == "spouse" and {f[1], f[2]} == {p.ref for p in pair}
-            for f in rec.proposals
+            f[0] == "spouse" and {f[1], f[2]} == {p.ref for p in pair} for f in rec.proposals
         )
         for item in items:
             minor = people[int(item["child"])]

@@ -416,6 +416,9 @@ class Ledger:
                         }
                         for m in pool.metrics.values()
                     ]
+        if getattr(self.page, "primary_only", False):
+            for row in rows.values():
+                row["policy"] = "context7"
         self.store.save(
             rows,
             [

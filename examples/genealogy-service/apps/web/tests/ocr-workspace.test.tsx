@@ -7,9 +7,15 @@ import { DraftGuardProvider } from '../src/navigation/DraftGuard';
 import { OcrWorkspace } from '../src/components/OcrWorkspace';
 import { researcher, viewer, job } from './fixtures';
 import { correction, multipage, ocr1, ocr2, structured } from './ocr-fixtures';
-import type { Artifact, User } from '../src/api/types';
+import type { Artifact, StructuredPage, StructuredResult, User } from '../src/api/types';
 
-vi.mock('../src/components/StructuredReviewPanel', () => ({ StructuredReviewPanel: () => null }));
+vi.mock('../src/components/StructuredReviewPanel', () => ({
+  StructuredReviewPanel: ({ data, loading }: { data?: StructuredPage; loading: boolean }) => (
+    <button disabled={loading || !data} data-testid="structured-edit">
+      {data?.artifact_version_id || 'no structured result'}
+    </button>
+  ),
+}));
 let user: User = researcher;
 vi.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ user }) }));
 vi.mock('../src/components/ScanViewer', () => ({
@@ -408,4 +414,41 @@ it('enters manual editing explicitly and cancels without saving or blocking navi
   expect(event.defaultPrevented).toBe(false);
   await userEvent.click(screen.getByRole('button', { name: 'Следующая →' }));
   expect(await ready()).toHaveValue('Страница вторая');
+});
+
+it('does not open a structured edit against the previous extraction while refresh or queued work is pending', async () => {
+  const prior: StructuredResult = {
+    ...structured,
+    pages: [{ ...structured.pages[0], artifact_version_id: 'prior-extraction' }],
+  };
+  const fresh: StructuredResult = {
+    ...prior,
+    pages: [{ ...prior.pages[0], artifact_version_id: 'fresh-extraction' }],
+  };
+  vi.mocked(api.structured).mockResolvedValue(prior);
+  show();
+  const editing = await screen.findByTestId('structured-edit');
+  await waitFor(() => expect(editing).toBeEnabled());
+  expect(editing).toHaveTextContent('prior-extraction');
+  const queued = { ...job, kind: 'extraction' as const, status: 'queued' as const };
+  vi.mocked(api.jobs).mockResolvedValue([queued]);
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить историю' }));
+  await waitFor(() => expect(editing).toBeDisabled());
+  expect(editing).toHaveTextContent('prior-extraction');
+
+  let complete!: (result: StructuredResult) => void;
+  const response = new Promise<StructuredResult>((resolve) => {
+    complete = resolve;
+  });
+  vi.mocked(api.structured).mockImplementation(() => response);
+  vi.mocked(api.jobs).mockResolvedValue([{ ...queued, status: 'completed' }]);
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить историю' }));
+  await waitFor(() =>
+    expect(vi.mocked(api.structured).mock.calls.length).toBeGreaterThanOrEqual(3),
+  );
+  expect(editing).toBeDisabled();
+  expect(editing).toHaveTextContent('prior-extraction');
+  await act(async () => complete(fresh));
+  await waitFor(() => expect(editing).toBeEnabled());
+  expect(editing).toHaveTextContent('fresh-extraction');
 });

@@ -61,6 +61,23 @@ def folded(text):
     return text.casefold().replace("ё", "е").replace("ѣ", "е").replace("і", "и")
 
 
+def wire_name(name):
+    """Printable V4 checkpoint representation of an exact source occurrence.
+
+    Whitespace in wrapped initials is presentation only. Never join table
+    columns, remove non-whitespace controls, or truncate a malformed OCR
+    token to fit the strict SemanticResponse WireText contract.
+    """
+    if any(not c.isprintable() and c not in "\r\n" for c in name):
+        return None
+    if re.search(r"\n *\n", name.replace("\r\n", "\n").replace("\r", "\n")):
+        return None  # never join names across a blank line
+    value = name if name.isprintable() else " ".join(name.split())
+    if not value or value != value.strip() or not value.isprintable() or len(value) > 200:
+        return None
+    return value
+
+
 @dataclass(frozen=True)
 class Mention:
     ref: str
@@ -86,6 +103,9 @@ class Record:
     lists: list = field(default_factory=list)
     life: tuple = ()
     inconsistent_lifetimes: tuple[str, ...] = ()
+    review_bindings: tuple = ()
+    supplemental: frozenset = frozenset()
+    invalid_names: list[tuple[int, int]] = field(default_factory=list)
 
 
 class SemanticV4Reply(Model):
@@ -347,6 +367,11 @@ def analyze(source, revision=LAYOUT_REVISION):
         rec.line_count = max(1, len(source[rec.start : rec.end].splitlines()))
         for name, a, b in candidates(source, rec.start, rec.end, revision):
             counter += 1
+            if revision >= 7 and "\t" in name:
+                continue  # preserve the deliberate TSV column boundary
+            if wire_name(name) is None:
+                rec.invalid_names.append((a, b))
+                continue
             rec.mentions.append(Mention(f"P{counter:02}", name, a, b))
         rec.dates = [
             (rec.start + a, rec.start + b, d.value)
@@ -373,9 +398,18 @@ def analyze(source, revision=LAYOUT_REVISION):
 
             enrich_life(source, rec)
         if revision >= 7:
+            from genealogy_extraction.semantic_bindings42 import bindings
             from genealogy_extraction.semantic_evidence42 import enrich as enrich_roles
 
             enrich_roles(source, rec)
+            # Separate, append-only review input. Never shift the F catalog
+            # or include these in the automatic source recovery path.
+            rec.review_bindings = tuple(bindings(source, rec))
+    if revision >= 7:
+        from genealogy_extraction.semantic_discovery42 import index
+
+        for rec in records:
+            counter = index(source, rec, counter)
     return records
 
 
@@ -773,7 +807,11 @@ def identity_plan(source, records):
     bindings = {a: b for r in records for a, b in r.bindings.items()}
     groups = defaultdict(list)
     assigned = {}
+    supplemental = {ref for rec in records for ref in rec.supplemental}
     for ref, m in people.items():
+        if ref in supplemental:
+            assigned[ref] = int(ref[1:])
+            continue
         key = identity_key(m.name)
         prefix = folded(source[max(0, m.start - 80) : m.start])
         explicit = re.search(r"(?:тот же|та же|ранее упомянутый|ранее упомянутая)\s+$", prefix)
@@ -1062,9 +1100,12 @@ def project(ground, source, records, low, high, ids, *, owner=None):
     # Candidate labels are untrusted even on replay. Recreate them from the frozen source.
     expected = {}
     for rec in records:
+        used = {ref for row in rec.claims for ref in row[1:3]}
         for mention in rec.mentions:
+            if mention.ref in rec.supplemental and mention.ref not in used:
+                continue
             if low <= mention.start < mention.end <= high:
-                expected.setdefault(ids[mention.ref], mention.name)
+                expected.setdefault(ids[mention.ref], wire_name(mention.name))
     if {code: person.name for code, person in ground.people.items()} != expected:
         raise ValueError("Participant addresses differ from the frozen record")
     ground.proofs.clear()
@@ -1076,7 +1117,7 @@ def project(ground, source, records, low, high, ids, *, owner=None):
             continue
         if records[0].revision >= 6:
             # The later local form may be abbreviated. Keep the name and span together.
-            ground.people[code] = replace(ground.people[code], name=m.name)
+            ground.people[code] = replace(ground.people[code], name=wire_name(m.name))
         single = frozenset({code})
         ground.anchors[code] = Occurrence(m.start, m.end, single, single)
         ground.observed.add(code)
@@ -1106,21 +1147,73 @@ def evidence_key(kind, claim):
     return None
 
 
+NEURAL_CONTINUATION = re.compile(
+    r"\s*(?:их|его|ее|они|он[а]?|у (?:них|супругов|этой пары)|"
+    r"дети|родители|отец|мать|сын|дочь|дата их|дата брака)\b",
+    re.I,
+)
+
+
+def neural_boundary(text, offset, end):
+    return not NEURAL_CONTINUATION.match(folded(text[offset : min(end, offset + 160)]))
+
+
+def neural_split(text, window):
+    from genealogy_extraction.semantic import Window
+
+    # Preserve a directly referenced antecedent rather than cutting a child
+    # list from its owner merely to satisfy the context limit.
+    positions = [
+        end
+        for _, end in sentences(text, window.start, window.end)
+        if end < window.end and neural_boundary(text, end, window.end)
+    ]
+    if not positions:
+        return []
+    midpoint = (window.start + window.end) // 2
+    at = min(positions, key=lambda offset: abs(offset - midpoint))
+    return [Window(window.start, at), Window(at, window.end)]
+
+
+def invalid_name_diagnostics(rec, low, high, counts, issues):
+    discarded = [(a, b) for a, b in rec.invalid_names if low < b and a < high]
+    if discarded:
+        counts["invalid_source_mentions"] += sum(low <= a < high for a, _ in discarded)
+        issues.append(
+            (
+                "boundary",
+                max(low, min(a for a, _ in discarded)),
+                min(high, max(b for _, b in discarded)),
+            )
+        )
+
+
 def schedule_records(page):
     from genealogy_extraction.semantic import Window
 
     limit = page.pool.config.window_max_chars or 3000
+    # The neural-primary protocol sends all text and occurrence addresses;
+    # cap the context independently from the legacy grammar's density.
+    neural_primary = getattr(page, "v4_revision", 0) >= 8
+    if neural_primary:
+        context = min(e.context_tokens for e in page.pool.config.endpoints)
+        limit = min(limit, 2000 if context >= 8192 else 1200)
+    person_limit = (80 if context >= 8192 else 48) if neural_primary else 240
     for rec in page.records:
-        if rec.end - rec.start <= limit and len(rec.mentions) <= 240:
+        if rec.end - rec.start <= limit and len(rec.mentions) <= person_limit:
             yield Window(rec.start, rec.end)
             continue
-        ends = [b for _, b in sentences(page.text, rec.start, rec.end)]
+        ends = [
+            b
+            for _, b in sentences(page.text, rec.start, rec.end)
+            if not neural_primary or neural_boundary(page.text, b, rec.end)
+        ]
         cursor = rec.start
         while cursor < rec.end:
             stop = min(rec.end, cursor + limit)
             refs = [m for m in rec.mentions if cursor <= m.start < stop]
-            if len(refs) > 240:
-                stop = refs[240].start
+            if len(refs) > person_limit:
+                stop = refs[person_limit].start
             if stop < rec.end:
                 stop = max((b for b in ends if cursor < b <= stop), default=stop)
                 inside = next((m for m in refs if cursor < m.start < stop < m.end), None)
@@ -1180,6 +1273,7 @@ def extract_unit(page, w):
 
     context = w.start
     for original in records:
+        invalid_name_diagnostics(original, w.start, w.end, counts, issues)
         rec = scoped_record(page.text, original, w)
         # Bind a composite CPU proof to the window containing its end exactly
         # once, even if its parent anchors precede the generation window.
@@ -1195,7 +1289,7 @@ def extract_unit(page, w):
         for m in original.mentions:
             if context <= m.start < m.end <= w.end:
                 code = page.mapping[m.ref]
-                people.setdefault(code, [code, m.name, None, None])
+                people.setdefault(code, [code, wire_name(m.name), None, None])
         for kind in sorted(rec.issues):
             key = f"v4/{rec.start}/{rec.end}/{kind}"
             saved = page.completed_tasks.get(key)
@@ -1427,7 +1521,9 @@ def verify_alternatives(source, record):
                 record.issues.add("event")
 
 
-def apply_choices(records, selections, source=None, evidence=(), bounds=None):
+def apply_choices(
+    records, selections, source=None, evidence=(), bounds=None, *, reviewed_relations=()
+):
     """Reconstruct evidence from source grammar even for a persisted model selection."""
     from dataclasses import replace
 
@@ -1436,7 +1532,9 @@ def apply_choices(records, selections, source=None, evidence=(), bounds=None):
     if records and records[0].revision >= 4:
         from genealogy_extraction.semantic_v41 import selected_records
 
-        return selected_records(source, records, selections, evidence, bounds)
+        return selected_records(
+            source, records, selections, evidence, bounds, reviewed_relations=reviewed_relations
+        )
     checked = reconstruct(source, records, evidence, bounds)
     choices = defaultdict(set)
     for start, number in selections:

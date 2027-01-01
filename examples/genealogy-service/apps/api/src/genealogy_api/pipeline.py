@@ -409,7 +409,7 @@ async def process(context):
         if settings.nlp_extraction_mode == "semantic":
             progress = job.semantic_progress or {}
             pinned = progress.get("engine", "3.3.8")
-            if pinned in {"4.0", "4.1", "4.2"}:
+            if pinned in {"4.0", "4.1", "4.2", "4.3"}:
                 from genealogy_extraction.semantic_v4 import CONTRACT
 
                 # Explicit 4.1 jobs predate the API contract marker. The journal

@@ -441,12 +441,17 @@ def window_grounding(request, state, check_cancelled, lexicon=None, *, v4_layout
                 request.text,
                 state.v4_evidence,
                 (state.start, state.end),
+                reviewed_relations=state.v4_relation_reviews,
             ),
             state.source_start,
             state.end,
             ids,
             owner=state.start,
         )
+        if state.v4_revision >= 7:
+            from genealogy_extraction.semantic_v42 import decision_origins
+
+            ground.decision_origins = decision_origins(state, records, ids)
         return ground, proofs, [], len(proofs)
     if recover:
         original = response
@@ -653,7 +658,7 @@ class SemanticExtractor(QwenExtractor):
     checkpoint_observer = None
 
     def extract(self, request):
-        if getattr(self.client.settings, "semantic_version", None) in {"4.0", "4.1", "4.2"}:
+        if getattr(self.client.settings, "semantic_version", None) in {"4.0", "4.1", "4.2", "4.3"}:
             if not self.client.settings.semantic_pool:
                 raise ValueError(
                     f"Semantic {self.client.settings.semantic_version} requires semantic_pool"
@@ -1347,6 +1352,10 @@ class SemanticExtractor(QwenExtractor):
             )
         for proof in proofs:
             if proof.key in ground.recovered:
+                origin = getattr(ground, "decision_origins", {}).get(
+                    (proof.predicate, proof.subject, proof.related, proof.start, proof.end)
+                )
+                neural = origin in {"primary", "reviewer"}
                 diagnostics.semantic_decisions.append(
                     dict(
                         window=window.start,
@@ -1354,8 +1363,8 @@ class SemanticExtractor(QwenExtractor):
                         predicate=proof.predicate,
                         related=proof.related,
                         accepted=proof.value,
-                        decision="recovered",
-                        reason="explicit_source_event",
+                        decision="confirmed" if neural else "recovered",
+                        reason=f"{origin}_confirmed" if neural else "explicit_source_event",
                         start=proof.start,
                         end=proof.end,
                     )

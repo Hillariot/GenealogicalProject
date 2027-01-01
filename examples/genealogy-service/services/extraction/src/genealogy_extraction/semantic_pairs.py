@@ -96,9 +96,35 @@ def _assertions(text, rec):
             yield start, end
 
 
+def agrees_with_roles(rec, item):
+    """A clipped model quote cannot reverse or retype a complete local assertion."""
+    kind, a, b = item[:3]
+    parents = {"parent", "adoptive_parent", "biological_parent"}
+    if rec.revision < 7 or kind not in parents:
+        return True
+    evidence = [row for row in rec.review_bindings if row[0] in parents]
+    if not evidence:
+        return True
+    participants = [m for m in rec.mentions if m.ref in (a, b)]
+    if len(participants) != 2:
+        return False
+    applicable = [
+        row for row in evidence if all(row[4] <= m.start < m.end <= row[5] for m in participants)
+    ]
+    return not applicable or any(row[:3] == (kind, a, b) for row in applicable)
+
+
 def pair_supported(text, rec, item):
     """Both participants, the event and any date must share a local assertion."""
     kind, left, right, value, start, end = item
+    if not agrees_with_roles(rec, item):
+        return False
+    if rec.revision >= 7 and tuple(item) in rec.review_bindings:
+        # Multi-clause fields and joint events have their own complete grammar.
+        # Require the exact ordered tuple and the common context checks on replay.
+        from genealogy_extraction.semantic_evidence42 import valid_scope
+
+        return valid_scope(text, rec, tuple(item))
     for lo, hi in _assertions(text, rec):
         s, e = max(start, lo), min(end, hi)
         if s >= e:

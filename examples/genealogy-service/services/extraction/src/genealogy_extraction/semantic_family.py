@@ -52,6 +52,31 @@ def matches(a, b):
     )
 
 
+def local_name_match(a, b):
+    """Match an occurrence in a *bounded correction scope*, not globally.
+
+    Incomplete names require a dictionary-backed shared given-name lemma.
+    The caller must enforce uniqueness among the original assertion's names.
+    """
+    from genealogy_extraction.evidence_values import _russian_morphology
+    from genealogy_extraction.semantic_v4 import identity_key
+
+    if a.ref == b.ref or matches(a, b):
+        return True
+    x, y = identity_key(a.name), identity_key(b.name)
+    if not x or not y or min(len(x), len(y)) != 1:
+        return False
+    try:
+        analyzer = _russian_morphology()
+    except ImportError:
+        return False
+
+    def lemmas(word):
+        return {p.normal_form for p in analyzer.parse(word) if p.is_known and "Name" in p.tag}
+
+    return bool(lemmas(x[0]) & lemmas(y[0]))
+
+
 def partner(pair, ref):
     found = [m for m in pair if matches(m, ref)]
     return found[0] if len(found) == 1 else None

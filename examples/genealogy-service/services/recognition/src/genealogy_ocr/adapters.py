@@ -531,7 +531,9 @@ def run_ocr(
             deadline = time.monotonic() + config.timeout_seconds
 
             def recognize_region(crop, *, psm):
-                remaining = deadline - time.monotonic()
+                # Floating-point subtraction at an equal clock tick can
+                # round one ULP above the configured timeout.
+                remaining = min(config.timeout_seconds, deadline - time.monotonic())
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired([config.engine], config.timeout_seconds)
                 options = {"timeout_seconds": remaining}

@@ -772,7 +772,7 @@ def test_v4_worker_keeps_job_version_and_publishes_review_graph(
 
 
 @pytest.mark.parametrize("empty_store", ["sqlite"], indirect=True)
-@pytest.mark.parametrize("version", ["4.1", "4.2"])
+@pytest.mark.parametrize("version", ["4.1", "4.2", "4.3"])
 def test_worker_pins_neural_revision_and_reports_safe_metrics(nlp, tmp_path, monkeypatch, version):
     from genealogy_extraction.qwen import SemanticPool
 
@@ -797,6 +797,13 @@ def test_worker_pins_neural_revision_and_reports_safe_metrics(nlp, tmp_path, mon
         if request.url.path == "/tokenize":
             return httpx.Response(200, json={"tokens": [1] * 16})
         assert request.url.path == "/v1/chat/completions"
+        body = json.loads(request.content)
+        discovery = "additional_facts" in body.get("response_format", {}).get("schema", {}).get(
+            "properties", {}
+        )
+        reply = (
+            {"additional_facts": []} if version == "4.3" and discovery else {"uncertain": ["F1"]}
+        )
         return httpx.Response(
             200,
             json={
@@ -804,7 +811,7 @@ def test_worker_pins_neural_revision_and_reports_safe_metrics(nlp, tmp_path, mon
                 "choices": [
                     {
                         "finish_reason": "stop",
-                        "message": {"content": json.dumps({"uncertain": ["F1"]})},
+                        "message": {"content": json.dumps(reply)},
                     }
                 ],
                 "usage": {"prompt_tokens": 60, "completion_tokens": 12},

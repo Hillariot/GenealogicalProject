@@ -53,7 +53,8 @@ def omitted_slots(source, rec, kind, claims):
 
     addresses = {claim[:4] for claim in claims}
     missing = sum(
-        evidence_key(kind, claim) is not None and claim[:4] not in addresses
+        evidence_key(kind, claim) is not None
+        and claim[:4] not in addresses
         and not (
             claim[0] == "spouse"
             and any(k == "marriage_date" and (a, b) == claim[1:3] for k, a, b, _ in addresses)
@@ -87,8 +88,10 @@ def prove(source, rec, kind, row):
         if evidence_key(kind, claim) == row:
             return claim
         if (
-            kind == "event" and row[0] in {"birth_place", "death_place"}
-            and claim[:2] == row[:2] and grammar.supported_place(claim[3], row[2])
+            kind == "event"
+            and row[0] in {"birth_place", "death_place"}
+            and claim[:2] == row[:2]
+            and grammar.supported_place(claim[3], row[2])
         ):
             # Always materialize the spelling actually printed in the source.
             return claim
