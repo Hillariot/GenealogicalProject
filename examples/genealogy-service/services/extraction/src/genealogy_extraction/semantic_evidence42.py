@@ -229,6 +229,14 @@ POSSESSIVE_ROLE = re.compile(
 )
 
 
+NEURAL_POSSESSIVE_ROLE = re.compile(
+    r"^(его|ее) (?P<role>(?:(?:перв|втор|трет|старш|младш|единственн)\w+ )?"
+    r"(?:биологическ\w+ |приемн\w+ |родн\w+ )?"
+    r"(?:дети|сыновья|дочери|сын|сыном|дочь|дочерью|ребенок|ребенком|"
+    r"родители|родителями|отец|отцом|мать|матерью))\b"
+)
+
+
 def valid_possessive_scope(source, rec, row):
     """The common gate also covers claims produced by older record grammars."""
     from genealogy_extraction.semantic_discovery42 import possessive_owner
@@ -238,12 +246,25 @@ def valid_possessive_scope(source, rec, row):
     for c in clauses(source, rec):
         if c.start >= end or c.end <= start:
             continue
-        label = POSSESSIVE_ROLE.match(c.body)
+        label = (NEURAL_POSSESSIVE_ROLE if rec.revision >= 8 else POSSESSIVE_ROLE).match(c.body)
         if not label:
             continue
-        parent_role = label["role"].split()[-1] in {"родители", "отец", "мать"}
+        parent_role = label["role"].split()[-1] in {
+            "родители",
+            "родителями",
+            "отец",
+            "отцом",
+            "мать",
+            "матерью",
+        }
         owner, listed = (child, adult) if parent_role else (adult, child)
-        if listed not in {m.ref for m in c.people}:
+        present = {m.ref for m in c.people}
+        if rec.revision >= 8 and owner in present and listed not in present:
+            # The named participant is the stated role, not the antecedent
+            # of its possessive pronoun. Reversed IDs cannot be repaired by
+            # a model vote, even when both names appear in a wider quote.
+            return False
+        if listed not in present:
             continue
         known = people.get(owner)
         # Do not silently use a neighbouring member of the wrong gender.
@@ -325,6 +346,65 @@ def unsupported_neural_status(kind, body, quote):
     return True
 
 
+# This is a structural exception to the two-occurrence gate, not a fact
+# extractor. A complete named role list can partition participants without
+# treating adjacent names as relationships. Only a proposed pair is checked.
+_GROUP_PARENT_LISTS = (
+    (1, re.compile(r"(?:дети|сыновья|дочери) @0@\s*[:—–-]\s*(?P<items>.+)")),
+    (
+        1,
+        re.compile(
+            r"у @0@ (?:было (?P<count>двое|трое|четверо) детей|родились дети)"
+            r"\s*[:—–-]\s*(?P<items>.+)"
+        ),
+    ),
+    (
+        2,
+        re.compile(
+            r"@0@ и @1@ (?:были родителями|названы родителями|указаны родителями|"
+            r"являются родителями|стали родителями) "
+            r"(?:(?P<count>двух|трех|четырех) |следующих )?детей"
+            r"\s*[:—–-]\s*(?P<items>.+)"
+        ),
+    ),
+)
+_GROUP_COUNTS = {"двое": 2, "двух": 2, "трое": 3, "трех": 3, "четверо": 4, "четырех": 4}
+
+
+def explicit_group_pair(source, clause, row, refs):
+    """Check a model-proposed ordinary parent edge in a fully attested role list."""
+    from genealogy_extraction.semantic_bindings42 import distinct
+
+    kind, adult, child, value, start, end = row
+    if kind != "parent" or value is not None or len(clause.people) < 3:
+        return False
+    if (
+        set(refs) != {m.ref for m in clause.people}
+        or not distinct(clause.people)
+        or any(source[m.start : m.end] != m.name for m in clause.people)
+        # No missing role marker, list member, or non-punctuation suffix.
+        or source[clause.start : start].strip()
+        or source[end : clause.end].strip(" \t\r\n.!")
+    ):
+        return False
+    for adults, pattern in _GROUP_PARENT_LISTS:
+        if not (match := pattern.fullmatch(clause.body)):
+            continue
+        members = frames.children(match["items"])
+        # The list must consume all remaining occurrence addresses exactly
+        # once, in source order. Never infer a sibling, spouse or extra edge.
+        indices = [int(item["child"]) for item in members]
+        if indices != list(range(adults, len(clause.people))):
+            return False
+        declared = match.groupdict().get("count")
+        if declared and len(indices) != _GROUP_COUNTS[declared]:
+            return False
+        return adult in {m.ref for m in clause.people[:adults]} and child in {
+            clause.people[i].ref for i in indices
+        }
+    return False
+
+
 def neural_relation_scope(source, rec, row, refs):
     """No positive event grammar. Keep a bounded, explicit source proposition.
 
@@ -335,7 +415,7 @@ def neural_relation_scope(source, rec, row, refs):
     kind, a, b, _, start, end = row
     if not b or a == b or a not in refs or b not in refs:
         return False
-    if len(refs) != 2 or end - start > 1000 or re.search(r"\n[ \t]*\n", source[start:end]):
+    if end - start > 1000 or re.search(r"\n[ \t]*\n", source[start:end]):
         return False
     quote = folded(source[start:end])
     if "?" in quote or re.match(r"\s*\?", source[end : rec.end]):
@@ -347,6 +427,9 @@ def neural_relation_scope(source, rec, row, refs):
     owners = [c for c in clauses(source, rec) if c.start < end and start < c.end]
     if not 1 <= len(owners) <= 3:
         return False
+    group = len(refs) > 2 and len(owners) == 1 and explicit_group_pair(source, owners[0], row, refs)
+    if len(refs) != 2 and not group:
+        return False
     masked = list(source[start:end])
     for m in refs.values():
         masked[m.start - start : m.end - start] = " " * (m.end - m.start)
@@ -354,7 +437,7 @@ def neural_relation_scope(source, rec, row, refs):
         return False  # names and punctuation alone are not a proposition
     # A third named participant outside the chosen quote but inside its
     # grammatical clause can change which person a relationship concerns.
-    if {m.ref for c in owners for m in c.people} - {a, b}:
+    if not group and {m.ref for c in owners for m in c.people} - {a, b}:
         return False
     if len(owners) > 1 and not re.search(
         r"\b(?:его|ее|их|он|она|они|ему|ей|эт[аои]\w*|указанн\w*)\b", quote

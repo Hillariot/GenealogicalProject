@@ -4,7 +4,7 @@ import re
 from functools import lru_cache
 
 from genealogy_extraction.evidence_values import _russian_morphology
-from genealogy_extraction.semantic_v4 import CUE, Mention, folded
+from genealogy_extraction.semantic_v4 import CUE, Mention, folded, wire_name
 
 WORD = r"[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)?"
 NAME = rf"{WORD}(?: +{WORD}){{0,2}}"
@@ -305,7 +305,11 @@ def index(source, rec, counter):
             for token in re.finditer(NAME, value):
                 a = rec.start + offset + token.start()
                 b = a + len(token[0])
-                if source[a:b] != token[0] or len(token[0]) > 200:
+                if (
+                    source[a:b] != token[0]
+                    or wire_name(token[0]) is None
+                    or any(i < b and a < j for i, j in rec.invalid_names)
+                ):
                     break
                 person = original.get((a, b)) or bank.get((a, b))
                 if not person:
@@ -345,7 +349,11 @@ def index(source, rec, counter):
     for offset, name in discover(source[rec.start : rec.end]):
         a = rec.start + offset
         b = a + len(name)
-        if any(i < b and a < j for i, j in (*original, *bank)):
+        if any(i < b and a < j for i, j in (*original, *bank, *rec.invalid_names)):
+            continue
+        if wire_name(name) is None:
+            if (a, b) not in rec.invalid_names:
+                rec.invalid_names.append((a, b))
             continue
         counter += 1
         bank[a, b] = Mention(f"P{counter:02}", name, a, b)

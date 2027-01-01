@@ -20,10 +20,16 @@ from genealogy_extraction.qwen import (
     _unique_object,
 )
 from genealogy_extraction.review_runtime import ReviewLimitReached
-from genealogy_extraction.semantic_bindings42 import canonical_row
+from genealogy_extraction.semantic_bindings42 import canonical_row, occurrence_id
 from genealogy_extraction.semantic_evidence42 import classify, valid_scope
 from genealogy_extraction.semantic_pool import BudgetExceeded
-from genealogy_extraction.semantic_v4 import CUE, folded, grounded_events
+from genealogy_extraction.semantic_v4 import (
+    CUE,
+    folded,
+    grounded_events,
+    invalid_name_diagnostics,
+    wire_name,
+)
 from genealogy_extraction.semantic_v41 import (
     BATCH_SIZE,
     NEURAL_RELATIONS,
@@ -216,6 +222,24 @@ def packet(page, rec, w, items, discover):
     )
 
 
+def compact_passage(data, value, *, neural_primary):
+    """Resolve a model-specified contiguous source range; never extend its bounds."""
+    passages = data.get("passages", {})
+    if value in passages:
+        a, b = passages[value]
+    elif neural_primary and (
+        match := re.fullmatch(r"S([0-9]{1,6})(?::S([0-9]{1,6}))?", value.strip(), re.I)
+    ):
+        first = passages.get(f"S{int(match[1])}")
+        last = passages.get(f"S{int(match[2] or match[1])}")
+        if first is None or last is None or first[0] > last[0]:
+            return None, True
+        a, b = first[0], last[1]
+    else:
+        return value, False
+    return data["text"][a:b].strip(), True
+
+
 def request(page, rec, w, items, key, *, review, discover, depth):
     if review and page.primary_only:
         key = key.replace("v42/", "v42/context7/", 1)
@@ -249,6 +273,12 @@ def request(page, rec, w, items, key, *, review, discover, depth):
         }
     if discover and (not page.previous_schema or legacy_table) and not page.legacy_packets:
         prompt += " Осмотри каждую строку, включая короткие имена. Девичья фамилия — maiden_surname. В q можно вместо цитаты вернуть её ключ S из passages (границы в text)."
+        if neural_primary:
+            prompt += (
+                " В q предпочтительно укажи короткую ссылку S или непрерывный диапазон S1:S3. "
+                "Выбери границы, включающие все названные P и прямое утверждение; "
+                "если ссылки не подходят, верни точную непрерывную цитату."
+            )
         data["passages"] = {
             f"S{i}": [m.start(), m.end()]
             for i, m in enumerate(re.finditer(r"[^.!?;\r\n]+[.!?]?", data["text"]), 1)
@@ -391,16 +421,20 @@ def request(page, rec, w, items, key, *, review, discover, depth):
                 for v in values
             ]
             if not page.legacy_packets:
+                resolved_rows = []
                 for row in values[:limit]:
-                    if (
-                        isinstance(row, list)
-                        and len(row) == 5
-                        and isinstance(row[4], str)
-                        and row[4] in data.get("passages", {})
-                    ):
-                        a, b = data["passages"][row[4]]
-                        row[4] = data["text"][a:b].strip()
-                        metrics["passage_reference"] += 1
+                    if isinstance(row, list) and len(row) == 5 and isinstance(row[4], str):
+                        quote, addressed = compact_passage(
+                            data, row[4], neural_primary=neural_primary
+                        )
+                        if addressed:
+                            if quote is None:
+                                metrics["invalid_quote"] += 1
+                                continue
+                            row[4] = quote
+                            metrics["passage_reference"] += 1
+                    resolved_rows.append(row)
+                values = resolved_rows
                 if neural_primary:
                     # No fallback from a guessed name or numeric position to a P.
                     accepted = []
@@ -408,13 +442,8 @@ def request(page, rec, w, items, key, *, review, discover, depth):
                         if not isinstance(row, list) or len(row) != 5:
                             metrics["shape"] += 1
                             continue
-                        if (
-                            not isinstance(row[1], str)
-                            or row[1] not in data["persons"]
-                            or (
-                                row[2] is not None
-                                and (not isinstance(row[2], str) or row[2] not in data["persons"])
-                            )
+                        if occurrence_id(row[1]) not in data["persons"] or (
+                            row[2] is not None and occurrence_id(row[2]) not in data["persons"]
                         ):
                             metrics["reference"] += 1
                             continue
@@ -563,7 +592,7 @@ def extract_batch(page, w):
     for m in rec.mentions:
         if lo <= m.start < m.end <= hi:
             code = page.mapping[m.ref]
-            people.setdefault(code, [code, m.name, None, None])
+            people.setdefault(code, [code, wire_name(m.name), None, None])
     rows = catalog(rec, lo, hi)
     if len(rows) > 500 or len(people) > 250:
         return "source_size"
@@ -578,6 +607,7 @@ def extract_batch(page, w):
     )
     counts["mention_occurrences"] = sum(lo <= m.start < m.end <= hi for m in rec.mentions)
     issues = []
+    invalid_name_diagnostics(rec, lo, hi, counts, issues)
     if (lo, hi) != (rec.start, rec.end):
         issues.append(("boundary", lo, hi))
     votes = {}

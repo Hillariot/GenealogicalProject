@@ -219,6 +219,13 @@ def align_quote(source, quote):
     return source[starts[at] : starts[at + len(needle)]]
 
 
+def occurrence_id(value):
+    """Normalize only the syntax of an explicit P address, never a name."""
+    if isinstance(value, str) and re.fullmatch(r"P[0-9]{1,7}", value.strip(), re.I):
+        return f"P{int(value.strip()[1:]):02}"
+    return None
+
+
 def canonical_row(source, rec, lo, hi, row, counts):
     if not isinstance(row, list) or len(row) != 5 or not isinstance(row[4], str) or not row[4]:
         return row
@@ -240,8 +247,7 @@ def canonical_row(source, rec, lo, hi, row, counts):
             return value
         original = value
         value = " ".join(value.split())
-        if re.fullmatch(r"P[0-9]{1,7}", value, re.I):
-            key = f"P{int(value[1:]):02}"
+        if key := occurrence_id(value):
             matches = [m for m in mentions if m.ref == key]
         else:
             matches = [

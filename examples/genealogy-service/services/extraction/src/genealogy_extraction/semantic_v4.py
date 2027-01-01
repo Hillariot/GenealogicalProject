@@ -61,6 +61,23 @@ def folded(text):
     return text.casefold().replace("ё", "е").replace("ѣ", "е").replace("і", "и")
 
 
+def wire_name(name):
+    """Printable V4 checkpoint representation of an exact source occurrence.
+
+    Whitespace in wrapped initials is presentation only. Never join table
+    columns, remove non-whitespace controls, or truncate a malformed OCR
+    token to fit the strict SemanticResponse WireText contract.
+    """
+    if any(not c.isprintable() and c not in "\r\n" for c in name):
+        return None
+    if re.search(r"\n *\n", name.replace("\r\n", "\n").replace("\r", "\n")):
+        return None  # never join names across a blank line
+    value = name if name.isprintable() else " ".join(name.split())
+    if not value or value != value.strip() or not value.isprintable() or len(value) > 200:
+        return None
+    return value
+
+
 @dataclass(frozen=True)
 class Mention:
     ref: str
@@ -88,6 +105,7 @@ class Record:
     inconsistent_lifetimes: tuple[str, ...] = ()
     review_bindings: tuple = ()
     supplemental: frozenset = frozenset()
+    invalid_names: list[tuple[int, int]] = field(default_factory=list)
 
 
 class SemanticV4Reply(Model):
@@ -350,6 +368,9 @@ def analyze(source, revision=LAYOUT_REVISION):
         for name, a, b in candidates(source, rec.start, rec.end, revision):
             counter += 1
             if revision >= 7 and "\t" in name:
+                continue  # preserve the deliberate TSV column boundary
+            if wire_name(name) is None:
+                rec.invalid_names.append((a, b))
                 continue
             rec.mentions.append(Mention(f"P{counter:02}", name, a, b))
         rec.dates = [
@@ -1084,7 +1105,7 @@ def project(ground, source, records, low, high, ids, *, owner=None):
             if mention.ref in rec.supplemental and mention.ref not in used:
                 continue
             if low <= mention.start < mention.end <= high:
-                expected.setdefault(ids[mention.ref], mention.name)
+                expected.setdefault(ids[mention.ref], wire_name(mention.name))
     if {code: person.name for code, person in ground.people.items()} != expected:
         raise ValueError("Participant addresses differ from the frozen record")
     ground.proofs.clear()
@@ -1096,7 +1117,7 @@ def project(ground, source, records, low, high, ids, *, owner=None):
             continue
         if records[0].revision >= 6:
             # The later local form may be abbreviated. Keep the name and span together.
-            ground.people[code] = replace(ground.people[code], name=m.name)
+            ground.people[code] = replace(ground.people[code], name=wire_name(m.name))
         single = frozenset({code})
         ground.anchors[code] = Occurrence(m.start, m.end, single, single)
         ground.observed.add(code)
@@ -1152,6 +1173,19 @@ def neural_split(text, window):
     midpoint = (window.start + window.end) // 2
     at = min(positions, key=lambda offset: abs(offset - midpoint))
     return [Window(window.start, at), Window(at, window.end)]
+
+
+def invalid_name_diagnostics(rec, low, high, counts, issues):
+    discarded = [(a, b) for a, b in rec.invalid_names if low < b and a < high]
+    if discarded:
+        counts["invalid_source_mentions"] += sum(low <= a < high for a, _ in discarded)
+        issues.append(
+            (
+                "boundary",
+                max(low, min(a for a, _ in discarded)),
+                min(high, max(b for _, b in discarded)),
+            )
+        )
 
 
 def schedule_records(page):
@@ -1239,6 +1273,7 @@ def extract_unit(page, w):
 
     context = w.start
     for original in records:
+        invalid_name_diagnostics(original, w.start, w.end, counts, issues)
         rec = scoped_record(page.text, original, w)
         # Bind a composite CPU proof to the window containing its end exactly
         # once, even if its parent anchors precede the generation window.
@@ -1254,7 +1289,7 @@ def extract_unit(page, w):
         for m in original.mentions:
             if context <= m.start < m.end <= w.end:
                 code = page.mapping[m.ref]
-                people.setdefault(code, [code, m.name, None, None])
+                people.setdefault(code, [code, wire_name(m.name), None, None])
         for kind in sorted(rec.issues):
             key = f"v4/{rec.start}/{rec.end}/{kind}"
             saved = page.completed_tasks.get(key)

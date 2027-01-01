@@ -487,6 +487,8 @@ def request_batch(page, w, data, key, *, review=False):
 
 
 def extract_batch(page, w):
+    from genealogy_extraction.semantic_v4 import invalid_name_diagnostics, wire_name
+
     lo, hi = w.start, w.end
     source = page.text
     rec = next(r for r in page.records if r.start <= lo < hi <= r.end)
@@ -495,7 +497,7 @@ def extract_batch(page, w):
     for m in rec.mentions:
         if lo <= m.start < m.end <= hi:
             code = page.mapping[m.ref]
-            people.setdefault(code, [code, m.name, None, None])
+            people.setdefault(code, [code, wire_name(m.name), None, None])
             refs[m.ref] = [m.name, m.start - lo, m.end - lo]
     items = catalog(rec, lo, hi)
     if len(items) > 500 or len(people) > 250:
@@ -504,6 +506,7 @@ def extract_batch(page, w):
     selected = []
     added = []
     issues = []
+    invalid_name_diagnostics(rec, lo, hi, counts, issues)
     if (lo, hi) != (rec.start, rec.end):
         issues.append(("boundary", lo, hi))
 
